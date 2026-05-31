@@ -1,0 +1,129 @@
+import { CONVERSION_TABLE, LEVELS_WEIGHT } from '@/lib/constants';
+import { produce } from 'immer';
+import { CompletionData, TaskCompletion, VariationCompletion, TaskProgress, ProgressData } from '../stores/useProgressStore';
+
+
+export function calculateAllTasksProgress(completionData: CompletionData): ProgressData {
+    const taskIds = Object.keys(completionData.tasks);
+    const tasksProgress = taskIds.reduce<Record<string, TaskProgress>>(
+        (acc, taskId) => {
+            const task = completionData.tasks[taskId];
+
+            const variationsProgress: Record<string, number> = {};
+            for (const [variationOrder, variation] of Object.entries(task.variations)) {
+                variationsProgress[variationOrder] = calculateVariationProgress(variation);
+            }
+
+            const taskProgress = {
+                progress: 0,
+                variationsProgress: variationsProgress,
+            }
+
+            acc[taskId] = calculateTaskProgress(taskProgress);
+            return acc;
+        },
+        {}
+    );
+
+    console.log("final tasksProgress:", tasksProgress);
+
+    return {
+        primaryScore: 0,
+        secondaryScore: 0,
+        tasksProgress: tasksProgress
+    };
+}
+
+export function calculateAllTopicsCompletion(completionData: CompletionData): CompletionData {
+    return produce(completionData, draft => {
+        for (const [taskId, task] of Object.entries(draft.tasks)) {
+            for (const [variationOrder, variation] of Object.entries(task.variations)) {
+                for (const [levelOrder, level] of Object.entries(variation.levels)) {
+                    for (const [topicOrder, topic] of Object.entries(level.topics)) {
+                        topic.completion = checkTopicCompletion([...topic.problems], level.problems);
+
+                    }
+                }
+            }
+        }
+    });
+}
+
+export function checkTopicCompletion(
+    topicProblems: number[], 
+    problemsArray: { id: number; progress: number; solvedAttempt: number; lastAttempts: number }[],
+): number {
+    const problemsCompletion = Object.fromEntries(problemsArray.map(problem => [problem.id, problem.solvedAttempt > 0]))
+    for (const problem of topicProblems) {
+        if (!(problem in problemsCompletion) || problemsCompletion[problem]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+export function calculateVariationProgress(variation: VariationCompletion): number {
+    let variationProgress = 0;
+    for (const [levelKey, level] of Object.entries(variation.levels)) {
+        let levelProgress = 0;
+        const allControlsSolved = level.controls.length > 0 && 
+            level.controls.every(control => control.solvedAttempt > 0);
+        
+        if (allControlsSolved) {
+            levelProgress = 1;
+        } else {
+            const allProblems = [
+                ...(level.problems.map(problem => problem.solvedAttempt > 0) || []),
+                ...(level.controls.map(control => control.solvedAttempt > 0) || []),
+            ];
+            if (allProblems.length > 0) {
+                const solvedCount = allProblems.reduce((acc, problem) => acc + (problem ? 1 : 0), 0);
+                levelProgress = solvedCount / allProblems.length;
+            }        
+        }
+        variationProgress += LEVELS_WEIGHT[levelKey as keyof typeof LEVELS_WEIGHT] * levelProgress;
+    }
+
+    return variationProgress;
+}
+
+export function calculateTaskProgress(task: TaskProgress): TaskProgress {
+    const variationValues = Object.values(task.variationsProgress);
+    const taskProgress = variationValues.length > 0 
+        ? variationValues.reduce((acc, progress) => acc + progress, 0) / variationValues.length
+        : 0;    const newTaskProgress = produce(task, (draft) => {
+        draft.progress = taskProgress;
+    });
+    return newTaskProgress;
+}
+
+function convertScore(primaryScore: number): number {
+    if (primaryScore <= 0) return 0;
+    if (primaryScore >= 29) return 100;
+
+    const lowerBound = Math.floor(primaryScore);
+    const difference = primaryScore - lowerBound;
+
+    const [, y0] = CONVERSION_TABLE[lowerBound];
+    const [, y1] = CONVERSION_TABLE[lowerBound+1];
+
+    return y0 + difference * (y1 - y0);
+}
+
+export function calculateOverallProgress(progressData: ProgressData): ProgressData {
+    let primaryScore = 0;
+
+    for (const taskId of Object.keys(progressData.tasksProgress)) {
+        if (progressData.tasksProgress[taskId]) {
+            if (taskId == "19") {primaryScore += progressData.tasksProgress[taskId].progress*3}
+            else if (taskId == "26" || taskId == "27") {primaryScore += progressData.tasksProgress[taskId].progress*2}
+            else primaryScore += progressData.tasksProgress[taskId].progress;
+        }
+    }
+
+    const secondaryScore = convertScore(primaryScore);
+    return produce(progressData, draft => {
+        draft.primaryScore = primaryScore;
+        draft.secondaryScore = secondaryScore;
+    });
+}

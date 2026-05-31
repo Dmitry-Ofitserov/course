@@ -1,0 +1,143 @@
+@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+
+:root {
+    --bg-super-dark: hsl(0, 0%, 70%);
+    --bg-dark: hsl(0, 0%, 90%);
+    --bg: hsl(0, 0%, 95%);
+    --bg-light: hsl(0, 0%, 100%);
+
+    --type-analytical-dark: hsl(0, 0%, 75%);;
+    --type-analytical: hsl(0, 0%, 80%);
+    --type-analytical-light: hsl(0, 0%, 90%);;
+
+    --type-spreadsheet-dark: hsl(154, 40%, 65%);;
+    --type-spreadsheet: hsl(154, 40%, 75%);
+    --type-spreadsheet-light: hsl(154, 40%, 85%);;
+
+    --type-code-dark: hsl(223, 100%, 80%);
+    --type-code: hsl(223, 100%, 88%);
+    --type-code-light: hsl(223, 100%, 95%);
+
+    --gold-dark: hsl(46, 98%, 40%);
+    --gold: hsl(46, 98%, 50%);
+    --gold-light: hsl(46, 98%, 70%);
+
+    --silver-dark: hsl(214, 41%, 40%);;
+    --silver: hsl(214, 41%, 50%);
+    --silver-light: hsl(214, 41%, 70%);;
+
+    --bronze-dark: hsl(22, 59%, 50%);
+    --bronze: hsl(22, 59%, 70%);
+    --bronze-light: hsl(22, 59%, 90%);
+
+    --success-dark: hsl(146, 79%, 50%);
+    --success: hsl(146, 79%, 75%);
+    --success-light: hsl(146, 79%, 95%);
+
+    --warning-dark: hsl(348, 85%, 50%);
+    --warning: hsl(348, 85%, 70%);
+    --warning-light: hsl(348, 85%, 90%);
+
+    --text-dark: hsl(0, 0, 0%);
+    --text: hsl(0, 0%, 15%);
+    --text-muted: hsl(0, 0%, 40%);
+
+    --font-hyperheading: 700 1.375rem/0.875 'Inter', sans-serif;
+    --font-heading: 700 1.125rem/1 'Inter', sans-serif;
+    --font-subheading: 600 1rem/1 'Inter', sans-serif;
+    --font-content: 500 0.875rem/1.25 'Inter', sans-serif;
+    --font-muted: 500 0.75rem/1.5 'Inter', sans-serif;
+
+    --shadow-s:
+        inset 0 4px 8px #ffffff30,
+        0 1.5px 3px #00000030,
+        0 3px 6px #00000015;
+    --shadow-m:
+        inset 0 4px 8px #ffffff30,
+        0 2px 4px #00000030,
+        0 4px 8px #00000015;
+    --shadow-l:
+        inset 0 4px 8px #ffffff30,
+        0 4px 6px #00000030,
+        0 8px 16px #00000015;
+}
+
+.font-hyperheading {
+    font: var(--font-hyperheading);
+}
+.font-heading {
+    font: var(--font-heading);
+}
+.font-subheading {
+    font: var(--font-subheading);
+}
+.font-content {
+    font: var(--font-content);
+}
+.font-muted {
+    font: var(--font-muted);
+    color: var(--text-muted);
+}
+
+.type-analytical {
+  --type-color: var(--type-analytical);
+  --type-color-dark: var(--type-analytical-dark);
+  --type-color-light: var(--type-analytical-light);
+}
+.type-spreadsheet {
+  --type-color: var(--type-spreadsheet);
+  --type-color-dark: var(--type-spreadsheet-dark);
+  --type-color-light: var(--type-spreadsheet-light);
+}
+.type-code {
+  --type-color: var(--type-code);
+  --type-color-dark: var(--type-code-dark);
+  --type-color-light: var(--type-code-light);
+}
+
+.common-container {
+    font: var(--font-content);
+    box-shadow: var(--shadow-s);
+}
+.interactable-element {
+    box-shadow: var(--shadow-s);
+    transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), 
+                box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    will-change: transform, box-shadow;
+    
+    &:hover {
+        transform: scale(1.01);
+        box-shadow: var(--shadow-m);
+    }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #ededed;
+    --foreground: #0a0a0a;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+
+header {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
