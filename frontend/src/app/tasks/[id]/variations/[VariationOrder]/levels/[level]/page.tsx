@@ -2,14 +2,20 @@
 import ProblemContent from "@/components/level-page/ProblemContent"
 import ProblemInformation from "@/components/level-page/ProblemInformation"
 import ProblemNavigation from "@/components/level-page/ProblemNavigation"
+import SolutionPanel from "@/components/level-page/SolutionPanel"
 import { useProgressStore } from "@/lib/stores/useProgressStore"
+import { useAuthStore } from "@/lib/stores/useAuthStore"
+import { useViewedUserId } from "@/lib/stores/useViewStore"
+import { updateLastLocation } from "@/lib/utils/api"
 import { produce } from "immer"
 import { useSearchParams, useRouter } from 'next/navigation'
-import { useEffect, Suspense, use, useState } from 'react'
+import { useEffect, Suspense, use, useState, useRef } from 'react'
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
 export interface AttemptData {
-    id: number, 
+    id: number,
+    is_hidden?: boolean,
     content: {
         text: string,
         correctSolutions: CorrectSolutionsContent,
@@ -43,24 +49,32 @@ export default function ProblemPage({
 }: { 
     params: Promise<{ id: string, VariationOrder: string, level: string }>
 }) {
-    const { progressData, completionData, initializeProgress } = useProgressStore();
+    const { completionData } = useProgressStore();
+    const setLastLocation = useAuthStore((s) => s.setLastLocation);
+    const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
+    const effectiveUserId = useViewedUserId();
     const { id, VariationOrder, level } = use(params);
     const [ problemsMap, setProblemsMap ] = useState<Record<number, AttemptData[]>>({});
+    const [ reloadKey, setReloadKey ] = useState(0);
+    const fetchedKeyRef = useRef<string | null>(null);
 
     const searchParams = useSearchParams();
     const problemPosition = searchParams.get('problem');
-    let attempt = parseInt(searchParams.get("attempt") || "1000");
-    
-    console.log("test:", completionData);
-    useEffect(() => {
-        if (!completionData) {
-            initializeProgress(1);
-            console.log("initializing progress because it's not initialized yet")
-        }
-    }, [completionData, initializeProgress]);
 
     useEffect(() => {
-        if (!completionData || !problemPosition || Object.keys(problemsMap).length > 0) return
+        const level4 = [
+            parseInt(id),
+            parseInt(VariationOrder),
+            parseInt(level),
+            parseInt(problemPosition || '1'),
+        ];
+        updateLastLocation({ level: level4 });
+        setLastLocation({ level: level4 });
+    }, [id, VariationOrder, level, problemPosition, setLastLocation]);
+    let attempt = parseInt(searchParams.get("attempt") || "1000");
+
+    useEffect(() => {
+        if (!completionData || !problemPosition || effectiveUserId == null) return
 
         const levelData = completionData.tasks?.[id]?.variations?.[variationOrder]?.levels?.[`lvl${level}`]
         if (!levelData) return
@@ -72,25 +86,30 @@ export default function ProblemPage({
         const problemIds = allProblems.map(p => p.id);
         if (problemIds.length === 0) return
 
+        const key = `${effectiveUserId}:${id}:${VariationOrder}:${level}`;
+        if (fetchedKeyRef.current === key) return
+        fetchedKeyRef.current = key;
+
         const fetchProblem = async () => {
             try {
-                const response = await fetch(`http://localhost:8000/api/problems/batch`, {
+                const response = await fetch(`${API_BASE_URL}/api/problems/batch`, {
                     method: "POST",
+                    credentials: "include",
                     headers: {
                         "Content-Type": "application/json",
                     },
-                    body: JSON.stringify({ problem_ids: problemIds})
+                    body: JSON.stringify({ problem_ids: problemIds, user_id: effectiveUserId })
                 });
                 const data = await response.json();
-                console.log("problems data loaded:", data)
                 setProblemsMap(data.problems);
 
             } catch (error) {
                 console.error("Failed to load problem:", error);
+                fetchedKeyRef.current = null;
             }
         }
         fetchProblem();
-    }, [completionData, id, VariationOrder, level])
+    }, [completionData, id, VariationOrder, level, problemPosition, effectiveUserId, reloadKey])
 
     const taskId = parseInt(id);
     const variationOrder = parseInt(VariationOrder);
@@ -103,9 +122,14 @@ export default function ProblemPage({
     ] : []
     const currentProblem = allProblems[parseInt(problemPosition || '1') - 1]
     const currentProblemData = currentProblem ? problemsMap[currentProblem.id] : null
-    console.log("currentProblemData:", currentProblemData)
+
+    const reloadProblems = () => {
+        fetchedKeyRef.current = null;
+        setReloadKey(k => k + 1);
+    };
+
     const totalAttempts = problemsMap[currentProblem?.id]?.length || 0;
-    const currentLastAttempt = Math.min(currentProblem?.progress || 0, totalAttempts);
+    const currentLastAttempt = isTeacher ? totalAttempts : Math.min(currentProblem?.progress || 0, totalAttempts);
     attempt = Math.min(attempt, currentLastAttempt, totalAttempts) - 1;
     // console.log("calculated attempt:", attempt, currentLastAttempt, totalAttempts, problemsMap, currentProblem?.id)
 
@@ -128,27 +152,32 @@ export default function ProblemPage({
     return (
         <div className="flex h-full p-[40px]">
             <div className="flex flex-col h-full flex-1">
-                <ProblemNavigation 
+                <ProblemNavigation
                     taskId={taskId}
                     variationOrder={variationOrder}
                     levelNum={levelNum}
+                    onReload={reloadProblems}
                 />
-                <div className="h-full">
-                    <div 
-                        className="pb-[15px]"
-                        style={{ minHeight: '50%' }}
-                    >
-                        <ProblemContent taskId={taskId} currentAttemptData={(currentProblemData?.[attempt] || {}) as AttemptData}/>
+                <div className="h-full flex flex-col">
+                    <div className="flex-1 min-h-0 pb-[15px] overflow-auto">
+                        <ProblemContent taskId={taskId} currentAttemptData={(currentProblemData?.[attempt] || {}) as AttemptData} onReload={reloadProblems}/>
                     </div>
-                    <div 
-                        className="common-container bg-[var(--bg-light)] rounded-[10px] m-[px] p-[10px] overflow-auto p-[15px]"
-                        style={{ minHeight: '50%'  }}
-                    >
-                        Fuck fuck fuck fuck
+                    <div className="flex-1 min-h-0">
+                        {currentProblem && (
+                            <SolutionPanel
+                                taskId={taskId}
+                                variationOrder={variationOrder}
+                                levelNum={levelNum}
+                                problemPosition={parseInt(problemPosition || '1')}
+                                attempt={attempt + 1}
+                                problemId={currentProblem.id}
+                                currentAttemptData={(currentProblemData?.[attempt] || {}) as AttemptData}
+                            />
+                        )}
                     </div>
                 </div>
             </div>
-            <ProblemInformation taskId={taskId} variationOrder={variationOrder} levelNum={levelNum} problemPosition={parseInt(problemPosition || "1")} problemId={currentProblem?.id} attempt={attempt+1} currentLastAttempt={currentLastAttempt} currentAttemptData={(currentProblemData?.[attempt] || {}) as AttemptData} updateProblemsMap={updateProblemsMap} updateAnswer={updateAnswer} />
+            <ProblemInformation taskId={taskId} variationOrder={variationOrder} levelNum={levelNum} problemPosition={parseInt(problemPosition || "1")} problemId={currentProblem?.id} attempt={attempt+1} currentLastAttempt={currentLastAttempt} currentAttemptData={(currentProblemData?.[attempt] || {}) as AttemptData} updateProblemsMap={updateProblemsMap} updateAnswer={updateAnswer} onReloadProblems={reloadProblems} />
         </div>
     )
 }

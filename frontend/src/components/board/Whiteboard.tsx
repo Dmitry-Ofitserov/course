@@ -1,0 +1,550 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react';
+import { Eraser, Pen, Hand, MousePointer2, Image as ImageIcon } from 'lucide-react';
+import { uploadBoardImage } from '@/lib/utils/api';
+
+const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+const WS_URL = API_URL.replace(/^http/, 'ws');
+const COLORS = ['#111827', '#ef4444', '#2563eb', '#16a34a', '#f59e0b'];
+
+type LineObj = { id: string; type: 'line'; points: number[][]; color: string; width: number };
+type ImageObj = { id: string; type: 'image'; src: string; x: number; y: number; w: number; h: number };
+type Obj = LineObj | ImageObj;
+
+function bbox(o: Obj): { x: number; y: number; w: number; h: number } | null {
+    if (o.type === 'image') return { x: o.x, y: o.y, w: o.w, h: o.h };
+    if (o.points.length === 0) return null;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const [px, py] of o.points) {
+        minX = Math.min(minX, px); minY = Math.min(minY, py);
+        maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
+    }
+    return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+}
+
+function distToSeg(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    let t = len2 === 0 ? 0 : ((px - ax) * dx + (py - ay) * dy) / len2;
+    t = Math.max(0, Math.min(1, t));
+    const cx = ax + t * dx, cy = ay + t * dy;
+    return Math.hypot(px - cx, py - cy);
+}
+type Tool = 'pen' | 'select' | 'pan';
+type View = { x: number; y: number; scale: number };
+type Cursor = { x: number; y: number; name: string; color: string };
+
+export default function Whiteboard({ lessonId }: { lessonId: number }) {
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const containerRef = useRef<HTMLDivElement>(null);
+    const imageInputRef = useRef<HTMLInputElement>(null);
+    const wsRef = useRef<WebSocket | null>(null);
+
+    const objectsRef = useRef<Obj[]>([]);
+    const viewRef = useRef<View>({ x: 0, y: 0, scale: 1 });
+    const drawingRef = useRef<LineObj | null>(null);
+    const dragRef = useRef<{ ids: string[]; lastX: number; lastY: number } | null>(null);
+    const panRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
+    const marqueeRef = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+    const selectedRef = useRef<Set<string>>(new Set());
+    const resizeRef = useRef<{ ax: number; ay: number; bw: number; bh: number; originals: Record<string, Obj> } | null>(null);
+    const imgCache = useRef<Map<string, HTMLImageElement>>(new Map());
+    const lastCursor = useRef(0);
+
+    const [view, setViewState] = useState<View>({ x: 0, y: 0, scale: 1 });
+    const [tool, setTool] = useState<Tool>('pen');
+    const [color, setColor] = useState('#111827');
+    const [size, setSize] = useState(3);
+    const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+    const [cursors, setCursors] = useState<Record<string, Cursor>>({});
+    const [connected, setConnected] = useState(false);
+
+    const setView = (v: View) => { viewRef.current = v; setViewState(v); redraw(); };
+    const setSel = (s: Set<string>) => { selectedRef.current = s; setSelectedIds(s); };
+
+    const getImg = (src: string): HTMLImageElement | null => {
+        const cached = imgCache.current.get(src);
+        if (cached) return cached.complete ? cached : null;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => redraw();
+        img.src = src;
+        imgCache.current.set(src, img);
+        return null;
+    };
+
+    const selectionBBox = (): { x: number; y: number; w: number; h: number } | null => {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, any = false;
+        for (const o of objectsRef.current) {
+            if (!selectedRef.current.has(o.id)) continue;
+            const b = bbox(o);
+            if (!b) continue;
+            any = true;
+            x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y);
+            x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h);
+        }
+        return any ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+    };
+
+    const redraw = () => {
+        const canvas = canvasRef.current;
+        const ctx = canvas?.getContext('2d');
+        if (!canvas || !ctx) return;
+        const { x, y, scale } = viewRef.current;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.setTransform(scale, 0, 0, scale, x, y);
+
+        // grid background
+        const grid = 40;
+        const x0 = -x / scale, y0 = -y / scale;
+        const x1 = (canvas.width - x) / scale, y1 = (canvas.height - y) / scale;
+        ctx.strokeStyle = '#eef0f3';
+        ctx.lineWidth = 1 / scale;
+        ctx.beginPath();
+        for (let gx = Math.floor(x0 / grid) * grid; gx <= x1; gx += grid) { ctx.moveTo(gx, y0); ctx.lineTo(gx, y1); }
+        for (let gy = Math.floor(y0 / grid) * grid; gy <= y1; gy += grid) { ctx.moveTo(x0, gy); ctx.lineTo(x1, gy); }
+        ctx.stroke();
+
+        const drawLine = (o: LineObj) => {
+            if (o.points.length === 0) return;
+            ctx.strokeStyle = o.color;
+            ctx.lineWidth = o.width;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(o.points[0][0], o.points[0][1]);
+            for (let i = 1; i < o.points.length; i++) ctx.lineTo(o.points[i][0], o.points[i][1]);
+            ctx.stroke();
+        };
+
+        for (const o of objectsRef.current) {
+            if (o.type === 'line') drawLine(o);
+            else {
+                const img = getImg(o.src);
+                if (img) ctx.drawImage(img, o.x, o.y, o.w, o.h);
+            }
+        }
+        if (drawingRef.current) drawLine(drawingRef.current);
+
+        if (selectedRef.current.size) {
+            ctx.strokeStyle = '#2563eb';
+            ctx.lineWidth = 1.5 / scale;
+            ctx.setLineDash([6 / scale, 4 / scale]);
+            for (const o of objectsRef.current) {
+                if (!selectedRef.current.has(o.id)) continue;
+                const b = bbox(o);
+                if (b) ctx.strokeRect(b.x - 4 / scale, b.y - 4 / scale, b.w + 8 / scale, b.h + 8 / scale);
+            }
+            ctx.setLineDash([]);
+        }
+
+        if (selectedRef.current.size >= 1) {
+            const gb = selectionBBox();
+            if (gb) {
+                const hs = 7 / scale;
+                const corners = [[gb.x, gb.y], [gb.x + gb.w, gb.y], [gb.x, gb.y + gb.h], [gb.x + gb.w, gb.y + gb.h]];
+                ctx.fillStyle = '#fff';
+                ctx.strokeStyle = '#2563eb';
+                ctx.lineWidth = 1.5 / scale;
+                for (const [cx, cy] of corners) {
+                    ctx.fillRect(cx - hs, cy - hs, hs * 2, hs * 2);
+                    ctx.strokeRect(cx - hs, cy - hs, hs * 2, hs * 2);
+                }
+            }
+        }
+
+        if (marqueeRef.current) {
+            const m = marqueeRef.current;
+            const rx = Math.min(m.x0, m.x1), ry = Math.min(m.y0, m.y1);
+            const rw = Math.abs(m.x1 - m.x0), rh = Math.abs(m.y1 - m.y0);
+            ctx.fillStyle = 'rgba(37,99,235,0.10)';
+            ctx.fillRect(rx, ry, rw, rh);
+            ctx.strokeStyle = '#2563eb';
+            ctx.lineWidth = 1 / scale;
+            ctx.strokeRect(rx, ry, rw, rh);
+        }
+    };
+
+    // Canvas sizing
+    useEffect(() => {
+        const canvas = canvasRef.current;
+        const container = containerRef.current;
+        if (!canvas || !container) return;
+        const resize = () => {
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            redraw();
+        };
+        resize();
+        const ro = new ResizeObserver(resize);
+        ro.observe(container);
+        return () => ro.disconnect();
+    }, []);
+
+    // WebSocket
+    useEffect(() => {
+        const ws = new WebSocket(`${WS_URL}/ws/board/${lessonId}`);
+        wsRef.current = ws;
+        ws.onopen = () => setConnected(true);
+        ws.onclose = () => setConnected(false);
+        ws.onmessage = (e) => {
+            const m = JSON.parse(e.data);
+            switch (m.type) {
+                case 'state':
+                    objectsRef.current = m.objects ?? [];
+                    redraw();
+                    break;
+                case 'add':
+                    objectsRef.current = [...objectsRef.current, m.object];
+                    redraw();
+                    break;
+                case 'update':
+                    objectsRef.current = objectsRef.current.map((o) => (o.id === m.object.id ? m.object : o));
+                    redraw();
+                    break;
+                case 'delete':
+                    objectsRef.current = objectsRef.current.filter((o) => o.id !== m.id);
+                    redraw();
+                    break;
+                case 'clear':
+                    objectsRef.current = [];
+                    redraw();
+                    break;
+                case 'cursor':
+                    setCursors((p) => ({ ...p, [m.clientId]: { x: m.x, y: m.y, name: m.name, color: m.color } }));
+                    break;
+                case 'peer_leave':
+                    setCursors((p) => { const n = { ...p }; delete n[m.clientId]; return n; });
+                    break;
+            }
+        };
+        return () => ws.close();
+    }, [lessonId]);
+
+    const send = (msg: any) => {
+        const ws = wsRef.current;
+        if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+    };
+
+    const toWorld = (clientX: number, clientY: number) => {
+        const r = canvasRef.current!.getBoundingClientRect();
+        const { x, y, scale } = viewRef.current;
+        return { x: (clientX - r.left - x) / scale, y: (clientY - r.top - y) / scale };
+    };
+
+    const handleAnchorAtBox = (wx: number, wy: number, b: { x: number; y: number; w: number; h: number }): { ax: number; ay: number } | null => {
+        const hs = 9 / viewRef.current.scale;
+        const map = [
+            { cx: b.x, cy: b.y, ax: b.x + b.w, ay: b.y + b.h },
+            { cx: b.x + b.w, cy: b.y, ax: b.x, ay: b.y + b.h },
+            { cx: b.x, cy: b.y + b.h, ax: b.x + b.w, ay: b.y },
+            { cx: b.x + b.w, cy: b.y + b.h, ax: b.x, ay: b.y },
+        ];
+        for (const m of map) {
+            if (Math.abs(wx - m.cx) <= hs && Math.abs(wy - m.cy) <= hs) return { ax: m.ax, ay: m.ay };
+        }
+        return null;
+    };
+
+    const hitObject = (wx: number, wy: number): Obj | null => {
+        const thresh = 6 / viewRef.current.scale;
+        for (let i = objectsRef.current.length - 1; i >= 0; i--) {
+            const o = objectsRef.current[i];
+            if (o.type === 'image') {
+                if (wx >= o.x && wx <= o.x + o.w && wy >= o.y && wy <= o.y + o.h) return o;
+            } else {
+                const tol = Math.max(thresh, o.width / 2 + thresh);
+                for (let j = 1; j < o.points.length; j++) {
+                    const [ax, ay] = o.points[j - 1];
+                    const [bx, by] = o.points[j];
+                    if (distToSeg(wx, wy, ax, ay, bx, by) <= tol) return o;
+                }
+            }
+        }
+        return null;
+    };
+
+    const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+        canvasRef.current?.setPointerCapture(e.pointerId);
+        const isPan = tool === 'pan' || e.button === 1 || e.button === 2;
+        if (isPan) {
+            const v = viewRef.current;
+            panRef.current = { sx: e.clientX, sy: e.clientY, ox: v.x, oy: v.y };
+            return;
+        }
+        const w = toWorld(e.clientX, e.clientY);
+        if (tool === 'pen') {
+            drawingRef.current = { id: crypto.randomUUID(), type: 'line', points: [[w.x, w.y]], color, width: size };
+        } else if (tool === 'select') {
+            const gb = selectionBBox();
+            if (gb) {
+                const anchor = handleAnchorAtBox(w.x, w.y, gb);
+                if (anchor) {
+                    const originals: Record<string, Obj> = {};
+                    for (const o of objectsRef.current) {
+                        if (selectedRef.current.has(o.id)) originals[o.id] = JSON.parse(JSON.stringify(o));
+                    }
+                    resizeRef.current = { ax: anchor.ax, ay: anchor.ay, bw: gb.w, bh: gb.h, originals };
+                    return;
+                }
+            }
+            const hit = hitObject(w.x, w.y);
+            if (hit) {
+                if (!selectedRef.current.has(hit.id)) setSel(new Set([hit.id]));
+                dragRef.current = { ids: [...selectedRef.current], lastX: w.x, lastY: w.y };
+            } else {
+                setSel(new Set());
+                marqueeRef.current = { x0: w.x, y0: w.y, x1: w.x, y1: w.y };
+            }
+            redraw();
+        }
+    };
+
+    const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+        if (panRef.current) {
+            const p = panRef.current;
+            setView({ x: p.ox + (e.clientX - p.sx), y: p.oy + (e.clientY - p.sy), scale: viewRef.current.scale });
+            return;
+        }
+        const w = toWorld(e.clientX, e.clientY);
+
+        const now = performance.now();
+        if (now - lastCursor.current > 40) {
+            lastCursor.current = now;
+            send({ type: 'cursor', x: w.x, y: w.y });
+        }
+
+        if (resizeRef.current) {
+            const r = resizeRef.current;
+            let s = Math.max(Math.abs(w.x - r.ax) / r.bw, Math.abs(w.y - r.ay) / r.bh);
+            const minS = Math.max(10 / r.bw, 10 / r.bh, 0.02);
+            if (s < minS) s = minS;
+            for (const id of Object.keys(r.originals)) {
+                const obj = objectsRef.current.find((o) => o.id === id);
+                const orig = r.originals[id];
+                if (!obj) continue;
+                if (obj.type === 'image' && orig.type === 'image') {
+                    obj.x = r.ax + (orig.x - r.ax) * s;
+                    obj.y = r.ay + (orig.y - r.ay) * s;
+                    obj.w = orig.w * s;
+                    obj.h = orig.h * s;
+                } else if (obj.type === 'line' && orig.type === 'line') {
+                    obj.points = orig.points.map(([px, py]) => [r.ax + (px - r.ax) * s, r.ay + (py - r.ay) * s]);
+                    obj.width = Math.max(1, orig.width * s);
+                }
+            }
+            redraw();
+            return;
+        }
+
+        if (drawingRef.current) {
+            drawingRef.current.points.push([w.x, w.y]);
+            redraw();
+        } else if (dragRef.current) {
+            const d = dragRef.current;
+            const dx = w.x - d.lastX, dy = w.y - d.lastY;
+            for (const id of d.ids) {
+                const obj = objectsRef.current.find((o) => o.id === id);
+                if (!obj) continue;
+                if (obj.type === 'image') { obj.x += dx; obj.y += dy; }
+                else obj.points = obj.points.map(([px, py]) => [px + dx, py + dy]);
+            }
+            d.lastX = w.x; d.lastY = w.y;
+            redraw();
+        } else if (marqueeRef.current) {
+            marqueeRef.current.x1 = w.x;
+            marqueeRef.current.y1 = w.y;
+            redraw();
+        }
+    };
+
+    const onPointerUp = () => {
+        if (drawingRef.current) {
+            const line = drawingRef.current;
+            drawingRef.current = null;
+            if (line.points.length > 1) {
+                objectsRef.current = [...objectsRef.current, line];
+                send({ type: 'add', object: line });
+            }
+            redraw();
+        }
+        if (resizeRef.current) {
+            for (const id of Object.keys(resizeRef.current.originals)) {
+                const obj = objectsRef.current.find((o) => o.id === id);
+                if (obj) send({ type: 'update', object: obj });
+            }
+            resizeRef.current = null;
+        }
+        if (dragRef.current) {
+            for (const id of dragRef.current.ids) {
+                const obj = objectsRef.current.find((o) => o.id === id);
+                if (obj) send({ type: 'update', object: obj });
+            }
+            dragRef.current = null;
+        }
+        if (marqueeRef.current) {
+            const m = marqueeRef.current;
+            marqueeRef.current = null;
+            const rx0 = Math.min(m.x0, m.x1), ry0 = Math.min(m.y0, m.y1);
+            const rx1 = Math.max(m.x0, m.x1), ry1 = Math.max(m.y0, m.y1);
+            if (rx1 - rx0 > 2 || ry1 - ry0 > 2) {
+                const ids = objectsRef.current
+                    .filter((o) => {
+                        const b = bbox(o);
+                        return b && rx0 <= b.x + b.w && rx1 >= b.x && ry0 <= b.y + b.h && ry1 >= b.y;
+                    })
+                    .map((o) => o.id);
+                setSel(new Set(ids));
+            }
+            redraw();
+        }
+        panRef.current = null;
+    };
+
+    // Non-passive wheel handler so we can preventDefault (stops the browser/page from zooming on touchpad pinch).
+    useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const onWheelNative = (e: WheelEvent) => {
+            e.preventDefault();
+            const r = canvas.getBoundingClientRect();
+            const v = viewRef.current;
+            if (e.ctrlKey) {
+                // pinch-to-zoom (touchpad) or ctrl+wheel
+                const mx = e.clientX - r.left;
+                const my = e.clientY - r.top;
+                const factor = Math.exp(-e.deltaY * 0.01);
+                const scale = Math.min(8, Math.max(0.1, v.scale * factor));
+                const wx = (mx - v.x) / v.scale;
+                const wy = (my - v.y) / v.scale;
+                setView({ x: mx - wx * scale, y: my - wy * scale, scale });
+            } else {
+                // two-finger scroll => pan
+                setView({ x: v.x - e.deltaX, y: v.y - e.deltaY, scale: v.scale });
+            }
+        };
+        canvas.addEventListener('wheel', onWheelNative, { passive: false });
+        return () => canvas.removeEventListener('wheel', onWheelNative);
+    }, []);
+
+    const addImageFile = async (file: File) => {
+        const filename = await uploadBoardImage(lessonId, file);
+        if (!filename) return;
+        const src = `${API_URL}/uploads/board/${filename}`;
+        const img = new Image();
+        img.onload = () => {
+            const max = 320;
+            const scaleDown = Math.min(1, max / img.width, max / img.height);
+            const w = img.width * scaleDown;
+            const h = img.height * scaleDown;
+            const canvas = canvasRef.current!;
+            const v = viewRef.current;
+            const cx = (canvas.width / 2 - v.x) / v.scale;
+            const cy = (canvas.height / 2 - v.y) / v.scale;
+            const obj: ImageObj = { id: crypto.randomUUID(), type: 'image', src, x: cx - w / 2, y: cy - h / 2, w, h };
+            imgCache.current.set(src, img);
+            objectsRef.current = [...objectsRef.current, obj];
+            send({ type: 'add', object: obj });
+            redraw();
+        };
+        img.src = src;
+    };
+
+    const deleteSelected = () => {
+        const ids = [...selectedRef.current];
+        if (!ids.length) return;
+        objectsRef.current = objectsRef.current.filter((o) => !selectedRef.current.has(o.id));
+        ids.forEach((id) => send({ type: 'delete', id }));
+        setSel(new Set());
+        redraw();
+    };
+
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if ((e.key === 'Delete' || e.key === 'Backspace') && selectedRef.current.size) deleteSelected();
+        };
+        const onPaste = (e: ClipboardEvent) => {
+            const items = e.clipboardData?.items;
+            if (!items) return;
+            for (const it of items) {
+                if (it.type.startsWith('image/')) {
+                    const f = it.getAsFile();
+                    if (f) { e.preventDefault(); addImageFile(f); }
+                    break;
+                }
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        window.addEventListener('paste', onPaste);
+        return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('paste', onPaste); };
+    }, [lessonId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const toolBtn = (active: boolean) => `p-2 rounded-lg ${active ? 'bg-gray-800 text-white' : 'bg-white border border-gray-300 text-gray-600'}`;
+
+    return (
+        <div className="h-full flex flex-col">
+            <div className="flex items-center gap-3 px-3 py-2 border-b border-gray-200 bg-gray-50">
+                <button onClick={() => setTool('pen')} title="Перо" className={toolBtn(tool === 'pen')}><Pen size={16} /></button>
+                <button onClick={() => setTool('select')} title="Выбор / перемещение" className={toolBtn(tool === 'select')}><MousePointer2 size={16} /></button>
+                <button onClick={() => setTool('pan')} title="Перемещение холста" className={toolBtn(tool === 'pan')}><Hand size={16} /></button>
+
+                <div className="flex items-center gap-1.5 ml-1">
+                    {COLORS.map((c) => (
+                        <button key={c} onClick={() => { setColor(c); setTool('pen'); }} className="w-6 h-6 rounded-full border-2"
+                            style={{ backgroundColor: c, borderColor: color === c ? '#111827' : 'transparent' }} />
+                    ))}
+                    <input type="color" value={color} onChange={(e) => { setColor(e.target.value); setTool('pen'); }}
+                        className="w-6 h-6 rounded cursor-pointer border border-gray-300 bg-white" title="Свой цвет" />
+                </div>
+
+                <div className="flex items-center gap-2 ml-1">
+                    <span className="text-xs text-gray-500">Толщина</span>
+                    <input type="range" min={1} max={20} value={size} onChange={(e) => setSize(parseInt(e.target.value))} />
+                </div>
+
+                <button onClick={() => imageInputRef.current?.click()} title="Добавить изображение" className="p-2 rounded-lg bg-white border border-gray-300 text-gray-600">
+                    <ImageIcon size={16} />
+                </button>
+                <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { if (e.target.files?.[0]) addImageFile(e.target.files[0]); }} />
+
+                {selectedIds.size > 0 && (
+                    <button onClick={deleteSelected} title="Удалить выбранное" className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600"><Eraser size={16} /></button>
+                )}
+
+                <span
+                    className="ml-auto text-xs text-gray-400"
+                    title={connected ? 'Доска подключена к серверу в реальном времени — изменения сразу видят все участники' : 'Нет связи с сервером доски — изменения не синхронизируются'}
+                >
+                    {connected ? '● онлайн' : '○ не подключено'}
+                </span>
+                <span className="text-xs text-gray-400" title="Текущий масштаб (зум) холста">
+                    {Math.round(view.scale * 100)}%
+                </span>
+            </div>
+
+            <div ref={containerRef} className="flex-1 min-h-0 relative bg-white overflow-hidden">
+                <canvas
+                    ref={canvasRef}
+                    onPointerDown={onPointerDown}
+                    onPointerMove={onPointerMove}
+                    onPointerUp={onPointerUp}
+                    onPointerLeave={onPointerUp}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className={`absolute inset-0 touch-none ${tool === 'pan' ? 'cursor-grab' : tool === 'select' ? 'cursor-default' : 'cursor-crosshair'}`}
+                />
+                {Object.entries(cursors).map(([id, c]) => (
+                    <div
+                        key={id}
+                        className="absolute pointer-events-none z-10 flex flex-col items-start"
+                        style={{ left: c.x * view.scale + view.x, top: c.y * view.scale + view.y }}
+                    >
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill={c.color}><path d="M0 0l5 12 2-5 5-2z" /></svg>
+                        <span className="text-[10px] text-white px-1 rounded" style={{ backgroundColor: c.color }}>{c.name}</span>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}

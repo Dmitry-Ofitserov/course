@@ -1,5 +1,51 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+from fastapi_users.schemas import CreateUpdateDictModel
 from typing import List, Optional, Dict, Any
+
+
+class UserRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    login: str
+    role: str
+    is_active: bool
+    is_superuser: bool
+    is_verified: bool
+    last_location: Optional[List[Optional[int]]] = None
+
+
+class LastLocationUpdate(BaseModel):
+    task_id: Optional[int] = None
+    level: Optional[List[int]] = None
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
+
+
+class PasswordReset(BaseModel):
+    new_password: str
+
+
+class UserCreate(CreateUpdateDictModel):
+    login: str
+    password: str
+    role: str = "student"
+    is_active: Optional[bool] = True
+    is_verified: Optional[bool] = True
+    is_superuser: Optional[bool] = False
+
+
+class UserUpdate(CreateUpdateDictModel):
+    password: Optional[str] = None
+    login: Optional[str] = None
+    role: Optional[str] = None
+    is_active: Optional[bool] = None
+    is_verified: Optional[bool] = None
+    is_superuser: Optional[bool] = None
+
 
 class UserProgressResponse(BaseModel):
     userProgress: Dict[str, Any]
@@ -52,6 +98,34 @@ class VersionResponse(BaseModel):
 
 class BatchRequest(BaseModel):
     problem_ids: List[int]
+    user_id: Optional[int] = None
+
+
+class CodeSaveRequest(BaseModel):
+    attempt_position: int
+    code: str
+
+
+class SolutionFilesUpdate(BaseModel):
+    solution_type: str
+    attempt_position: int
+    files: List[str]
+
+
+class HiddenUpdate(BaseModel):
+    is_hidden: bool
+
+
+class ContentUpdate(BaseModel):
+    text: str
+    answer: List[Any]
+    solutions: Dict[str, List[Any]]
+    session_uploads: Optional[Dict[str, List[str]]] = None
+
+
+class ContentFilesCleanup(BaseModel):
+    analytical: List[str] = []
+    spreadsheet: List[str] = []
 
 class SubmitRequest(BaseModel):
     attempt_position: int

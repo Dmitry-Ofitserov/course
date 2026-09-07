@@ -23,16 +23,16 @@ export default function Medal({
     const medalType = getMedalType(level);
 
     return (
-        <svg 
-            width={size} 
-            height={size} 
+        <svg
+            width={size}
+            height={size}
             viewBox="0 0 40 40"
             className={className}
         >
-            <circle 
-                cx="20" 
-                cy="20" 
-                r="18" 
+            <circle
+                cx="20"
+                cy="20"
+                r="18"
                 fill={`var(--${medalType})`}
                 stroke={`var(--${medalType}-dark)`}
                 strokeWidth="3"
@@ -42,7 +42,7 @@ export default function Medal({
                     x="20"
                     y="25"
                     textAnchor="middle"
-                    fontSize={size * 0.35} 
+                    fontSize={size * 0.35}
                     fontWeight="bold"
                     fill={`var(--${medalType}-dark)`}
                 >

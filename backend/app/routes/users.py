@@ -1,24 +1,169 @@
-from fastapi import APIRouter, HTTPException, Depends
-from ..schemas import UserProgressResponse
+from fastapi import APIRouter, HTTPException, Depends, status
+from fastapi_users import exceptions
+from ..schemas import (
+    UserProgressResponse, UserCreate, UserRead, LastLocationUpdate,
+    PasswordChange, PasswordReset,
+)
 from ..database import get_db
+from ..auth.backend import current_active_user, current_teacher
+from ..auth.manager import get_user_manager, UserManager
+from ..auth.models import User
+from ..scoring import compute_scores
 import asyncpg
 
 router = APIRouter(prefix="/users", tags=["users"])
 
+
+@router.get("/students")
+async def list_students(
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    rows = await conn.fetch(
+        "SELECT id, login FROM users WHERE role = 'student' ORDER BY login"
+    )
+    return {"students": [dict(row) for row in rows]}
+
+
+@router.get("/leaderboard")
+async def leaderboard(
+    user: User = Depends(current_active_user),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    students = await conn.fetch(
+        "SELECT id, login FROM users WHERE role = 'student' ORDER BY login"
+    )
+    subs = await conn.fetch(
+        "SELECT user_id, MAX(submission_time) AS last_submission FROM user_solutions GROUP BY user_id"
+    )
+    last_map = {row["user_id"]: row["last_submission"] for row in subs}
+
+    entries = []
+    for student in students:
+        progress = await _compute_user_progress(conn, student["id"])
+        primary, secondary = compute_scores(progress["userProgress"]["tasks"])
+        entries.append({
+            "id": student["id"],
+            "login": student["login"],
+            "primaryScore": primary,
+            "secondaryScore": secondary,
+            "lastSubmission": last_map.get(student["id"]),
+        })
+
+    entries.sort(key=lambda e: (e["primaryScore"], e["secondaryScore"]), reverse=True)
+    return {"leaderboard": entries}
+
+
+@router.patch("/me/last-location")
+async def update_last_location(
+    payload: LastLocationUpdate,
+    user: User = Depends(current_active_user),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    if payload.task_id is None and payload.level is None:
+        return {"status": "ok"}
+
+    current = await conn.fetchval(
+        "SELECT last_location FROM users WHERE id = $1", user.id
+    )
+    loc = list(current) if current is not None else []
+    while len(loc) < 5:
+        loc.append(None)
+
+    if payload.task_id is not None:
+        loc[0] = payload.task_id
+    if payload.level is not None and len(payload.level) == 4:
+        loc[1], loc[2], loc[3], loc[4] = payload.level
+
+    await conn.execute(
+        "UPDATE users SET last_location = $1::int[] WHERE id = $2", loc, user.id
+    )
+    return {"status": "ok"}
+
+
+@router.post("", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+async def create_student(
+    user_create: UserCreate,
+    teacher: User = Depends(current_teacher),
+    user_manager=Depends(get_user_manager),
+):
+    user_create.role = "student"
+    user_create.is_superuser = False
+    try:
+        created = await user_manager.create(user_create, safe=True)
+    except exceptions.UserAlreadyExists:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Пользователь с таким логином уже существует",
+        )
+    return created
+
+
+@router.patch("/me/password")
+async def change_my_password(
+    payload: PasswordChange,
+    user: User = Depends(current_active_user),
+    user_manager: UserManager = Depends(get_user_manager),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    verified, _ = user_manager.password_helper.verify_and_update(
+        payload.current_password, user.hashed_password
+    )
+    if not verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Неверный текущий пароль",
+        )
+    hashed = user_manager.password_helper.hash(payload.new_password)
+    await conn.execute("UPDATE users SET password = $1 WHERE id = $2", hashed, user.id)
+    return {"status": "ok"}
+
+
+@router.patch("/{user_id}/password")
+async def reset_student_password(
+    user_id: int,
+    payload: PasswordReset,
+    teacher: User = Depends(current_teacher),
+    user_manager: UserManager = Depends(get_user_manager),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    target = await conn.fetchrow("SELECT role FROM users WHERE id = $1", user_id)
+    if target is None or target["role"] != "student":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ученик не найден")
+    hashed = user_manager.password_helper.hash(payload.new_password)
+    await conn.execute("UPDATE users SET password = $1 WHERE id = $2", hashed, user_id)
+    return {"status": "ok"}
+
+
+@router.get("/me/progress", response_model=UserProgressResponse)
+async def read_my_progress(
+    user: User = Depends(current_active_user),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    return await _compute_user_progress(conn, user.id, user.role == "teacher")
+
+
 @router.get("/{user_id}/progress", response_model=UserProgressResponse)
 async def read_user_progress(
     user_id: int,
+    user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db)
 ):
+    if user.id != user_id and user.role != "teacher":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Доступ запрещён")
+    return await _compute_user_progress(conn, user_id, user.role == "teacher")
+
+
+async def _compute_user_progress(conn: asyncpg.Connection, user_id: int, include_hidden: bool = False):
     tree_nodes = await conn.fetch("""
-        SELECT id, parent_id, title, position
+        SELECT id, parent_id, title, position, is_hidden
         FROM task_tree
         ORDER BY position, id
     """)
     if not tree_nodes:
         return {"userProgress": {"tasks": {}}}
     tree_nodes = dict((node['id'], node) for node in tree_nodes)
-    print("tree_nodes length:", len(tree_nodes))
 
     progress_rows = await conn.fetch("""
         SELECT task_tree_id, progress, solved_attempt, last_attempts
@@ -26,7 +171,6 @@ async def read_user_progress(
         WHERE user_id = $1
     """, user_id)
     progress_rows = dict((node["task_tree_id"], node) for node in progress_rows)
-    print("progress_rows:", progress_rows)
 
     topics_rows = await conn.fetch("""
         SELECT id, title
@@ -50,10 +194,11 @@ async def read_user_progress(
         if topic["topic_id"] not in topics_dict[dict_key]:
             topics_dict[dict_key][topic["topic_id"]] = { "title": topic_names_dict[topic["topic_id"]], "problems": [] }
         topics_dict[dict_key][topic["topic_id"]]["problems"].append(topic["task_tree_id"])
-    print("topics fetched:", topics_dict)
 
     task_nodes = [node for node in tree_nodes.values() if node['parent_id'] == None]
-    variation_nodes = [node for node in tree_nodes.values() if node['parent_id'] != None and tree_nodes[node['parent_id']] in task_nodes]
+    variation_nodes = [node for node in tree_nodes.values()
+                       if node['parent_id'] != None and tree_nodes[node['parent_id']] in task_nodes
+                       and (include_hidden or not node["is_hidden"])]
     problem_nodes = dict((
         variation_node["id"], 
         sorted(
@@ -61,13 +206,11 @@ async def read_user_progress(
             key = lambda x: x["position"]
         ))
         for variation_node in variation_nodes)
-    print("task_nodes:", task_nodes, "\nvariation_nodes:", variation_nodes, "\nproblem_nodes:", problem_nodes)
 
     progress_dict = {}
     for task_node in task_nodes:
         task_key = task_node["position"]
         progress_dict[task_key] = {"variations": {}, "title": task_node["title"]}
-    print("added tasks:", progress_dict)
     for variation_node in variation_nodes:
         variation_key = variation_node['position']
         task_key = tree_nodes[variation_node["parent_id"]]["position"]
@@ -79,12 +222,6 @@ async def read_user_progress(
         dict_key = f"{task_key} {variation_key}"
 
         for problem_node in problem_nodes[variation_node['id']]:
-            problem_dict = {
-                "id": problem_node["id"], 
-                "progress": progress_rows[problem_node["id"]]["progress"] if problem_node["id"] in progress_rows else 1,
-                "solvedAttempt": progress_rows[problem_node["id"]]["solved_attempt"] if problem_node["id"] in progress_rows and progress_rows[problem_node["id"]]["solved_attempt"] != None else 0,
-                "lastAttempts": progress_rows[problem_node["id"]]["last_attempts"] if problem_node["id"] in progress_rows and progress_rows[problem_node["id"]]["last_attempts"] != None else 0,
-            }
             title = problem_node["title"]
             if title:
                 if title.startswith("lvl"):
@@ -92,6 +229,15 @@ async def read_user_progress(
                     is_control = False
                 elif title == "control":
                     is_control = True
+            if not include_hidden and problem_node["is_hidden"]:
+                continue
+            problem_dict = {
+                "id": problem_node["id"],
+                "is_hidden": problem_node["is_hidden"],
+                "progress": progress_rows[problem_node["id"]]["progress"] if problem_node["id"] in progress_rows else 1,
+                "solvedAttempt": progress_rows[problem_node["id"]]["solved_attempt"] if problem_node["id"] in progress_rows and progress_rows[problem_node["id"]]["solved_attempt"] != None else 0,
+                "lastAttempts": progress_rows[problem_node["id"]]["last_attempts"] if problem_node["id"] in progress_rows and progress_rows[problem_node["id"]]["last_attempts"] != None else 0,
+            }
             if not is_control:
                 problems[current_level-1].append(problem_dict)
             else:
@@ -121,10 +267,11 @@ async def read_user_progress(
                             for problem_id in topic["problems"] 
                             if problem_id in level_problem_ids)
                     ))
-        print("sorted topics:", topics)
 
         current_level = int(progress_rows[variation_node["id"]]["progress"]) if variation_node["id"] in progress_rows else 0
         progress_dict[task_key]["variations"][variation_key] = {
+            "id": variation_node["id"],
+            "is_hidden": variation_node["is_hidden"],
             "title": variation_node["title"],
             "curlvl": current_level,
             "levels": {
@@ -145,7 +292,5 @@ async def read_user_progress(
                 },
             }
         }
-    print("added variations and problems + progress:", progress_dict)
 
-    
     return {"userProgress": {"tasks": progress_dict}}

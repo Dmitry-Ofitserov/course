@@ -1,25 +1,26 @@
 'use client';
-import { TASKS_TITLES, TASKS_TYPES } from "@/lib/constants";
+import { TASKS_TYPES } from "@/lib/constants";
 import { useProgressStore } from "@/lib/stores/useProgressStore";
+import { useAuthStore } from "@/lib/stores/useAuthStore";
+import { updateLastLocation } from "@/lib/utils/api";
 import Link from "next/link";
 import VariationGrid from "@/components/task-page/VariationGrid";
 import { use, useEffect } from "react";
 
 export default function TaskPage({ params }: { params: Promise<{ id: string }> }) {
-    const { progressData, completionData, initializeProgress } = useProgressStore();
+    const { progressData, completionData } = useProgressStore();
+    const setLastLocation = useAuthStore((s) => s.setLastLocation);
     const { id: idString } = use(params);
     const id = parseInt(idString);
-    const title = TASKS_TITLES[id];
+
+    useEffect(() => {
+        updateLastLocation({ task_id: id });
+        setLastLocation({ task_id: id });
+    }, [id, setLastLocation]);
+    const title = completionData?.tasks?.[id]?.title || '';
     const currentTaskType = TASKS_TYPES[id];
     const previousTaskType = id > 1 ? TASKS_TYPES[id-1] : null;
     const nextTaskType = id < 27 ? TASKS_TYPES[id+1] : null;
-    
-    useEffect(() => {
-      if (!completionData) {
-        initializeProgress(1);
-        console.log("initializing progress because it's not initialized yet")
-    }
-    }, [completionData, initializeProgress]);
 
     const variations = completionData?.tasks?.[id]?.variations || {};
     const hasVariations = Object.keys(variations).length > 0;
@@ -59,7 +60,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
                         </span>
                     </div>
                     <div className="w-[200px]">
-                        <div className="flex items-center justify-center h-[32px] px-1 text-[12px] font-medium text-center leading-[14px] overflow-hidden break-words text-ellipsis text-black">
+                        <div className="flex items-center justify-center h-[32px] px-1 text-[16px] font-medium text-center leading-[18px] overflow-hidden break-words text-ellipsis text-black">
                             {title}
                         </div>
                         <div className="flex justify-center">

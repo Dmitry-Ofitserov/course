@@ -1,4 +1,4 @@
-import Miscellaneous from '@/components/home-page/Miscellaneous';
+import HomeSidePanels from '@/components/home-page/HomeSidePanels';
 import TaskColumn from '@/components/home-page/TaskColumn';
 import DataInitializer from './providers/DataInitializer';
 
@@ -19,27 +19,7 @@ export default function HomePage() {
                         ]} />
                     </div>
                     <div className="flex justify-center absolute top-0 left-[210px]">
-                        <div className="flex absolute -translate-y-9">
-                            <img 
-                                src="group-icons/spreadsheet.svg" 
-                                className="w-8"
-                            />
-                            <div className="h-[32px] bg-white rounded-[6px] flex flex-1 border-2 border-gray-200 ml-[10px]">
-                                <div className="flex justify-center items-center bg-white text-[10px] h-full w-[34px] text-green-600 rounded-l-[6px] border-r-2 border-gray-200">
-                                    {50}%
-                                </div>
-                                <div className="w-full">
-                                    <div className="h-[22px] flex items-center justify-center px-2 text-[11px] font-medium text-center overflow-hidden break-words text-ellipsis text-black">
-                                        Введение
-                                    </div>
-                                    <div className="flex justify-center">
-                                        <div className="w-[90%] h-[4px] bg-gray-200 rounded">
-                                            <div className="h-full bg-green-500 rounded" style={{ width: `${50}%` }} />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                        <img src="group-icons/spreadsheet.svg" className="absolute left-1/2 -translate-x-1/2 -translate-y-9 w-8"/>
                         <TaskColumn type="spreadsheet" title="Электронные таблицы" tasks={[
                             { id: "3", title: 'Таблицы товаров', progress: 50, medals: [0, 1, 2] },
                             { id: "9", title: 'Условия для строки чисел', progress: 50, medals: [0, 1, 2] },
@@ -53,32 +33,12 @@ export default function HomePage() {
                             { id: "8", title: 'Комбинаторика', progress: 50, medals: [0, 1, 2] },
                             { id: "12", title: 'Замена символов строки', progress: 50, medals: [0, 1, 2] },
                             { id: "14", title: 'Системы счисления', progress: 50, medals: [0, 1, 2] },
-                            { id: "5", title: '', progress: 50, medals: [0, 1, 2] },
+                            { id: "5", title: 'алгоритмы в разных системах', progress: 50, medals: [0, 1, 2] },
                             { id: "15", title: 'Сдвиги процессов', progress: 50, medals: [0, 1, 2] },
                         ]} />
                     </div>
                     <div className="flex justify-center absolute top-0 left-[630px]">
-                        <div className="flex absolute -translate-y-9">
-                            <img 
-                                src="group-icons/python.svg" 
-                                className="w-8"
-                            />
-                            <div className="h-[32px] bg-white rounded-[6px] flex flex-1 border-2 border-gray-200 ml-[10px]">
-                                <div className="flex justify-center items-center bg-white text-[10px] h-full w-[34px] text-green-600 rounded-l-[6px] border-r-2 border-gray-200">
-                                    {50}%
-                                </div>
-                                <div className="w-full">
-                                    <div className="h-[22px] flex items-center justify-center px-2 text-[11px] font-medium text-center overflow-hidden break-words text-ellipsis text-black">
-                                        Введение
-                                    </div>
-                                    <div className="flex justify-center">
-                                        <div className="w-[90%] h-[4px] bg-gray-200 rounded">
-                                            <div className="h-full bg-green-500 rounded" style={{ width: `${50}%` }} />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                        <img src="group-icons/python.svg" className="absolute left-1/2 -translate-x-1/2 -translate-y-9 w-8"/>
                         <TaskColumn type="code" title="Рекурсивные функции" tasks={[
                             { id: "16", title: 'Переписывание функции', progress: 50, medals: [0, 1, 2] },
                             { id: "23", title: 'Ходы из числа в число', progress: 50, medals: [0, 1, 2] },
@@ -100,28 +60,8 @@ export default function HomePage() {
                             { id: "6", title: 'Черепаха', progress: 50, medals: [0, 1, 2] },
                         ]} />
                     </div>
-                    <div className="absolute left-[1100px] top-[0px]">
-                        <Miscellaneous 
-                            goals={{
-                                streak: 0,
-                                scoreBefore: 0,
-                                scoreAfter: 0,
-                                scoreTest: 0
-                            }}
-                            tests={[{
-                                score: 83,
-                                title: "Основная волна 2024",
-                                date: "16.03.2025"
-                            }]}
-                            leaderboard={{
-                                place: "0",
-                                completionCount: "0"
-                            }}
-                            videos={{
-                                test: "",
-                                task: ""
-                            }}
-                        />
+                    <div className="absolute left-[1090px] top-[0px]">
+                        <HomeSidePanels />
                     </div>
                 </div>
             </div>

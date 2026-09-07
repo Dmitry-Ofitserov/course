@@ -32,7 +32,7 @@ export default function Miscellaneous({
     return (
 
         <div className="flex flex-col gap-[15px] w-[250px]">
-            <div className="bg-white shadow-md rounded-xl p-4 w-full space-y-3">
+            <div className="bg-white shadow-md rounded-xl p-4 w-full space-y-30">
                 <div className="flex items-center space-x-2">
                     <div className="relative w-6 h-6 text-gray-400">
                     <Flame className="absolute top-0 left-0 w-6 h-6 text-gray-400" />

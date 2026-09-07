@@ -1,20 +1,69 @@
-// src/components/Sidebar.tsx (updated)
-import { Home, BookOpen, List, Edit, BarChart, User } from 'lucide-react';
+'use client';
+import { Home, ListChecks, SquarePen, BookOpen, GraduationCap, User, Presentation } from 'lucide-react';
+import { LucideIcon } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useAuthStore } from '@/lib/stores/useAuthStore';
 
 interface SidebarProps {
   className?: string;
 }
 
+interface NavItem {
+  key: string;
+  Icon: LucideIcon;
+  label: string;
+  href: string;
+  isActive: (pathname: string) => boolean;
+}
+
 export default function Sidebar({ className }: SidebarProps) {
+  const pathname = usePathname();
+  const user = useAuthStore((s) => s.user);
+
+  const loc = user?.last_location;
+  const tasksHref = loc && loc[0] != null ? `/tasks/${loc[0]}` : '/tasks/1';
+  const levelHref = loc && loc[1] != null
+    ? `/tasks/${loc[1]}/variations/${loc[2]}/levels/${loc[3]}?problem=${loc[4]}`
+    : '/tasks/1/variations/1/levels/1?problem=1';
+
+  const items: NavItem[] = [
+    { key: 'profile', Icon: User, label: 'Профиль', href: '/account', isActive: (p) => p.startsWith('/account') },
+    { key: 'home', Icon: Home, label: 'Главная', href: '/', isActive: (p) => p === '/' },
+    { key: 'tasks', Icon: ListChecks, label: 'Задания', href: tasksHref, isActive: (p) => p.startsWith('/tasks') && !p.includes('/levels/') },
+    { key: 'level', Icon: SquarePen, label: 'Уровень', href: levelHref, isActive: (p) => p.includes('/levels/') },
+    { key: 'board', Icon: Presentation, label: 'Доска', href: '/board', isActive: (p) => p.startsWith('/board') },
+    { key: 'theory', Icon: BookOpen, label: 'Теория', href: '/theory', isActive: (p) => p.startsWith('/theory') },
+    { key: 'exams', Icon: GraduationCap, label: 'Экзамены', href: '/exams', isActive: (p) => p.startsWith('/exams') },
+  ];
+
   return (
-    <aside className={`w-16 bg-white flex flex-col items-center py-4 gap-6 ${className || ""}`}>
-      <button><User size={24} /></button>
-      <button><Home size={24} /></button>
-      <button><BookOpen size={24} /></button>
-      <button><List size={24} /></button>
-      <button><Edit size={24} /></button>
-      <button><BarChart size={24} /></button>
-      {/* You can add custom icons (VK, Telegram) as <img src="..." /> */}
+    <aside className={`w-16 bg-white flex flex-col items-center py-4 gap-2 ${className || ''}`}>
+      {items.map(({ key, Icon, label, href, isActive }) => {
+        const active = isActive(pathname);
+        return (
+          <Link
+            key={key}
+            href={href}
+            aria-label={label}
+            aria-current={active ? 'page' : undefined}
+            className="relative w-full flex justify-center"
+          >
+            {active && (
+              <span className="absolute left-0 top-1/2 -translate-y-1/2 h-7 w-1 rounded-r bg-green-500" />
+            )}
+            <span
+              className={`flex items-center justify-center w-10 h-10 rounded-xl transition-colors ${
+                active
+                  ? 'bg-green-100 text-green-600'
+                  : 'text-gray-500 hover:bg-gray-100 hover:text-gray-800'
+              }`}
+            >
+              <Icon size={22} />
+            </span>
+          </Link>
+        );
+      })}
     </aside>
   );
 }

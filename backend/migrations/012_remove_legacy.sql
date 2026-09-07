@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS tooltips;
+ALTER TABLE lessons DROP COLUMN IF EXISTS board_url;

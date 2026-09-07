@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { fetchProgress } from '@/lib/utils/api';
+import { fetchUserProgress } from '@/lib/utils/api';
 import { 
     calculateAllTasksProgress, 
     calculateAllTopicsCompletion, 
@@ -18,12 +18,14 @@ export interface TaskCompletion {
 }
 
 export interface VariationCompletion {
+    id?: number;
+    is_hidden?: boolean;
     title: string;
     curlvl: string;
     levels: {
         [level: string]: {
-            problems: { id: number; progress: number; solvedAttempt: number, lastAttempts: number }[];
-            controls: { id: number; progress: number; solvedAttempt: number, lastAttempts: number }[];
+            problems: { id: number; progress: number; solvedAttempt: number, lastAttempts: number, is_hidden?: boolean }[];
+            controls: { id: number; progress: number; solvedAttempt: number, lastAttempts: number, is_hidden?: boolean }[];
             topics: {
                 [topicId: string]: {
                     title: string;
@@ -72,7 +74,7 @@ export const useProgressStore = create<ProgressStore>((set) => ({
     completionData: null,
     progressData: null,
     initializeProgress: async (userId: number) => {
-        const data = await fetchProgress(userId);
+        const data = await fetchUserProgress(userId);
         const userProgress = data.userProgress;
         console.log("User progress loaded: ", userProgress);
         const withTopics = calculateAllTopicsCompletion(userProgress);

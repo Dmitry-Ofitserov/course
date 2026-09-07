@@ -3,6 +3,9 @@
 @tailwind components;
 @tailwind utilities;
 
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
 
 :root {
     --bg-super-dark: hsl(0, 0%, 70%);
@@ -22,17 +25,17 @@
     --type-code: hsl(223, 100%, 88%);
     --type-code-light: hsl(223, 100%, 95%);
 
-    --gold-dark: hsl(46, 98%, 40%);
-    --gold: hsl(46, 98%, 50%);
-    --gold-light: hsl(46, 98%, 70%);
+    --gold-dark: #F5BF03;
+    --gold: #FFE794;
+    --gold-light: #FFF3C9;
 
-    --silver-dark: hsl(214, 41%, 40%);;
-    --silver: hsl(214, 41%, 50%);
-    --silver-light: hsl(214, 41%, 70%);;
+    --silver-dark: #6B8FBF;
+    --silver: #ECF9EE;
+    --silver-light: #F5FCF6;
 
-    --bronze-dark: hsl(22, 59%, 50%);
-    --bronze: hsl(22, 59%, 70%);
-    --bronze-light: hsl(22, 59%, 90%);
+    --bronze-dark: #CB7640;
+    --bronze: #FDF2D6;
+    --bronze-light: #FEF8EA;
 
     --success-dark: hsl(146, 79%, 50%);
     --success: hsl(146, 79%, 75%);

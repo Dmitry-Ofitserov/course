@@ -50,12 +50,12 @@ export function calculateAllTopicsCompletion(completionData: CompletionData): Co
 }
 
 export function checkTopicCompletion(
-    topicProblems: number[], 
+    topicProblems: number[],
     problemsArray: { id: number; progress: number; solvedAttempt: number; lastAttempts: number }[],
 ): number {
-    const problemsCompletion = Object.fromEntries(problemsArray.map(problem => [problem.id, problem.solvedAttempt > 0]))
-    for (const problem of topicProblems) {
-        if (!(problem in problemsCompletion) || problemsCompletion[problem]) {
+    const solvedMap = Object.fromEntries(problemsArray.map(problem => [problem.id, problem.solvedAttempt > 0]))
+    for (const problemId of topicProblems) {
+        if (problemId in solvedMap && !solvedMap[problemId]) {
             return 0;
         }
     }

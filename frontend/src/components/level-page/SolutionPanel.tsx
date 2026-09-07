@@ -1,0 +1,298 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { BookOpen, Code2, Image as ImageIcon, Table2, Plus, X } from 'lucide-react';
+import { useCodeStore } from '@/lib/stores/useCodeStore';
+import { useAuthStore } from '@/lib/stores/useAuthStore';
+import { useViewStore } from '@/lib/stores/useViewStore';
+import { TASKS_TYPES } from '@/lib/constants';
+import { uploadSolutionFile, updateSolutionFiles, SolutionFileParams } from '@/lib/utils/api';
+import { AttemptData } from '@/app/tasks/[id]/variations/[VariationOrder]/levels/[level]/page';
+import TheorySlides from '@/components/theory/TheorySlides';
+
+const CodeEditor = dynamic(() => import('./CodeEditor'), { ssr: false });
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+
+type Tab = 'theory' | 'code' | 'analytical' | 'spreadsheet';
+
+const TABS: { key: Tab; Icon: typeof BookOpen; label: string }[] = [
+    { key: 'theory', Icon: BookOpen, label: 'Теория' },
+    { key: 'code', Icon: Code2, label: 'Код' },
+    { key: 'analytical', Icon: ImageIcon, label: 'Аналитическое решение' },
+    { key: 'spreadsheet', Icon: Table2, label: 'Электронные таблицы' },
+];
+
+function FileTiles({
+    type,
+    files,
+    viewOnly,
+    accept,
+    fileUrl,
+    onUpload,
+    onDelete,
+    onReorder,
+}: {
+    type: 'analytical' | 'spreadsheet';
+    files: string[];
+    viewOnly: boolean;
+    accept: string;
+    fileUrl: (name: string) => string;
+    onUpload: (files: FileList | null) => void;
+    onDelete: (name: string) => void;
+    onReorder: (from: number, to: number) => void;
+}) {
+    const dragIndex = useRef<number | null>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    return (
+        <div className="flex flex-wrap gap-3">
+            {files.map((name, i) => (
+                <div
+                    key={name}
+                    draggable={!viewOnly}
+                    onDragStart={() => { dragIndex.current = i; }}
+                    onDragOver={(e) => { if (!viewOnly) e.preventDefault(); }}
+                    onDrop={(e) => {
+                        e.preventDefault();
+                        if (!viewOnly && dragIndex.current !== null && dragIndex.current !== i) {
+                            onReorder(dragIndex.current, i);
+                        }
+                        dragIndex.current = null;
+                    }}
+                    title={name}
+                    className="relative w-24 h-24 rounded-lg border border-gray-300 bg-white overflow-hidden group"
+                >
+                    {type === 'analytical' ? (
+                        <a href={fileUrl(name)} target="_blank" rel="noreferrer">
+                            <img src={fileUrl(name)} alt={name} className="w-full h-full object-cover" />
+                        </a>
+                    ) : (
+                        <a
+                            href={fileUrl(name)}
+                            download
+                            className="w-full h-full flex flex-col items-center justify-center p-1 text-center"
+                        >
+                            <Table2 size={28} className="text-gray-500" />
+                            <span className="mt-1 text-[10px] text-gray-600 truncate w-full">{name}</span>
+                        </a>
+                    )}
+                    {!viewOnly && (
+                        <button
+                            onClick={() => onDelete(name)}
+                            aria-label="Удалить"
+                            className="absolute top-0.5 right-0.5 w-5 h-5 flex items-center justify-center rounded-full bg-black/50 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                            <X size={12} />
+                        </button>
+                    )}
+                </div>
+            ))}
+            {!viewOnly && (
+                <div
+                    onClick={() => inputRef.current?.click()}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => { e.preventDefault(); onUpload(e.dataTransfer.files); }}
+                    title="Добавить файл"
+                    className="w-24 h-24 rounded-lg border-2 border-dashed border-gray-400 flex items-center justify-center text-gray-400 cursor-pointer hover:border-green-500 hover:text-green-500"
+                >
+                    <Plus size={24} />
+                    <input
+                        ref={inputRef}
+                        type="file"
+                        accept={accept}
+                        multiple
+                        className="hidden"
+                        onChange={(e) => onUpload(e.target.files)}
+                    />
+                </div>
+            )}
+        </div>
+    );
+}
+
+export default function SolutionPanel({
+    taskId,
+    variationOrder,
+    levelNum,
+    problemPosition,
+    attempt,
+    problemId,
+    currentAttemptData,
+}: {
+    taskId: number;
+    variationOrder: number;
+    levelNum: number;
+    problemPosition: number;
+    attempt: number;
+    problemId: number;
+    currentAttemptData: AttemptData;
+}) {
+    const [tab, setTab] = useState<Tab>('code');
+    const taskType = TASKS_TYPES[taskId];
+    const viewOnly = useAuthStore((s) => s.user?.role === 'teacher');
+    const authLogin = useAuthStore((s) => s.user?.login);
+    const viewedLogin = useViewStore((s) => s.viewedLogin);
+    const ownerLogin = viewOnly ? viewedLogin : authLogin;
+
+    const { code, savedCode, setContext, setCode, save } = useCodeStore();
+    const dirty = code !== savedCode;
+    const [secondsLeft, setSecondsLeft] = useState(0);
+
+    const userSolutions = currentAttemptData?.content?.userSolutions;
+    const initialCode = userSolutions?.code ?? '';
+
+    const [analyticalFiles, setAnalyticalFiles] = useState<string[]>([]);
+    const [spreadsheetFiles, setSpreadsheetFiles] = useState<string[]>([]);
+    const [uploadError, setUploadError] = useState<string | null>(null);
+
+    useEffect(() => {
+        setContext(problemId, attempt, initialCode);
+    }, [problemId, attempt, initialCode, setContext]);
+
+    useEffect(() => {
+        setAnalyticalFiles(userSolutions?.analytical ?? []);
+        setSpreadsheetFiles(userSolutions?.spreadsheet ?? []);
+    }, [problemId, attempt, userSolutions]);
+
+    useEffect(() => {
+        if (viewOnly || !dirty) {
+            setSecondsLeft(0);
+            return;
+        }
+        setSecondsLeft(10);
+        const interval = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
+        const timeout = setTimeout(() => { save(); }, 10000);
+        return () => { clearInterval(interval); clearTimeout(timeout); };
+    }, [code, savedCode, viewOnly, dirty, save]);
+
+    const handleFiles = async (files: FileList | null, type: 'analytical' | 'spreadsheet') => {
+        if (!files || viewOnly) return;
+        setUploadError(null);
+        const params: SolutionFileParams = {
+            solutionType: type,
+            attemptPosition: attempt,
+            task: taskId,
+            variation: variationOrder,
+            level: levelNum,
+            position: problemPosition,
+        };
+        for (const file of Array.from(files)) {
+            const res = await uploadSolutionFile(problemId, params, file);
+            if (res.ok && res.files) {
+                if (type === 'analytical') setAnalyticalFiles(res.files);
+                else setSpreadsheetFiles(res.files);
+            } else {
+                setUploadError(res.error || 'Ошибка загрузки');
+            }
+        }
+    };
+
+    const persistFiles = async (type: 'analytical' | 'spreadsheet', list: string[]) => {
+        if (type === 'analytical') setAnalyticalFiles(list);
+        else setSpreadsheetFiles(list);
+        const result = await updateSolutionFiles(problemId, type, attempt, list);
+        if (result) {
+            if (type === 'analytical') setAnalyticalFiles(result);
+            else setSpreadsheetFiles(result);
+        }
+    };
+
+    const deleteFile = (type: 'analytical' | 'spreadsheet', name: string) => {
+        const list = (type === 'analytical' ? analyticalFiles : spreadsheetFiles).filter((f) => f !== name);
+        persistFiles(type, list);
+    };
+
+    const reorderFiles = (type: 'analytical' | 'spreadsheet', from: number, to: number) => {
+        const list = [...(type === 'analytical' ? analyticalFiles : spreadsheetFiles)];
+        const [moved] = list.splice(from, 1);
+        list.splice(to, 0, moved);
+        persistFiles(type, list);
+    };
+
+    const fileUrl = (filename: string) =>
+        `${API_BASE_URL}/uploads/user-solutions/${ownerLogin}/${filename}`;
+
+    return (
+        <div className="h-full flex flex-col bg-[var(--bg-light)] text-black rounded-[10px] overflow-hidden">
+            <div className="flex items-start justify-between">
+                <div className={`type-${taskType} flex h-[34px] w-fit rounded-br-[20px] overflow-hidden`}>
+                    {TABS.map(({ key, Icon, label }) => (
+                        <button
+                            key={key}
+                            onClick={() => setTab(key)}
+                            title={label}
+                            aria-label={label}
+                            className="px-[12px] flex items-center justify-center transition-colors"
+                            style={{
+                                backgroundColor: tab === key ? 'var(--type-color)' : '',
+                                color: tab === key ? '#000' : 'var(--type-color-dark)',
+                            }}
+                        >
+                            <Icon size={18} />
+                        </button>
+                    ))}
+                </div>
+                {tab === 'code' && !viewOnly && (
+                    <button
+                        onClick={save}
+                        disabled={!dirty}
+                        style={{
+                            backgroundColor: 'var(--success)',
+                            opacity: dirty ? 1 : 0.5,
+                            cursor: dirty ? 'pointer' : 'default',
+                        }}
+                        className="m-2 px-3 py-1 rounded-lg text-white text-sm font-semibold whitespace-nowrap"
+                    >
+                        {dirty ? `Сохранить · ${secondsLeft}с` : 'Сохранено'}
+                    </button>
+                )}
+            </div>
+
+            <div className="flex-1 min-h-0">
+                {tab === 'theory' && (
+                    <div className="h-full overflow-auto p-4">
+                        <TheorySlides taskId={taskId} isTeacher={viewOnly} columns={1} heading="" />
+                    </div>
+                )}
+
+                {tab === 'code' && (
+                    <div className="h-full">
+                        <CodeEditor value={code} onChange={setCode} readOnly={viewOnly} />
+                    </div>
+                )}
+
+                {tab === 'analytical' && (
+                    <div className="p-4 flex flex-col gap-3 overflow-auto h-full">
+                        {uploadError && <p className="text-sm text-red-500">{uploadError}</p>}
+                        <FileTiles
+                            type="analytical"
+                            files={analyticalFiles}
+                            viewOnly={viewOnly}
+                            accept="image/*"
+                            fileUrl={fileUrl}
+                            onUpload={(f) => handleFiles(f, 'analytical')}
+                            onDelete={(name) => deleteFile('analytical', name)}
+                            onReorder={(from, to) => reorderFiles('analytical', from, to)}
+                        />
+                    </div>
+                )}
+
+                {tab === 'spreadsheet' && (
+                    <div className="p-4 flex flex-col gap-3 overflow-auto h-full">
+                        {uploadError && <p className="text-sm text-red-500">{uploadError}</p>}
+                        <FileTiles
+                            type="spreadsheet"
+                            files={spreadsheetFiles}
+                            viewOnly={viewOnly}
+                            accept=".xlsx,.xls,.csv,.ods"
+                            fileUrl={fileUrl}
+                            onUpload={(f) => handleFiles(f, 'spreadsheet')}
+                            onDelete={(name) => deleteFile('spreadsheet', name)}
+                            onReorder={(from, to) => reorderFiles('spreadsheet', from, to)}
+                        />
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
