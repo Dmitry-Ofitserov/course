@@ -7,44 +7,14 @@ import { useProgressStore } from "@/lib/stores/useProgressStore"
 import { useAuthStore } from "@/lib/stores/useAuthStore"
 import { useViewedUserId } from "@/lib/stores/useViewStore"
 import { updateLastLocation } from "@/lib/utils/api"
+import { AttemptData } from "@/lib/utils/level"
 import { produce } from "immer"
 import { useSearchParams, useRouter } from 'next/navigation'
 import { useEffect, Suspense, use, useState, useRef } from 'react'
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
-export interface AttemptData {
-    id: number,
-    is_hidden?: boolean,
-    content: {
-        text: string,
-        correctSolutions: CorrectSolutionsContent,
-        correctAnswer: string[],
-        userSolutions: {
-            analytical: string[],
-            spreadsheet: string[],
-            code: string,
-        },
-        userAnswer: string[],
-        submissionTime: string,
-    }
-}
-
-interface CorrectSolutionsContent {
-    [typeName: string]: {
-        len: number,
-        content: any[],
-    }
-}
-
-
-export function getLevelMedal(levelNum: number): string {
-  if (levelNum === 1) return 'bronze';
-  if (levelNum === 2) return 'silver';
-  return 'gold';
-}
-
-export default function ProblemPage({ 
+export default function ProblemPage({
     params 
 }: { 
     params: Promise<{ id: string, VariationOrder: string, level: string }>

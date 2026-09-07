@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .routes import users, tasks, problems, uploads, theory, tests, lessons, board
@@ -6,9 +8,13 @@ from .schemas import UserRead, UserUpdate
 
 app = FastAPI(title="Course Platform API")
 
+CORS_ORIGINS = os.getenv(
+    "CORS_ORIGINS", "http://localhost:3000,https://localhost:3000"
+).split(",")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "https://localhost:3000"],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

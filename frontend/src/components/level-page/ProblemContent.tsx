@@ -1,6 +1,6 @@
 'use client'
 
-import { AttemptData } from "@/app/tasks/[id]/variations/[VariationOrder]/levels/[level]/page"
+import { AttemptData } from "@/lib/utils/level"
 import { TASKS_TYPES, TASKS_ANSWERS_COUNT } from "@/lib/constants";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
 import { saveVariationContent, uploadContentFile, cleanupContentFiles } from "@/lib/utils/api";

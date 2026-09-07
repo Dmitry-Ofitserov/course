@@ -1,6 +1,6 @@
 'use client'
 
-import { AttemptData, getLevelMedal } from "@/app/tasks/[id]/variations/[VariationOrder]/levels/[level]/page";
+import { AttemptData, getLevelMedal } from "@/lib/utils/level";
 import { TASKS_ANSWERS_COUNT, TASKS_TYPES } from "@/lib/constants";
 import { useProgressStore } from "@/lib/stores/useProgressStore";
 import { useAuthStore } from "@/lib/stores/useAuthStore";

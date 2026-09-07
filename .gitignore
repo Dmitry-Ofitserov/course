@@ -32,6 +32,10 @@ __pycache__/
 cookies*.txt
 /backend/.env
 
+# ─── Docker Compose (root) ─────────────────────────────────────────────
+# root .env overrides docker-compose.yml defaults per-deployment (see .env.example) — not committed.
+/.env
+
 # ─── Misc ─────────────────────────────────────────────────────────────
 .DS_Store
 *.pem

@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { Eye, EyeOff, Plus } from 'lucide-react';
 import Medal from '../Medal';
 import Link from 'next/link';
-import { getLevelMedal } from '@/app/tasks/[id]/variations/[VariationOrder]/levels/[level]/page';
+import { getLevelMedal } from '@/lib/utils/level';
 
 
 export default function ProblemNavigation({

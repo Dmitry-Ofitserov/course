@@ -7,7 +7,7 @@ import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewStore } from '@/lib/stores/useViewStore';
 import { TASKS_TYPES } from '@/lib/constants';
 import { uploadSolutionFile, updateSolutionFiles, SolutionFileParams } from '@/lib/utils/api';
-import { AttemptData } from '@/app/tasks/[id]/variations/[VariationOrder]/levels/[level]/page';
+import { AttemptData } from '@/lib/utils/level';
 import TheorySlides from '@/components/theory/TheorySlides';
 
 const CodeEditor = dynamic(() => import('./CodeEditor'), { ssr: false });
