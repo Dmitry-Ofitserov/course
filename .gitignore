@@ -14,6 +14,7 @@ node_modules/
 .next/
 /frontend/out/
 /frontend/build
+/frontend/public/pyodide/
 
 # typescript
 *.tsbuildinfo

@@ -4,8 +4,8 @@ import dynamic from 'next/dynamic';
 import { BookOpen, Code2, Image as ImageIcon, Table2, Plus, X } from 'lucide-react';
 import { useCodeStore } from '@/lib/stores/useCodeStore';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
-import { useViewStore } from '@/lib/stores/useViewStore';
-import { TASKS_TYPES } from '@/lib/constants';
+import { useViewStore, useViewedUserId } from '@/lib/stores/useViewStore';
+import { taskTypeOf } from '@/lib/utils/tasks';
 import { uploadSolutionFile, updateSolutionFiles, SolutionFileParams } from '@/lib/utils/api';
 import { AttemptData } from '@/lib/utils/level';
 import TheorySlides from '@/components/theory/TheorySlides';
@@ -22,7 +22,7 @@ const TABS: { key: Tab; Icon: typeof BookOpen; label: string }[] = [
     { key: 'spreadsheet', Icon: Table2, label: 'Электронные таблицы' },
 ];
 
-function FileTiles({
+export function FileTiles({
     type,
     files,
     viewOnly,
@@ -128,11 +128,14 @@ export default function SolutionPanel({
     currentAttemptData: AttemptData;
 }) {
     const [tab, setTab] = useState<Tab>('code');
-    const taskType = TASKS_TYPES[taskId];
-    const viewOnly = useAuthStore((s) => s.user?.role === 'teacher');
+    const taskType = taskTypeOf(taskId);
+    const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const authLogin = useAuthStore((s) => s.user?.login);
     const viewedLogin = useViewStore((s) => s.viewedLogin);
-    const ownerLogin = viewOnly ? viewedLogin : authLogin;
+    const viewedId = useViewedUserId();
+    const studentId = isTeacher ? viewedId : null;
+    const viewOnly = isTeacher && studentId == null;
+    const ownerLogin = isTeacher ? viewedLogin : authLogin;
 
     const { code, savedCode, setContext, setCode, save } = useCodeStore();
     const dirty = code !== savedCode;
@@ -146,8 +149,8 @@ export default function SolutionPanel({
     const [uploadError, setUploadError] = useState<string | null>(null);
 
     useEffect(() => {
-        setContext(problemId, attempt, initialCode);
-    }, [problemId, attempt, initialCode, setContext]);
+        setContext(problemId, attempt, initialCode, studentId);
+    }, [problemId, attempt, initialCode, studentId, setContext]);
 
     useEffect(() => {
         setAnalyticalFiles(userSolutions?.analytical ?? []);
@@ -177,7 +180,7 @@ export default function SolutionPanel({
             position: problemPosition,
         };
         for (const file of Array.from(files)) {
-            const res = await uploadSolutionFile(problemId, params, file);
+            const res = await uploadSolutionFile(problemId, params, file, studentId);
             if (res.ok && res.files) {
                 if (type === 'analytical') setAnalyticalFiles(res.files);
                 else setSpreadsheetFiles(res.files);
@@ -190,7 +193,7 @@ export default function SolutionPanel({
     const persistFiles = async (type: 'analytical' | 'spreadsheet', list: string[]) => {
         if (type === 'analytical') setAnalyticalFiles(list);
         else setSpreadsheetFiles(list);
-        const result = await updateSolutionFiles(problemId, type, attempt, list);
+        const result = await updateSolutionFiles(problemId, type, attempt, list, studentId);
         if (result) {
             if (type === 'analytical') setAnalyticalFiles(result);
             else setSpreadsheetFiles(result);
@@ -213,7 +216,7 @@ export default function SolutionPanel({
         `${API_BASE_URL}/uploads/user-solutions/${ownerLogin}/${filename}`;
 
     return (
-        <div className="h-full flex flex-col bg-[var(--bg-light)] text-black rounded-[10px] overflow-hidden">
+        <div className="h-full flex flex-col bg-[var(--bg-light)] text-black rounded-[10px] overflow-hidden" style={{ boxShadow: 'var(--shadow-s)' }}>
             <div className="flex items-start justify-between">
                 <div className={`type-${taskType} flex h-[34px] w-fit rounded-br-[20px] overflow-hidden`}>
                     {TABS.map(({ key, Icon, label }) => (
@@ -250,8 +253,8 @@ export default function SolutionPanel({
 
             <div className="flex-1 min-h-0">
                 {tab === 'theory' && (
-                    <div className="h-full overflow-auto p-4">
-                        <TheorySlides taskId={taskId} isTeacher={viewOnly} columns={1} heading="" />
+                    <div className="h-full overflow-auto [scrollbar-gutter:stable] p-4">
+                        <TheorySlides taskId={taskId} isTeacher={viewOnly} heading="" />
                     </div>
                 )}
 

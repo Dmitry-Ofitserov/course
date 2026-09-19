@@ -10,23 +10,24 @@ import {
     deleteTheorySlide,
     setTheorySlideHidden,
 } from '@/lib/utils/api';
+import { FrameGrid } from '@/components/FrameViewer';
 import TheorySlideCard from './TheorySlideCard';
+import { SlideViewer } from './ScaledSlide';
 
 export default function TheorySlides({
     taskId,
     isTeacher,
-    columns = 1,
     className = '',
     heading = 'Теория',
 }: {
     taskId: number;
     isTeacher: boolean;
-    columns?: 1 | 2;
     className?: string;
     heading?: string;
 }) {
     const [slides, setSlides] = useState<TheorySlide[]>([]);
     const [loading, setLoading] = useState(true);
+    const [viewed, setViewed] = useState<number | null>(null);
 
     const reload = useCallback(async () => {
         const data = await fetchTheorySlides();
@@ -65,8 +66,6 @@ export default function TheorySlides({
     if (loading) return null;
     if (!isTeacher && slides.length === 0) return null;
 
-    const grid = columns === 2 ? 'grid-cols-2' : 'grid-cols-1';
-
     return (
         <div className={className}>
             <div className="flex items-center justify-between mb-3">
@@ -81,7 +80,7 @@ export default function TheorySlides({
                 )}
             </div>
 
-            <div className={`grid ${grid} gap-4 items-start`}>
+            <FrameGrid>
                 {slides.map((slide, idx) => (
                     <TheorySlideCard
                         key={slide.id}
@@ -93,12 +92,22 @@ export default function TheorySlides({
                         onMove={(direction) => handleMove(slide.id, direction)}
                         onDelete={() => handleDelete(slide.id)}
                         onToggleHidden={() => handleToggleHidden(slide)}
+                        onOpen={() => setViewed(idx)}
                     />
                 ))}
                 {slides.length === 0 && isTeacher && (
-                    <div className="text-gray-400 text-sm italic">Нет слайдов</div>
+                    <div className="text-gray-400 text-sm italic col-span-full">Нет слайдов</div>
                 )}
-            </div>
+            </FrameGrid>
+
+            {viewed !== null && viewed < slides.length && (
+                <SlideViewer
+                    slides={slides.map((s) => s.content?.text || '')}
+                    index={viewed}
+                    onSelect={setViewed}
+                    onClose={() => setViewed(null)}
+                />
+            )}
         </div>
     );
 }

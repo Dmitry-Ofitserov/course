@@ -1,0 +1,121 @@
+'use client'
+
+import { memo, type PointerEvent as ReactPointerEvent } from 'react';
+import { X } from 'lucide-react';
+import ProblemWidget from './ProblemWidget';
+import TheoryWidget from './TheoryWidget';
+import TestWidget from './TestWidget';
+import PythonWidget from './PythonWidget';
+import { WIDGET_ICONS, WIDGET_LABELS, WIDGET_MIN, type WidgetObj, type WidgetPatch, type WidgetRect } from './widgetTypes';
+
+type View = { x: number; y: number; scale: number };
+type PatchFn = (id: string, fields: WidgetPatch, publish?: boolean) => void;
+
+const WidgetBody = memo(
+    function WidgetBody({ widget, onPatch }: { widget: WidgetObj; onPatch: PatchFn }) {
+        if (widget.kind === 'python') return <PythonWidget widgetId={widget.id} />;
+        if (widget.kind === 'problem') {
+            return <ProblemWidget state={widget.state} onState={(state) => onPatch(widget.id, { state })} />;
+        }
+        if (widget.kind === 'theory') {
+            return <TheoryWidget state={widget.state} onState={(state) => onPatch(widget.id, { state })} />;
+        }
+        return <TestWidget state={widget.state} onState={(state) => onPatch(widget.id, { state })} />;
+    },
+    (a, b) => a.widget.id === b.widget.id && a.widget.state === b.widget.state && a.onPatch === b.onPatch,
+);
+
+function BoardWidget({
+    widget,
+    view,
+    raised,
+    onPatch,
+    onDelete,
+    onRaise,
+}: {
+    widget: WidgetObj;
+    view: View;
+    raised: boolean;
+    onPatch: PatchFn;
+    onDelete: (id: string) => void;
+    onRaise: (id: string) => void;
+}) {
+    const Icon = WIDGET_ICONS[widget.kind];
+
+    const startDrag = (e: ReactPointerEvent<HTMLElement>, mode: 'move' | 'resize') => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const handle = e.currentTarget;
+        handle.setPointerCapture(e.pointerId);
+        const start: WidgetRect = { x: widget.x, y: widget.y, w: widget.w, h: widget.h };
+        const { clientX: sx, clientY: sy } = e;
+        const scale = view.scale;
+        let last = start;
+        const userSelect = document.body.style.userSelect;
+        document.body.style.userSelect = 'none';
+        const move = (ev: PointerEvent) => {
+            const dx = (ev.clientX - sx) / scale;
+            const dy = (ev.clientY - sy) / scale;
+            last = mode === 'move'
+                ? { ...start, x: start.x + dx, y: start.y + dy }
+                : { ...start, w: Math.max(WIDGET_MIN.w, start.w + dx), h: Math.max(WIDGET_MIN.h, start.h + dy) };
+            onPatch(widget.id, last, false);
+        };
+        const up = () => {
+            handle.removeEventListener('pointermove', move);
+            handle.removeEventListener('pointerup', up);
+            handle.removeEventListener('pointercancel', up);
+            document.body.style.userSelect = userSelect;
+            if (last !== start) onPatch(widget.id, last);
+        };
+        handle.addEventListener('pointermove', move);
+        handle.addEventListener('pointerup', up);
+        handle.addEventListener('pointercancel', up);
+    };
+
+    return (
+        <div
+            data-widget
+            onPointerDownCapture={() => { if (!raised) onRaise(widget.id); }}
+            className="absolute left-0 top-0 pointer-events-auto flex flex-col rounded-xl border border-gray-300 bg-white shadow-lg overflow-hidden"
+            style={{
+                zIndex: raised ? 1 : undefined,
+                width: widget.w,
+                height: widget.h,
+                transform: `translate(${view.x + widget.x * view.scale}px, ${view.y + widget.y * view.scale}px) scale(${view.scale})`,
+                transformOrigin: '0 0',
+            }}
+        >
+            <div
+                onPointerDown={(e) => startDrag(e, 'move')}
+                className="h-8 shrink-0 flex items-center gap-2 pl-3 pr-1 bg-gray-100 border-b border-gray-200 text-sm text-gray-600 cursor-grab active:cursor-grabbing select-none touch-none"
+            >
+                <Icon size={15} />
+                <span className="font-medium">{WIDGET_LABELS[widget.kind]}</span>
+                <button
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => onDelete(widget.id)}
+                    title="Удалить виджет"
+                    className="ml-auto p-1 rounded hover:bg-gray-200 hover:text-red-600"
+                >
+                    <X size={15} />
+                </button>
+            </div>
+            <div data-widget-body className="flex-1 min-h-0 relative">
+                <WidgetBody widget={widget} onPatch={onPatch} />
+            </div>
+            <div
+                onPointerDown={(e) => startDrag(e, 'resize')}
+                title="Изменить размер"
+                className="absolute right-0 bottom-0 z-20 w-4 h-4 cursor-nwse-resize touch-none text-gray-400"
+            >
+                <svg viewBox="0 0 16 16" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth="1.5">
+                    <path d="M15 6L6 15M15 11L11 15" />
+                </svg>
+            </div>
+        </div>
+    );
+}
+
+export default memo(BoardWidget);

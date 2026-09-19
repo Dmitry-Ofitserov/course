@@ -5,6 +5,8 @@ from ..schemas import ProblemListResponse, TaskListResponse, TopicListResponse, 
 from .. database import get_db
 from ..auth.backend import current_teacher
 from ..auth.models import User
+from .lessons import _tree_index
+from .problems import _delete_attempts
 import asyncpg
 
 
@@ -73,8 +75,152 @@ async def insert_problem(
     )
     return {"problem_id": new_problem_id}
 
+
+def _problem_segments(nodes) -> list:
+    level, is_control = 1, False
+    segments = []
+    for node in nodes:
+        title = node["title"] or ""
+        if title.startswith("lvl"):
+            level, is_control = int(title[3]), False
+        elif title == "control":
+            is_control = True
+        segments.append((level, is_control))
+    return segments
+
+
+def _marker_titles(before: list, segments: list) -> list:
+    if {level for level, _ in before} - {level for level, _ in segments}:
+        raise HTTPException(status_code=400, detail="Нельзя оставить уровень без задач")
+    titles = []
+    previous = None
+    for level, is_control in segments:
+        if previous is None or level != previous[0]:
+            if is_control:
+                raise HTTPException(status_code=400, detail="Уровень должен начинаться с обычной задачи, а не с контрольной")
+            titles.append(f"lvl{level}")
+        elif is_control and not previous[1]:
+            titles.append("control")
+        else:
+            titles.append("")
+        previous = (level, is_control)
+    return titles
+
+
+async def _variation_problems(conn, node_id: int):
+    row = await conn.fetchrow(
+        """SELECT p.parent_id, v.position AS variation, t.position AS task
+           FROM task_tree p
+           JOIN task_tree v ON v.id = p.parent_id
+           JOIN task_tree t ON t.id = v.parent_id
+           WHERE p.id = $1 AND t.parent_id IS NULL""",
+        node_id,
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Задача не найдена")
+    nodes = list(await conn.fetch(
+        "SELECT id, title, position FROM task_tree WHERE parent_id = $1 ORDER BY position, id",
+        row["parent_id"],
+    ))
+    index = next(i for i, node in enumerate(nodes) if node["id"] == node_id)
+    return row["task"], row["variation"], nodes, index
+
+
+async def _save_problem_order(conn, nodes, titles):
+    for position, (node, title) in enumerate(zip(nodes, titles), start=1):
+        if node["position"] != position or (node["title"] or "") != title:
+            await conn.execute(
+                "UPDATE task_tree SET position = $1, title = $2 WHERE id = $3",
+                position, title, node["id"],
+            )
+
+
+async def _remap_lesson_tasks(conn, task: int, variation: int, before_by_coords: dict):
+    coords, _ = await _tree_index(conn)
+    rows = await conn.fetch(
+        "SELECT id, level, problem FROM lesson_tasks WHERE task = $1 AND variation = $2",
+        task, variation,
+    )
+    for row in rows:
+        key = (task, variation, row["level"], row["problem"])
+        problem_id = before_by_coords.get(key)
+        if problem_id is None:
+            continue
+        target = coords.get(problem_id)
+        if target is None:
+            await conn.execute("DELETE FROM lesson_tasks WHERE id = $1", row["id"])
+        elif target != key:
+            await conn.execute(
+                "UPDATE lesson_tasks SET level = $1, problem = $2 WHERE id = $3",
+                target[2], target[3], row["id"],
+            )
+
+
+@router.post("/nodes/{node_id}/move")
+async def move_problem(
+    node_id: int,
+    direction: str,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    if direction not in ("up", "down"):
+        raise HTTPException(status_code=400, detail="Неизвестное направление")
+    async with conn.transaction():
+        task, variation, nodes, index = await _variation_problems(conn, node_id)
+        _, before_by_coords = await _tree_index(conn)
+        before = _problem_segments(nodes)
+        segments = list(before)
+        groups = []
+        for level, _ in before:
+            for group in ((level, False), (level, True)):
+                if group not in groups:
+                    groups.append(group)
+        step = -1 if direction == "up" else 1
+        target = index + step
+        if 0 <= target < len(nodes) and segments[target] == segments[index]:
+            nodes[index], nodes[target] = nodes[target], nodes[index]
+            index = target
+        else:
+            group = groups.index(segments[index]) + step
+            if not 0 <= group < len(groups):
+                raise HTTPException(status_code=400, detail="Задачу некуда сдвигать")
+            segments[index] = groups[group]
+        await _save_problem_order(conn, nodes, _marker_titles(before, segments))
+        await _remap_lesson_tasks(conn, task, variation, before_by_coords)
+
+    level = segments[index][0]
+    number = sum(1 for segment in segments[:index + 1] if segment[0] == level)
+    return {"level": level, "problem": number}
+
+
+@router.delete("/nodes/{node_id}")
+async def delete_problem(
+    node_id: int,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    async with conn.transaction():
+        task, variation, nodes, index = await _variation_problems(conn, node_id)
+        _, before_by_coords = await _tree_index(conn)
+        before = _problem_segments(nodes)
+        titles = _marker_titles(before, before[:index] + before[index + 1:])
+        attempt_ids = [
+            r["id"] for r in await conn.fetch(
+                "SELECT id FROM problem_variations WHERE task_tree_id = $1", node_id
+            )
+        ]
+        await _delete_attempts(conn, attempt_ids)
+        await conn.execute("DELETE FROM user_progress WHERE task_tree_id = $1", node_id)
+        await conn.execute("DELETE FROM topics_has_task_tree WHERE task_tree_id = $1", node_id)
+        await conn.execute("DELETE FROM task_tree WHERE id = $1", node_id)
+        await _save_problem_order(conn, nodes[:index] + nodes[index + 1:], titles)
+        await _remap_lesson_tasks(conn, task, variation, before_by_coords)
+    return {"status": "ok"}
+
+
 class VariationCreate(BaseModel):
     title: Optional[str] = None
+    task_title: Optional[str] = None
 
 
 @router.post("/{task_id}/variations")
@@ -84,11 +230,19 @@ async def create_variation(
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
+    if not 1 <= task_id <= 27:
+        raise HTTPException(status_code=404, detail="Задание не найдено")
     task_node = await conn.fetchrow(
         "SELECT id FROM task_tree WHERE position = $1 AND parent_id IS NULL", task_id
     )
     if task_node is None:
-        raise HTTPException(status_code=404, detail="Задание не найдено")
+        await conn.execute(
+            "SELECT setval(pg_get_serial_sequence('task_tree','id'), (SELECT COALESCE(MAX(id),1) FROM task_tree))"
+        )
+        task_node = await conn.fetchrow(
+            "INSERT INTO task_tree (parent_id, title, position, is_hidden) VALUES (NULL, $1, $2, false) RETURNING id",
+            (payload.task_title or "").strip() or f"Задание {task_id}", task_id,
+        )
 
     max_pos = await conn.fetchval(
         "SELECT COALESCE(MAX(position), 0) FROM task_tree WHERE parent_id = $1", task_node["id"]
@@ -160,6 +314,10 @@ async def delete_variation(
     if problem_ids:
         await conn.execute("DELETE FROM task_tree WHERE id = ANY($1::int[])", problem_ids)
     await conn.execute("DELETE FROM task_tree WHERE id = $1", variation_id)
+    await conn.execute(
+        "DELETE FROM info_tooltips WHERE subject_type = 'variation' AND subject_key = $1",
+        str(variation_id),
+    )
 
     return {"status": "ok"}
 

@@ -51,7 +51,7 @@ export const COLORS = {
         mainColor: "#90B3FF"
     }
 }
-type TaskType = keyof typeof COLORS;
+export type TaskType = keyof typeof COLORS;
 
 export const TASKS_TYPES: Record<string, TaskType> = {
     "1": "analytical",
@@ -128,7 +128,9 @@ export const TASKS_ANSWERS_COUNT: Record<number, number> = {
     16: 1,
     17: 2,
     18: 2,
-    19: 6,
+    19: 1,
+    20: 2,
+    21: 1,
     22: 1,
     23: 1,
     24: 1,
@@ -136,3 +138,99 @@ export const TASKS_ANSWERS_COUNT: Record<number, number> = {
     26: 2,
     27: 4,
 }
+// Задания, объединённые в одну карточку курса, спрашивают сразу несколько вопросов ЕГЭ,
+// поэтому ответов у них больше, чем у отдельного задания с тем же номером.
+export const TASK_ANSWERS_COUNT_BY_ID: Record<string, number> = {
+    "19-21": 6,
+}
+
+export interface TaskGroup {
+    slug: string;
+    title: string;
+    type: TaskType;
+    icon: string | null;
+    wrapperClass: string;
+    tasks: { id: string; title: string; progress: number; medals: number[] }[];
+}
+
+export const TASK_GROUPS: TaskGroup[] = [
+    {
+        slug: 'analytical',
+        title: 'Аналитическое решение',
+        type: 'analytical',
+        icon: 'group-icons/analitic.svg',
+        wrapperClass: 'absolute top-0 left-0',
+        tasks: [
+            { id: '1', title: 'Дороги', progress: 50, medals: [0, 1, 2] },
+            { id: '4', title: 'Условие Фано', progress: 50, medals: [0, 1, 2] },
+            { id: '7', title: 'Вес картинки и звука', progress: 50, medals: [0, 1, 2] },
+            { id: '11', title: 'Вес текста', progress: 50, medals: [0, 1, 2] },
+            { id: '10', title: 'Поиск слов в тексте', progress: 50, medals: [0, 1, 2] },
+        ],
+    },
+    {
+        slug: 'spreadsheet',
+        title: 'Электронные таблицы',
+        type: 'spreadsheet',
+        icon: 'group-icons/spreadsheet.svg',
+        wrapperClass: 'flex justify-center absolute top-0 left-[210px]',
+        tasks: [
+            { id: '3', title: 'Таблицы товаров', progress: 50, medals: [0, 1, 2] },
+            { id: '9', title: 'Условия для строки чисел', progress: 50, medals: [0, 1, 2] },
+            { id: '18', title: 'Ходы по клеткам', progress: 50, medals: [0, 1, 2] },
+            { id: '22', title: 'Сдвиги процессов', progress: 50, medals: [0, 1, 2] },
+        ],
+    },
+    {
+        slug: 'python-basics',
+        title: 'Основы Python',
+        type: 'code',
+        icon: null,
+        wrapperClass: 'absolute top-0 left-[420px]',
+        tasks: [
+            { id: '2', title: 'Таблица истинности', progress: 50, medals: [0, 1, 2] },
+            { id: '8', title: 'Комбинаторика', progress: 50, medals: [0, 1, 2] },
+            { id: '12', title: 'Замена символов строки', progress: 50, medals: [0, 1, 2] },
+            { id: '14', title: 'Системы счисления', progress: 50, medals: [0, 1, 2] },
+            { id: '5', title: 'алгоритмы в разных системах', progress: 50, medals: [0, 1, 2] },
+            { id: '15', title: 'Сдвиги процессов', progress: 50, medals: [0, 1, 2] },
+        ],
+    },
+    {
+        slug: 'recursion',
+        title: 'Рекурсивные функции',
+        type: 'code',
+        icon: 'group-icons/python.svg',
+        wrapperClass: 'flex justify-center absolute top-0 left-[630px]',
+        tasks: [
+            { id: '16', title: 'Переписывание функции', progress: 50, medals: [0, 1, 2] },
+            { id: '23', title: 'Ходы из числа в число', progress: 50, medals: [0, 1, 2] },
+            { id: '19-21', title: 'Кучи камней', progress: 50, medals: [0, 1, 2] },
+        ],
+    },
+    {
+        slug: 'hard-algorithms',
+        title: 'Сложные алгоритмы',
+        type: 'code',
+        icon: null,
+        wrapperClass: 'absolute top-0 left-[840px]',
+        tasks: [
+            { id: '25', title: 'Маски и делители', progress: 50, medals: [0, 1, 2] },
+            { id: '13', title: 'IP-адреса', progress: 50, medals: [0, 1, 2] },
+            { id: '17', title: 'Пары/тройки чисел в файле', progress: 50, medals: [0, 1, 2] },
+            { id: '27', title: 'Кластеры звезд', progress: 50, medals: [0, 1, 2] },
+            { id: '24', title: 'Строка в файле', progress: 50, medals: [0, 1, 2] },
+            { id: '26', title: 'Уникальные условия для файла', progress: 50, medals: [0, 1, 2] },
+        ],
+    },
+    {
+        slug: 'code-rewriting',
+        title: 'Переписывание кода',
+        type: 'code',
+        icon: null,
+        wrapperClass: 'absolute left-[630px] top-[425px]',
+        tasks: [
+            { id: '6', title: 'Черепаха', progress: 50, medals: [0, 1, 2] },
+        ],
+    },
+];

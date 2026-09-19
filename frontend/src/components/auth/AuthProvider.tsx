@@ -4,12 +4,13 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
-    const { status, loadMe } = useAuthStore();
+    const status = useAuthStore((s) => s.status);
+    const loadMe = useAuthStore((s) => s.loadMe);
     const pathname = usePathname();
     const router = useRouter();
 
     useEffect(() => {
-        loadMe();
+        if (useAuthStore.getState().status === 'loading') loadMe();
     }, [loadMe]);
 
     useEffect(() => {

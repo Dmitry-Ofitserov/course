@@ -1,19 +1,21 @@
 'use client'
 
-import { AttemptData, getLevelMedal } from "@/lib/utils/level";
-import { TASKS_ANSWERS_COUNT, TASKS_TYPES } from "@/lib/constants";
+import { AttemptData, getLevelMedal, variationLetter } from "@/lib/utils/level";
+import TooltipTarget from "@/components/tooltips/TooltipTarget";
+import { useInfoTooltip } from "@/components/tooltips/useInfoTooltip";
+import { taskSubject, topicSubject, variationSubject } from "@/lib/utils/tooltips";
+import { taskAnswersCount, taskIdOf, taskTypeOf } from "@/lib/utils/tasks";
 import { useProgressStore } from "@/lib/stores/useProgressStore";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
 import { useCodeStore } from "@/lib/stores/useCodeStore";
-import { setVariationHidden, createAttempt } from "@/lib/utils/api";
-import { Eye, EyeOff, Plus } from "lucide-react";
+import { setVariationHidden, createAttempt, moveAttempt, deleteAttempt, resetProblemAttempt, submitProblemAnswer } from "@/lib/utils/api";
+import { useViewedUserId } from "@/lib/stores/useViewStore";
+import { Eye, EyeOff, Plus, ChevronsLeft, ChevronsRight, RotateCcw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Tooltip } from 'react-tooltip';
 import TopicsSelector from "./TopicsSelector";
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
 interface TopicInfo {
     id: number; 
@@ -51,6 +53,7 @@ export default function ProblemInformation(
     problemPosition,
     problemId,
     attempt,
+    attemptLabel,
     currentLastAttempt,
     currentAttemptData,
     updateProblemsMap,
@@ -63,14 +66,17 @@ export default function ProblemInformation(
     problemPosition: number,
     problemId: number,
     attempt: number,
+    attemptLabel: string,
     currentLastAttempt: number,
     currentAttemptData: AttemptData,
     updateProblemsMap: (problemId: number, attemptPosition: number, updatedAttemptData: AttemptData) => void,
     updateAnswer: (problemId: number, attemptPosition: number, answer: string[]) => void,
     onReloadProblems: () => void,
 }) {
-    const { completionData, progressData, updateProgressAfterSubmit } = useProgressStore();
+    const { completionData, progressData, updateProgressAfterSubmit, initializeProgress } = useProgressStore();
     const viewOnly = useAuthStore((s) => s.user?.role === 'teacher');
+    const viewedUserId = useViewedUserId();
+    const actingFor = viewOnly ? viewedUserId : null;
     const router = useRouter();
 
     const handleToggleAttemptHidden = async () => {
@@ -79,21 +85,54 @@ export default function ProblemInformation(
         onReloadProblems();
     };
 
+    const attemptUrl = (position: number) =>
+        `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${problemPosition}&attempt=${position}`;
+
     const handleCreateAttempt = async () => {
         if (!problemId) return;
         await createAttempt(problemId);
         onReloadProblems();
-        router.replace(
-            `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${problemPosition}&attempt=${currentLastAttempt + 1}`,
-            { scroll: false },
-        );
+        router.replace(attemptUrl(currentLastAttempt + 1), { scroll: false });
     };
-    const taskType = TASKS_TYPES[taskId];
+
+    const handleMoveAttempt = async (direction: 'up' | 'down') => {
+        if (!currentAttemptData?.id) return;
+        const result = await moveAttempt(currentAttemptData.id, direction);
+        if (!result.ok) {
+            window.alert(result.error);
+            return;
+        }
+        onReloadProblems();
+        router.replace(attemptUrl(result.data.position), { scroll: false });
+    };
+
+    const handleDeleteAttempt = async () => {
+        if (!currentAttemptData?.id) return;
+        if (!window.confirm('Удалить попытку вместе с ответами учеников на неё? Действие необратимо.')) return;
+        const result = await deleteAttempt(currentAttemptData.id);
+        if (!result.ok) {
+            window.alert(result.error);
+            return;
+        }
+        onReloadProblems();
+        router.replace(attemptUrl(Math.max(1, Math.min(attempt, currentLastAttempt - 1))), { scroll: false });
+    };
+    const taskType = taskTypeOf(taskId);
+    const taskLabel = taskIdOf(taskId);
     const [displayedTopics, setDisplayedTopics] = useState<TopicInfo[]>([]);
-    const levelData = completionData?.tasks?.[taskId]?.variations?.[variationOrder]?.levels?.[`lvl${levelNum}`];
+    const taskVariations = completionData?.tasks?.[taskId]?.variations;
+    const variationData = taskVariations?.[variationOrder];
+    const letter = variationLetter(taskVariations, variationOrder);
+    const variationId = variationData?.id ?? null;
+    const variationTitle = variationData?.title || '';
+    const levelData = variationData?.levels?.[`lvl${levelNum}`];
+    const taskHover = useInfoTooltip(taskSubject(taskId, completionData?.tasks?.[taskId]?.title || ''));
+    const variationHover = useInfoTooltip(
+        variationId != null ? variationSubject(variationId, taskId, variationOrder, variationTitle, taskVariations) : null,
+    );
     const currentProblem = levelData?.problems.find(problem => problem.id === problemId) || levelData?.controls.find(control => control.id === problemId);
     const medalType = getLevelMedal(levelNum);
-    const answersCount = TASKS_ANSWERS_COUNT[taskId];
+    const answersCount = taskAnswersCount(taskId);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [cooldownSeconds, setCooldownSeconds] = useState(0);
 
@@ -103,6 +142,23 @@ export default function ProblemInformation(
     const submissionTime = currentAttemptData?.content?.submissionTime;
 
     const isLastAttempt = attempt === currentLastAttempt;
+    const studentProgress = currentProblem?.progress ?? 0;
+    const canActForStudent = viewOnly && actingFor != null;
+    const canSubmit = canActForStudent ? attempt === studentProgress : !isSolved;
+    const answerEditable = canActForStudent ? canSubmit : (!viewOnly && !isSolved);
+    const canReset = canActForStudent && (!!submissionTime || attempt < studentProgress);
+
+    const handleResetAttempt = async () => {
+        if (!canActForStudent || !problemId || actingFor == null) return;
+        if (!window.confirm('Сбросить эту попытку ученику? Ответ и время отправки будут удалены, попытку можно будет решить заново. Остальные попытки останутся без изменений.')) return;
+        const result = await resetProblemAttempt(problemId, attempt, actingFor);
+        if (!result.ok) {
+            window.alert(result.error);
+            return;
+        }
+        await initializeProgress(actingFor);
+        onReloadProblems();
+    };
 
     useEffect(() => {
         if (!(submissionTime && isLastAttempt && !isSolved)) {
@@ -132,9 +188,9 @@ export default function ProblemInformation(
 
         const topics: TopicInfo[] = [];
         if (levelData.topics) {
-            Object.entries(levelData.topics).forEach(([topicId, topic]: [string, any]) => {
+            Object.values(levelData.topics).forEach((topic: any) => {
                 if (topic.problems && topic.problems.includes(problemId)) {
-                    topics.push({ id: parseInt(topicId), title: topic.title });
+                    topics.push({ id: topic.id, title: topic.title });
                 }
             });
         }
@@ -142,28 +198,19 @@ export default function ProblemInformation(
     }, [problemPosition, problemId]);
     
     const handleSubmitAnswer = async () => {
-        if (viewOnly || isSolved || cooldownSeconds > 0 || !allFieldsFilled) return;
+        if (!canSubmit || !allFieldsFilled || isSubmitting) return;
+        if (!canActForStudent && cooldownSeconds > 0) return;
 
         setIsSubmitting(true);
 
         try {
             await useCodeStore.getState().save();
 
-            const submitResponse = await fetch(`${API_BASE_URL}/api/problems/${problemId}/submit`, {
-                method: "POST",
-                credentials: "include",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    answer: userAnswer,
-                    attempt_position: attempt,
-                })
-            });
-            
-            if (!submitResponse.ok) {
+            const result = await submitProblemAnswer(problemId, userAnswer, attempt, actingFor);
+
+            if (!result) {
                 throw new Error("Failed to submit answer");
             }
-
-            const result = await submitResponse.json();
 
             const updatedAttemptData: AttemptData = {
                 ...currentAttemptData,
@@ -230,14 +277,14 @@ export default function ProblemInformation(
                     type="text"
                     value={values[0] || ""}
                     onChange={(e) => {
-                        if (isSolved || viewOnly) return;
+                        if (!answerEditable) return;
                         const newValues = [...userAnswer];
                         newValues[0] = e.target.value;
                         updateAnswer(problemId, attempt-1, newValues);
                     }}
                     className="border border-gray-800 w-full h-6 text-center text-sm focus:outline-none focus:ring-1 focus:ring-[var(--type-color)] bg-transparent hover:bg-blue-50 transition-colors"
                     placeholder="Введите ответ"
-                    disabled={isSolved || viewOnly}
+                    disabled={!answerEditable}
                     style={{
                         backgroundColor: isSolved ? getUserCellColor(values[0], 0) : ""
                     }}
@@ -287,14 +334,14 @@ export default function ProblemInformation(
                                                 type="text"
                                                 value={values[rowIndex * 2] || ""}
                                                 onChange={(e) => {
-                                                    if (isSolved || viewOnly) return;
+                                                    if (!answerEditable) return;
                                                     const newValues = [...userAnswer];
                                                     newValues[rowIndex * 2] = e.target.value;
                                                     updateAnswer(problemId, attempt-1, newValues);
                                                 }}
                                                 className="w-full h-6 text-center text-sm border-none focus:outline-none focus:ring-1 focus:ring-[var(--type-color)] bg-transparent"
                                                 placeholder=""
-                                                disabled={isSolved || viewOnly}
+                                                disabled={!answerEditable}
                                                 style={{
                                                     backgroundColor: isSolved ? getUserCellColor(values[rowIndex * 2], rowIndex * 2) : ""
                                                 }}
@@ -320,14 +367,14 @@ export default function ProblemInformation(
                                                     type="text"
                                                     value={values[rowIndex * 2 + 1] || ""}
                                                     onChange={(e) => {
-                                                        if (isSolved || viewOnly) return;
+                                                        if (!answerEditable) return;
                                                         const newValues = [...userAnswer];
                                                         newValues[rowIndex * 2 + 1] = e.target.value;
                                                         updateAnswer(problemId, attempt-1, newValues);
                                                     }}
                                                     className="w-full h-6 text-center text-sm border-none focus:outline-none focus:ring-1 focus:ring-[var(--type-color)] bg-transparent"
                                                     placeholder=""
-                                                    disabled={isSolved || viewOnly}
+                                                    disabled={!answerEditable}
                                                     style={{
                                                         backgroundColor: isSolved ? getUserCellColor(values[rowIndex * 2 + 1], rowIndex * 2 + 1) : ""
                                                     }}
@@ -355,9 +402,12 @@ export default function ProblemInformation(
         ? Array.from({ length: fieldsToCheck }).every((_, i) => String(userAnswer[i] ?? '').trim() !== '')
         : userAnswer.length > 0 && userAnswer.every(v => String(v ?? '').trim() !== '');
 
-    const isSubmitDisabled = isSolved || isSubmitting || cooldownSeconds > 0 || !allFieldsFilled;
+    const isSubmitDisabled = canActForStudent
+        ? (!canSubmit || isSubmitting || !allFieldsFilled)
+        : (isSolved || isSubmitting || cooldownSeconds > 0 || !allFieldsFilled);
 
     const getButtonText = () => {
+        if (canActForStudent) return isSubmitting ? "Отправляем..." : "Отправить за ученика";
         if (isSolved) return isCorrectlySolved ? "Правильно" : "Неправильно!";
         if (cooldownSeconds > 0) return `${cooldownSeconds}с`;
         if (isSubmitting) return "Отправляем...";
@@ -373,15 +423,17 @@ export default function ProblemInformation(
                 }}
             >
                 <div 
-                    className="font-hyperheading w-[50px] h-full rounded-br-[15px] flex items-center justify-center"
+                    {...taskHover}
+                    className="font-hyperheading w-[50px] h-full rounded-br-[15px] flex items-center justify-center text-center leading-none"
                     style={{
                         backgroundColor: "var(--type-color)",
+                        fontSize: taskLabel.length > 2 ? `${Math.max(11, Math.floor(64 / taskLabel.length))}px` : undefined,
                     }}
                 >
-                    {taskId || "?"}
+                    {taskLabel || "?"}
                 </div>
                 <div className="w-full px-[5px] pb-[10px] flex flex-col gap-[12px]">
-                    <div className="flex-1">
+                    <div className="flex-1" {...taskHover}>
                         <div className="w-full h-full flex">
                             <h1 className="font-heading w-full flex items-center justify-center">
                                 {completionData?.tasks?.[taskId].title}
@@ -399,10 +451,10 @@ export default function ProblemInformation(
                             </div>
                         </div>
                     </div>
-                    <div className="flex-1">
+                    <div className="flex-1" {...variationHover}>
                         <div className="flex flex-1 h-full">
                             <h2 className="font-subheading w-full flex items-center justify-center">
-                                {completionData?.tasks?.[taskId].variations[variationOrder].title}
+                                {letter ? `${letter}) ${variationTitle}` : variationTitle}
                             </h2>
                             <div className="font-content text-green-500 flex items-center justify-center">
                                 {`${((progressData?.tasksProgress[taskId].variationsProgress[variationOrder] || 0) * 100).toFixed(0)}%`}
@@ -435,15 +487,17 @@ export default function ProblemInformation(
             {displayedTopics.length > 0 && (
                 <ul className="p-[10px] flex flex-col gap-[10px]">
                     {displayedTopics.map(topic => (
-                        <li
+                        <TooltipTarget
+                            as="li"
                             key={topic.id}
+                            subject={topicSubject(topic.id, taskId, variationOrder, topic.title, taskVariations)}
                             className={`type-${taskType} font-content p-[10px] rounded-[10px] flex justify-center items-center`}
                             style={{
                                 backgroundColor: "var(--type-color-light)",
                             }}
                         >
                             {topic.title}
-                        </li>
+                        </TooltipTarget>
                     ))}
                 </ul>
             )}
@@ -457,14 +511,49 @@ export default function ProblemInformation(
                 <span>Попытка номер:</span>
                 <div className="flex gap-[10px] items-center">
                     {viewOnly && currentAttemptData?.id && (
-                        <button
-                            onClick={handleToggleAttemptHidden}
-                            title={currentAttemptData.is_hidden ? 'Показать студентам' : 'Скрыть от студентов'}
-                            className="text-gray-600 hover:text-black"
-                            style={{ opacity: currentAttemptData.is_hidden ? 0.6 : 1 }}
-                        >
-                            {currentAttemptData.is_hidden ? <EyeOff size={18} /> : <Eye size={18} />}
-                        </button>
+                        <>
+                            {canReset && (
+                                <button
+                                    onClick={handleResetAttempt}
+                                    title="Сбросить попытку ученику: убрать ответ, отметку о решении и прогресс"
+                                    className="text-gray-600 hover:text-orange-600"
+                                >
+                                    <RotateCcw size={18} />
+                                </button>
+                            )}
+                            <button
+                                onClick={handleToggleAttemptHidden}
+                                title={currentAttemptData.is_hidden ? 'Показать студентам' : 'Скрыть от студентов'}
+                                className="text-gray-600 hover:text-black"
+                                style={{ opacity: currentAttemptData.is_hidden ? 0.6 : 1 }}
+                            >
+                                {currentAttemptData.is_hidden ? <EyeOff size={18} /> : <Eye size={18} />}
+                            </button>
+                            <button
+                                onClick={() => handleMoveAttempt('up')}
+                                disabled={attempt <= 1}
+                                title="Переместить попытку раньше"
+                                className="text-gray-600 hover:text-black disabled:opacity-30 disabled:pointer-events-none"
+                            >
+                                <ChevronsLeft size={18} />
+                            </button>
+                            <button
+                                onClick={() => handleMoveAttempt('down')}
+                                disabled={attempt >= currentLastAttempt}
+                                title="Переместить попытку позже"
+                                className="text-gray-600 hover:text-black disabled:opacity-30 disabled:pointer-events-none"
+                            >
+                                <ChevronsRight size={18} />
+                            </button>
+                            <button
+                                onClick={handleDeleteAttempt}
+                                disabled={currentLastAttempt <= 1}
+                                title="Удалить попытку"
+                                className="text-gray-600 hover:text-red-600 disabled:opacity-30 disabled:pointer-events-none"
+                            >
+                                <Trash2 size={18} />
+                            </button>
+                        </>
                     )}
                     <Link
                         className={`${attempt > 1 ? "" : "invisible"}`}
@@ -481,7 +570,7 @@ export default function ProblemInformation(
                             <path d="M6.25 29.0674C1.25004 26.1806 1.25004 18.9639 6.25 16.0771L28 3.51953C32.9999 0.632905 39.2498 4.24132 39.25 10.0146V35.1299C39.2498 40.9032 32.9999 44.5116 28 41.625L6.25 29.0674Z" strokeWidth="5"/>
                         </svg>
                     </Link>
-                    {attempt}
+                    <span className="tabular-nums">{attemptLabel}</span>
                     {viewOnly && attempt >= currentLastAttempt ? (
                         <button onClick={handleCreateAttempt} title="Добавить попытку" className="flex items-center justify-center w-6 h-6">
                             <Plus size={22} style={{ color: "var(--type-color-dark)" }} />
@@ -533,8 +622,8 @@ export default function ProblemInformation(
                     )}
                     
                     <div className="flex items-center justify-between pb-[10px]">
-                        <h3 className="font-content">Ваш ответ:</h3>
-                        {!viewOnly && (
+                        <h3 className="font-content">{viewOnly ? 'Ответ ученика:' : 'Ваш ответ:'}</h3>
+                        {(!viewOnly || canSubmit) && (
                         <button
                             onClick={handleSubmitAnswer}
                             className={`type-${taskType} ${!isSubmitDisabled ? "interactable-element" : ""} w-[150px] p-[8px] rounded-[10px] transition-all`}
@@ -555,7 +644,7 @@ export default function ProblemInformation(
                         )}
                     </div>
 
-                    {renderAnswerTable(userAnswer, viewOnly, false)}
+                    {renderAnswerTable(userAnswer, viewOnly && !answerEditable, false)}
 
                     <div className="font-muted flex justify-center items-center">
                         { submissionTime && isSolved && "Решено по мск:" } { submissionTime && !isSolved && `Последняя попытка №${currentProblem?.lastAttempts}:` } {formatSubmissionTime(submissionTime)}

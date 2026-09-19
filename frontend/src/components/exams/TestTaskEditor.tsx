@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Pencil, Save, X, Plus, ImagePlus } from 'lucide-react';
+import SymbolPanel from '@/components/editor/SymbolPanel';
 import { TASKS_ANSWERS_COUNT } from '@/lib/constants';
 import { getTestTaskContent, saveTestTaskContent, uploadTestTaskFile } from '@/lib/utils/api';
 
@@ -195,12 +196,13 @@ export default function TestTaskEditor({
                         </div>
                     )}
                 </div>
+                <SymbolPanel editorRef={editorRef} />
                 <div
                     ref={editorRef}
                     contentEditable
                     suppressContentEditableWarning
                     onClick={handleEditorClick}
-                    className="min-h-[160px] border-2 border-gray-200 rounded p-3 focus:outline-none focus:border-green-400 prose max-w-none"
+                    className="kege-content min-h-[160px] border-2 border-gray-200 rounded p-3 focus:outline-none focus:border-green-400 prose max-w-none"
                 />
             </section>
 

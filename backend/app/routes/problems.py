@@ -4,18 +4,40 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 import asyncpg
 from pydantic import BaseModel
 
-from ..schemas import BatchRequest, SubmitRequest, CodeSaveRequest, SolutionFilesUpdate, HiddenUpdate, ContentUpdate, ContentFilesCleanup
+from ..schemas import BatchRequest, SubmitRequest, CodeSaveRequest, SolutionFilesUpdate, HiddenUpdate, ContentUpdate, ContentFilesCleanup, AttemptResetRequest
 from ..database import get_db
+from ..levels import raise_variation_level, set_variation_level, variation_real_level
+from ..acting import acting_user
+from ..condition_files import build_index, normalize_requested, suggestions_for
 from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
+from .lessons import _freeze_buckets
 
 import json
 import re
 from math import ceil
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 _ANALYTICAL_IMG_RE = re.compile(r"correct-solutions/analytical/([^\"'\s/?]+)")
+
+
+def _stored_condition_files(content) -> list:
+    if not isinstance(content, dict):
+        return []
+    names = []
+    for item in (content.get("files") or []):
+        if isinstance(item, str):
+            names.append(item)
+        elif isinstance(item, dict) and isinstance(item.get("filename"), str):
+            names.append(item["filename"])
+    return names
+
+
+def _referenced_condition_files(content) -> set:
+    """Имена файлов, приложенных к условию задачи."""
+    return {Path(name).name for name in _stored_condition_files(content)}
 
 
 def _referenced_files(content) -> tuple[set, set]:
@@ -48,21 +70,104 @@ async def _is_referenced_anywhere(conn, filename: str, exclude_id: int) -> bool:
 
 def _delete_solution_file(solution_type: str, filename: str) -> None:
     name = Path(filename).name
-    if not name or solution_type not in ("analytical", "spreadsheet"):
+    if not name or solution_type not in ("analytical", "spreadsheet", "condition"):
         return
-    path = CORRECT_SOLUTIONS_DIR / solution_type / name
+    path = (
+        CONDITION_FILES_DIR / name
+        if solution_type == "condition"
+        else CORRECT_SOLUTIONS_DIR / solution_type / name
+    )
     try:
         if path.exists():
             path.unlink()
     except OSError:
         pass
 
+async def _delete_attempts(conn, attempt_ids: list) -> None:
+    if not attempt_ids:
+        return
+    await conn.execute("DELETE FROM user_solutions WHERE attempt_id = ANY($1::int[])", attempt_ids)
+    await conn.execute("DELETE FROM problem_variations WHERE id = ANY($1::int[])", attempt_ids)
+
+
+async def _problem_attempt_ids(conn, attempt_id: int) -> list:
+    problem_id = await conn.fetchval(
+        "SELECT task_tree_id FROM problem_variations WHERE id = $1", attempt_id
+    )
+    if problem_id is None:
+        raise HTTPException(status_code=404, detail="Попытка не найдена")
+    rows = await conn.fetch(
+        "SELECT id FROM problem_variations WHERE task_tree_id = $1 ORDER BY position, id", problem_id
+    )
+    return [row["id"] for row in rows]
+
+
+async def _renumber_attempts(conn, attempt_ids: list) -> None:
+    for position, attempt_id in enumerate(attempt_ids, start=1):
+        await conn.execute(
+            "UPDATE problem_variations SET position = $1 WHERE id = $2", position, attempt_id
+        )
+
 USER_SOLUTIONS_DIR = Path(__file__).parent.parent.parent / "uploads" / "user-solutions"
 CORRECT_SOLUTIONS_DIR = Path(__file__).parent.parent.parent / "uploads" / "correct-solutions"
+CONDITION_FILES_DIR = Path(__file__).parent.parent.parent / "uploads" / "problem-files"
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"}
 SPREADSHEET_EXTENSIONS = {".xlsx", ".xls", ".csv", ".ods"}
+FORBIDDEN_CONDITION_EXTENSIONS = {".exe", ".bat", ".cmd", ".com", ".msi", ".sh", ".ps1", ".scr", ".vbs", ".jar"}
 
 router = APIRouter(prefix="/api/problems", tags=["problems"])
+
+async def _level_problem_ids(
+    conn: asyncpg.Connection,
+    task_position: int,
+    variation_position: int,
+    level: int,
+    include_hidden: bool,
+) -> List[int]:
+    nodes = await conn.fetch(
+        "SELECT id, parent_id, title, position, is_hidden FROM task_tree ORDER BY position, id"
+    )
+    task = next(
+        (n for n in nodes if n["parent_id"] is None and n["position"] == task_position),
+        None,
+    )
+    if task is None:
+        return []
+    variation = next(
+        (
+            n for n in nodes
+            if n["parent_id"] == task["id"]
+            and n["position"] == variation_position
+            and (include_hidden or not n["is_hidden"])
+        ),
+        None,
+    )
+    if variation is None:
+        return []
+
+    problems: List[int] = []
+    controls: List[int] = []
+    current_level = 1
+    is_control = False
+    children = sorted(
+        (n for n in nodes if n["parent_id"] == variation["id"]),
+        key=lambda n: n["position"],
+    )
+    for node in children:
+        title = node["title"]
+        if title:
+            if title.startswith("lvl"):
+                current_level = int(title[3])
+                is_control = False
+            elif title == "control":
+                is_control = True
+        if not include_hidden and node["is_hidden"]:
+            continue
+        if current_level != level:
+            continue
+        (controls if is_control else problems).append(node["id"])
+    return problems + controls
+
 
 @router.post("/batch")
 async def get_problems_batch(
@@ -70,17 +175,26 @@ async def get_problems_batch(
     conn: asyncpg.Connection = Depends(get_db),
     user: User = Depends(current_active_user),
 ):
-    if not request.problem_ids:
-        return {"problems": {}}
     target_user_id = (
         request.user_id
         if user.role == "teacher" and request.user_id is not None
         else user.id
     )
     include_hidden = user.role == "teacher"
+
+    problem_ids = request.problem_ids
+    if problem_ids is None:
+        if request.task is None or request.variation is None or request.level is None:
+            return {"problems": {}}
+        problem_ids = await _level_problem_ids(
+            conn, request.task, request.variation, request.level, include_hidden
+        )
+    if not problem_ids:
+        return {"problems": {}}
+
     problem_attempts_rows = await conn.fetch(
         "SELECT id, content, task_tree_id, position, is_hidden FROM problem_variations WHERE task_tree_id = ANY($1::int[]) ORDER BY task_tree_id, position",
-        request.problem_ids
+        problem_ids
     )
     problem_attempts_rows = [
         row for row in problem_attempts_rows if include_hidden or not row["is_hidden"]
@@ -88,7 +202,7 @@ async def get_problems_batch(
     problem_attempts_ids = [attempt["id"] for attempt in problem_attempts_rows]
     problems_progress = await conn.fetch(
         "SELECT progress, task_tree_id FROM user_progress WHERE task_tree_id = ANY($1::int[]) AND user_id = $2",
-        request.problem_ids, target_user_id,
+        problem_ids, target_user_id,
     )
     attempts_solutions = await conn.fetch(
         "SELECT attempt_id, code, analytical, spreadsheet, answer, submission_time FROM user_solutions WHERE user_id = $1 AND attempt_id = ANY($2::int[])",
@@ -96,6 +210,10 @@ async def get_problems_batch(
     )
     problems_progress = { problem["task_tree_id"]: problem["progress"] for problem in problems_progress }
     attempts_solutions = { attempt["attempt_id"]: attempt for attempt in attempts_solutions }
+
+    condition_files = {}
+    if any(_stored_condition_files(row["content"]) for row in problem_attempts_rows):
+        condition_files, _bases, _by_name, _by_base = await build_index(conn)
 
     problems = {}
     dense_position = {}
@@ -149,6 +267,7 @@ async def get_problems_batch(
                 },
                 "userSolutions": attempt_solutions,
                 "correctAnswer": parsed_content["answer"] if attempt_is_solved else [],
+                "files": condition_files.get(attempt_id, []),
                 "userAnswer": attempts_solutions[attempt_id]["answer"] if attempt_id in attempts_solutions else [],
                 "submissionTime": attempts_solutions[attempt_id]["submission_time"] if attempt_id in attempts_solutions else None,
 
@@ -163,11 +282,14 @@ async def get_problems_batch(
 async def submit_problem_answer(
     problem_id: int,
     request: SubmitRequest,
+    student_id: int | None = None,
     conn: asyncpg.Connection = Depends(get_db),
     user: User = Depends(current_active_user),
 ):
-    if user.role == "teacher":
-        raise HTTPException(status_code=403, detail="Преподаватели не могут отправлять ответы")
+    target_id, _ = await acting_user(conn, user, student_id)
+    on_behalf = target_id != user.id
+    if user.role == "teacher" and not on_behalf:
+        raise HTTPException(status_code=403, detail="Не указан ученик")
 
     def compare_answers(user_answer: list[str], correct_answer: list) -> bool:
         if len(user_answer) != len(correct_answer):
@@ -208,11 +330,11 @@ async def submit_problem_answer(
 
     submission_time = await conn.fetchval(
         "SELECT submission_time FROM user_solutions WHERE user_id = $1 AND attempt_id = $2",
-        user.id, attempt_id
+        target_id, attempt_id
     )
     problem_progress_rows = await conn.fetchrow(
         "SELECT progress, solved_attempt, last_attempts FROM user_progress WHERE task_tree_id = $1 AND user_id = $2",
-        problem_id, user.id
+        problem_id, target_id
     )
     if problem_progress_rows is None:
         problem_progress = 1
@@ -231,7 +353,7 @@ async def submit_problem_answer(
             "submissionTime": submission_time,
         }
     
-    if submission_time:
+    if submission_time and not on_behalf:
         time_since_last = datetime.now(timezone.utc) - submission_time
         if time_since_last.total_seconds() < 60:
             return {
@@ -261,7 +383,14 @@ async def submit_problem_answer(
         VALUES ($1, $2, $3, $4, $5)
         ON CONFLICT (user_id, task_tree_id)
         DO UPDATE SET progress = $3, solved_attempt = $4, last_attempts = $5
-    """, user.id, problem_id, problem_progress, problem_solved_attempt, problem_last_attempts)
+    """, target_id, problem_id, problem_progress, problem_solved_attempt, problem_last_attempts)
+
+    if is_correct == 1:
+        variation_id = await conn.fetchval("SELECT parent_id FROM task_tree WHERE id = $1", problem_id)
+        if variation_id is not None:
+            level = await variation_real_level(conn, target_id, variation_id)
+            if level > 0:
+                await raise_variation_level(conn, target_id, variation_id, level)
 
     current_time = datetime.now(timezone.utc)
     await conn.execute("""
@@ -269,7 +398,14 @@ async def submit_problem_answer(
         VALUES ($1, $2, $3, $4)
         ON CONFLICT (user_id, attempt_id)
         DO UPDATE SET answer = $3, submission_time = $4
-    """, user.id, attempt_id, request.answer, current_time)
+    """, target_id, attempt_id, request.answer, current_time)
+
+    await conn.execute("""
+        INSERT INTO submission_log (user_id, problem_id, attempt_id, attempt_position, answer, is_correct, submitted_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+    """, target_id, problem_id, attempt_id, request.attempt_position, request.answer, is_correct, current_time)
+
+    await _freeze_buckets(conn, target_id)
 
     if is_correct == 1:
         return {
@@ -309,11 +445,11 @@ async def _resolve_attempt_id(conn, problem_id: int, attempt_position: int):
 async def save_solution_code(
     problem_id: int,
     request: CodeSaveRequest,
+    student_id: int | None = None,
     conn: asyncpg.Connection = Depends(get_db),
     user: User = Depends(current_active_user),
 ):
-    if user.role == "teacher":
-        raise HTTPException(status_code=403, detail="Преподаватели не могут сохранять решения")
+    target_id, _ = await acting_user(conn, user, student_id)
     attempt_id = await _resolve_attempt_id(conn, problem_id, request.attempt_position)
     if attempt_id is None:
         raise HTTPException(status_code=404, detail="Попытка не найдена")
@@ -322,7 +458,7 @@ async def save_solution_code(
         VALUES ($1, $2, $3)
         ON CONFLICT (user_id, attempt_id)
         DO UPDATE SET code = $3
-    """, user.id, attempt_id, request.code)
+    """, target_id, attempt_id, request.code)
     return {"status": "ok"}
 
 
@@ -336,11 +472,11 @@ async def upload_solution_file(
     level: int = Form(...),
     position: int = Form(...),
     file: UploadFile = File(...),
+    student_id: int | None = None,
     conn: asyncpg.Connection = Depends(get_db),
     user: User = Depends(current_active_user),
 ):
-    if user.role == "teacher":
-        raise HTTPException(status_code=403, detail="Преподаватели не могут загружать решения")
+    target_id, target_login = await acting_user(conn, user, student_id)
     if solution_type not in ("analytical", "spreadsheet"):
         raise HTTPException(status_code=400, detail="Недопустимый тип решения")
 
@@ -353,7 +489,7 @@ async def upload_solution_file(
     if attempt_id is None:
         raise HTTPException(status_code=404, detail="Попытка не найдена")
 
-    user_dir = USER_SOLUTIONS_DIR / user.login
+    user_dir = USER_SOLUTIONS_DIR / target_login
     user_dir.mkdir(parents=True, exist_ok=True)
     base = f"{task}_{variation}_{level}_{position}_{attempt_position}"
     filename = f"{base}{extension}"
@@ -366,7 +502,7 @@ async def upload_solution_file(
     column = "analytical" if solution_type == "analytical" else "spreadsheet"
     current = await conn.fetchval(
         f"SELECT {column} FROM user_solutions WHERE user_id = $1 AND attempt_id = $2",
-        user.id, attempt_id,
+        target_id, attempt_id,
     )
     files_list = list(current) if current else []
     files_list.append(filename)
@@ -375,7 +511,7 @@ async def upload_solution_file(
         VALUES ($1, $2, $3)
         ON CONFLICT (user_id, attempt_id)
         DO UPDATE SET {column} = $3
-    """, user.id, attempt_id, files_list)
+    """, target_id, attempt_id, files_list)
 
     return {"filename": filename, "files": files_list}
 
@@ -384,11 +520,11 @@ async def upload_solution_file(
 async def update_solution_files(
     problem_id: int,
     payload: SolutionFilesUpdate,
+    student_id: int | None = None,
     conn: asyncpg.Connection = Depends(get_db),
     user: User = Depends(current_active_user),
 ):
-    if user.role == "teacher":
-        raise HTTPException(status_code=403, detail="Преподаватели не могут редактировать решения")
+    target_id, target_login = await acting_user(conn, user, student_id)
     if payload.solution_type not in ("analytical", "spreadsheet"):
         raise HTTPException(status_code=400, detail="Недопустимый тип решения")
 
@@ -399,14 +535,14 @@ async def update_solution_files(
     column = "analytical" if payload.solution_type == "analytical" else "spreadsheet"
     current = await conn.fetchval(
         f"SELECT {column} FROM user_solutions WHERE user_id = $1 AND attempt_id = $2",
-        user.id, attempt_id,
+        target_id, attempt_id,
     )
     current = list(current) if current else []
     current_set = set(current)
     new_list = [f for f in payload.files if f in current_set]
     removed = [f for f in current if f not in set(new_list)]
 
-    user_dir = USER_SOLUTIONS_DIR / user.login
+    user_dir = USER_SOLUTIONS_DIR / target_login
     for name in removed:
         if "/" not in name and "\\" not in name and ".." not in name:
             (user_dir / name).unlink(missing_ok=True)
@@ -416,9 +552,65 @@ async def update_solution_files(
         VALUES ($1, $2, $3)
         ON CONFLICT (user_id, attempt_id)
         DO UPDATE SET {column} = $3
-    """, user.id, attempt_id, new_list)
+    """, target_id, attempt_id, new_list)
 
     return {"files": new_list}
+
+
+@router.post("/{problem_id}/reset")
+async def reset_problem_attempt(
+    problem_id: int,
+    payload: AttemptResetRequest,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    target_id, _ = await acting_user(conn, teacher, payload.student_id)
+    if target_id == teacher.id:
+        raise HTTPException(status_code=400, detail="Не указан ученик")
+
+    rows = await conn.fetch(
+        "SELECT id FROM problem_variations WHERE task_tree_id = $1 AND NOT is_hidden ORDER BY position",
+        problem_id,
+    )
+    position = payload.attempt_position
+    if not 1 <= position <= len(rows):
+        raise HTTPException(status_code=404, detail="Попытка не найдена")
+    attempt_id = rows[position - 1]["id"]
+
+    await conn.execute(
+        "DELETE FROM submission_log WHERE user_id = $1 AND problem_id = $2 AND attempt_position = $3",
+        target_id, problem_id, position,
+    )
+    await conn.execute(
+        "UPDATE user_solutions SET answer = $3, submission_time = NULL WHERE user_id = $1 AND attempt_id = $2",
+        target_id, attempt_id, [],
+    )
+    last_attempts = await conn.fetchval(
+        "SELECT count(*) FROM submission_log WHERE user_id = $1 AND problem_id = $2 AND is_correct = 2",
+        target_id, problem_id,
+    )
+    solved_attempt = await conn.fetchval(
+        "SELECT solved_attempt FROM user_progress WHERE user_id = $1 AND task_tree_id = $2",
+        target_id, problem_id,
+    ) or 0
+    if solved_attempt == position:
+        solved_attempt = 0
+    await conn.execute(
+        """
+        INSERT INTO user_progress (user_id, task_tree_id, progress, solved_attempt, last_attempts)
+        VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (user_id, task_tree_id)
+        DO UPDATE SET progress = $3, solved_attempt = $4, last_attempts = $5
+        """,
+        target_id, problem_id, position, solved_attempt, last_attempts,
+    )
+
+    variation_id = await conn.fetchval("SELECT parent_id FROM task_tree WHERE id = $1", problem_id)
+    if variation_id is not None:
+        level = await variation_real_level(conn, target_id, variation_id)
+        await set_variation_level(conn, target_id, variation_id, level)
+
+    return {"status": "ok", "progress": position, "solvedAttempt": solved_attempt}
 
 
 @router.post("/variations/{variation_id}/hidden")
@@ -460,6 +652,41 @@ async def create_attempt(
     return {"id": new_id, "position": max_pos + 1}
 
 
+@router.post("/variations/{variation_id}/move")
+async def move_attempt(
+    variation_id: int,
+    direction: str,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    if direction not in ("up", "down"):
+        raise HTTPException(status_code=400, detail="Неизвестное направление")
+    async with conn.transaction():
+        ids = await _problem_attempt_ids(conn, variation_id)
+        index = ids.index(variation_id)
+        target = index - 1 if direction == "up" else index + 1
+        if not 0 <= target < len(ids):
+            raise HTTPException(status_code=400, detail="Попытку некуда сдвигать")
+        ids[index], ids[target] = ids[target], ids[index]
+        await _renumber_attempts(conn, ids)
+    return {"position": target + 1}
+
+
+@router.delete("/variations/{variation_id}")
+async def delete_attempt(
+    variation_id: int,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    async with conn.transaction():
+        ids = await _problem_attempt_ids(conn, variation_id)
+        if len(ids) <= 1:
+            raise HTTPException(status_code=400, detail="Нельзя удалить единственную попытку задачи")
+        await _delete_attempts(conn, [variation_id])
+        await _renumber_attempts(conn, [i for i in ids if i != variation_id])
+    return {"status": "ok"}
+
+
 @router.put("/variations/{variation_id}/content")
 async def update_variation_content(
     variation_id: int,
@@ -474,20 +701,25 @@ async def update_variation_content(
         raise HTTPException(status_code=404, detail="Попытка не найдена")
 
     old_analytical, old_spreadsheet = _referenced_files(current if isinstance(current, dict) else {})
+    old_condition = _referenced_condition_files(current if isinstance(current, dict) else {})
 
     new_content = dict(current) if isinstance(current, dict) else {}
     new_content["text"] = payload.text
     new_content["answer"] = payload.answer
     new_content["solutions"] = payload.solutions
+    new_content["files"] = [Path(name).name for name in payload.files]
     new_analytical, new_spreadsheet = _referenced_files(new_content)
+    new_condition = _referenced_condition_files(new_content)
 
     session = payload.session_uploads or {}
     session_analytical = {Path(f).name for f in (session.get("analytical") or []) if isinstance(f, str)}
     session_spreadsheet = {Path(f).name for f in (session.get("spreadsheet") or []) if isinstance(f, str)}
+    session_condition = {Path(f).name for f in (session.get("condition") or []) if isinstance(f, str)}
 
     # Файлы, которые ранее использовались или были загружены в этой сессии, но больше не нужны
     orphan_analytical = (old_analytical | session_analytical) - new_analytical
     orphan_spreadsheet = (old_spreadsheet | session_spreadsheet) - new_spreadsheet
+    orphan_condition = (old_condition | session_condition) - new_condition
 
     await conn.execute(
         "UPDATE problem_variations SET content = $1 WHERE id = $2",
@@ -500,6 +732,9 @@ async def update_variation_content(
     for name in orphan_spreadsheet:
         if not await _is_referenced_anywhere(conn, name, variation_id):
             _delete_solution_file("spreadsheet", name)
+    for name in orphan_condition:
+        if not await _is_referenced_anywhere(conn, name, variation_id):
+            _delete_solution_file("condition", name)
 
     return {"status": "ok"}
 
@@ -519,6 +754,9 @@ async def cleanup_content_files(
     for name in {Path(f).name for f in payload.spreadsheet}:
         if not await _is_referenced_anywhere(conn, name, -1):
             _delete_solution_file("spreadsheet", name)
+    for name in {Path(f).name for f in payload.condition}:
+        if not await _is_referenced_anywhere(conn, name, -1):
+            _delete_solution_file("condition", name)
     return {"status": "ok"}
 
 
@@ -530,12 +768,23 @@ async def upload_content_file(
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    if solution_type not in ("analytical", "spreadsheet"):
+    if solution_type not in ("analytical", "spreadsheet", "condition"):
         raise HTTPException(status_code=400, detail="Недопустимый тип решения")
     extension = Path(file.filename or "").suffix.lower()
-    allowed = IMAGE_EXTENSIONS if solution_type == "analytical" else SPREADSHEET_EXTENSIONS
-    if extension not in allowed:
-        raise HTTPException(status_code=400, detail="Неподдерживаемый тип файла")
+    if solution_type == "condition":
+        if extension in FORBIDDEN_CONDITION_EXTENSIONS:
+            raise HTTPException(status_code=400, detail="Неподдерживаемый тип файла")
+    else:
+        allowed = IMAGE_EXTENSIONS if solution_type == "analytical" else SPREADSHEET_EXTENSIONS
+        if extension not in allowed:
+            raise HTTPException(status_code=400, detail="Неподдерживаемый тип файла")
+
+    if solution_type == "condition":
+        CONDITION_FILES_DIR.mkdir(parents=True, exist_ok=True)
+        filename = f"{uuid4().hex}{extension}"
+        (CONDITION_FILES_DIR / filename).write_bytes(await file.read())
+        _files, bases, _by_name, _by_base = await build_index(conn)
+        return {"filename": filename, "base": bases.get(variation_id), "ext": extension}
 
     target_dir = CORRECT_SOLUTIONS_DIR / solution_type
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -546,7 +795,48 @@ async def upload_content_file(
         filename = f"{Path(safe).stem}_{counter}{Path(safe).suffix}"
         counter += 1
     (target_dir / filename).write_bytes(await file.read())
-    return {"filename": filename}
+    return {"filename": filename, "name": safe}
+
+
+@router.get("/condition-files")
+async def list_condition_files(
+    user: User = Depends(current_active_user),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    """Все координатные имена файлов условия — для подсказок в интерпретаторе."""
+    files_by_attempt, _bases, _by_name, _by_base = await build_index(conn)
+    names = {entry["name"] for entries in files_by_attempt.values() for entry in entries}
+
+    def order(name: str):
+        head = name.split(".", 1)[0]
+        return (int(head) if head.isdigit() else 0, name)
+
+    return {"names": sorted(names, key=order)}
+
+
+class ConditionFilesResolve(BaseModel):
+    names: List[str]
+
+
+@router.post("/condition-files/resolve")
+async def resolve_condition_files(
+    payload: ConditionFilesResolve,
+    user: User = Depends(current_active_user),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    """Координатное имя («17.а.1.2.1.txt») → файл условия, для интерпретатора."""
+    requested = list(dict.fromkeys(normalize_requested(name) for name in payload.names[:50]))
+    _files, _bases, by_name, names_by_base = await build_index(conn)
+
+    found, missing = [], []
+    for name in requested:
+        match = by_name.get(name)
+        if match is None:
+            missing.append({"requested": name, "suggestions": suggestions_for(name, names_by_base)})
+            continue
+        _attempt_id, filename, canonical = match
+        found.append({"requested": name, "name": canonical, "filename": filename})
+    return {"files": found, "missing": missing}
 
 
 class TopicUpdate(BaseModel):

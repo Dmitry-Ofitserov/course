@@ -6,6 +6,7 @@ interface ViewStore {
     students: Student[];
     viewedUserId: number | null;
     viewedLogin: string | null;
+    hydrateStudents: (students: Student[]) => void;
     loadStudents: () => Promise<void>;
     setViewedStudent: (id: number, login: string) => void;
 }
@@ -14,13 +15,14 @@ export const useViewStore = create<ViewStore>((set) => ({
     students: [],
     viewedUserId: null,
     viewedLogin: null,
-    loadStudents: async () => {
-        const students = await fetchStudents();
+    hydrateStudents: (students) =>
         set((s) => ({
             students,
             viewedUserId: s.viewedUserId ?? students[0]?.id ?? null,
             viewedLogin: s.viewedLogin ?? students[0]?.login ?? null,
-        }));
+        })),
+    loadStudents: async () => {
+        useViewStore.getState().hydrateStudents(await fetchStudents());
     },
     setViewedStudent: (id, login) => set({ viewedUserId: id, viewedLogin: login }),
 }));

@@ -1,5 +1,11 @@
+import type { AttemptData, ConditionFile } from '@/lib/utils/level';
+
 const API_BASE_URL =
     process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+
+function asStudent(studentId?: number | null, separator = '?'): string {
+    return studentId != null ? `${separator}student_id=${studentId}` : '';
+}
 
 export interface AuthUser {
     id: number;
@@ -82,14 +88,67 @@ export async function saveCode(
     problemId: number,
     attemptPosition: number,
     code: string,
+    studentId?: number | null,
 ): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/code`, {
+    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/code${asStudent(studentId)}`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ attempt_position: attemptPosition, code }),
     });
     return res.ok;
+}
+
+export async function fetchProblemsBatch(
+    problemIds: number[],
+    userId: number,
+): Promise<Record<number, AttemptData[]> | null> {
+    const res = await fetch(`${API_BASE_URL}/api/problems/batch`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problem_ids: problemIds, user_id: userId }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.problems ?? {};
+}
+
+export interface SubmitResult {
+    isCorrect: number;
+    answer: string[];
+    solutions: AttemptData['content']['correctSolutions'];
+    submissionTime: string;
+}
+
+export async function submitProblemAnswer(
+    problemId: number,
+    answer: string[],
+    attemptPosition: number,
+    studentId?: number | null,
+): Promise<SubmitResult | null> {
+    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/submit${asStudent(studentId)}`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answer, attempt_position: attemptPosition }),
+    });
+    if (!res.ok) return null;
+    return res.json();
+}
+
+export async function resetProblemAttempt(
+    problemId: number,
+    attemptPosition: number,
+    studentId: number,
+): Promise<{ ok: boolean; error?: string }> {
+    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/reset`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ attempt_position: attemptPosition, student_id: studentId }),
+    });
+    return parseResult(res);
 }
 
 export interface SolutionFileParams {
@@ -105,6 +164,7 @@ export async function uploadSolutionFile(
     problemId: number,
     params: SolutionFileParams,
     file: File,
+    studentId?: number | null,
 ): Promise<{ ok: boolean; files?: string[]; error?: string }> {
     const form = new FormData();
     form.append('solution_type', params.solutionType);
@@ -114,7 +174,7 @@ export async function uploadSolutionFile(
     form.append('level', String(params.level));
     form.append('position', String(params.position));
     form.append('file', file);
-    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/files`, {
+    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/files${asStudent(studentId)}`, {
         method: 'POST',
         credentials: 'include',
         body: form,
@@ -136,8 +196,9 @@ export async function updateSolutionFiles(
     solutionType: 'analytical' | 'spreadsheet',
     attemptPosition: number,
     files: string[],
+    studentId?: number | null,
 ): Promise<string[] | null> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/files`, {
+    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/files${asStudent(studentId)}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -156,7 +217,8 @@ export interface VariationContent {
     text: string;
     answer: (string | number)[];
     solutions: { analytical: string[]; spreadsheet: string[]; code: string[] };
-    session_uploads?: { analytical: string[]; spreadsheet: string[] };
+    files: string[];
+    session_uploads?: { analytical: string[]; spreadsheet: string[]; condition: string[] };
 }
 
 export async function saveVariationContent(
@@ -174,7 +236,7 @@ export async function saveVariationContent(
 
 export async function cleanupContentFiles(
     variationId: number,
-    files: { analytical: string[]; spreadsheet: string[] },
+    files: { analytical: string[]; spreadsheet: string[]; condition: string[] },
 ): Promise<boolean> {
     const res = await fetch(`${API_BASE_URL}/api/problems/variations/${variationId}/content-files/cleanup`, {
         method: 'POST',
@@ -203,6 +265,59 @@ export async function uploadContentFile(
     return data.filename ?? null;
 }
 
+export async function uploadConditionFile(
+    variationId: number,
+    file: File,
+): Promise<ConditionFile | null> {
+    const form = new FormData();
+    form.append('solution_type', 'condition');
+    form.append('file', file);
+    const res = await fetch(`${API_BASE_URL}/api/problems/variations/${variationId}/content-file`, {
+        method: 'POST',
+        credentials: 'include',
+        body: form,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data.filename) return null;
+    return { filename: data.filename, name: data.filename, base: data.base ?? null, ext: data.ext ?? '' };
+}
+
+export interface ResolvedConditionFile {
+    requested: string;
+    name: string;
+    filename: string;
+}
+
+export interface MissingConditionFile {
+    requested: string;
+    suggestions: string[];
+}
+
+export async function resolveConditionFiles(
+    names: string[],
+): Promise<{ files: ResolvedConditionFile[]; missing: MissingConditionFile[] }> {
+    const res = await fetch(`${API_BASE_URL}/api/problems/condition-files/resolve`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ names }),
+    });
+    if (!res.ok) return { files: [], missing: [] };
+    return res.json();
+}
+
+export async function fetchConditionFileNames(): Promise<string[]> {
+    const res = await fetch(`${API_BASE_URL}/api/problems/condition-files`, { credentials: 'include' });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.names ?? [];
+}
+
+export function conditionFileUrl(file: { filename: string; name: string }): string {
+    return `${API_BASE_URL}/uploads/problem-files/${encodeURIComponent(file.filename)}?name=${encodeURIComponent(file.name)}`;
+}
+
 export async function createAttempt(problemId: number): Promise<boolean> {
     const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/attempts`, {
         method: 'POST',
@@ -219,6 +334,46 @@ export async function createProblem(nodeId: number, before = false): Promise<boo
     return res.ok;
 }
 
+type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+async function parseData<T>(res: Response): Promise<ActionResult<T>> {
+    if (res.ok) return { ok: true, data: await res.json() };
+    const { error } = await parseResult(res);
+    return { ok: false, error: error ?? '' };
+}
+
+export async function moveProblem(nodeId: number, direction: 'up' | 'down') {
+    const res = await fetch(`${API_BASE_URL}/tasks/nodes/${nodeId}/move?direction=${direction}`, {
+        method: 'POST',
+        credentials: 'include',
+    });
+    return parseData<{ level: number; problem: number }>(res);
+}
+
+export async function deleteProblem(nodeId: number) {
+    const res = await fetch(`${API_BASE_URL}/tasks/nodes/${nodeId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+    });
+    return parseData<{ status: string }>(res);
+}
+
+export async function moveAttempt(attemptId: number, direction: 'up' | 'down') {
+    const res = await fetch(`${API_BASE_URL}/api/problems/variations/${attemptId}/move?direction=${direction}`, {
+        method: 'POST',
+        credentials: 'include',
+    });
+    return parseData<{ position: number }>(res);
+}
+
+export async function deleteAttempt(attemptId: number) {
+    const res = await fetch(`${API_BASE_URL}/api/problems/variations/${attemptId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+    });
+    return parseData<{ status: string }>(res);
+}
+
 export async function setNodeHidden(nodeId: number, isHidden: boolean): Promise<boolean> {
     const res = await fetch(`${API_BASE_URL}/tasks/nodes/${nodeId}/hidden`, {
         method: 'POST',
@@ -229,12 +384,12 @@ export async function setNodeHidden(nodeId: number, isHidden: boolean): Promise<
     return res.ok;
 }
 
-export async function createVariation(taskId: number, title?: string): Promise<boolean> {
+export async function createVariation(taskId: number, title?: string, taskTitle?: string): Promise<boolean> {
     const res = await fetch(`${API_BASE_URL}/tasks/${taskId}/variations`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title ?? null }),
+        body: JSON.stringify({ title: title ?? null, task_title: taskTitle ?? null }),
     });
     return res.ok;
 }
@@ -458,15 +613,24 @@ export interface TestSolveData {
     submitted: boolean;
 }
 
-export async function fetchTestSolve(testId: number): Promise<TestSolveData | null> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/solve`, { credentials: 'include' });
+export async function fetchTestSolve(testId: number, studentId?: number | null): Promise<TestSolveData | null> {
+    const q = studentId != null ? `?student_id=${studentId}` : '';
+    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/solve${q}`, { credentials: 'include' });
     if (!res.ok) return null;
     return res.json();
 }
 
-export async function submitTest(testId: number): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/submit`, {
+export async function submitTest(testId: number, studentId?: number | null): Promise<boolean> {
+    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/submit${asStudent(studentId)}`, {
         method: 'POST',
+        credentials: 'include',
+    });
+    return res.ok;
+}
+
+export async function reopenTest(testId: number, studentId: number): Promise<boolean> {
+    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/submission?student_id=${studentId}`, {
+        method: 'DELETE',
         credentials: 'include',
     });
     return res.ok;
@@ -499,6 +663,33 @@ export interface LessonTest {
     test_id: number;
     title: string;
     position: number;
+    finished: boolean;
+    finishedAt: string | null;
+    lastAnswerAt: string | null;
+    answeredCount: number;
+    totalCount: number;
+    secondaryScore: number | null;
+    sends: string[];
+    carried: boolean;
+}
+
+export type ActivityState = 'unsolved' | 'solved' | 'failed' | 'exhausted';
+
+export interface ActivityBox {
+    problemId: number | null;
+    task: number;
+    variation: number;
+    level: number;
+    problem: number;
+    attempt: number | null;
+    attemptTotal: number;
+    state: ActivityState;
+    repeats: number;
+    extra: boolean;
+    submittedAt: string | null;
+    sends: string[];
+    lessonTaskId: number | null;
+    carried: boolean;
 }
 
 export interface Lesson {
@@ -506,9 +697,17 @@ export interface Lesson {
     student_id: number;
     title: string;
     grade: string | null;
+    grade_lesson: string | null;
+    description: string | null;
+    lesson_date: string | null;
+    started_at: string | null;
+    ended_at: string | null;
     position: number;
     tasks: LessonTask[];
     tests: LessonTest[];
+    homework: ActivityBox[];
+    homeworkExtra: ActivityBox[];
+    lesson: ActivityBox[];
 }
 
 export async function fetchLessons(studentId?: number | null): Promise<Lesson[]> {
@@ -530,12 +729,32 @@ export async function createLesson(studentId: number, title: string): Promise<bo
 
 export async function updateLesson(
     lessonId: number,
-    patch: { title?: string; grade?: string },
+    patch: {
+        title?: string;
+        grade?: string;
+        grade_lesson?: string;
+        description?: string;
+        lesson_date?: string;
+    },
 ): Promise<boolean> {
     const res = await fetch(`${API_BASE_URL}/api/lessons/${lessonId}`, {
         method: 'PUT', credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(patch),
+    });
+    return res.ok;
+}
+
+export async function startLesson(lessonId: number): Promise<boolean> {
+    const res = await fetch(`${API_BASE_URL}/api/lessons/${lessonId}/start`, {
+        method: 'POST', credentials: 'include',
+    });
+    return res.ok;
+}
+
+export async function finishLesson(lessonId: number): Promise<boolean> {
+    const res = await fetch(`${API_BASE_URL}/api/lessons/${lessonId}/finish`, {
+        method: 'POST', credentials: 'include',
     });
     return res.ok;
 }
@@ -567,6 +786,35 @@ export async function addLessonTest(lessonId: number, testId: number): Promise<b
         method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ test_id: testId }),
+    });
+    return res.ok;
+}
+
+export interface HomeworkItem {
+    id: number;
+    task: number;
+    variation: number;
+    level: number;
+    problem: number;
+    solved: boolean;
+    carried: boolean;
+}
+
+export async function fetchHomework(studentId?: number): Promise<{ lessonId: number | null; tasks: HomeworkItem[] }> {
+    const query = studentId != null ? `?student_id=${studentId}` : '';
+    const res = await fetch(`${API_BASE_URL}/api/lessons/homework${query}`, { credentials: 'include' });
+    if (!res.ok) return { lessonId: null, tasks: [] };
+    return res.json();
+}
+
+export async function addHomeworkProblem(
+    studentId: number,
+    coords: { task: number; variation: number; level: number; problem: number },
+): Promise<boolean> {
+    const res = await fetch(`${API_BASE_URL}/api/lessons/homework`, {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: studentId, ...coords }),
     });
     return res.ok;
 }
@@ -654,14 +902,15 @@ export interface TestResults {
     tasks: TestResultTask[];
 }
 
-export async function fetchTestResults(testId: number): Promise<TestResults | null> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/results`, { credentials: 'include' });
+export async function fetchTestResults(testId: number, studentId?: number | null): Promise<TestResults | null> {
+    const q = studentId != null ? `?student_id=${studentId}` : '';
+    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/results${q}`, { credentials: 'include' });
     if (!res.ok) return null;
     return res.json();
 }
 
-export async function saveTestAnswer(testId: number, taskNumber: number, answer: string[]): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/answer`, {
+export async function saveTestAnswer(testId: number, taskNumber: number, answer: string[], studentId?: number | null): Promise<boolean> {
+    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/answer${asStudent(studentId)}`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -670,8 +919,8 @@ export async function saveTestAnswer(testId: number, taskNumber: number, answer:
     return res.ok;
 }
 
-export async function saveTestSolutionCode(testId: number, taskNumber: number, code: string): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/solution/code`, {
+export async function saveTestSolutionCode(testId: number, taskNumber: number, code: string, studentId?: number | null): Promise<boolean> {
+    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/solution/code${asStudent(studentId)}`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -685,11 +934,12 @@ export async function uploadTestSolutionFile(
     taskNumber: number,
     solutionType: 'analytical' | 'spreadsheet',
     file: File,
+    studentId?: number | null,
 ): Promise<{ ok: boolean; files?: string[]; error?: string }> {
     const form = new FormData();
     form.append('solution_type', solutionType);
     form.append('file', file);
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/solution/files`, {
+    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/solution/files${asStudent(studentId)}`, {
         method: 'POST',
         credentials: 'include',
         body: form,
@@ -711,8 +961,9 @@ export async function updateTestSolutionFiles(
     taskNumber: number,
     solutionType: 'analytical' | 'spreadsheet',
     files: string[],
+    studentId?: number | null,
 ): Promise<string[] | null> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/solution/files`, {
+    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/solution/files${asStudent(studentId)}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -836,4 +1087,157 @@ export async function updateProblemTopics(problemId: number, topicIds: number[])
         body: JSON.stringify({ topic_ids: topicIds }),
     });
     return res.ok;
+}
+
+export interface TaskCardConfig {
+    id: string;
+    title: string;
+}
+
+export interface TaskGroupConfig {
+    id: number;
+    slug: string;
+    title: string;
+    type: 'analytical' | 'spreadsheet' | 'code';
+    icon: string | null;
+    x: number;
+    y: number;
+    tasks: TaskCardConfig[];
+}
+
+export async function fetchTaskGroups(): Promise<TaskGroupConfig[]> {
+    const res = await fetch(`${API_BASE_URL}/api/task-groups`, { credentials: 'include' });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.groups ?? [];
+}
+
+export async function createTaskGroup(title: string, type: string): Promise<boolean> {
+    const res = await fetch(`${API_BASE_URL}/api/task-groups`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, type }),
+    });
+    return res.ok;
+}
+
+export async function updateTaskGroup(
+    groupId: number,
+    patch: { title?: string; x?: number; y?: number },
+): Promise<boolean> {
+    const res = await fetch(`${API_BASE_URL}/api/task-groups/${groupId}`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+    });
+    return res.ok;
+}
+
+export async function deleteTaskGroup(groupId: number): Promise<{ ok: boolean; error?: string }> {
+    const res = await fetch(`${API_BASE_URL}/api/task-groups/${groupId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+    });
+    return parseResult(res);
+}
+
+export async function moveTaskCard(taskId: string, groupId: number, position: number): Promise<boolean> {
+    const res = await fetch(`${API_BASE_URL}/api/task-groups/tasks/${encodeURIComponent(taskId)}/move`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ group_id: groupId, position }),
+    });
+    return res.ok;
+}
+
+export async function renameTaskCard(taskId: string, title: string): Promise<boolean> {
+    const res = await fetch(`${API_BASE_URL}/api/task-groups/tasks/${encodeURIComponent(taskId)}/title`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+    });
+    return res.ok;
+}
+
+export type TooltipSubjectType = 'group' | 'task' | 'variation' | 'topic';
+
+export interface TooltipBlock {
+    title: string;
+    body: string;
+    format?: 'markdown' | 'html';
+}
+
+export interface TooltipRecord {
+    subject_type: TooltipSubjectType;
+    subject_key: string;
+    blocks: TooltipBlock[];
+    is_hidden: boolean;
+}
+
+export async function fetchTooltips(): Promise<TooltipRecord[]> {
+    const res = await fetch(`${API_BASE_URL}/api/tooltips`, {
+        credentials: 'include',
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.tooltips ?? [];
+}
+
+export async function saveTooltip(
+    subjectType: TooltipSubjectType,
+    subjectKey: string,
+    blocks: TooltipBlock[],
+): Promise<TooltipRecord | null> {
+    const res = await fetch(`${API_BASE_URL}/api/tooltips`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subject_type: subjectType, subject_key: subjectKey, blocks }),
+    });
+    if (!res.ok) return null;
+    return res.json();
+}
+
+export async function setTooltipHidden(
+    subjectType: TooltipSubjectType,
+    subjectKey: string,
+    isHidden: boolean,
+): Promise<boolean> {
+    const res = await fetch(`${API_BASE_URL}/api/tooltips/hidden`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subject_type: subjectType, subject_key: subjectKey, is_hidden: isHidden }),
+    });
+    return res.ok;
+}
+
+export async function deleteTooltip(
+    subjectType: TooltipSubjectType,
+    subjectKey: string,
+): Promise<boolean> {
+    const res = await fetch(`${API_BASE_URL}/api/tooltips/delete`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subject_type: subjectType, subject_key: subjectKey }),
+    });
+    return res.ok;
+}
+
+export async function uploadTooltipImage(file: File): Promise<string | null> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetch(`${API_BASE_URL}/api/tooltips/image`, {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.filename ?? null;
 }

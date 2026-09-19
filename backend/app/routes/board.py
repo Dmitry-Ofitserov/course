@@ -9,6 +9,7 @@ from ..database import get_db, DB_USER, DB_PASSWORD, DB_HOST, DB_NAME, init_json
 from ..auth.manager import SECRET
 from ..auth.backend import current_active_user
 from ..auth.models import User
+from .lessons import teacher_joined_board, teacher_left_board, lesson_is_active, on_lesson_state
 
 router = APIRouter(tags=["board"])
 
@@ -16,12 +17,50 @@ BOARD_DIR = Path(__file__).parent.parent.parent / "uploads" / "board"
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"}
 AUDIENCE = ["fastapi-users:auth"]
 CURSOR_COLORS = ["#ef4444", "#2563eb", "#16a34a", "#f59e0b", "#a855f7", "#ec4899", "#14b8a6", "#f97316"]
+CODE_PERSIST_DELAY_SECONDS = 2
+CODE_MAX_UNITS = 200_000
 
 
 async def _open_conn() -> asyncpg.Connection:
     conn = await asyncpg.connect(user=DB_USER, password=DB_PASSWORD, database=DB_NAME, host=DB_HOST)
     await init_jsonb_codec(conn)
     return conn
+
+
+def _apply_changes(text: str, changes) -> str:
+    if not isinstance(changes, list):
+        raise ValueError
+    units = text.encode("utf-16-le", "surrogatepass")
+    out = []
+    pos = 0
+    for part in changes:
+        if isinstance(part, int) and not isinstance(part, bool) and part >= 0:
+            out.append(units[pos:pos + part * 2])
+            pos += part * 2
+        elif (
+            isinstance(part, list) and part
+            and isinstance(part[0], int) and not isinstance(part[0], bool) and part[0] >= 0
+            and all(isinstance(line, str) for line in part[1:])
+        ):
+            pos += part[0] * 2
+            out.append("\n".join(part[1:]).encode("utf-16-le", "surrogatepass"))
+        else:
+            raise ValueError
+        if pos > len(units):
+            raise ValueError
+    if pos != len(units):
+        raise ValueError
+    return b"".join(out).decode("utf-16-le", "surrogatepass")
+
+
+class CodeDoc:
+    def __init__(self, text: str):
+        self.text = text
+        self.updates: list = []
+
+    @property
+    def version(self) -> int:
+        return len(self.updates)
 
 
 class Room:
@@ -31,12 +70,30 @@ class Room:
         self.clients: dict[WebSocket, dict] = {}
         self.lock = asyncio.Lock()
         self.next_color = 0
+        self.docs: dict[str, CodeDoc] = {}
+        self.code_dirty = False
+        self.persist_task: asyncio.Task | None = None
 
     def peers(self, exclude: WebSocket | None = None):
         return [
             {"clientId": info["clientId"], "name": info["name"], "color": info["color"]}
             for ws, info in self.clients.items() if ws is not exclude
         ]
+
+    def widget(self, widget_id: str) -> dict | None:
+        return next(
+            (o for o in self.objects if o.get("id") == widget_id and o.get("type") == "widget"),
+            None,
+        )
+
+    def doc(self, widget_id: str) -> CodeDoc | None:
+        if widget_id not in self.docs:
+            obj = self.widget(widget_id)
+            if obj is None or obj.get("kind") != "python":
+                return None
+            code = obj.get("code")
+            self.docs[widget_id] = CodeDoc(code if isinstance(code, str) else "")
+        return self.docs[widget_id]
 
     async def broadcast(self, message: dict, exclude: WebSocket | None = None):
         dead = []
@@ -49,6 +106,12 @@ class Room:
                 dead.append(ws)
         for ws in dead:
             self.clients.pop(ws, None)
+
+
+async def _broadcast_lesson_state(lesson_id: int, active: bool) -> None:
+    room = rooms.get(lesson_id)
+    if room is not None:
+        await room.broadcast({"type": "lesson_state", "active": active})
 
 
 rooms: dict[int, Room] = {}
@@ -69,6 +132,25 @@ async def _persist(lesson_id: int, objects: list):
         )
     finally:
         await conn.close()
+
+
+async def _flush_code(lesson_id: int, room: Room):
+    if not room.code_dirty:
+        return
+    room.code_dirty = False
+    async with room.lock:
+        await _persist(lesson_id, room.objects)
+
+
+async def _persist_code_later(lesson_id: int, room: Room):
+    await asyncio.sleep(CODE_PERSIST_DELAY_SECONDS)
+    await _flush_code(lesson_id, room)
+
+
+def _schedule_code_persist(lesson_id: int, room: Room):
+    room.code_dirty = True
+    if room.persist_task is None or room.persist_task.done():
+        room.persist_task = asyncio.create_task(_persist_code_later(lesson_id, room))
 
 
 @router.post("/api/board/{lesson_id}/image")
@@ -118,6 +200,7 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
     try:
         user_row = await conn.fetchrow("SELECT login, role FROM users WHERE id = $1", user_id)
         lesson = await conn.fetchrow("SELECT student_id, board FROM lessons WHERE id = $1", lesson_id)
+        lesson_active = await lesson_is_active(conn, lesson_id)
     finally:
         await conn.close()
 
@@ -149,8 +232,13 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
         "color": color,
         "objects": room.objects,
         "peers": room.peers(exclude=websocket),
+        "lessonActive": lesson_active,
     })
     await room.broadcast({"type": "peer_join", **info}, exclude=websocket)
+
+    is_teacher = user_row["role"] == "teacher"
+    if is_teacher:
+        teacher_joined_board(lesson_id)
 
     try:
         while True:
@@ -181,22 +269,95 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
                     await _persist(lesson_id, room.objects)
                 await room.broadcast({"type": "update", "object": obj}, exclude=websocket)
 
+            elif t == "patch" and msg.get("id") is not None and isinstance(msg.get("fields"), dict):
+                fields = {k: v for k, v in msg["fields"].items() if k not in ("id", "type", "code")}
+                async with room.lock:
+                    for o in room.objects:
+                        if o.get("id") == msg["id"]:
+                            o.update(fields)
+                            break
+                    await _persist(lesson_id, room.objects)
+                await room.broadcast({"type": "patch", "id": msg["id"], "fields": fields}, exclude=websocket)
+
+            elif t == "code_join" and isinstance(msg.get("id"), str):
+                doc = room.doc(msg["id"])
+                if doc is not None:
+                    await websocket.send_json(
+                        {"type": "code_doc", "id": msg["id"], "version": doc.version, "doc": doc.text}
+                    )
+
+            elif t == "code_pull" and isinstance(msg.get("id"), str) and isinstance(msg.get("version"), int):
+                doc = room.doc(msg["id"])
+                if doc is not None and 0 <= msg["version"] <= doc.version:
+                    await websocket.send_json({
+                        "type": "code_updates", "id": msg["id"], "version": msg["version"],
+                        "updates": doc.updates[msg["version"]:],
+                    })
+
+            elif t == "code_push" and isinstance(msg.get("id"), str) and isinstance(msg.get("updates"), list):
+                widget_id = msg["id"]
+                doc = room.doc(widget_id)
+                version = msg.get("version")
+                if doc is None or not isinstance(version, int):
+                    continue
+                if version != doc.version:
+                    if 0 <= version < doc.version:
+                        await websocket.send_json({
+                            "type": "code_updates", "id": widget_id, "version": version,
+                            "updates": doc.updates[version:],
+                        })
+                    continue
+                text = doc.text
+                updates = []
+                try:
+                    for update in msg["updates"]:
+                        text = _apply_changes(text, update["changes"])
+                        updates.append({"clientID": str(update["clientID"]), "changes": update["changes"]})
+                except (ValueError, KeyError, TypeError):
+                    continue
+                if not updates or len(text.encode("utf-16-le", "surrogatepass")) > CODE_MAX_UNITS * 2:
+                    continue
+                start = doc.version
+                doc.text = text
+                doc.updates.extend(updates)
+                obj = room.widget(widget_id)
+                if obj is not None:
+                    obj["code"] = text
+                _schedule_code_persist(lesson_id, room)
+                await room.broadcast({"type": "code_updates", "id": widget_id, "version": start, "updates": updates})
+
+            elif t == "widget_event" and isinstance(msg.get("id"), str) and isinstance(msg.get("event"), dict):
+                await room.broadcast(
+                    {"type": "widget_event", "id": msg["id"], "event": msg["event"],
+                     "name": info["name"], "clientId": client_id},
+                    exclude=websocket,
+                )
+
             elif t == "delete" and msg.get("id") is not None:
                 async with room.lock:
                     room.objects = [o for o in room.objects if o.get("id") != msg["id"]]
+                    room.docs.pop(msg["id"], None)
                     await _persist(lesson_id, room.objects)
                 await room.broadcast({"type": "delete", "id": msg["id"]}, exclude=websocket)
 
             elif t == "clear":
                 async with room.lock:
                     room.objects = []
+                    room.docs.clear()
                     await _persist(lesson_id, room.objects)
                 await room.broadcast({"type": "clear"}, exclude=websocket)
 
     except WebSocketDisconnect:
         pass
     finally:
+        if is_teacher:
+            teacher_left_board(lesson_id)
         room.clients.pop(websocket, None)
         await room.broadcast({"type": "peer_leave", "clientId": client_id})
         if not room.clients:
-            rooms.pop(lesson_id, None)
+            await _flush_code(lesson_id, room)
+            if not room.clients:
+                rooms.pop(lesson_id, None)
+
+
+on_lesson_state(_broadcast_lesson_state)

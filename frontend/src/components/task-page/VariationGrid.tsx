@@ -2,8 +2,12 @@
 import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
+import { useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
 import { setNodeHidden, createVariation, deleteVariation } from '@/lib/utils/api';
 import Medal from '@/components/Medal';
+import { firstUnsolvedPosition as getFirstUnsolvedPosition, variationLetter } from '@/lib/utils/level';
+import TooltipTarget from '@/components/tooltips/TooltipTarget';
+import { topicSubject, variationSubject } from '@/lib/utils/tooltips';
 import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -11,13 +15,6 @@ type LevelItem = { id: number; solvedAttempt: number };
 
 function getLevelItems(level: any): LevelItem[] {
     return [...(level?.problems || []), ...(level?.controls || [])];
-}
-
-function getFirstUnsolvedPosition(level: any): number {
-    const items = getLevelItems(level);
-    if (items.length === 0) return 1;
-    const index = items.findIndex(item => !(item.solvedAttempt > 0));
-    return index === -1 ? items.length : index + 1;
 }
 
 function getFirstUnsolvedTopicPosition(topic: any, level: any): number {
@@ -38,15 +35,18 @@ function getFirstUnsolvedTopicPosition(topic: any, level: any): number {
 export default function VariationGrid({ 
     taskId, 
     taskType,
+    taskTitle,
 }: {
-    taskId: number, 
-    taskType: string
+    taskId: number,
+    taskType: string,
+    taskTitle?: string,
 }) {
     const { completionData, progressData, initializeProgress } = useProgressStore();
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const effectiveUserId = useViewedUserId();
+    const { hasInVariation, hasInLevel } = useHomeworkFlags(effectiveUserId);
     const variations = completionData?.tasks?.[taskId]?.variations || {};
-    const variationKeys = Object.keys(variations).sort();
+    const variationKeys = Object.keys(variations).sort((a, b) => parseInt(a) - parseInt(b));
 
     const toggleVariationHidden = async (variationId: number | undefined, is_hidden: boolean) => {
         if (variationId == null) return;
@@ -55,7 +55,7 @@ export default function VariationGrid({
     };
 
     const handleCreateVariation = async () => {
-        await createVariation(taskId);
+        await createVariation(taskId, undefined, taskTitle);
         if (effectiveUserId != null) await initializeProgress(effectiveUserId);
     };
 
@@ -69,7 +69,7 @@ export default function VariationGrid({
     if (variationKeys.length === 0 && !isTeacher) {
         return (
             <div className="text-center py-8 text-gray-500">
-                Loading variations...
+                Вариаций пока нет
             </div>
         );
     }
@@ -89,6 +89,8 @@ export default function VariationGrid({
                 const variation = variations[variationKey];
                 const levels = variation?.levels || {};
                 const currentLevel = parseInt(variation?.curlvl || "-1");
+                const letter = variationLetter(variations, variationKey);
+                const variationTitle = variation?.title || `Вариация ${variationKey}`;
                 
                 return (
                     <div key={variationKey} className="contents">
@@ -100,7 +102,11 @@ export default function VariationGrid({
                             }}
                         />
                         
-                        <div
+                        <TooltipTarget
+                            as="div"
+                            subject={variation?.id != null
+                                ? variationSubject(variation.id, taskId, variationKey, variation?.title || '', variations)
+                                : null}
                             className="bg-[var(--type-color-dark)] font-bold text-lg text-center text-white rounded-t-[25px] py-2 mb-[5px]"
                             style={{
                                 gridColumn: colIndex + 1,
@@ -127,23 +133,29 @@ export default function VariationGrid({
                                         <Trash2 size={18} />
                                     </button>
                                 )}
-                                <h2 className="w-full">
-                                    {variation?.title || `Variation ${variationKey.slice(1)}`}
+                                <h2 className="w-full flex items-center justify-center gap-2">
+                                    {letter ? `${letter}) ${variationTitle}` : variationTitle}
+                                    {hasInVariation(taskId, parseInt(variationKey)) && (
+                                        <span
+                                            title="Есть невыполненное домашнее задание"
+                                            className="w-[10px] h-[10px] rounded-full bg-red-500 ring-2 ring-white/70"
+                                        />
+                                    )}
                                 </h2>
                                 <div className="text-[var(--success-light)]">
-                                    {`${((progressData?.tasksProgress[taskId].variationsProgress[variationKey] || 0) * 100).toFixed(1)}%`}
+                                    {`${((progressData?.tasksProgress[taskId]?.variationsProgress[variationKey] || 0) * 100).toFixed(1)}%`}
                                 </div>
                             </div>
                             <div className="flex justify-center">
                                 <div className="w-[90%] h-[8px] bg-gray-300 rounded">
                                     <div 
                                         className="h-full bg-[var(--success-dark)] rounded" 
-                                        style={{ width: `${(progressData?.tasksProgress[taskId].variationsProgress[variationKey] || 0) * 100}%` }} 
+                                        style={{ width: `${(progressData?.tasksProgress[taskId]?.variationsProgress[variationKey] || 0) * 100}%` }}
                                     />
                                 </div>
                             </div>
                             
-                        </div>
+                        </TooltipTarget>
 
                         
                         {[1, 2, 3].map((levelNum) => {
@@ -152,18 +164,17 @@ export default function VariationGrid({
                             const isLevelSolved = currentLevel >= levelNum;
                             const firstUnsolvedPosition = getFirstUnsolvedPosition(level);
                             const variationOrder = variationKey;
+                            const levelPending = variation?.pendingControls?.find((pending) => pending.level === levelNum);
 
-                            const levelItems = [
-                                ...(level?.problems || []),
-                                ...(level?.controls || []),
-                            ];
-                            const solvedCount = levelItems.filter(p => p.solvedAttempt > 0).length;
-                            const totalCount = levelItems.length;
+                            const levelProblems = level?.problems || [];
+                            const levelControls = level?.controls || [];
+                            const solvedProblems = levelProblems.filter(p => p.solvedAttempt > 0).length;
+                            const solvedControls = levelControls.filter(p => p.solvedAttempt > 0).length;
 
                             return (
                                 <div
                                     key={levelKey}
-                                    className={`common-container mx-[20px] p-[20px] rounded-[25px] flex gap-3 ${levelNum === 3 ? 'mb-[20px]' : ''}`}
+                                    className={`common-container relative mx-[20px] p-[20px] rounded-[25px] flex gap-3 ${levelNum === 3 ? 'mb-[20px]' : ''}`}
                                     style={{
                                         gridColumn: colIndex + 1,
                                         gridRow: levelNum + 1,
@@ -175,13 +186,25 @@ export default function VariationGrid({
                                             : 'var(--bg-dark)'}`
                                     }}
                                 >
+                                    {hasInLevel(taskId, parseInt(variationKey), levelNum) && (
+                                        <span
+                                            title="Есть невыполненное домашнее задание"
+                                            className="absolute -top-1.5 -right-1.5 w-[14px] h-[14px] rounded-full bg-red-500 ring-2 ring-white"
+                                        />
+                                    )}
                                     <div className="flex flex-col gap-2 flex-1 min-w-0">
                                         {level?.topics && Object.values(level.topics).map((topic, i) => {
                                             const isTopicSolved = topic.completion >= 1;
                                             const firstUnsolvedTopicPosition = getFirstUnsolvedTopicPosition(topic, level);
                                             return (
-                                                <Link
+                                                <TooltipTarget
+                                                    as="div"
                                                     key={i}
+                                                    subject={topic.id != null
+                                                        ? topicSubject(topic.id, taskId, variationOrder, topic.title, variations)
+                                                        : null}
+                                                >
+                                                <Link
                                                     className="interactable-element h-[30px] px-2 flex items-center rounded-[10px] cursor-pointer"
                                                     style={{
                                                         backgroundColor: isTopicSolved || isLevelSolved
@@ -193,11 +216,12 @@ export default function VariationGrid({
                                                 >
                                                     {topic.title}
                                                 </Link>
+                                                </TooltipTarget>
                                             );
                                         })}
                                     </div>
                                     <Link
-                                        className="interactable-element flex flex-col items-center justify-between shrink-0 self-center h-[68px] px-3 py-1 rounded-[15px] cursor-pointer"
+                                        className="interactable-element relative flex flex-col items-center justify-between shrink-0 self-center h-[68px] px-3 py-1 rounded-[15px] cursor-pointer"
                                         style={{
                                             backgroundColor: isLevelSolved
                                                 ? 'var(--success)'
@@ -206,9 +230,27 @@ export default function VariationGrid({
                                         href={`/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${firstUnsolvedPosition}`}
                                         aria-label={`task ${taskId} variation ${variationOrder} level ${levelNum} problem ${firstUnsolvedPosition}`}
                                     >
+                                        {levelPending && (
+                                            <span
+                                                title={`Задание обновлено: новых контрольных на этом уровне - ${levelPending.count}`}
+                                                className="absolute -top-1.5 -left-1.5 w-[18px] h-[18px] rounded-full bg-red-600 text-white text-[12px] font-bold flex items-center justify-center ring-2 ring-white"
+                                            >
+                                                !
+                                            </span>
+                                        )}
                                         <Medal level={levelNum} size={36} />
-                                        <span className="font-bold text-[15px] text-gray-700">
-                                            {solvedCount}/{totalCount}
+                                        <span className="font-bold text-[13px] text-gray-700 flex items-center gap-[5px] leading-none">
+                                            <span title="Решено задач">
+                                                {solvedProblems}/{levelProblems.length}
+                                            </span>
+                                            {levelControls.length > 0 && (
+                                                <>
+                                                    <span className="w-px h-[11px] bg-gray-500/40" />
+                                                    <span title="Решено контрольных" className="text-gray-900">
+                                                        {solvedControls}/{levelControls.length}
+                                                    </span>
+                                                </>
+                                            )}
                                         </span>
                                     </Link>
                                 </div>

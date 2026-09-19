@@ -3,6 +3,8 @@
 import { use, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { TestResults, TestResultTask, fetchTestResults } from '@/lib/utils/api';
+import { useAuthStore } from '@/lib/stores/useAuthStore';
+import { useViewedUserId } from '@/lib/stores/useViewStore';
 import { CONVERSION_TABLE, TASKS_ANSWERS_COUNT } from '@/lib/constants';
 
 const NAVY = '#16345b';
@@ -58,6 +60,9 @@ export default function TestResultsPage({ params }: { params: Promise<{ testId: 
     const { testId } = use(params);
     const id = parseInt(testId);
     const router = useRouter();
+    const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
+    const viewedUserId = useViewedUserId();
+    const actingFor = isTeacher ? viewedUserId : null;
 
     const [data, setData] = useState<TestResults | null>(null);
     const [loading, setLoading] = useState(true);
@@ -65,13 +70,13 @@ export default function TestResultsPage({ params }: { params: Promise<{ testId: 
     useEffect(() => {
         let cancelled = false;
         (async () => {
-            const d = await fetchTestResults(id);
+            const d = await fetchTestResults(id, actingFor);
             if (cancelled) return;
             setData(d);
             setLoading(false);
         })();
         return () => { cancelled = true; };
-    }, [id]);
+    }, [id, actingFor]);
 
     const finish = () => router.push('/exams');
 

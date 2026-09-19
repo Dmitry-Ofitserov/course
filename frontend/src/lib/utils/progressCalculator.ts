@@ -127,3 +127,21 @@ export function calculateOverallProgress(progressData: ProgressData): ProgressDa
         draft.secondaryScore = secondaryScore;
     });
 }
+export function computeLevelState(variation: VariationCompletion, storedLevel: number) {
+    const controls = ['lvl1', 'lvl2', 'lvl3'].map((key) =>
+        (variation.levels[key]?.controls || [])
+            .filter((control) => !control.is_hidden)
+            .map((control) => control.solvedAttempt),
+    );
+    let realLevel = 0;
+    for (const solved of controls) {
+        if (solved.length === 0 || solved.some((attempt) => !(attempt > 0))) break;
+        realLevel += 1;
+    }
+    const curlvl = Math.max(storedLevel, realLevel);
+    const pendingControls = controls.slice(0, curlvl).flatMap((solved, index) => {
+        const unsolved = solved.filter((attempt) => !(attempt > 0)).length;
+        return unsolved > 0 || solved.length === 0 ? [{ level: index + 1, count: unsolved }] : [];
+    });
+    return { realLevel, curlvl, pendingControls };
+}

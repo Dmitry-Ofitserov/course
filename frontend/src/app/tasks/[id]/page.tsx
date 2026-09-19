@@ -1,39 +1,45 @@
 'use client';
-import { TASKS_TYPES } from "@/lib/constants";
+import { adjacentTaskId, taskIdOf, taskNumberOf, taskTitleOf, taskTypeOf } from "@/lib/utils/tasks";
 import { useProgressStore } from "@/lib/stores/useProgressStore";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
 import { updateLastLocation } from "@/lib/utils/api";
 import Link from "next/link";
 import VariationGrid from "@/components/task-page/VariationGrid";
+import { useInfoTooltip } from "@/components/tooltips/useInfoTooltip";
+import { taskSubject } from "@/lib/utils/tooltips";
 import { use, useEffect } from "react";
 
 export default function TaskPage({ params }: { params: Promise<{ id: string }> }) {
     const { progressData, completionData } = useProgressStore();
     const setLastLocation = useAuthStore((s) => s.setLastLocation);
     const { id: idString } = use(params);
-    const id = parseInt(idString);
+    const id = taskIdOf(idString);
+    const taskNumber = taskNumberOf(id);
 
     useEffect(() => {
-        updateLastLocation({ task_id: id });
-        setLastLocation({ task_id: id });
-    }, [id, setLastLocation]);
-    const title = completionData?.tasks?.[id]?.title || '';
-    const currentTaskType = TASKS_TYPES[id];
-    const previousTaskType = id > 1 ? TASKS_TYPES[id-1] : null;
-    const nextTaskType = id < 27 ? TASKS_TYPES[id+1] : null;
+        updateLastLocation({ task_id: taskNumber });
+        setLastLocation({ task_id: taskNumber });
+    }, [taskNumber, setLastLocation]);
+    const title = completionData?.tasks?.[taskNumber]?.title || taskTitleOf(id) || '';
+    const taskProgress = progressData?.tasksProgress[taskNumber]?.progress || 0;
+    const currentTaskType = taskTypeOf(id);
+    const previousTaskId = adjacentTaskId(id, -1);
+    const nextTaskId = adjacentTaskId(id, 1);
+    const previousTaskType = previousTaskId ? taskTypeOf(previousTaskId) : null;
+    const nextTaskType = nextTaskId ? taskTypeOf(nextTaskId) : null;
 
-    const variations = completionData?.tasks?.[id]?.variations || {};
-    const hasVariations = Object.keys(variations).length > 0;
+    const taskHover = useInfoTooltip(taskSubject(id, title));
+
 
     return (
         <>
             {/* Navigation header */}
             <div className="h-[50px] w-fit my-[40px] mx-auto flex">
                 <div className="mr-[10px] w-[31px] h-[46px] flex-shrink-0">
-                    {previousTaskType && (
+                    {previousTaskId && previousTaskType && (
                         <Link 
-                            href={`/tasks/${id-1}`}
-                            aria-label={`Previous task ${id-1}`}
+                            href={`/tasks/${previousTaskId}`}
+                            aria-label={`Previous task ${previousTaskId}`}
                         >
                             <svg 
                                 width="31" height="46" viewBox="0 0 42 46" 
@@ -50,7 +56,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
                     )}
                 </div>
                 
-                <div className="common-container h-[45px] bg-white rounded-[6px] flex flex-1 border-2 border-gray-200">
+                <div className="common-container h-[45px] bg-white rounded-[6px] flex flex-1 border-2 border-gray-200" {...taskHover}>
                     <div 
                         className="flex items-center justify-center w-[50px] border-r-2 border-gray-200 rounded-l-[8px]"
                         style={{ '--char-count': id.toString().length } as React.CSSProperties}
@@ -60,14 +66,16 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
                         </span>
                     </div>
                     <div className="w-[200px]">
-                        <div className="flex items-center justify-center h-[32px] px-1 text-[16px] font-medium text-center leading-[18px] overflow-hidden break-words text-ellipsis text-black">
+                        <div
+                            className="flex items-center justify-center h-[32px] px-1 text-[16px] font-medium text-center leading-[18px] overflow-hidden break-words text-ellipsis text-black"
+                        >
                             {title}
                         </div>
                         <div className="flex justify-center">
                             <div className="w-[90%] h-[8px] bg-gray-200 rounded">
                                 <div 
                                     className="h-full bg-green-500 rounded" 
-                                    style={{ width: `${(progressData?.tasksProgress[id].progress || 0) * 100}%` }} 
+                                    style={{ width: `${taskProgress * 100}%` }}
                                 />
                             </div>
                         </div>
@@ -78,17 +86,17 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
                     >
                         <span className="text-[length:min(15px,calc(33px/(var(--char-count,1)*0.6)))] leading-none">
                             <div className="font-content flex justify-center items-center bg-white text-green-600">
-                                {((progressData?.tasksProgress[id].progress || 0) * 100).toFixed(0)}%
+                                {(taskProgress * 100).toFixed(0)}%
                             </div>
                         </span>
                     </div>
                 </div>
                 
                 <div className="ml-[10px] w-[31px] h-[46px] flex-shrink-0">
-                    {nextTaskType && (
+                    {nextTaskId && nextTaskType && (
                         <Link 
-                            href={`/tasks/${id+1}`}
-                            aria-label={`Next task ${id+1}`}
+                            href={`/tasks/${nextTaskId}`}
+                            aria-label={`Next task ${nextTaskId}`}
                         >
                             <svg 
                                 width="31" height="46" viewBox="0 0 42 46" 
@@ -107,8 +115,8 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
             </div>
             
             {/* Variations Grid */}
-            {hasVariations ? (
-                <VariationGrid taskId={id} taskType={currentTaskType} />
+            {completionData ? (
+                <VariationGrid taskId={taskNumber} taskType={currentTaskType} taskTitle={title} />
             ) : (
                 <div className="text-center py-8">
                     Loading task data...

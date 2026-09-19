@@ -3,9 +3,10 @@
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Maximize2, Minus, X, HelpCircle, Pencil } from 'lucide-react';
-import { TestSolveData, TestUserSolutions, fetchTestSolve, saveTestAnswer, submitTest } from '@/lib/utils/api';
+import { TestSolveData, TestUserSolutions, fetchTestSolve, reopenTest, saveTestAnswer, submitTest } from '@/lib/utils/api';
 import { TASKS_ANSWERS_COUNT } from '@/lib/constants';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
+import { useViewedUserId } from '@/lib/stores/useViewStore';
 import TestTaskEditor from '@/components/exams/TestTaskEditor';
 import TestSolutionPanel from '@/components/exams/TestSolutionPanel';
 import TestTaskContent from '@/components/exams/TestTaskContent';
@@ -104,6 +105,9 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
     const id = parseInt(testId);
     const router = useRouter();
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
+    const viewedUserId = useViewedUserId();
+    const actingFor = isTeacher ? viewedUserId : null;
+    const canActForStudent = isTeacher && actingFor != null;
 
     const [data, setData] = useState<TestSolveData | null>(null);
     const [loading, setLoading] = useState(true);
@@ -116,7 +120,7 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
     const listRef = useRef<HTMLDivElement>(null);
 
     const load = useCallback(async () => {
-        const d = await fetchTestSolve(id);
+        const d = await fetchTestSolve(id, actingFor);
         setData(d);
         if (d) {
             const map: Record<number, string[]> = {};
@@ -129,7 +133,7 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
             setSolutions(smap);
         }
         setLoading(false);
-    }, [id]);
+    }, [id, actingFor]);
 
     useEffect(() => { load(); }, [load]);
 
@@ -149,7 +153,7 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
     const answersCount = current >= 1 ? (TASKS_ANSWERS_COUNT[current] || 1) : 0;
     const submitted = !!data?.submitted;
     const reveal = submitted || isTeacher;
-    const locked = submitted && !isTeacher;
+    const locked = isTeacher ? !canActForStudent : submitted;
 
     const goto = useCallback((n: number) => {
         if (!total) return;
@@ -158,13 +162,19 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
 
     const handleSave = async () => {
         if (!data || current < 1 || locked) return;
-        const ok = await saveTestAnswer(id, current, draft);
+        const ok = await saveTestAnswer(id, current, draft, actingFor);
         if (ok) setAnswers((prev) => ({ ...prev, [current]: draft }));
     };
 
     const exit = () => router.push('/exams');
+    const reopenExam = async () => {
+        if (!canActForStudent || actingFor == null) return;
+        if (!window.confirm('Открыть вариант заново? Ученик снова сможет изменять ответы.')) return;
+        if (await reopenTest(id, actingFor)) load();
+    };
+
     const finishExam = async () => {
-        if (!isTeacher && !submitted) await submitTest(id);
+        if (!submitted && (!isTeacher || canActForStudent)) await submitTest(id, actingFor);
         router.push(`/exams/${id}/results`);
     };
 
@@ -193,7 +203,12 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
                     <span>БР № {data.br}</span>
                 </div>
                 <div className="flex items-center gap-5 text-sm">
-                    <button onClick={finishExam} className="hover:underline">Завершить экзамен досрочно</button>
+                    {canActForStudent && submitted && (
+                        <button onClick={reopenExam} className="hover:underline">Открыть заново</button>
+                    )}
+                    <button onClick={finishExam} className="hover:underline">
+                        {canActForStudent && !submitted ? 'Завершить за ученика' : 'Завершить экзамен досрочно'}
+                    </button>
                     <button className="w-6 h-6 rounded-full border border-white/60 flex items-center justify-center" title="Справка">
                         <HelpCircle size={14} />
                     </button>

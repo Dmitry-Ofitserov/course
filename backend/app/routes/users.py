@@ -5,6 +5,7 @@ from ..schemas import (
     PasswordChange, PasswordReset,
 )
 from ..database import get_db
+from ..levels import pending_controls, raise_variation_level, real_level
 from ..auth.backend import current_active_user, current_teacher
 from ..auth.manager import get_user_manager, UserManager
 from ..auth.models import User
@@ -192,7 +193,7 @@ async def _compute_user_progress(conn: asyncpg.Connection, user_id: int, include
         if dict_key not in topics_dict:
             topics_dict[dict_key] = {}
         if topic["topic_id"] not in topics_dict[dict_key]:
-            topics_dict[dict_key][topic["topic_id"]] = { "title": topic_names_dict[topic["topic_id"]], "problems": [] }
+            topics_dict[dict_key][topic["topic_id"]] = { "id": topic["topic_id"], "title": topic_names_dict[topic["topic_id"]], "problems": [] }
         topics_dict[dict_key][topic["topic_id"]]["problems"].append(topic["task_tree_id"])
 
     task_nodes = [node for node in tree_nodes.values() if node['parent_id'] == None]
@@ -268,12 +269,22 @@ async def _compute_user_progress(conn: asyncpg.Connection, user_id: int, include
                             if problem_id in level_problem_ids)
                     ))
 
-        current_level = int(progress_rows[variation_node["id"]]["progress"]) if variation_node["id"] in progress_rows else 0
+        stored_level = int(progress_rows[variation_node["id"]]["progress"]) if variation_node["id"] in progress_rows else 0
+        visible_controls = [
+            [control["solvedAttempt"] for control in level_controls if not control["is_hidden"]]
+            for level_controls in controls
+        ]
+        actual_level = real_level(visible_controls)
+        current_level = max(stored_level, actual_level)
+        if actual_level > stored_level:
+            await raise_variation_level(conn, user_id, variation_node["id"], actual_level)
         progress_dict[task_key]["variations"][variation_key] = {
             "id": variation_node["id"],
             "is_hidden": variation_node["is_hidden"],
             "title": variation_node["title"],
             "curlvl": current_level,
+            "realLevel": actual_level,
+            "pendingControls": pending_controls(visible_controls, current_level),
             "levels": {
                 "lvl1": {
                     "problems": problems[0],

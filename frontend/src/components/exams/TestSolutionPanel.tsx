@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { BookOpen, Code2, Image as ImageIcon, Table2, Plus, X } from 'lucide-react';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
-import { TASKS_TYPES } from '@/lib/constants';
+import { useViewStore, useViewedUserId } from '@/lib/stores/useViewStore';
+import { taskTypeOf } from '@/lib/utils/tasks';
 import {
     TestUserSolutions,
     saveTestSolutionCode,
@@ -124,9 +125,14 @@ export default function TestSolutionPanel({
     onChange: (solutions: TestUserSolutions) => void;
 }) {
     const [tab, setTab] = useState<Tab>('code');
-    const taskType = TASKS_TYPES[taskNumber];
-    const viewOnly = useAuthStore((s) => s.user?.role === 'teacher');
-    const ownerLogin = useAuthStore((s) => s.user?.login);
+    const taskType = taskTypeOf(taskNumber);
+    const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
+    const authLogin = useAuthStore((s) => s.user?.login);
+    const viewedLogin = useViewStore((s) => s.viewedLogin);
+    const viewedUserId = useViewedUserId();
+    const actingFor = isTeacher ? viewedUserId : null;
+    const viewOnly = isTeacher && actingFor == null;
+    const ownerLogin = isTeacher ? viewedLogin : authLogin;
 
     const [code, setCode] = useState(solutions.code ?? '');
     const [savedCode, setSavedCode] = useState(solutions.code ?? '');
@@ -139,7 +145,7 @@ export default function TestSolutionPanel({
 
     const saveCode = async () => {
         if (viewOnly || code === savedCode) return;
-        const ok = await saveTestSolutionCode(testId, taskNumber, code);
+        const ok = await saveTestSolutionCode(testId, taskNumber, code, actingFor);
         if (ok) {
             setSavedCode(code);
             onChange({ code, analytical: analyticalFiles, spreadsheet: spreadsheetFiles });
@@ -163,7 +169,7 @@ export default function TestSolutionPanel({
     useEffect(() => {
         return () => {
             const { code: c, savedCode: s } = latest.current;
-            if (!viewOnly && c !== s) saveTestSolutionCode(testId, taskNumber, c);
+            if (!viewOnly && c !== s) saveTestSolutionCode(testId, taskNumber, c, actingFor);
         };
     }, [testId, taskNumber, viewOnly]);
 
@@ -171,7 +177,7 @@ export default function TestSolutionPanel({
         if (!files || viewOnly) return;
         setUploadError(null);
         for (const file of Array.from(files)) {
-            const res = await uploadTestSolutionFile(testId, taskNumber, type, file);
+            const res = await uploadTestSolutionFile(testId, taskNumber, type, file, actingFor);
             if (res.ok && res.files) {
                 if (type === 'analytical') {
                     setAnalyticalFiles(res.files);
@@ -189,7 +195,7 @@ export default function TestSolutionPanel({
     const persistFiles = async (type: 'analytical' | 'spreadsheet', list: string[]) => {
         if (type === 'analytical') setAnalyticalFiles(list);
         else setSpreadsheetFiles(list);
-        const result = await updateTestSolutionFiles(testId, taskNumber, type, list);
+        const result = await updateTestSolutionFiles(testId, taskNumber, type, list, actingFor);
         const final = result ?? list;
         if (type === 'analytical') {
             setAnalyticalFiles(final);
@@ -254,7 +260,7 @@ export default function TestSolutionPanel({
             <div className="flex-1 min-h-0">
                 {tab === 'theory' && (
                     <div className="h-full overflow-auto p-4">
-                        <TheorySlides taskId={taskNumber} isTeacher={viewOnly} columns={1} heading="" />
+                        <TheorySlides taskId={taskNumber} isTeacher={viewOnly} heading="" />
                     </div>
                 )}
 

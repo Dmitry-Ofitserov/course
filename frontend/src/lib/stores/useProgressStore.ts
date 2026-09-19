@@ -8,6 +8,7 @@ import {
     calculateVariationProgress,
     checkTopicCompletion,
 } from '@/lib/utils/progressCalculator';
+import { computeLevelState } from '@/lib/utils/progressCalculator';
 import { produce } from 'immer';
 
 export interface TaskCompletion {
@@ -17,17 +18,25 @@ export interface TaskCompletion {
     };
 }
 
+export interface PendingControl {
+    level: number;
+    count: number;
+}
+
 export interface VariationCompletion {
     id?: number;
     is_hidden?: boolean;
     title: string;
     curlvl: string;
+    realLevel?: number;
+    pendingControls?: PendingControl[];
     levels: {
         [level: string]: {
             problems: { id: number; progress: number; solvedAttempt: number, lastAttempts: number, is_hidden?: boolean }[];
             controls: { id: number; progress: number; solvedAttempt: number, lastAttempts: number, is_hidden?: boolean }[];
             topics: {
                 [topicId: string]: {
+                    id: number;
                     title: string;
                     problems: number[];
                     completion: number;
@@ -60,6 +69,8 @@ export interface TaskProgress {
 interface ProgressStore {
     completionData: CompletionData | null;
     progressData: ProgressData | null;
+    loadedUserId: number | null;
+    hydrateProgress: (userId: number, userProgress: CompletionData) => void;
     initializeProgress: (userId: number) => Promise<void>;
     updateProgressAfterSubmit: (
         taskId: string | number,
@@ -73,21 +84,21 @@ interface ProgressStore {
 export const useProgressStore = create<ProgressStore>((set) => ({
     completionData: null,
     progressData: null,
+    loadedUserId: null,
+    hydrateProgress: (userId: number, userProgress: CompletionData) => {
+        const withTopics = calculateAllTopicsCompletion(userProgress);
+        const progress = calculateAllTasksProgress(withTopics);
+        const finalProgress = calculateOverallProgress(progress);
+
+        set({
+            completionData: withTopics,
+            progressData: finalProgress,
+            loadedUserId: userId
+        });
+    },
     initializeProgress: async (userId: number) => {
         const data = await fetchUserProgress(userId);
-        const userProgress = data.userProgress;
-        console.log("User progress loaded: ", userProgress);
-        const withTopics = calculateAllTopicsCompletion(userProgress);
-        console.log("Added topics completion:", withTopics);
-        const progress = calculateAllTasksProgress(withTopics);
-        console.log("Calculated progress for each task:", progress);
-        const finalProgress = calculateOverallProgress(progress);
-        console.log("Added overall progress", finalProgress);
-        
-        set({ 
-            completionData: withTopics,
-            progressData: finalProgress
-        });
+        useProgressStore.getState().hydrateProgress(userId, data.userProgress);
     },
     updateProgressAfterSubmit: (taskId, variationOrder, levelKey, problemId, isCorrect) => {
         console.log("isCorrect:", isCorrect);
@@ -111,6 +122,11 @@ export const useProgressStore = create<ProgressStore>((set) => ({
             for (const [topicId, topic] of Object.entries(level.topics)) {
                 topic.completion = checkTopicCompletion(topic.problems, level.problems);
             }
+
+            const levelState = computeLevelState(variation, parseInt(String(variation.curlvl)) || 0);
+            variation.curlvl = String(levelState.curlvl);
+            variation.realLevel = levelState.realLevel;
+            variation.pendingControls = levelState.pendingControls;
         });
 
         const updatedTask = updatedCompletion.tasks[taskId];

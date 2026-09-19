@@ -1,8 +1,10 @@
 'use client';
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
-import { TASKS_TYPES } from '@/lib/constants';
+import { taskTypeOf } from '@/lib/utils/tasks';
 import { TestCorrectSolutions } from '@/lib/utils/api';
+import MathHtml from '@/components/MathHtml';
+import { useAuthStore } from '@/lib/stores/useAuthStore';
 
 const CodeEditor = dynamic(() => import('@/components/level-page/CodeEditor'), { ssr: false });
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
@@ -36,7 +38,8 @@ export default function TestTaskContent({
     fontSize: string;
 }) {
     const [activeIndex, setActiveIndex] = useState(0);
-    const taskType = TASKS_TYPES[taskNumber];
+    const isTeacher = useAuthStore((state) => state.user?.role === 'teacher');
+    const taskType = taskTypeOf(taskNumber);
 
     const sols = correctSolutions ?? { analytical: [], spreadsheet: [], code: [] };
     const tabs: Array<{ type: string; content: unknown }> = [{ type: 'description', content: conditionHtml }];
@@ -70,7 +73,7 @@ export default function TestTaskContent({
 
             {active?.type === 'description' && (
                 conditionHtml?.trim() ? (
-                    <div className="prose max-w-none" style={{ fontSize }} dangerouslySetInnerHTML={{ __html: conditionHtml }} />
+                    <MathHtml html={conditionHtml} className="prose max-w-none" style={{ fontSize }} />
                 ) : (
                     <div className="text-gray-400 italic">Условие ещё не заполнено.</div>
                 )
@@ -106,7 +109,12 @@ export default function TestTaskContent({
             )}
 
             {active?.type === 'code' && (
-                <div className="not-prose">
+                <div
+                    className={isTeacher ? 'not-prose' : 'not-prose no-copy'}
+                    onCopy={isTeacher ? undefined : (event) => event.preventDefault()}
+                    onCut={isTeacher ? undefined : (event) => event.preventDefault()}
+                    onContextMenu={isTeacher ? undefined : (event) => event.preventDefault()}
+                >
                     <CodeEditor value={active.content as string} onChange={() => {}} readOnly height="auto" />
                 </div>
             )}

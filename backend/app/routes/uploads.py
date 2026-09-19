@@ -31,6 +31,30 @@ async def get_problem_image(filename: str):
     
     return FileResponse(file_path)
 
+CONDITION_MEDIA_TYPES = {
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".xls": "application/vnd.ms-excel",
+    ".ods": "application/vnd.oasis.opendocument.spreadsheet",
+    ".csv": "text/csv",
+    ".txt": "text/plain",
+    ".pdf": "application/pdf",
+}
+
+
+@router.get("/problem-files/{filename}")
+async def get_problem_condition_file(filename: str, name: str | None = None):
+    if ".." in filename or "/" in filename or "\\" in filename:
+        raise HTTPException(status_code=400, detail="Недопустимое имя файла")
+
+    file_path = UPLOADS_DIR / "problem-files" / filename
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Файл не найден")
+
+    media_type = CONDITION_MEDIA_TYPES.get(Path(filename).suffix.lower(), "application/octet-stream")
+    download_name = Path(name).name if name else filename
+    return FileResponse(file_path, filename=download_name, media_type=media_type)
+
+
 @router.get("/board/{filename}")
 async def get_board_image(filename: str):
     if ".." in filename or "/" in filename or "\\" in filename:
@@ -49,6 +73,18 @@ async def get_theory_image(filename: str):
         raise HTTPException(status_code=400, detail="Недопустимое имя файла")
 
     file_path = UPLOADS_DIR / "theory" / filename
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Изображение не найдено")
+
+    return FileResponse(file_path)
+
+
+@router.get("/tooltips/{filename}")
+async def get_tooltip_image(filename: str):
+    if ".." in filename or "/" in filename or "\\" in filename:
+        raise HTTPException(status_code=400, detail="Недопустимое имя файла")
+
+    file_path = UPLOADS_DIR / "tooltips" / filename
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="Изображение не найдено")
 

@@ -2,7 +2,7 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from .routes import users, tasks, problems, uploads, theory, tests, lessons, board
+from .routes import users, tasks, problems, uploads, theory, tests, lessons, board, tooltips, task_groups
 from .auth.backend import auth_backend, fastapi_users
 from .schemas import UserRead, UserUpdate
 
@@ -19,6 +19,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def cross_origin_resource_policy(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "cross-origin")
+    return response
 
 app.include_router(
     fastapi_users.get_auth_router(auth_backend),
@@ -39,6 +46,8 @@ app.include_router(theory.router)
 app.include_router(tests.router)
 app.include_router(lessons.router)
 app.include_router(board.router)
+app.include_router(tooltips.router)
+app.include_router(task_groups.router)
 
 @app.get("/")
 async def root():

@@ -97,8 +97,11 @@ class VersionResponse(BaseModel):
     version: Version
 
 class BatchRequest(BaseModel):
-    problem_ids: List[int]
+    problem_ids: Optional[List[int]] = None
     user_id: Optional[int] = None
+    task: Optional[int] = None
+    variation: Optional[int] = None
+    level: Optional[int] = None
 
 
 class CodeSaveRequest(BaseModel):
@@ -120,13 +123,20 @@ class ContentUpdate(BaseModel):
     text: str
     answer: List[Any]
     solutions: Dict[str, List[Any]]
+    files: List[str] = []
     session_uploads: Optional[Dict[str, List[str]]] = None
 
 
 class ContentFilesCleanup(BaseModel):
     analytical: List[str] = []
     spreadsheet: List[str] = []
+    condition: List[str] = []
 
 class SubmitRequest(BaseModel):
     attempt_position: int
     answer: List[str]
+
+
+class AttemptResetRequest(BaseModel):
+    attempt_position: int
+    student_id: int

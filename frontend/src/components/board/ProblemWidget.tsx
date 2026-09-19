@@ -1,0 +1,380 @@
+'use client'
+
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import ProblemContent from '@/components/level-page/ProblemContent';
+import { useProgressStore } from '@/lib/stores/useProgressStore';
+import { useAuthStore } from '@/lib/stores/useAuthStore';
+import { useViewStore, useViewedUserId } from '@/lib/stores/useViewStore';
+import { taskAnswersCount, taskIdOf, taskTypeOf } from '@/lib/utils/tasks';
+import {
+    AttemptData,
+    attemptLabels,
+    firstUnsolvedPosition,
+    getLevelMedal,
+    medalTarget,
+    variationLetter,
+} from '@/lib/utils/level';
+import { fetchProblemsBatch, resetProblemAttempt, saveCode, submitProblemAnswer, updateSolutionFiles, uploadSolutionFile } from '@/lib/utils/api';
+import {
+    AnswerFields,
+    AttemptArrow,
+    HoldToReveal,
+    SolutionBody,
+    WidgetEmpty,
+    WidgetTabButtons,
+    hasAnswer,
+    sameAnswers,
+    solutionFileUrl,
+    useSolutionDraft,
+    type WidgetTab,
+} from './WidgetParts';
+import { WIDGET_NAV_BUTTON, WIDGET_SELECT, numericKeys, problemStart, type ProblemWidgetState, type WidgetProps } from './widgetTypes';
+
+const EMPTY_ATTEMPT = {} as AttemptData;
+
+export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>) {
+    const completionData = useProgressStore((s) => s.completionData);
+    const initializeProgress = useProgressStore((s) => s.initializeProgress);
+    const updateProgressAfterSubmit = useProgressStore((s) => s.updateProgressAfterSubmit);
+    const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
+    const ownLogin = useAuthStore((s) => s.user?.login);
+    const viewedLogin = useViewStore((s) => s.viewedLogin);
+    const userId = useViewedUserId();
+
+    const [problemsMap, setProblemsMap] = useState<Record<number, AttemptData[]>>({});
+    const [tab, setTab] = useState<WidgetTab>('task');
+    const [answer, setAnswer] = useState<string[]>([]);
+    const [submitting, setSubmitting] = useState(false);
+    const [cooldown, setCooldown] = useState(0);
+
+    const { task, variation, level, problem } = state;
+    const tasks = completionData?.tasks;
+    const variations = tasks?.[task]?.variations;
+    const levels = variations?.[variation]?.levels;
+    const levelData = levels?.[`lvl${level}`];
+    const items = useMemo(() => (levelData ? [...levelData.problems, ...levelData.controls] : []), [levelData]);
+    const controlsFrom = levelData?.problems.length ?? 0;
+    const current = items[problem - 1];
+    const isControl = problem - 1 >= controlsFrom;
+    const medal = getLevelMedal(level);
+    const idsKey = items.map((p) => p.id).join(',');
+
+    useEffect(() => {
+        if (!idsKey || userId == null) return;
+        let cancelled = false;
+        fetchProblemsBatch(idsKey.split(',').map(Number), userId).then((map) => {
+            if (!cancelled && map) setProblemsMap(map);
+        });
+        return () => { cancelled = true; };
+    }, [idsKey, userId, state.rev]);
+
+    const seenRev = useRef(state.rev);
+    useEffect(() => {
+        if (seenRev.current === state.rev) return;
+        seenRev.current = state.rev;
+        if (userId != null) initializeProgress(userId);
+    }, [state.rev, userId, initializeProgress]);
+
+    const attempts = (current && problemsMap[current.id]) || [];
+    const labels = attemptLabels(attempts);
+    const lastAttempt = isTeacher ? attempts.length : Math.min(current?.progress ?? 0, attempts.length);
+    const attemptIndex = Math.min(state.attempt ?? Infinity, lastAttempt) - 1;
+    const attemptPosition = attemptIndex + 1;
+    const attemptData = attempts[attemptIndex];
+    const content = attemptData?.content;
+    const userAnswer = content?.userAnswer ?? [];
+    const correctAnswer = content?.correctAnswer ?? [];
+    const revealed = correctAnswer.length > 0;
+    const answered = hasAnswer(userAnswer);
+    const correctlySolved = revealed && sameAnswers(userAnswer, correctAnswer);
+    const submissionTime = content?.submissionTime;
+    const isLastAttempt = attemptPosition === lastAttempt;
+    const userAnswerKey = JSON.stringify(userAnswer);
+
+    useEffect(() => {
+        setAnswer(userAnswer.map((v) => String(v ?? '')));
+    }, [attemptData?.id, userAnswerKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        if (!(submissionTime && isLastAttempt && !revealed)) {
+            setCooldown(0);
+            return;
+        }
+        const remaining = () => Math.max(0, 60 - Math.floor((Date.now() - new Date(submissionTime).getTime()) / 1000));
+        setCooldown(remaining());
+        const interval = setInterval(() => {
+            const left = remaining();
+            setCooldown(left);
+            if (left <= 0) clearInterval(interval);
+        }, 1000);
+        return () => clearInterval(interval);
+    }, [submissionTime, isLastAttempt, revealed]);
+
+    const actingFor = isTeacher ? userId : null;
+    const canActForStudent = isTeacher && actingFor != null;
+    const studentProgress = current?.progress ?? 0;
+    const solutions = content?.userSolutions;
+    const draft = useSolutionDraft({
+        contextKey: `${current?.id}:${attemptPosition}`,
+        initialCode: solutions?.code ?? '',
+        initialFiles: { analytical: solutions?.analytical ?? [], spreadsheet: solutions?.spreadsheet ?? [] },
+        viewOnly: (isTeacher && actingFor == null) || !current || !attemptData,
+        api: {
+            saveCode: (code) => saveCode(current!.id, attemptPosition, code, actingFor),
+            uploadFile: (kind, file) => uploadSolutionFile(
+                current!.id,
+                { solutionType: kind, attemptPosition, task, variation, level, position: problem },
+                file,
+                actingFor,
+            ),
+            setFiles: (kind, files) => updateSolutionFiles(current!.id, kind, attemptPosition, files, actingFor),
+        },
+    });
+
+    const answersCount = taskAnswersCount(task);
+    const required = task === 25 ? Math.min(2, answersCount) : answersCount;
+    const filled = Array.from({ length: required }, (_, i) => answer[i] ?? '').every((v) => v.trim() !== '');
+    const canSubmit = !!current && !!attemptData && filled && !submitting && (canActForStudent
+        ? attemptPosition === studentProgress
+        : !isTeacher && !revealed && cooldown === 0);
+    const answerEditable = canActForStudent ? canSubmit : (!isTeacher && !revealed);
+    const canReset = canActForStudent && (!!submissionTime || attemptPosition < studentProgress);
+
+    const resetAttempt = async () => {
+        if (!canReset || !current || actingFor == null) return;
+        if (!window.confirm('Сбросить эту попытку ученику? Ответ и время отправки будут удалены, попытку можно будет решить заново. Остальные попытки останутся без изменений.')) return;
+        const result = await resetProblemAttempt(current.id, attemptPosition, actingFor);
+        if (!result.ok) {
+            window.alert(result.error);
+            return;
+        }
+        bump();
+    };
+
+    const bump = (patch: Partial<ProblemWidgetState> = {}) => onState({ ...state, ...patch, rev: (state.rev ?? 0) + 1 });
+    const go = (patch: Partial<ProblemWidgetState>) => onState({ ...state, attempt: null, ...patch });
+
+    const selectVariation = (v: number) => {
+        const target = variations?.[v] ? medalTarget(variations[v]) : { level: 1, position: 1 };
+        go({ variation: v, level: target.level, problem: target.position });
+    };
+
+    const selectLevel = (l: number) => go({ level: l, problem: firstUnsolvedPosition(levels?.[`lvl${l}`]) });
+
+    const submit = async () => {
+        if (!canSubmit || !current) return;
+        setSubmitting(true);
+        try {
+            await draft.saveCode();
+            const submitted = answer;
+            const result = await submitProblemAnswer(current.id, submitted, attemptPosition, actingFor);
+            if (!result) return;
+            const problemId = current.id;
+            setProblemsMap((prev) => ({
+                ...prev,
+                [problemId]: (prev[problemId] ?? []).map((a, i) => (i === attemptIndex
+                    ? {
+                        ...a,
+                        content: {
+                            ...a.content,
+                            userAnswer: submitted,
+                            correctAnswer: result.answer,
+                            correctSolutions: result.solutions,
+                            submissionTime: result.submissionTime,
+                        },
+                    }
+                    : a)),
+            }));
+            if (result.isCorrect !== -1) {
+                updateProgressAfterSubmit(task, variation, `lvl${level}`, problemId, result.isCorrect);
+                bump({ attempt: attemptPosition });
+            }
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const submitText = canActForStudent
+        ? (submitting ? 'Отправляем...' : 'Отправить за ученика')
+        : revealed
+        ? (correctlySolved ? 'Правильно' : 'Неправильно!')
+        : cooldown > 0 ? `${cooldown}с` : submitting ? 'Отправляем...' : 'Отправить ответ';
+
+    const renderBody = () => {
+        if (!completionData) return <WidgetEmpty text="Загрузка..." />;
+        if (!current) return <WidgetEmpty text="На этом уровне нет задач" />;
+        if (tab !== 'task') {
+            return (
+                <SolutionBody
+                    tab={tab}
+                    draft={draft}
+                    viewOnly={isTeacher && actingFor == null}
+                    fileUrl={(filename) => solutionFileUrl(isTeacher ? viewedLogin : ownLogin, filename)}
+                />
+            );
+        }
+        return (
+            <div className="h-full flex">
+                <div className="flex-1 min-w-0 p-2 flex flex-col">
+                    <ProblemContent taskId={task} currentAttemptData={attemptData ?? EMPTY_ATTEMPT} onReload={() => bump()} />
+                </div>
+                <aside className="w-60 shrink-0 border-l border-gray-200 bg-white overflow-auto p-3 flex flex-col gap-3">
+                    {attempts.length > 0 && attemptIndex >= 0 && (
+                        <div
+                            className="p-2 flex items-center justify-center gap-3 rounded-[10px]"
+                            style={{ backgroundColor: 'var(--type-color-light)' }}
+                        >
+                            <button
+                                onClick={() => onState({ ...state, attempt: attemptPosition - 1 })}
+                                disabled={attemptPosition <= 1}
+                                title="Предыдущая попытка"
+                                className="flex disabled:cursor-default"
+                            >
+                                <AttemptArrow />
+                            </button>
+                            <span className="tabular-nums">{labels[attemptIndex] ?? attemptPosition}</span>
+                            <button
+                                onClick={() => onState({ ...state, attempt: attemptPosition + 1 })}
+                                disabled={attemptPosition >= lastAttempt}
+                                title="Следующая попытка"
+                                className="flex disabled:cursor-default"
+                            >
+                                <AttemptArrow flipped />
+                            </button>
+                        </div>
+                    )}
+                    {isControl && (
+                        <div
+                            className="rounded-lg border-2 px-2 py-1 text-sm text-center"
+                            style={{ backgroundColor: `var(--${medal}-light)`, borderColor: `var(--${medal}-dark)` }}
+                        >
+                            Контрольное задание
+                        </div>
+                    )}
+                    <div className="flex flex-col gap-1.5">
+                        <span className="text-sm font-medium">{isTeacher ? 'Ответ ученика' : 'Ваш ответ'}</span>
+                        <AnswerFields
+                            count={answersCount}
+                            value={answer}
+                            onChange={setAnswer}
+                            disabled={!answerEditable}
+                            correct={revealed && answered ? correctAnswer : null}
+                        />
+                    </div>
+                    {canReset && (
+                        <button
+                            onClick={resetAttempt}
+                            className="h-8 rounded-lg border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-100"
+                            title="Убрать ответ, отметку о решении и прогресс по этой попытке"
+                        >
+                            Сбросить попытку
+                        </button>
+                    )}
+                    {(!isTeacher || canSubmit) && (
+                        <button
+                            onClick={submit}
+                            disabled={!canSubmit}
+                            className="h-9 rounded-lg border text-sm font-medium"
+                            style={{
+                                backgroundColor: revealed
+                                    ? (correctlySolved ? 'var(--success-light)' : 'var(--warning-light)')
+                                    : 'var(--type-color-light)',
+                                borderColor: revealed
+                                    ? (correctlySolved ? 'var(--success-dark)' : 'var(--warning-dark)')
+                                    : 'var(--type-color-dark)',
+                                opacity: !revealed && !canSubmit ? 0.5 : 1,
+                            }}
+                        >
+                            {submitText}
+                        </button>
+                    )}
+                    {isTeacher && revealed && <HoldToReveal values={correctAnswer} />}
+                    {!isTeacher && revealed && !correctlySolved && (
+                        <div className="flex flex-col gap-1.5">
+                            <span className="text-sm font-medium">Правильный ответ</span>
+                            <AnswerFields count={correctAnswer.length} value={correctAnswer.map(String)} disabled />
+                        </div>
+                    )}
+                </aside>
+            </div>
+        );
+    };
+
+    return (
+        <div className={`type-${taskTypeOf(task)} h-full flex flex-col bg-[var(--bg-light)] text-black`}>
+            <div className="shrink-0 flex flex-wrap items-center gap-2 px-2 py-1.5 border-b border-gray-200 bg-white">
+                <select
+                    className={WIDGET_SELECT}
+                    value={task}
+                    onChange={(e) => onState({ ...problemStart(completionData, Number(e.target.value)), rev: state.rev })}
+                    title="Задание"
+                >
+                    {numericKeys(tasks).map((t) => (
+                        <option key={t} value={t}>{taskIdOf(t)}. {tasks?.[t]?.title}</option>
+                    ))}
+                </select>
+                <select
+                    className={WIDGET_SELECT}
+                    value={variation}
+                    onChange={(e) => selectVariation(Number(e.target.value))}
+                    title="Вариация"
+                >
+                    {numericKeys(variations).map((v) => {
+                        const letter = variationLetter(variations, v);
+                        const item = variations?.[v];
+                        return (
+                            <option key={v} value={v}>
+                                {letter ? `${letter}) ` : ''}{item?.title}{item?.is_hidden ? ' (скрыта)' : ''}
+                            </option>
+                        );
+                    })}
+                </select>
+                <select
+                    className={WIDGET_SELECT}
+                    value={level}
+                    onChange={(e) => selectLevel(Number(e.target.value))}
+                    title="Уровень"
+                >
+                    {Object.keys(levels ?? {})
+                        .map((key) => parseInt(key.replace('lvl', '')))
+                        .filter((l) => !Number.isNaN(l))
+                        .sort((a, b) => a - b)
+                        .map((l) => <option key={l} value={l}>Уровень {l}</option>)}
+                </select>
+            </div>
+
+            <div className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-2 py-1.5 border-b border-gray-200 bg-white">
+                <div className="flex flex-wrap items-center gap-1">
+                    {items.map((p, i) => {
+                        const solved = p.solvedAttempt > 0;
+                        const control = i >= controlsFrom;
+                        const active = i + 1 === problem;
+                        return (
+                            <Fragment key={p.id}>
+                                {i === controlsFrom && controlsFrom > 0 && <span className="w-px h-5 mx-0.5 bg-gray-300" />}
+                                <button
+                                    onClick={() => go({ problem: i + 1 })}
+                                    title={control ? 'Контрольное задание' : `Задача ${i + 1}`}
+                                    className="w-7 h-7 rounded-md border-2 text-xs font-medium flex items-center justify-center"
+                                    style={{
+                                        backgroundColor: solved ? 'var(--success-light)' : control ? `var(--${medal}-light)` : 'var(--bg-light)',
+                                        borderColor: active ? '#111827' : solved ? 'var(--success-dark)' : control ? `var(--${medal}-dark)` : 'var(--bg-dark)',
+                                        color: solved ? 'var(--success-dark)' : 'var(--text)',
+                                        opacity: p.is_hidden ? 0.5 : 1,
+                                    }}
+                                >
+                                    {solved ? p.solvedAttempt : p.progress}
+                                </button>
+                            </Fragment>
+                        );
+                    })}
+                </div>
+                <div className="ml-auto">
+                    <WidgetTabButtons tab={tab} onTab={setTab} />
+                </div>
+            </div>
+
+            <div className="flex-1 min-h-0">{renderBody()}</div>
+        </div>
+    );
+}

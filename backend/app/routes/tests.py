@@ -10,6 +10,7 @@ from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
 from ..schemas import HiddenUpdate
 from ..scoring import _convert_score
+from ..acting import acting_user
 
 router = APIRouter(prefix="/api/tests", tags=["tests"])
 
@@ -130,6 +131,7 @@ async def upload_task_file(
 @router.get("/{test_id}/solve")
 async def get_test_solve(
     test_id: int,
+    student_id: int | None = None,
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
@@ -139,9 +141,10 @@ async def get_test_solve(
     if test["is_hidden"] and user.role != "teacher":
         raise HTTPException(status_code=404, detail="Вариант не найден")
 
+    target_id = student_id if user.role == "teacher" and student_id is not None else user.id
     submitted = await conn.fetchval(
         "SELECT true FROM test_submissions WHERE user_id = $1 AND test_id = $2",
-        user.id, test_id,
+        target_id, test_id,
     ) or False
     reveal = bool(submitted) or user.role == "teacher"
 
@@ -155,13 +158,13 @@ async def get_test_solve(
     if task_ids:
         rows = await conn.fetch(
             "SELECT test_task_id, answer FROM test_answers WHERE user_id = $1 AND test_task_id = ANY($2::int[])",
-            user.id, task_ids,
+            target_id, task_ids,
         )
         answers = {r["test_task_id"]: (r["answer"] if isinstance(r["answer"], list) else []) for r in rows}
 
         sol_rows = await conn.fetch(
             "SELECT test_task_id, code, analytical, spreadsheet FROM test_user_solutions WHERE user_id = $1 AND test_task_id = ANY($2::int[])",
-            user.id, task_ids,
+            target_id, task_ids,
         )
         solutions = {
             r["test_task_id"]: {
@@ -289,6 +292,7 @@ async def my_test_results(
 @router.get("/{test_id}/results")
 async def get_test_results(
     test_id: int,
+    student_id: int | None = None,
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
@@ -298,6 +302,7 @@ async def get_test_results(
     if test["is_hidden"] and user.role != "teacher":
         raise HTTPException(status_code=404, detail="Вариант не найден")
 
+    target_id = student_id if user.role == "teacher" and student_id is not None else user.id
     tasks = await conn.fetch(
         "SELECT id, task_number, content FROM test_tasks WHERE test_id = $1 ORDER BY task_number",
         test_id,
@@ -307,7 +312,7 @@ async def get_test_results(
     if task_ids:
         rows = await conn.fetch(
             "SELECT test_task_id, answer FROM test_answers WHERE user_id = $1 AND test_task_id = ANY($2::int[])",
-            user.id, task_ids,
+            target_id, task_ids,
         )
         answers = {r["test_task_id"]: (r["answer"] if isinstance(r["answer"], list) else []) for r in rows}
 
@@ -369,14 +374,16 @@ async def save_test_answer(
     test_id: int,
     task_number: int,
     payload: TestAnswerPayload,
+    student_id: int | None = None,
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
+    target_id, _ = await acting_user(conn, user, student_id)
     already_submitted = await conn.fetchval(
         "SELECT true FROM test_submissions WHERE user_id = $1 AND test_id = $2",
-        user.id, test_id,
+        target_id, test_id,
     )
-    if already_submitted:
+    if already_submitted and user.role != "teacher":
         raise HTTPException(status_code=409, detail="Вариант уже сдан")
     task = await conn.fetchrow(
         "SELECT id FROM test_tasks WHERE test_id = $1 AND task_number = $2",
@@ -386,11 +393,11 @@ async def save_test_answer(
         raise HTTPException(status_code=404, detail="Задание не найдено")
     await conn.execute(
         """
-        INSERT INTO test_answers (user_id, test_task_id, answer)
-        VALUES ($1, $2, $3)
-        ON CONFLICT (user_id, test_task_id) DO UPDATE SET answer = $3
+        INSERT INTO test_answers (user_id, test_task_id, answer, updated_at)
+        VALUES ($1, $2, $3, now())
+        ON CONFLICT (user_id, test_task_id) DO UPDATE SET answer = $3, updated_at = now()
         """,
-        user.id, task["id"], payload.answer,
+        target_id, task["id"], payload.answer,
     )
     return {"status": "ok"}
 
@@ -398,10 +405,12 @@ async def save_test_answer(
 @router.post("/{test_id}/submit")
 async def submit_test(
     test_id: int,
+    student_id: int | None = None,
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    if user.role == "teacher":
+    target_id, _ = await acting_user(conn, user, student_id)
+    if target_id == user.id and user.role == "teacher":
         raise HTTPException(status_code=403, detail="Преподаватели не сдают варианты")
     test = await conn.fetchrow("SELECT id FROM tests WHERE id = $1", test_id)
     if test is None:
@@ -412,7 +421,24 @@ async def submit_test(
         VALUES ($1, $2)
         ON CONFLICT (user_id, test_id) DO NOTHING
         """,
-        user.id, test_id,
+        target_id, test_id,
+    )
+    return {"status": "ok"}
+
+
+@router.delete("/{test_id}/submission")
+async def reopen_test(
+    test_id: int,
+    student_id: int,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    target_id, _ = await acting_user(conn, teacher, student_id)
+    if target_id == teacher.id:
+        raise HTTPException(status_code=400, detail="Не указан ученик")
+    await conn.execute(
+        "DELETE FROM test_submissions WHERE user_id = $1 AND test_id = $2",
+        target_id, test_id,
     )
     return {"status": "ok"}
 
@@ -422,11 +448,11 @@ async def save_test_solution_code(
     test_id: int,
     task_number: int,
     payload: TestCodeSave,
+    student_id: int | None = None,
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    if user.role == "teacher":
-        raise HTTPException(status_code=403, detail="Преподаватели не могут сохранять решения")
+    target_id, _ = await acting_user(conn, user, student_id)
     task_id = await _get_test_task_id(conn, test_id, task_number)
     if task_id is None:
         raise HTTPException(status_code=404, detail="Задание не найдено")
@@ -436,7 +462,7 @@ async def save_test_solution_code(
         VALUES ($1, $2, $3)
         ON CONFLICT (user_id, test_task_id) DO UPDATE SET code = $3
         """,
-        user.id, task_id, payload.code,
+        target_id, task_id, payload.code,
     )
     return {"status": "ok"}
 
@@ -447,11 +473,11 @@ async def upload_test_solution_file(
     task_number: int,
     solution_type: str = Form(...),
     file: UploadFile = File(...),
+    student_id: int | None = None,
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    if user.role == "teacher":
-        raise HTTPException(status_code=403, detail="Преподаватели не могут загружать решения")
+    target_id, target_login = await acting_user(conn, user, student_id)
     if solution_type not in ("analytical", "spreadsheet"):
         raise HTTPException(status_code=400, detail="Недопустимый тип решения")
     extension = Path(file.filename or "").suffix.lower()
@@ -463,7 +489,7 @@ async def upload_test_solution_file(
     if task_id is None:
         raise HTTPException(status_code=404, detail="Задание не найдено")
 
-    user_dir = USER_SOLUTIONS_DIR / user.login
+    user_dir = USER_SOLUTIONS_DIR / target_login
     user_dir.mkdir(parents=True, exist_ok=True)
     base = f"test{test_id}_{task_number}"
     filename = f"{base}{extension}"
@@ -476,7 +502,7 @@ async def upload_test_solution_file(
     column = "analytical" if solution_type == "analytical" else "spreadsheet"
     current = await conn.fetchval(
         f"SELECT {column} FROM test_user_solutions WHERE user_id = $1 AND test_task_id = $2",
-        user.id, task_id,
+        target_id, task_id,
     )
     files_list = list(current) if current else []
     files_list.append(filename)
@@ -486,7 +512,7 @@ async def upload_test_solution_file(
         VALUES ($1, $2, $3)
         ON CONFLICT (user_id, test_task_id) DO UPDATE SET {column} = $3
         """,
-        user.id, task_id, files_list,
+        target_id, task_id, files_list,
     )
     return {"filename": filename, "files": files_list}
 
@@ -496,11 +522,11 @@ async def update_test_solution_files(
     test_id: int,
     task_number: int,
     payload: TestSolutionFilesUpdate,
+    student_id: int | None = None,
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    if user.role == "teacher":
-        raise HTTPException(status_code=403, detail="Преподаватели не могут редактировать решения")
+    target_id, target_login = await acting_user(conn, user, student_id)
     if payload.solution_type not in ("analytical", "spreadsheet"):
         raise HTTPException(status_code=400, detail="Недопустимый тип решения")
     task_id = await _get_test_task_id(conn, test_id, task_number)
@@ -510,14 +536,14 @@ async def update_test_solution_files(
     column = "analytical" if payload.solution_type == "analytical" else "spreadsheet"
     current = await conn.fetchval(
         f"SELECT {column} FROM test_user_solutions WHERE user_id = $1 AND test_task_id = $2",
-        user.id, task_id,
+        target_id, task_id,
     )
     current = list(current) if current else []
     current_set = set(current)
     new_list = [f for f in payload.files if f in current_set]
     removed = [f for f in current if f not in set(new_list)]
 
-    user_dir = USER_SOLUTIONS_DIR / user.login
+    user_dir = USER_SOLUTIONS_DIR / target_login
     for name in removed:
         if "/" not in name and "\\" not in name and ".." not in name:
             (user_dir / name).unlink(missing_ok=True)
@@ -528,7 +554,7 @@ async def update_test_solution_files(
         VALUES ($1, $2, $3)
         ON CONFLICT (user_id, test_task_id) DO UPDATE SET {column} = $3
         """,
-        user.id, task_id, new_list,
+        target_id, task_id, new_list,
     )
     return {"files": new_list}
 

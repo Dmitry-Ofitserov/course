@@ -1,8 +1,12 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react';
-import { Eraser, Pen, Hand, MousePointer2, Image as ImageIcon } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Eraser, Pen, Hand, MousePointer2, Image as ImageIcon, LayoutGrid } from 'lucide-react';
 import { uploadBoardImage } from '@/lib/utils/api';
+import { useProgressStore } from '@/lib/stores/useProgressStore';
+import BoardWidget from './BoardWidget';
+import { BoardChannel, BoardChannelContext } from './boardChannel';
+import { WIDGET_ICONS, WIDGET_KINDS, WIDGET_LABELS, newWidget, type WidgetKind, type WidgetObj, type WidgetPatch } from './widgetTypes';
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 const WS_URL = API_URL.replace(/^http/, 'ws');
@@ -10,9 +14,10 @@ const COLORS = ['#111827', '#ef4444', '#2563eb', '#16a34a', '#f59e0b'];
 
 type LineObj = { id: string; type: 'line'; points: number[][]; color: string; width: number };
 type ImageObj = { id: string; type: 'image'; src: string; x: number; y: number; w: number; h: number };
-type Obj = LineObj | ImageObj;
+type Obj = LineObj | ImageObj | WidgetObj;
 
 function bbox(o: Obj): { x: number; y: number; w: number; h: number } | null {
+    if (o.type === 'widget') return null;
     if (o.type === 'image') return { x: o.x, y: o.y, w: o.w, h: o.h };
     if (o.points.length === 0) return null;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -31,6 +36,26 @@ function distToSeg(px: number, py: number, ax: number, ay: number, bx: number, b
     const cx = ax + t * dx, cy = ay + t * dy;
     return Math.hypot(px - cx, py - cy);
 }
+
+function isEditable(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) return false;
+    return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || !!target.closest('[data-widget]');
+}
+
+function canScrollWithin(target: EventTarget | null, container: Element, dx: number, dy: number): boolean {
+    for (let node = target instanceof Element ? target : null; node; node = node.parentElement) {
+        if (node instanceof HTMLElement) {
+            const style = getComputedStyle(node);
+            if (dy && /auto|scroll/.test(style.overflowY)
+                && (dy < 0 ? node.scrollTop > 0 : node.scrollTop + node.clientHeight < node.scrollHeight - 1)) return true;
+            if (dx && /auto|scroll/.test(style.overflowX)
+                && (dx < 0 ? node.scrollLeft > 0 : node.scrollLeft + node.clientWidth < node.scrollWidth - 1)) return true;
+        }
+        if (node === container) break;
+    }
+    return false;
+}
+
 type Tool = 'pen' | 'select' | 'pan';
 type View = { x: number; y: number; scale: number };
 type Cursor = { x: number; y: number; name: string; color: string };
@@ -59,9 +84,38 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [cursors, setCursors] = useState<Record<string, Cursor>>({});
     const [connected, setConnected] = useState(false);
+    const [widgets, setWidgets] = useState<WidgetObj[]>([]);
+    const [widgetMenu, setWidgetMenu] = useState(false);
+    const [raisedWidget, setRaisedWidget] = useState<string | null>(null);
+    const [lessonActive, setLessonActive] = useState(false);
 
     const setView = (v: View) => { viewRef.current = v; setViewState(v); redraw(); };
     const setSel = (s: Set<string>) => { selectedRef.current = s; setSelectedIds(s); };
+
+    const syncWidgets = useCallback(() => {
+        const next = objectsRef.current.filter((o): o is WidgetObj => o.type === 'widget');
+        setWidgets((prev) => (prev.length === next.length && prev.every((w, i) => w === next[i]) ? prev : next));
+    }, []);
+
+    const send = useCallback((msg: unknown) => {
+        const ws = wsRef.current;
+        if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+    }, []);
+
+    const channel = useMemo(() => new BoardChannel(send), [send]);
+    const channelValue = useMemo(() => ({ channel, connected, lessonActive }), [channel, connected, lessonActive]);
+
+    const patchWidget = useCallback((id: string, fields: WidgetPatch, publish = true) => {
+        objectsRef.current = objectsRef.current.map((o) => (o.id === id ? { ...o, ...fields } as Obj : o));
+        syncWidgets();
+        if (publish) send({ type: 'patch', id, fields });
+    }, [send, syncWidgets]);
+
+    const deleteWidget = useCallback((id: string) => {
+        objectsRef.current = objectsRef.current.filter((o) => o.id !== id);
+        syncWidgets();
+        send({ type: 'delete', id });
+    }, [send, syncWidgets]);
 
     const getImg = (src: string): HTMLImageElement | null => {
         const cached = imgCache.current.get(src);
@@ -121,7 +175,7 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
 
         for (const o of objectsRef.current) {
             if (o.type === 'line') drawLine(o);
-            else {
+            else if (o.type === 'image') {
                 const img = getImg(o.src);
                 if (img) ctx.drawImage(img, o.x, o.y, o.w, o.h);
             }
@@ -194,39 +248,45 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
             switch (m.type) {
                 case 'state':
                     objectsRef.current = m.objects ?? [];
-                    redraw();
+                    setLessonActive(!!m.lessonActive);
                     break;
                 case 'add':
                     objectsRef.current = [...objectsRef.current, m.object];
-                    redraw();
                     break;
                 case 'update':
                     objectsRef.current = objectsRef.current.map((o) => (o.id === m.object.id ? m.object : o));
-                    redraw();
+                    break;
+                case 'patch':
+                    objectsRef.current = objectsRef.current.map((o) => (o.id === m.id ? { ...o, ...m.fields } : o));
                     break;
                 case 'delete':
                     objectsRef.current = objectsRef.current.filter((o) => o.id !== m.id);
-                    redraw();
                     break;
                 case 'clear':
                     objectsRef.current = [];
-                    redraw();
                     break;
+                case 'code_doc':
+                case 'code_updates':
+                case 'widget_event':
+                    channel.dispatch(m);
+                    return;
+                case 'lesson_state':
+                    setLessonActive(!!m.active);
+                    return;
                 case 'cursor':
                     setCursors((p) => ({ ...p, [m.clientId]: { x: m.x, y: m.y, name: m.name, color: m.color } }));
-                    break;
+                    return;
                 case 'peer_leave':
                     setCursors((p) => { const n = { ...p }; delete n[m.clientId]; return n; });
-                    break;
+                    return;
+                default:
+                    return;
             }
+            syncWidgets();
+            redraw();
         };
         return () => ws.close();
-    }, [lessonId]);
-
-    const send = (msg: any) => {
-        const ws = wsRef.current;
-        if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
-    };
+    }, [lessonId, syncWidgets, channel]);
 
     const toWorld = (clientX: number, clientY: number) => {
         const r = canvasRef.current!.getBoundingClientRect();
@@ -252,6 +312,7 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
         const thresh = 6 / viewRef.current.scale;
         for (let i = objectsRef.current.length - 1; i >= 0; i--) {
             const o = objectsRef.current[i];
+            if (o.type === 'widget') continue;
             if (o.type === 'image') {
                 if (wx >= o.x && wx <= o.x + o.w && wy >= o.y && wy <= o.y + o.h) return o;
             } else {
@@ -302,6 +363,14 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
         }
     };
 
+    const broadcastCursor = (e: React.PointerEvent) => {
+        const now = performance.now();
+        if (now - lastCursor.current <= 40) return;
+        lastCursor.current = now;
+        const w = toWorld(e.clientX, e.clientY);
+        send({ type: 'cursor', x: w.x, y: w.y });
+    };
+
     const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
         if (panRef.current) {
             const p = panRef.current;
@@ -309,12 +378,6 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
             return;
         }
         const w = toWorld(e.clientX, e.clientY);
-
-        const now = performance.now();
-        if (now - lastCursor.current > 40) {
-            lastCursor.current = now;
-            send({ type: 'cursor', x: w.x, y: w.y });
-        }
 
         if (resizeRef.current) {
             const r = resizeRef.current;
@@ -349,7 +412,7 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
                 const obj = objectsRef.current.find((o) => o.id === id);
                 if (!obj) continue;
                 if (obj.type === 'image') { obj.x += dx; obj.y += dy; }
-                else obj.points = obj.points.map(([px, py]) => [px + dx, py + dy]);
+                else if (obj.type === 'line') obj.points = obj.points.map(([px, py]) => [px + dx, py + dy]);
             }
             d.lastX = w.x; d.lastY = w.y;
             redraw();
@@ -405,9 +468,12 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
 
     // Non-passive wheel handler so we can preventDefault (stops the browser/page from zooming on touchpad pinch).
     useEffect(() => {
+        const container = containerRef.current;
         const canvas = canvasRef.current;
-        if (!canvas) return;
+        if (!container || !canvas) return;
         const onWheelNative = (e: WheelEvent) => {
+            const body = e.target instanceof Element ? e.target.closest('[data-widget-body]') : null;
+            if (body && !e.ctrlKey && canScrollWithin(e.target, body, e.deltaX, e.deltaY)) return;
             e.preventDefault();
             const r = canvas.getBoundingClientRect();
             const v = viewRef.current;
@@ -425,8 +491,8 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
                 setView({ x: v.x - e.deltaX, y: v.y - e.deltaY, scale: v.scale });
             }
         };
-        canvas.addEventListener('wheel', onWheelNative, { passive: false });
-        return () => canvas.removeEventListener('wheel', onWheelNative);
+        container.addEventListener('wheel', onWheelNative, { passive: false });
+        return () => container.removeEventListener('wheel', onWheelNative);
     }, []);
 
     const addImageFile = async (file: File) => {
@@ -452,6 +518,22 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
         img.src = src;
     };
 
+    const addWidget = (kind: WidgetKind) => {
+        setWidgetMenu(false);
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const v = viewRef.current;
+        const widget = newWidget(
+            kind,
+            (canvas.width / 2 - v.x) / v.scale,
+            (canvas.height / 2 - v.y) / v.scale,
+            useProgressStore.getState().completionData,
+        );
+        objectsRef.current = [...objectsRef.current, widget];
+        syncWidgets();
+        send({ type: 'add', object: widget });
+    };
+
     const deleteSelected = () => {
         const ids = [...selectedRef.current];
         if (!ids.length) return;
@@ -463,9 +545,11 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
+            if (isEditable(e.target)) return;
             if ((e.key === 'Delete' || e.key === 'Backspace') && selectedRef.current.size) deleteSelected();
         };
         const onPaste = (e: ClipboardEvent) => {
+            if (isEditable(e.target)) return;
             const items = e.clipboardData?.items;
             if (!items) return;
             for (const it of items) {
@@ -509,6 +593,31 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
                 </button>
                 <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { if (e.target.files?.[0]) addImageFile(e.target.files[0]); }} />
 
+                <div className="relative">
+                    <button onClick={() => setWidgetMenu((open) => !open)} title="Добавить виджет" className={toolBtn(widgetMenu)}>
+                        <LayoutGrid size={16} />
+                    </button>
+                    {widgetMenu && (
+                        <>
+                            <div className="fixed inset-0 z-20" onClick={() => setWidgetMenu(false)} />
+                            <div className="absolute left-0 top-full mt-1 z-30 w-44 py-1 rounded-lg border border-gray-200 bg-white shadow-lg">
+                                {WIDGET_KINDS.map((kind) => {
+                                    const Icon = WIDGET_ICONS[kind];
+                                    return (
+                                        <button
+                                            key={kind}
+                                            onClick={() => addWidget(kind)}
+                                            className="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100"
+                                        >
+                                            <Icon size={15} /> {WIDGET_LABELS[kind]}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </>
+                    )}
+                </div>
+
                 {selectedIds.size > 0 && (
                     <button onClick={deleteSelected} title="Удалить выбранное" className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600"><Eraser size={16} /></button>
                 )}
@@ -524,7 +633,7 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
                 </span>
             </div>
 
-            <div ref={containerRef} className="flex-1 min-h-0 relative bg-white overflow-hidden">
+            <div ref={containerRef} onPointerMove={broadcastCursor} className="flex-1 min-h-0 relative bg-white overflow-hidden">
                 <canvas
                     ref={canvasRef}
                     onPointerDown={onPointerDown}
@@ -534,6 +643,21 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
                     onContextMenu={(e) => e.preventDefault()}
                     className={`absolute inset-0 touch-none ${tool === 'pan' ? 'cursor-grab' : tool === 'select' ? 'cursor-default' : 'cursor-crosshair'}`}
                 />
+                <BoardChannelContext.Provider value={channelValue}>
+                    <div className="absolute inset-0 pointer-events-none">
+                        {widgets.map((w) => (
+                            <BoardWidget
+                                key={w.id}
+                                widget={w}
+                                view={view}
+                                raised={w.id === raisedWidget}
+                                onPatch={patchWidget}
+                                onDelete={deleteWidget}
+                                onRaise={setRaisedWidget}
+                            />
+                        ))}
+                    </div>
+                </BoardChannelContext.Provider>
                 {Object.entries(cursors).map(([id, c]) => (
                     <div
                         key={id}

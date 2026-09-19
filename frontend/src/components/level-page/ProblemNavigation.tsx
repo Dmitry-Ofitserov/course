@@ -2,10 +2,11 @@
 import { useProgressStore } from '@/lib/stores/useProgressStore'
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
-import { setNodeHidden, createProblem, fetchLessons } from '@/lib/utils/api';
+import { setNodeHidden, createProblem, moveProblem, deleteProblem } from '@/lib/utils/api';
+import { useHomeworkStore, useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { Eye, EyeOff, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { Eye, EyeOff, Plus, BookmarkPlus, BookmarkX, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import Medal from '../Medal';
 import Link from 'next/link';
 import { getLevelMedal } from '@/lib/utils/level';
@@ -15,11 +16,13 @@ export default function ProblemNavigation({
     taskId,
     variationOrder,
     levelNum,
+    attemptCounts,
     onReload,
 }: {
     taskId: number,
     variationOrder: number,
     levelNum: number,
+    attemptCounts?: Record<string, number>,
     onReload: () => void,
 }) {
     const router = useRouter();
@@ -28,22 +31,61 @@ export default function ProblemNavigation({
     const { completionData, initializeProgress } = useProgressStore();
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const effectiveUserId = useViewedUserId();
-    const [homeworkPositions, setHomeworkPositions] = useState<Set<number>>(new Set());
+    const { find } = useHomeworkFlags(effectiveUserId);
+    const toggleHomework = useHomeworkStore((s) => s.toggle);
+    const loadHomework = useHomeworkStore((s) => s.load);
+    const [pending, setPending] = useState<number | null>(null);
 
-    useEffect(() => {
-        let cancelled = false;
-        if (effectiveUserId == null) { setHomeworkPositions(new Set()); return; }
-        fetchLessons(effectiveUserId).then((lessons) => {
-            if (cancelled) return;
-            const current = lessons[lessons.length - 1];
-            const previous = lessons.length >= 2 ? lessons[lessons.length - 2] : null;
-            const collect = (lesson: typeof current | null) => (lesson?.tasks ?? [])
-                .filter((t) => t.task === taskId && t.variation === variationOrder && t.level === levelNum)
-                .map((t) => t.problem);
-            setHomeworkPositions(new Set([...collect(current), ...collect(previous)]));
-        });
-        return () => { cancelled = true; };
-    }, [effectiveUserId, taskId, variationOrder, levelNum]);
+    const homeworkOf = (position: number) =>
+        find({ task: taskId, variation: variationOrder, level: levelNum, problem: position });
+
+    const handleToggleHomework = async (position: number) => {
+        if (effectiveUserId == null) return;
+        setPending(position);
+        try {
+            await toggleHomework(effectiveUserId, {
+                task: taskId, variation: variationOrder, level: levelNum, problem: position,
+            });
+        } finally {
+            setPending(null);
+        }
+    };
+
+    const canAssign = (problem: { id: number; progress: number }) => {
+        const total = attemptCounts?.[problem.id];
+        return total == null || problem.progress <= total;
+    };
+
+    const HomeworkToggle = ({ position, assignable }: { position: number; assignable: boolean }) => {
+        const item = homeworkOf(position);
+        if (!item && !assignable) return null;
+        const assigned = !!item && !item.carried;
+        return (
+            <button
+                onClick={() => handleToggleHomework(position)}
+                disabled={pending === position || (!!item && item.carried)}
+                title={item
+                    ? (item.carried ? 'Задано в прошлом уроке' : 'Убрать из домашнего задания')
+                    : 'Добавить в домашнее задание'}
+                className={`absolute -top-2 left-1/2 -translate-x-1/2 z-20 w-5 h-5 flex items-center justify-center rounded-full border bg-white shadow-sm disabled:opacity-60 ${
+                    assigned ? 'border-red-400 text-red-500 hover:text-red-600' : 'border-gray-300 text-gray-500 hover:border-green-500 hover:text-green-600'
+                }`}
+            >
+                {assigned ? <BookmarkX size={12} /> : <BookmarkPlus size={12} />}
+            </button>
+        );
+    };
+
+    const HomeworkMark = ({ position }: { position: number }) => {
+        const item = homeworkOf(position);
+        if (!item) return null;
+        return (
+            <span
+                title={item.solved ? 'Домашнее задание выполнено' : 'Входит в домашнее задание'}
+                className={`absolute -bottom-1.5 left-1 right-1 h-[3px] rounded-full ${item.solved ? 'bg-green-500' : 'bg-red-500'}`}
+            />
+        );
+    };
 
     const toggleProblemHidden = async (problemId: number, is_hidden: boolean) => {
         await setNodeHidden(problemId, !is_hidden);
@@ -55,6 +97,69 @@ export default function ProblemNavigation({
         if (effectiveUserId != null) await initializeProgress(effectiveUserId);
         onReload();
     };
+
+    const refreshAfterEdit = async () => {
+        if (effectiveUserId != null) {
+            await initializeProgress(effectiveUserId);
+            await loadHomework(effectiveUserId);
+        }
+        onReload();
+    };
+
+    const handleMoveProblem = async (problemId: number, direction: 'up' | 'down') => {
+        const result = await moveProblem(problemId, direction);
+        if (!result.ok) {
+            window.alert(result.error);
+            return;
+        }
+        await refreshAfterEdit();
+        router.replace(
+            `/tasks/${taskId}/variations/${variationOrder}/levels/${result.data.level}?problem=${result.data.problem}`,
+            { scroll: false },
+        );
+    };
+
+    const handleDeleteProblem = async (problemId: number, position: number) => {
+        if (!window.confirm('Удалить задачу со всеми попытками и ответами учеников? Действие необратимо.')) return;
+        const result = await deleteProblem(problemId);
+        if (!result.ok) {
+            window.alert(result.error);
+            return;
+        }
+        await refreshAfterEdit();
+        router.replace(
+            `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${Math.max(1, position - 1)}`,
+            { scroll: false },
+        );
+    };
+
+    const editButtonClass = 'absolute z-20 w-4 h-4 flex items-center justify-center rounded-full bg-white border border-gray-300 text-gray-600';
+
+    const EditControls = ({ id, position }: { id: number; position: number }) => (
+        <>
+            <button
+                onClick={() => handleMoveProblem(id, 'up')}
+                title="Переместить левее"
+                className={`${editButtonClass} top-1/2 -left-2.5 -translate-y-1/2 hover:text-black`}
+            >
+                <ChevronLeft size={11} />
+            </button>
+            <button
+                onClick={() => handleMoveProblem(id, 'down')}
+                title="Переместить правее"
+                className={`${editButtonClass} top-1/2 -right-2.5 -translate-y-1/2 hover:text-black`}
+            >
+                <ChevronRight size={11} />
+            </button>
+            <button
+                onClick={() => handleDeleteProblem(id, position)}
+                title="Удалить задачу"
+                className={`${editButtonClass} -bottom-1.5 -left-1.5 hover:text-red-600 hover:border-red-400`}
+            >
+                <Trash2 size={10} />
+            </button>
+        </>
+    );
 
     const AddProblemButton = ({ nodeId, before = false }: { nodeId: number; before?: boolean }) => (
         <button
@@ -95,7 +200,7 @@ export default function ProblemNavigation({
     const baseUrl = `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}`;
 
     const CurrentProblemIndicator = () => (
-        <svg width="17" height="16" viewBox="0 0 17 16" fill="none" xmlns="http://www.w3.org/2000/svg" className="absolute -top-3 left-1/2 -translate-x-1/2">
+        <svg width="17" height="16" viewBox="0 0 17 16" fill="none" xmlns="http://www.w3.org/2000/svg" className={`absolute left-1/2 -translate-x-1/2 ${isTeacher ? '-top-[26px]' : '-top-3'}`}>
             <path d="M0.271053 2.99997C-0.498747 1.66663 0.463502 -3.7335e-05 2.0031 -3.72132e-05L14.9307 -3.71815e-05C16.4703 -3.71789e-05 17.4325 1.66663 16.6627 2.99996L10.1989 14.1956C9.42915 15.5289 7.50464 15.5289 6.73484 14.1956L0.271053 2.99997Z" fill="#FF0000"/>
         </svg>
     );
@@ -123,14 +228,12 @@ export default function ProblemNavigation({
                     const solved = problem.solvedAttempt > 0;
                     const tryNumber = solved ? problem.solvedAttempt : problem.progress;
                     const isCurrentProblem = currentProblemPosition === position.toString();
-                    const isHomework = homeworkPositions.has(position);
 
                     return (
                         <div key={problem.id} className="interactable-element rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
                             {isCurrentProblem && <CurrentProblemIndicator />}
                             <Link
                                 href={`${baseUrl}?problem=${position}`}
-                                title={isHomework ? 'Входит в домашнее задание' : undefined}
                                 className="w-[40px] h-[40px] flex items-center justify-center rounded-[6px] border-2 text-sm font-medium hover:scale-110 transition-transform"
                                 style={{
                                     backgroundColor: solved ? 'var(--success-light)' : 'var(--bg-light)',
@@ -140,8 +243,10 @@ export default function ProblemNavigation({
                             >
                                 {tryNumber}
                             </Link>
-                            {isHomework && <span className="absolute -bottom-1.5 left-1 right-1 h-[3px] rounded-full bg-red-500" />}
+                            <HomeworkMark position={position} />
+                            {isTeacher && <HomeworkToggle position={position} assignable={canAssign(problem)} />}
                             {isTeacher && <HiddenToggle id={problem.id} is_hidden={!!problem.is_hidden} />}
+                            {isTeacher && isCurrentProblem && <EditControls id={problem.id} position={position} />}
                             {isTeacher && index === 0 && <AddProblemButton nodeId={problem.id} before />}
                             {isTeacher && <AddProblemButton nodeId={problem.id} />}
                         </div>
@@ -176,7 +281,10 @@ export default function ProblemNavigation({
                             >
                                 {tryNumber}
                             </Link>
+                            <HomeworkMark position={globalPosition} />
+                            {isTeacher && <HomeworkToggle position={globalPosition} assignable={canAssign(problem)} />}
                             {isTeacher && <HiddenToggle id={problem.id} is_hidden={!!problem.is_hidden} />}
+                            {isTeacher && isCurrentProblem && <EditControls id={problem.id} position={globalPosition} />}
                             {isTeacher && index === 0 && <AddProblemButton nodeId={problem.id} before />}
                             {isTeacher && <AddProblemButton nodeId={problem.id} />}
                         </div>

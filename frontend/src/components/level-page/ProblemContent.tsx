@@ -1,33 +1,106 @@
 'use client'
 
-import { AttemptData } from "@/lib/utils/level"
-import { TASKS_TYPES, TASKS_ANSWERS_COUNT } from "@/lib/constants";
+import { AttemptData, ConditionFile } from "@/lib/utils/level"
+import { taskAnswersCount, taskTypeOf } from "@/lib/utils/tasks";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
-import { saveVariationContent, uploadContentFile, cleanupContentFiles } from "@/lib/utils/api";
+import { saveVariationContent, uploadContentFile, uploadConditionFile, cleanupContentFiles, conditionFileUrl } from "@/lib/utils/api";
 import { useEffect, useRef, useState } from "react";
 import dynamic from 'next/dynamic';
-import { Pencil, Save, X, Plus, ImagePlus } from 'lucide-react';
+import { Pencil, Save, X, Plus, ImagePlus, Paperclip, FileSpreadsheet, FileText, File as FileIcon } from 'lucide-react';
+import FrameViewer, { FrameGrid, FramedImage, VIEWER_IMAGE_STYLE } from '@/components/FrameViewer';
+import MathHtml from '@/components/MathHtml';
+import SymbolPanel from '@/components/editor/SymbolPanel';
 
 const CodeEditor = dynamic(() => import('./CodeEditor'), { ssr: false });
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
-const DescriptionTab = ({ content }: { content: string }) => (
-    <div dangerouslySetInnerHTML={{ __html: content }} />
+const SPREADSHEET_FILE_EXTENSIONS = ['.xlsx', '.xls', '.csv', '.ods'];
+const TEXT_FILE_EXTENSIONS = ['.txt'];
+
+const CONDITION_FILE_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+function conditionFileLabel(file: ConditionFile, index: number, count: number): string {
+    if (!file.base) return file.name;
+    const suffix = count > 1 && index < CONDITION_FILE_LETTERS.length ? `.${CONDITION_FILE_LETTERS[index]}` : '';
+    return `${file.base}${suffix}${file.ext ?? ''}`;
+}
+
+function conditionFileIcon(name: string) {
+    const lower = name.toLowerCase();
+    if (SPREADSHEET_FILE_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
+        return <FileSpreadsheet size={20} className="text-green-700 shrink-0" />;
+    }
+    if (TEXT_FILE_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
+        return <FileText size={20} className="text-blue-700 shrink-0" />;
+    }
+    return <FileIcon size={20} className="text-gray-500 shrink-0" />;
+}
+
+const ConditionFiles = ({ files }: { files: ConditionFile[] }) => {
+    if (!files.length) return null;
+    return (
+        <div className="not-prose flex flex-wrap gap-2 mt-3">
+            {files.map((file) => (
+                <a
+                    key={file.filename}
+                    href={conditionFileUrl(file)}
+                    download={file.name}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm text-[#000] no-underline hover:bg-gray-100 transition-colors max-w-full"
+                >
+                    {conditionFileIcon(file.name)}
+                    <span className="truncate font-mono">{file.name}</span>
+                </a>
+            ))}
+        </div>
+    );
+};
+
+const DescriptionTab = ({ content }: { content: { text: string; files: ConditionFile[] } }) => (
+    <>
+        <MathHtml html={content.text} />
+        <ConditionFiles files={content.files} />
+    </>
 );
 
-const AnalyticalTab = ({ content }: { content: string[] }) => (
-    <div className="space-y-4">
-        { content.map((filename, idx) => (
-            <img
-                key={ idx }
-                src={ `${API_URL}/uploads/correct-solutions/analytical/${filename}` }
-                alt={ `Solution ${idx+1}` }
-                className="max-w-full h-auto border rounded"
-            />
-        ))}
-    </div>
-)
+const analyticalUrl = (filename: string) => `${API_URL}/uploads/correct-solutions/analytical/${filename}`;
+
+const AnalyticalTab = ({ content }: { content: string[] }) => {
+    const [viewed, setViewed] = useState<number | null>(null);
+    return (
+        <>
+            <FrameGrid>
+                { content.map((filename, idx) => (
+                    <button
+                        key={ idx }
+                        type="button"
+                        onClick={() => setViewed(idx)}
+                        className="relative block aspect-[4/3] border rounded overflow-hidden cursor-zoom-in"
+                    >
+                        <FramedImage src={ analyticalUrl(filename) } alt={ `Решение ${idx+1}` } />
+                    </button>
+                ))}
+            </FrameGrid>
+            {viewed !== null && viewed < content.length && (
+                <FrameViewer
+                    count={content.length}
+                    index={viewed}
+                    onSelect={setViewed}
+                    onClose={() => setViewed(null)}
+                    renderThumb={(idx) => <FramedImage src={analyticalUrl(content[idx])} />}
+                    renderMain={(idx) => (
+                        <img
+                            src={analyticalUrl(content[idx])}
+                            alt={`Решение ${idx + 1}`}
+                            className="block bg-white"
+                            style={VIEWER_IMAGE_STYLE}
+                        />
+                    )}
+                />
+            )}
+        </>
+    );
+}
 
 const SpreadsheetTab = ({ content }: { content: string[] }) => (
     <div className="space-y-2">
@@ -45,9 +118,19 @@ const SpreadsheetTab = ({ content }: { content: string[] }) => (
     </div>
 );
 
-const CodeTab = ({ content }: { content: string }) => (
-    <CodeEditor value={content} onChange={() => {}} readOnly height="auto" />
-);
+const CodeTab = ({ content }: { content: string }) => {
+    const isTeacher = useAuthStore((state) => state.user?.role === 'teacher');
+    return (
+        <div
+            className={isTeacher ? undefined : 'no-copy'}
+            onCopy={isTeacher ? undefined : (event) => event.preventDefault()}
+            onCut={isTeacher ? undefined : (event) => event.preventDefault()}
+            onContextMenu={isTeacher ? undefined : (event) => event.preventDefault()}
+        >
+            <CodeEditor value={content} onChange={() => {}} readOnly height="auto" />
+        </div>
+    );
+};
 
 const tabComponents = {
     description: DescriptionTab,
@@ -87,15 +170,17 @@ export default function ProblemContent({
 
     const editorRef = useRef<HTMLDivElement>(null);
     const imageInputRef = useRef<HTMLInputElement>(null);
-    const sessionUploads = useRef<{ analytical: string[]; spreadsheet: string[] }>({ analytical: [], spreadsheet: [] });
+    const conditionInputRef = useRef<HTMLInputElement>(null);
+    const sessionUploads = useRef<{ analytical: string[]; spreadsheet: string[]; condition: string[] }>({ analytical: [], spreadsheet: [], condition: [] });
     const [ answer, setAnswer ] = useState<string[]>([]);
     const [ code, setCode ] = useState<string[]>([]);
     const [ analytical, setAnalytical ] = useState<string[]>([]);
     const [ spreadsheet, setSpreadsheet ] = useState<string[]>([]);
+    const [ conditionFiles, setConditionFiles ] = useState<ConditionFile[]>([]);
     const [ selectedImage, setSelectedImage ] = useState<HTMLImageElement | null>(null);
     const [ imageWidth, setImageWidth ] = useState(300);
 
-    const taskType = TASKS_TYPES[taskId];
+    const taskType = taskTypeOf(taskId);
     const content = currentAttemptData?.content;
     const solutionsData = content?.correctSolutions || {};
     const isSolved = isTeacher || (content?.correctAnswer?.length ?? 0) > 0;
@@ -117,17 +202,18 @@ export default function ProblemContent({
         setCode((solutionsData['code']?.content as string[]) || []);
         setAnalytical((solutionsData['analytical']?.content as string[]) || []);
         setSpreadsheet((solutionsData['spreadsheet']?.content as string[]) || []);
-        sessionUploads.current = { analytical: [], spreadsheet: [] };
+        setConditionFiles(content?.files || []);
+        sessionUploads.current = { analytical: [], spreadsheet: [], condition: [] };
         setSelectedImage(null);
         setEditing(true);
     };
 
     const cancelEditing = async () => {
         const uploaded = sessionUploads.current;
-        sessionUploads.current = { analytical: [], spreadsheet: [] };
+        sessionUploads.current = { analytical: [], spreadsheet: [], condition: [] };
         setSelectedImage(null);
         setEditing(false);
-        if (currentAttemptData?.id && (uploaded.analytical.length || uploaded.spreadsheet.length)) {
+        if (currentAttemptData?.id && (uploaded.analytical.length || uploaded.spreadsheet.length || uploaded.condition.length)) {
             await cleanupContentFiles(currentAttemptData.id, uploaded);
         }
     };
@@ -135,7 +221,7 @@ export default function ProblemContent({
     const handleSave = async () => {
         if (!currentAttemptData?.id) return;
 
-        const answersCount = TASKS_ANSWERS_COUNT[taskId] || 1;
+        const answersCount = taskAnswersCount(taskId);
         const isTask25 = taskId === 25;
         const fieldsToCheck = isTask25 ? Math.min(2, answersCount) : answersCount;
         const allFieldsFilled = Array.from({ length: fieldsToCheck }).every((_, i) => String(answer[i] ?? '').trim() !== '');
@@ -152,11 +238,12 @@ export default function ProblemContent({
             text,
             answer: parsedAnswer,
             solutions: { analytical, spreadsheet, code },
+            files: conditionFiles.map((f) => f.filename),
             session_uploads: sessionUploads.current,
         });
         setSaving(false);
         if (ok) {
-            sessionUploads.current = { analytical: [], spreadsheet: [] };
+            sessionUploads.current = { analytical: [], spreadsheet: [], condition: [] };
             setEditing(false);
             onReload();
         }
@@ -188,6 +275,17 @@ export default function ProblemContent({
         document.execCommand('insertHTML', false, `<img src="${url}" style="width:300px; max-width:100%;" />`);
     };
 
+    const addConditionFiles = async (files: FileList | null) => {
+        if (!files || !currentAttemptData?.id) return;
+        for (const file of Array.from(files)) {
+            const uploaded = await uploadConditionFile(currentAttemptData.id, file);
+            if (uploaded) {
+                sessionUploads.current.condition.push(uploaded.filename);
+                setConditionFiles((p) => [...p, uploaded]);
+            }
+        }
+    };
+
     const addSolutionFiles = async (type: 'analytical' | 'spreadsheet', files: FileList | null) => {
         if (!files || !currentAttemptData?.id) return;
         for (const file of Array.from(files)) {
@@ -201,7 +299,7 @@ export default function ProblemContent({
     };
 
     const tabsArray: Array<{ type: string; content: any }> = [
-        { type: "description", content: content?.text || "" },
+        { type: "description", content: { text: content?.text || "", files: content?.files || [] } },
     ];
     if (isSolved && solutionsData['analytical']?.content?.length > 0) {
         tabsArray.push({ type: "analytical", content: solutionsData['analytical'].content });
@@ -220,13 +318,13 @@ export default function ProblemContent({
 
     const canEdit = isTeacher && !!currentAttemptData?.id;
 
-    const answersCount = TASKS_ANSWERS_COUNT[taskId] || 1;
+    const answersCount = taskAnswersCount(taskId);
     const isTask25 = taskId === 25;
     const fieldsToCheck = isTask25 ? Math.min(2, answersCount) : answersCount;
     const answerFieldsFilled = Array.from({ length: fieldsToCheck }).every((_, i) => String(answer[i] ?? '').trim() !== '');
 
     return (
-        <div className={`type-${taskType} common-container text-[#000] bg-[var(--bg-light)] rounded-[10px] prose max-w-none min-h-[30px] overflow-hidden relative`}>
+        <div className={`type-${taskType} common-container text-[#000] bg-[var(--bg-light)] rounded-[10px] prose max-w-none min-h-[30px] max-h-full flex flex-col overflow-hidden relative`}>
             {canEdit && (
                 <div className="absolute top-2 right-2 z-20 flex gap-2">
                     {editing && (
@@ -251,7 +349,7 @@ export default function ProblemContent({
             {!editing ? (
                 <>
                     <div
-                        className={`type-${taskType} flex h-[30px] w-fit rounded-br-[20px] overflow-hidden`}
+                        className={`type-${taskType} shrink-0 flex h-[30px] w-fit rounded-br-[20px] overflow-hidden`}
                         style={{ backgroundColor: isSolved ? "var(--type-color-light)" : "transparent" }}
                     >
                         {tabsArray.map((tab, index) => {
@@ -273,12 +371,12 @@ export default function ProblemContent({
                             );
                         })}
                     </div>
-                    <div className={activeTab?.type === 'code' ? '' : 'p-[10px]'}>
+                    <div className={`flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable] ${activeTab?.type === 'code' ? '' : 'p-[10px]'}`}>
                         {TabComponent && activeTab && <TabComponent content={activeTab.content as any} />}
                     </div>
                 </>
             ) : (
-                <div className="p-[10px] pt-[44px] flex flex-col gap-5 overflow-auto max-h-full">
+                <div className="flex-1 min-h-0 p-[10px] pt-[44px] flex flex-col gap-5 overflow-auto">
                     <section>
                         <h3 className="font-bold mb-2">Условие</h3>
                         <div className="flex items-center gap-3 mb-2">
@@ -300,19 +398,20 @@ export default function ProblemContent({
                                 </div>
                             )}
                         </div>
+                        <SymbolPanel editorRef={editorRef} />
                         <div
                             ref={editorRef}
                             contentEditable
                             suppressContentEditableWarning
                             onClick={handleEditorClick}
-                            className="min-h-[120px] border-2 border-gray-200 rounded p-3 focus:outline-none focus:border-green-400"
+                            className="kege-content min-h-[120px] border-2 border-gray-200 rounded p-3 focus:outline-none focus:border-green-400"
                         />
                     </section>
 
                     <section>
                         <h3 className="font-bold mb-2">Ответ</h3>
                         {(() => {
-                            const answersCount = TASKS_ANSWERS_COUNT[taskId] || 1;
+                            const answersCount = taskAnswersCount(taskId);
                             const numberOfRows = Math.ceil(answersCount / 2);
 
                             if (answersCount === 1) {
@@ -397,6 +496,31 @@ export default function ProblemContent({
                                 </div>
                             );
                         })()}
+                    </section>
+
+                    <section>
+                        <h3 className="font-bold mb-2">Файлы условия</h3>
+                        <div className="not-prose flex flex-wrap gap-2 items-center">
+                            {conditionFiles.map((file, index) => (
+                                <div key={file.filename} className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm">
+                                    {conditionFileIcon(conditionFileLabel(file, index, conditionFiles.length))}
+                                    <span className="truncate max-w-[260px] font-mono">{conditionFileLabel(file, index, conditionFiles.length)}</span>
+                                    <button
+                                        onClick={() => setConditionFiles((p) => p.filter((f) => f.filename !== file.filename))}
+                                        className="text-gray-400 hover:text-red-500"
+                                    >
+                                        <X size={14} />
+                                    </button>
+                                </div>
+                            ))}
+                            <button
+                                onClick={() => conditionInputRef.current?.click()}
+                                className="px-2 py-2 rounded-lg border-2 border-dashed border-gray-400 text-gray-500 hover:border-green-500 hover:text-green-500 text-sm flex items-center gap-1"
+                            >
+                                <Paperclip size={16} /> Файл
+                            </button>
+                            <input ref={conditionInputRef} type="file" multiple className="hidden" onChange={(e) => addConditionFiles(e.target.files)} />
+                        </div>
                     </section>
 
                     <section>
