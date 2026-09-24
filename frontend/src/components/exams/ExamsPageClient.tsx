@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Plus, Check, X } from 'lucide-react';
+import { Plus, Check, X, Download } from 'lucide-react';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
+import { useContentKey } from '@/lib/stores/useStagingStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
 import { TestPanel, MockResult, fetchTestBoard, fetchMockResults, createTestPanel } from '@/lib/utils/api';
 import { CONVERSION_TABLE } from '@/lib/constants';
 import PanelCard from '@/components/exams/PanelCard';
+import KompegeImportModal from '@/components/exams/KompegeImportModal';
 
 function toSecondary(primary: number): number {
     const entry = CONVERSION_TABLE.find(([p]) => p === primary);
@@ -100,7 +102,10 @@ export default function ExamsPageClient({
     const studentId = useViewedUserId();
     const [panels, setPanels] = useState<TestPanel[]>(initialPanels);
     const [results, setResults] = useState<MockResult[]>(initialResults);
+    const [importOpen, setImportOpen] = useState(false);
     const loadedFor = useRef<number | null>(initialStudentId);
+    const contentKey = useContentKey();
+    const loadedKey = useRef(contentKey);
 
     const reload = useCallback(async () => {
         const [board, mr] = await Promise.all([fetchTestBoard(studentId), fetchMockResults(studentId)]);
@@ -114,12 +119,35 @@ export default function ExamsPageClient({
         reload();
     }, [studentId, reload]);
 
+    useEffect(() => {
+        if (contentKey === loadedKey.current) return;
+        loadedKey.current = contentKey;
+        reload();
+    }, [contentKey, reload]);
+
     const yearlyPanels = panels.filter((p) => p.zone === 'yearly');
     const customPanels = panels.filter((p) => p.zone === 'custom');
 
     return (
         <div className="p-6">
-            <h1 className="text-2xl font-bold mb-6">Экзамены</h1>
+            <div className="flex items-center justify-between gap-4 mb-6">
+                <h1 className="text-2xl font-bold">Экзамены</h1>
+                {isTeacher && (
+                    <button
+                        onClick={() => setImportOpen(true)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:border-green-400 hover:text-green-700"
+                    >
+                        <Download size={16} /> Добавить с kompege.ru
+                    </button>
+                )}
+            </div>
+            {importOpen && (
+                <KompegeImportModal
+                    panels={panels}
+                    onClose={() => setImportOpen(false)}
+                    onImported={() => { setImportOpen(false); reload(); }}
+                />
+            )}
 
             <div className="flex gap-6 items-start">
                 {/* Zone 1 — solved tests (1 column) */}

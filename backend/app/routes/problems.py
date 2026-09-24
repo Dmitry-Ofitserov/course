@@ -8,6 +8,8 @@ from ..schemas import BatchRequest, SubmitRequest, CodeSaveRequest, SolutionFile
 from ..database import get_db
 from ..levels import raise_variation_level, set_variation_level, variation_real_level
 from ..acting import acting_user
+from .. import staging
+from .. import notify
 from ..condition_files import build_index, normalize_requested, suggestions_for
 from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
@@ -65,7 +67,30 @@ async def _is_referenced_anywhere(conn, filename: str, exclude_id: int) -> bool:
         "SELECT 1 FROM problem_variations WHERE id <> $1 AND content::text LIKE '%' || $2 || '%' LIMIT 1",
         exclude_id, filename,
     )
+    if row is not None:
+        return True
+    row = await conn.fetchval(
+        """
+        SELECT 1 FROM content_revisions
+        WHERE entity_kind = 'problem_attempt' AND state = 'draft' AND entity_id <> $1
+          AND payload::text LIKE '%' || $2 || '%'
+        LIMIT 1
+        """,
+        exclude_id, filename,
+    )
     return row is not None
+
+
+async def _editable_content(conn, variation_id: int):
+    live = await conn.fetchval(
+        "SELECT content FROM problem_variations WHERE id = $1", variation_id
+    )
+    if live is None:
+        return None
+    drafts = await staging.pending(conn, "problem_attempt", [variation_id])
+    payload = (drafts.get(variation_id) or {}).get("payload") or {}
+    draft_content = payload.get("content")
+    return draft_content if isinstance(draft_content, dict) else live
 
 
 def _delete_solution_file(solution_type: str, filename: str) -> None:
@@ -88,18 +113,55 @@ async def _delete_attempts(conn, attempt_ids: list) -> None:
         return
     await conn.execute("DELETE FROM user_solutions WHERE attempt_id = ANY($1::int[])", attempt_ids)
     await conn.execute("DELETE FROM problem_variations WHERE id = ANY($1::int[])", attempt_ids)
+    await staging.forget_entities(conn, "problem_attempt", attempt_ids)
 
 
-async def _problem_attempt_ids(conn, attempt_id: int) -> list:
+async def _problem_attempt_ids(conn, attempt_id: int, with_problem: bool = False):
     problem_id = await conn.fetchval(
         "SELECT task_tree_id FROM problem_variations WHERE id = $1", attempt_id
     )
     if problem_id is None:
         raise HTTPException(status_code=404, detail="Попытка не найдена")
     rows = await conn.fetch(
-        "SELECT id FROM problem_variations WHERE task_tree_id = $1 ORDER BY position, id", problem_id
+        "SELECT id, position FROM problem_variations WHERE task_tree_id = $1 ORDER BY position, id",
+        problem_id,
     )
-    return [row["id"] for row in rows]
+    rows = await staging.overlay(conn, "problem_attempt", rows, "draft")
+    rows.sort(key=lambda row: (row["position"], row["id"]))
+    ids = [row["id"] for row in rows]
+    return (problem_id, ids) if with_problem else ids
+
+
+async def _stage_attempt_order(conn, problem_id: int, ordered_ids: list, author_id: int) -> None:
+    current = {
+        row["id"]: row["position"]
+        for row in await staging.overlay(
+            conn, "problem_attempt",
+            await conn.fetch(
+                "SELECT id, position FROM problem_variations WHERE task_tree_id = $1", problem_id
+            ),
+            "draft",
+        )
+    }
+    changed = [
+        (attempt_id, {"position": position})
+        for position, attempt_id in enumerate(ordered_ids, start=1)
+        if current.get(attempt_id) != position
+    ]
+    if not changed:
+        return
+    await staging.stage_order(
+        conn, "problem_attempt", f"order-attempts:{problem_id}", changed,
+        author_id=author_id, label="Порядок попыток",
+    )
+
+
+async def _delete_problem_attempt(conn, attempt_id: int) -> bool:
+    exists = await conn.fetchval("SELECT 1 FROM problem_variations WHERE id = $1", attempt_id)
+    if exists is None:
+        return False
+    await _delete_attempts(conn, [attempt_id])
+    return True
 
 
 async def _renumber_attempts(conn, attempt_ids: list) -> None:
@@ -123,10 +185,12 @@ async def _level_problem_ids(
     variation_position: int,
     level: int,
     include_hidden: bool,
+    view: str = "live",
 ) -> List[int]:
     nodes = await conn.fetch(
         "SELECT id, parent_id, title, position, is_hidden FROM task_tree ORDER BY position, id"
     )
+    nodes = await staging.overlay(conn, "tree_node", nodes, view)
     task = next(
         (n for n in nodes if n["parent_id"] is None and n["position"] == task_position),
         None,
@@ -174,6 +238,7 @@ async def get_problems_batch(
     request: BatchRequest,
     conn: asyncpg.Connection = Depends(get_db),
     user: User = Depends(current_active_user),
+    view: str = Depends(staging.content_view),
 ):
     target_user_id = (
         request.user_id
@@ -187,7 +252,7 @@ async def get_problems_batch(
         if request.task is None or request.variation is None or request.level is None:
             return {"problems": {}}
         problem_ids = await _level_problem_ids(
-            conn, request.task, request.variation, request.level, include_hidden
+            conn, request.task, request.variation, request.level, include_hidden, view
         )
     if not problem_ids:
         return {"problems": {}}
@@ -196,6 +261,7 @@ async def get_problems_batch(
         "SELECT id, content, task_tree_id, position, is_hidden FROM problem_variations WHERE task_tree_id = ANY($1::int[]) ORDER BY task_tree_id, position",
         problem_ids
     )
+    problem_attempts_rows = await staging.resolve(conn, "problem_attempt", problem_attempts_rows, view)
     problem_attempts_rows = [
         row for row in problem_attempts_rows if include_hidden or not row["is_hidden"]
     ]
@@ -205,7 +271,7 @@ async def get_problems_batch(
         problem_ids, target_user_id,
     )
     attempts_solutions = await conn.fetch(
-        "SELECT attempt_id, code, analytical, spreadsheet, answer, submission_time FROM user_solutions WHERE user_id = $1 AND attempt_id = ANY($2::int[])",
+        "SELECT attempt_id, code, analytical, spreadsheet, answer, submission_time, code_updated_at FROM user_solutions WHERE user_id = $1 AND attempt_id = ANY($2::int[])",
         target_user_id, problem_attempts_ids,
     )
     problems_progress = { problem["task_tree_id"]: problem["progress"] for problem in problems_progress }
@@ -231,11 +297,12 @@ async def get_problems_batch(
         problem_progress = problems_progress.get(problem_id, 1)
         problem_progress = round(problem_progress) if problem_progress%1 >= 0.8 else problem_progress//1
         attempt_is_solved = include_hidden or problem_progress > position
-        attempt_solutions = {"analytical": attempts_solutions[attempt_id]["analytical"], "spreadsheet": attempts_solutions[attempt_id]["spreadsheet"], "code": attempts_solutions[attempt_id]["code"]} if attempt_id in attempts_solutions else {"analytical": [], "spreadsheet": [], "code": ""}
+        attempt_solutions = {"analytical": attempts_solutions[attempt_id]["analytical"], "spreadsheet": attempts_solutions[attempt_id]["spreadsheet"], "code": attempts_solutions[attempt_id]["code"], "codeUpdatedAt": attempts_solutions[attempt_id]["code_updated_at"]} if attempt_id in attempts_solutions else {"analytical": [], "spreadsheet": [], "code": "", "codeUpdatedAt": None}
 
         variation = {
             "id": row["id"],
             "is_hidden": row["is_hidden"],
+            "hasDraft": bool(row.get("hasDraft")),
             "content": {
                 "text": parsed_content["text"],
                 "correctSolutions": {
@@ -358,7 +425,7 @@ async def submit_problem_answer(
         if time_since_last.total_seconds() < 60:
             return {
                 "status": "timeout",
-                "is_correct": -1,
+                "isCorrect": -1,
                 "submissionTime": submission_time,
             }
     
@@ -406,6 +473,7 @@ async def submit_problem_answer(
     """, target_id, problem_id, attempt_id, request.attempt_position, request.answer, is_correct, current_time)
 
     await _freeze_buckets(conn, target_id)
+    await notify.invalidate(target_id, "progress", problemId=problem_id)
 
     if is_correct == 1:
         return {
@@ -453,13 +521,27 @@ async def save_solution_code(
     attempt_id = await _resolve_attempt_id(conn, problem_id, request.attempt_position)
     if attempt_id is None:
         raise HTTPException(status_code=404, detail="Попытка не найдена")
+    row = await conn.fetchrow(
+        "SELECT code, code_updated_at FROM user_solutions WHERE user_id = $1 AND attempt_id = $2",
+        target_id, attempt_id,
+    )
+    stored_at = row["code_updated_at"] if row else None
+    if stored_at is not None and (request.base_updated_at is None or stored_at > request.base_updated_at):
+        raise HTTPException(status_code=409, detail={
+            "message": "Код изменён в другом окне",
+            "code": row["code"] or "",
+            "codeUpdatedAt": stored_at.isoformat(),
+        })
+
+    saved_at = datetime.now(timezone.utc)
     await conn.execute("""
-        INSERT INTO user_solutions (user_id, attempt_id, code)
-        VALUES ($1, $2, $3)
+        INSERT INTO user_solutions (user_id, attempt_id, code, code_updated_at)
+        VALUES ($1, $2, $3, $4)
         ON CONFLICT (user_id, attempt_id)
-        DO UPDATE SET code = $3
-    """, target_id, attempt_id, request.code)
-    return {"status": "ok"}
+        DO UPDATE SET code = $3, code_updated_at = $4
+    """, target_id, attempt_id, request.code, saved_at)
+    await notify.invalidate(target_id, "solution", problemId=problem_id)
+    return {"status": "ok", "codeUpdatedAt": saved_at.isoformat()}
 
 
 @router.post("/{problem_id}/files")
@@ -513,6 +595,7 @@ async def upload_solution_file(
         DO UPDATE SET {column} = $3
     """, target_id, attempt_id, files_list)
 
+    await notify.invalidate(target_id, "solution", problemId=problem_id)
     return {"filename": filename, "files": files_list}
 
 
@@ -554,6 +637,7 @@ async def update_solution_files(
         DO UPDATE SET {column} = $3
     """, target_id, attempt_id, new_list)
 
+    await notify.invalidate(target_id, "solution", problemId=problem_id)
     return {"files": new_list}
 
 
@@ -610,6 +694,7 @@ async def reset_problem_attempt(
         level = await variation_real_level(conn, target_id, variation_id)
         await set_variation_level(conn, target_id, variation_id, level)
 
+    await notify.invalidate(target_id, "progress", problemId=problem_id)
     return {"status": "ok", "progress": position, "solvedAttempt": solved_attempt}
 
 
@@ -620,13 +705,20 @@ async def set_variation_hidden(
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    result = await conn.execute(
-        "UPDATE problem_variations SET is_hidden = $1 WHERE id = $2",
-        payload.is_hidden, variation_id,
-    )
-    if result.endswith(" 0"):
+    exists = await conn.fetchval("SELECT 1 FROM problem_variations WHERE id = $1", variation_id)
+    if exists is None:
         raise HTTPException(status_code=404, detail="Попытка не найдена")
-    return {"status": "ok", "is_hidden": payload.is_hidden}
+
+    if payload.is_hidden:
+        await conn.execute("UPDATE problem_variations SET is_hidden = true WHERE id = $1", variation_id)
+        await staging.drop_keys(conn, "problem_attempt", variation_id, ["hidden"])
+        await staging.bump_version(conn)
+        return {"status": "ok", "is_hidden": True, "staged": False}
+
+    await staging.stage(
+        conn, "problem_attempt", variation_id, {"hidden": False}, author_id=teacher.id,
+    )
+    return {"status": "ok", "is_hidden": False, "staged": True}
 
 
 DEFAULT_CONTENT = {"text": "", "answer": [], "solutions": {"analytical": [], "spreadsheet": [], "code": []}}
@@ -649,6 +741,10 @@ async def create_attempt(
         "INSERT INTO problem_variations (task_tree_id, position, content, is_hidden) VALUES ($1, $2, $3, true) RETURNING id",
         problem_id, max_pos + 1, dict(DEFAULT_CONTENT),
     )
+    await staging.stage(
+        conn, "problem_attempt", new_id, {"hidden": False}, op="create",
+        author_id=teacher.id, label="Новая попытка",
+    )
     return {"id": new_id, "position": max_pos + 1}
 
 
@@ -662,13 +758,13 @@ async def move_attempt(
     if direction not in ("up", "down"):
         raise HTTPException(status_code=400, detail="Неизвестное направление")
     async with conn.transaction():
-        ids = await _problem_attempt_ids(conn, variation_id)
+        problem_id, ids = await _problem_attempt_ids(conn, variation_id, with_problem=True)
         index = ids.index(variation_id)
         target = index - 1 if direction == "up" else index + 1
         if not 0 <= target < len(ids):
             raise HTTPException(status_code=400, detail="Попытку некуда сдвигать")
         ids[index], ids[target] = ids[target], ids[index]
-        await _renumber_attempts(conn, ids)
+        await _stage_attempt_order(conn, problem_id, ids, teacher.id)
     return {"position": target + 1}
 
 
@@ -679,12 +775,29 @@ async def delete_attempt(
     conn: asyncpg.Connection = Depends(get_db),
 ):
     async with conn.transaction():
-        ids = await _problem_attempt_ids(conn, variation_id)
+        problem_id, ids = await _problem_attempt_ids(conn, variation_id, with_problem=True)
         if len(ids) <= 1:
             raise HTTPException(status_code=400, detail="Нельзя удалить единственную попытку задачи")
-        await _delete_attempts(conn, [variation_id])
-        await _renumber_attempts(conn, [i for i in ids if i != variation_id])
-    return {"status": "ok"}
+
+        pending_create = await conn.fetchval(
+            "SELECT 1 FROM content_revisions WHERE entity_kind = 'problem_attempt' AND entity_id = $1 AND state = 'draft' AND op = 'create'",
+            variation_id,
+        )
+        remaining = [i for i in ids if i != variation_id]
+
+        if pending_create:
+            await _delete_attempts(conn, [variation_id])
+            await _stage_attempt_order(conn, problem_id, remaining, teacher.id)
+            await staging.bump_version(conn)
+            return {"status": "ok", "staged": False}
+
+        await staging.stage(
+            conn, "problem_attempt", variation_id, {}, op="delete",
+            author_id=teacher.id, group_key=f"order-attempts:{problem_id}", label="Попытка удалена",
+        )
+        await _stage_attempt_order(conn, problem_id, remaining, teacher.id)
+        await staging.bump_version(conn)
+    return {"status": "ok", "staged": True}
 
 
 @router.put("/variations/{variation_id}/content")
@@ -694,14 +807,9 @@ async def update_variation_content(
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    current = await conn.fetchval(
-        "SELECT content FROM problem_variations WHERE id = $1", variation_id
-    )
+    current = await _editable_content(conn, variation_id)
     if current is None:
         raise HTTPException(status_code=404, detail="Попытка не найдена")
-
-    old_analytical, old_spreadsheet = _referenced_files(current if isinstance(current, dict) else {})
-    old_condition = _referenced_condition_files(current if isinstance(current, dict) else {})
 
     new_content = dict(current) if isinstance(current, dict) else {}
     new_content["text"] = payload.text
@@ -716,14 +824,13 @@ async def update_variation_content(
     session_spreadsheet = {Path(f).name for f in (session.get("spreadsheet") or []) if isinstance(f, str)}
     session_condition = {Path(f).name for f in (session.get("condition") or []) if isinstance(f, str)}
 
-    # Файлы, которые ранее использовались или были загружены в этой сессии, но больше не нужны
-    orphan_analytical = (old_analytical | session_analytical) - new_analytical
-    orphan_spreadsheet = (old_spreadsheet | session_spreadsheet) - new_spreadsheet
-    orphan_condition = (old_condition | session_condition) - new_condition
+    orphan_analytical = session_analytical - new_analytical
+    orphan_spreadsheet = session_spreadsheet - new_spreadsheet
+    orphan_condition = session_condition - new_condition
 
-    await conn.execute(
-        "UPDATE problem_variations SET content = $1 WHERE id = $2",
-        new_content, variation_id,
+    await staging.stage(
+        conn, "problem_attempt", variation_id, {"content": new_content},
+        author_id=teacher.id,
     )
 
     for name in orphan_analytical:
@@ -875,3 +982,6 @@ async def update_problem_topics(
         )
     return {"status": "ok"}
 
+
+
+staging.register_deleter("problem_attempt", _delete_problem_attempt)

@@ -4,6 +4,9 @@ import { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
+import UpcomingPublishBadge from '@/components/staging/UpcomingPublishBadge';
+import ExamCountdownBadge from '@/components/exams/ExamCountdownBadge';
+import ImpersonationExit from '@/components/impersonation/ImpersonationExit';
 
 interface SidebarProps {
   className?: string;
@@ -64,6 +67,11 @@ export default function Sidebar({ className }: SidebarProps) {
           </Link>
         );
       })}
+      <div className="mt-auto flex flex-col items-center gap-2">
+        <ExamCountdownBadge />
+        <UpcomingPublishBadge />
+        <ImpersonationExit />
+      </div>
     </aside>
   );
 }

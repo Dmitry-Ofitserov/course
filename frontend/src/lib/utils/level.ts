@@ -8,6 +8,7 @@ export interface ConditionFile {
 export interface AttemptData {
     id: number,
     is_hidden?: boolean,
+    hasDraft?: boolean,
     content: {
         text: string,
         files?: ConditionFile[],
@@ -17,6 +18,7 @@ export interface AttemptData {
             analytical: string[],
             spreadsheet: string[],
             code: string,
+            codeUpdatedAt?: string | null,
         },
         userAnswer: string[],
         submissionTime: string,

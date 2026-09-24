@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
+import { startProgressIntro } from '@/lib/utils/progressPulse';
 
 export default function LoginPage() {
     const router = useRouter();
@@ -18,6 +19,7 @@ export default function LoginPage() {
         try {
             const ok = await login(loginValue.trim(), password);
             if (ok) {
+                if (useAuthStore.getState().user?.role === 'student') startProgressIntro();
                 router.replace('/');
             } else {
                 setError('Неверный логин или пароль');

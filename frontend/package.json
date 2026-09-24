@@ -16,6 +16,7 @@
     "@types/katex": "^0.16.8",
     "@uiw/react-codemirror": "^4.25.10",
     "codemirror": "^6.0.2",
+    "html-to-image": "^1.11.13",
     "immer": "^10.1.1",
     "katex": "^0.18.7",
     "lucide-react": "^0.514.0",

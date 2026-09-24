@@ -97,7 +97,7 @@ export function calculateTaskProgress(task: TaskProgress): TaskProgress {
     return newTaskProgress;
 }
 
-function convertScore(primaryScore: number): number {
+export function convertScore(primaryScore: number): number {
     if (primaryScore <= 0) return 0;
     if (primaryScore >= 29) return 100;
 
@@ -144,4 +144,13 @@ export function computeLevelState(variation: VariationCompletion, storedLevel: n
         return unsolved > 0 || solved.length === 0 ? [{ level: index + 1, count: unsolved }] : [];
     });
     return { realLevel, curlvl, pendingControls };
+}
+
+export function primaryForSecondary(secondary: number): number {
+    for (let i = 0; i < CONVERSION_TABLE.length - 1; i++) {
+        const [x0, y0] = CONVERSION_TABLE[i];
+        const [x1, y1] = CONVERSION_TABLE[i + 1];
+        if (secondary <= y1) return x0 + (y1 === y0 ? 0 : ((secondary - y0) / (y1 - y0)) * (x1 - x0));
+    }
+    return CONVERSION_TABLE[CONVERSION_TABLE.length - 1][0];
 }

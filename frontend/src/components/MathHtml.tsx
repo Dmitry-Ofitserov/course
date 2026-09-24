@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import 'katex/dist/katex.min.css';
 import { renderMath } from '@/lib/utils/richMath';
 
@@ -10,6 +10,7 @@ export default function MathHtml({ html, className, style }: {
     style?: React.CSSProperties;
 }) {
     const ref = useRef<HTMLDivElement>(null);
+    const inner = useMemo(() => ({ __html: html }), [html]);
 
     useEffect(() => {
         renderMath(ref.current);
@@ -20,7 +21,7 @@ export default function MathHtml({ html, className, style }: {
             ref={ref}
             className={className ? `kege-content ${className}` : 'kege-content'}
             style={style}
-            dangerouslySetInnerHTML={{ __html: html }}
+            dangerouslySetInnerHTML={inner}
         />
     );
 }

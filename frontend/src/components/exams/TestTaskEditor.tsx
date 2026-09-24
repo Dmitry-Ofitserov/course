@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react';
-import { Pencil, Save, X, Plus, ImagePlus } from 'lucide-react';
+import { Pencil, Save, X, Plus, ImagePlus, Paperclip } from 'lucide-react';
 import SymbolPanel from '@/components/editor/SymbolPanel';
-import { TASKS_ANSWERS_COUNT } from '@/lib/constants';
-import { getTestTaskContent, saveTestTaskContent, uploadTestTaskFile } from '@/lib/utils/api';
+import { conditionFileIcon } from '@/components/ConditionFiles';
+import type { ConditionFile } from '@/lib/utils/level';
+import { getTestTaskContent, saveTestTaskContent, uploadTestTaskFile, uploadTestConditionFile, testFileUrl } from '@/lib/utils/api';
+import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
@@ -62,14 +64,17 @@ export default function TestTaskEditor({
     onSaved: () => void;
     onCancel: () => void;
 }) {
+    const answerCounts = useAnswerCounts();
     const editorRef = useRef<HTMLDivElement>(null);
     const imageInputRef = useRef<HTMLInputElement>(null);
+    const conditionInputRef = useRef<HTMLInputElement>(null);
     const [loaded, setLoaded] = useState(false);
     const [saving, setSaving] = useState(false);
     const [answer, setAnswer] = useState<string[]>([]);
     const [code, setCode] = useState<string[]>([]);
     const [analytical, setAnalytical] = useState<string[]>([]);
     const [spreadsheet, setSpreadsheet] = useState<string[]>([]);
+    const [conditionFiles, setConditionFiles] = useState<ConditionFile[]>([]);
     const [initialText, setInitialText] = useState('');
     const [selectedImage, setSelectedImage] = useState<HTMLImageElement | null>(null);
     const [imageWidth, setImageWidth] = useState(300);
@@ -83,6 +88,7 @@ export default function TestTaskEditor({
             setCode((c?.solutions?.code as string[]) || []);
             setAnalytical((c?.solutions?.analytical as string[]) || []);
             setSpreadsheet((c?.solutions?.spreadsheet as string[]) || []);
+            setConditionFiles(c?.files || []);
             setInitialText(c?.text || '');
             setLoaded(true);
         })();
@@ -131,7 +137,16 @@ export default function TestTaskEditor({
         }
     };
 
-    const answersCount = TASKS_ANSWERS_COUNT[taskNumber] || 1;
+    const addConditionFiles = async (files: FileList | null) => {
+        if (!files) return;
+        for (const file of Array.from(files)) {
+            const uploaded = await uploadTestConditionFile(testId, taskNumber, file);
+            if (uploaded) setConditionFiles((p) => [...p, uploaded]);
+        }
+        if (conditionInputRef.current) conditionInputRef.current.value = '';
+    };
+
+    const answersCount = answerCounts[taskNumber] || 1;
     const isTask25 = taskNumber === 25;
     const fieldsToCheck = isTask25 ? Math.min(2, answersCount) : answersCount;
     const answerFieldsFilled = Array.from({ length: fieldsToCheck }).every((_, i) => String(answer[i] ?? '').trim() !== '');
@@ -148,6 +163,7 @@ export default function TestTaskEditor({
             text,
             answer: parsedAnswer,
             solutions: { analytical, spreadsheet, code },
+            files: conditionFiles,
         });
         setSaving(false);
         if (ok) onSaved();
@@ -204,6 +220,34 @@ export default function TestTaskEditor({
                     onClick={handleEditorClick}
                     className="kege-content min-h-[160px] border-2 border-gray-200 rounded p-3 focus:outline-none focus:border-green-400 prose max-w-none"
                 />
+            </section>
+
+            <section>
+                <h3 className="font-bold mb-2">Файлы к условию</h3>
+                <div className="flex flex-wrap gap-2">
+                    {conditionFiles.map((file) => (
+                        <div key={file.filename} className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm max-w-full">
+                            {conditionFileIcon(file.name)}
+                            <a href={testFileUrl(file)} download={file.name} className="truncate font-mono text-[#000] no-underline hover:underline">
+                                {file.name}
+                            </a>
+                            <button
+                                onClick={() => setConditionFiles((p) => p.filter((f) => f.filename !== file.filename))}
+                                title="Убрать файл"
+                                className="text-gray-400 hover:text-red-500"
+                            >
+                                <X size={14} />
+                            </button>
+                        </div>
+                    ))}
+                    <button
+                        onClick={() => conditionInputRef.current?.click()}
+                        className="px-3 py-2 rounded-lg border-2 border-dashed border-gray-300 text-gray-500 hover:border-green-400 hover:text-green-600 text-sm flex items-center gap-1"
+                    >
+                        <Paperclip size={14} /> Прикрепить файл
+                    </button>
+                    <input ref={conditionInputRef} type="file" multiple className="hidden" onChange={(e) => addConditionFiles(e.target.files)} />
+                </div>
             </section>
 
             <section>

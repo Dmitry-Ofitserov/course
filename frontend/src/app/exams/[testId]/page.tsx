@@ -4,12 +4,14 @@ import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Maximize2, Minus, X, HelpCircle, Pencil } from 'lucide-react';
 import { TestSolveData, TestUserSolutions, fetchTestSolve, reopenTest, saveTestAnswer, submitTest } from '@/lib/utils/api';
-import { TASKS_ANSWERS_COUNT } from '@/lib/constants';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
 import TestTaskEditor from '@/components/exams/TestTaskEditor';
 import TestSolutionPanel from '@/components/exams/TestSolutionPanel';
 import TestTaskContent from '@/components/exams/TestTaskContent';
+import { registerPendingWork } from '@/lib/utils/pendingWork';
+import { useSyncStore } from '@/lib/stores/useSyncStore';
+import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 
 const EMPTY_SOLUTIONS: TestUserSolutions = { code: '', analytical: [], spreadsheet: [] };
 
@@ -101,6 +103,7 @@ function AnswerTable({
 }
 
 export default function TestSolvePage({ params }: { params: Promise<{ testId: string }> }) {
+    const answerCounts = useAnswerCounts();
     const { testId } = use(params);
     const id = parseInt(testId);
     const router = useRouter();
@@ -135,12 +138,24 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
         setLoading(false);
     }, [id, actingFor]);
 
-    useEffect(() => { load(); }, [load]);
+    const testPulse = useSyncStore((s) => s.test);
+    useEffect(() => { load(); }, [load, testPulse]);
 
     useEffect(() => { setEditing(false); }, [current]);
 
+    const draftRef = useRef<string[]>([]);
+    draftRef.current = draft;
+    const savedRef = useRef<string[]>([]);
+    const shownTask = useRef(current);
+
     useEffect(() => {
-        if (current >= 1) setDraft(answers[current] ?? []);
+        if (current < 1) return;
+        const saved = answers[current] ?? [];
+        const switched = shownTask.current !== current;
+        shownTask.current = current;
+        const dirty = JSON.stringify(draftRef.current) !== JSON.stringify(savedRef.current);
+        savedRef.current = saved;
+        if (switched || !dirty) setDraft(saved);
     }, [current, answers]);
 
     const total = data?.total ?? 0;
@@ -150,7 +165,7 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
     );
 
     const currentTask = data?.tasks.find((t) => t.taskNumber === current);
-    const answersCount = current >= 1 ? (TASKS_ANSWERS_COUNT[current] || 1) : 0;
+    const answersCount = current >= 1 ? (answerCounts[current] || 1) : 0;
     const submitted = !!data?.submitted;
     const reveal = submitted || isTeacher;
     const locked = isTeacher ? !canActForStudent : submitted;
@@ -165,6 +180,17 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
         const ok = await saveTestAnswer(id, current, draft, actingFor);
         if (ok) setAnswers((prev) => ({ ...prev, [current]: draft }));
     };
+
+    const saveRef = useRef(handleSave);
+    saveRef.current = handleSave;
+
+    useEffect(
+        () =>
+            registerPendingWork({
+                flush: () => saveRef.current(),
+            }),
+        [],
+    );
 
     const exit = () => router.push('/exams');
     const reopenExam = async () => {
@@ -323,6 +349,7 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
                                             key={current}
                                             taskNumber={current}
                                             conditionHtml={currentTask?.content.text ?? ''}
+                                            files={currentTask?.content.files}
                                             reveal={reveal}
                                             correctSolutions={currentTask?.correctSolutions}
                                             fontSize={`${FONT_SCALES[scaleIdx]}rem`}

@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from typing import Any, Dict, List
 
 from ..database import get_db
+from .. import staging
 from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
 
@@ -66,10 +67,12 @@ def _blocks_of(content: Any) -> List[Dict[str, str]]:
 async def list_tooltips(
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
+    view: str = Depends(staging.content_view),
 ):
     rows = await conn.fetch(
-        "SELECT subject_type, subject_key, content, is_hidden FROM info_tooltips ORDER BY subject_type, id"
+        "SELECT id, subject_type, subject_key, content, is_hidden FROM info_tooltips ORDER BY subject_type, id"
     )
+    rows = await staging.resolve(conn, "tooltip", rows, view)
     if user.role != "teacher":
         rows = [row for row in rows if not row["is_hidden"]]
     return {
@@ -79,6 +82,7 @@ async def list_tooltips(
                 "subject_key": row["subject_key"],
                 "blocks": _blocks_of(row["content"]),
                 "is_hidden": row["is_hidden"],
+                "hasDraft": bool(row.get("hasDraft")),
             }
             for row in rows
         ]
@@ -102,10 +106,12 @@ async def save_tooltip(
     ]
 
     if not blocks:
-        await conn.execute(
-            "DELETE FROM info_tooltips WHERE subject_type = $1 AND subject_key = $2",
+        removed_id = await conn.fetchval(
+            "DELETE FROM info_tooltips WHERE subject_type = $1 AND subject_key = $2 RETURNING id",
             payload.subject_type, payload.subject_key,
         )
+        if removed_id is not None:
+            await staging.discard_entity(conn, "tooltip", removed_id)
         return {
             "subject_type": payload.subject_type,
             "subject_key": payload.subject_key,
@@ -114,21 +120,32 @@ async def save_tooltip(
             "deleted": True,
         }
 
-    row = await conn.fetchrow(
-        """
-        INSERT INTO info_tooltips (subject_type, subject_key, content, updated_at)
-        VALUES ($1, $2, $3, now())
-        ON CONFLICT (subject_type, subject_key)
-        DO UPDATE SET content = EXCLUDED.content, updated_at = now()
-        RETURNING subject_type, subject_key, content, is_hidden
-        """,
-        payload.subject_type, payload.subject_key, {"blocks": blocks},
+    existing = await conn.fetchrow(
+        "SELECT id, is_hidden FROM info_tooltips WHERE subject_type = $1 AND subject_key = $2",
+        payload.subject_type, payload.subject_key,
     )
+    if existing is None:
+        tooltip_id = await conn.fetchval(
+            """
+            INSERT INTO info_tooltips (subject_type, subject_key, content, is_hidden, updated_at)
+            VALUES ($1, $2, $3, true, now()) RETURNING id
+            """,
+            payload.subject_type, payload.subject_key, {"blocks": []},
+        )
+        patch = {"content": {"blocks": blocks}, "hidden": False}
+        is_hidden = True
+    else:
+        tooltip_id = existing["id"]
+        patch = {"content": {"blocks": blocks}}
+        is_hidden = existing["is_hidden"]
+
+    await staging.stage(conn, "tooltip", tooltip_id, patch, author_id=teacher.id)
     return {
-        "subject_type": row["subject_type"],
-        "subject_key": row["subject_key"],
-        "blocks": _blocks_of(row["content"]),
-        "is_hidden": row["is_hidden"],
+        "subject_type": payload.subject_type,
+        "subject_key": payload.subject_key,
+        "blocks": blocks,
+        "is_hidden": is_hidden,
+        "hasDraft": True,
         "deleted": False,
     }
 
@@ -140,17 +157,23 @@ async def set_tooltip_hidden(
     conn: asyncpg.Connection = Depends(get_db),
 ):
     _assert_subject(payload.subject_type, payload.subject_key)
-    updated = await conn.fetchval(
-        """
-        UPDATE info_tooltips SET is_hidden = $3, updated_at = now()
-        WHERE subject_type = $1 AND subject_key = $2
-        RETURNING id
-        """,
-        payload.subject_type, payload.subject_key, payload.is_hidden,
+    tooltip_id = await conn.fetchval(
+        "SELECT id FROM info_tooltips WHERE subject_type = $1 AND subject_key = $2",
+        payload.subject_type, payload.subject_key,
     )
-    if updated is None:
+    if tooltip_id is None:
         raise HTTPException(status_code=404, detail="Подсказка не найдена")
-    return {"status": "ok"}
+
+    if payload.is_hidden:
+        await conn.execute(
+            "UPDATE info_tooltips SET is_hidden = true, updated_at = now() WHERE id = $1", tooltip_id
+        )
+        await staging.drop_keys(conn, "tooltip", tooltip_id, ["hidden"])
+        await staging.bump_version(conn)
+        return {"status": "ok", "staged": False}
+
+    await staging.stage(conn, "tooltip", tooltip_id, {"hidden": False}, author_id=teacher.id)
+    return {"status": "ok", "staged": True}
 
 
 @router.post("/delete")
@@ -160,10 +183,12 @@ async def delete_tooltip(
     conn: asyncpg.Connection = Depends(get_db),
 ):
     _assert_subject(payload.subject_type, payload.subject_key)
-    await conn.execute(
-        "DELETE FROM info_tooltips WHERE subject_type = $1 AND subject_key = $2",
+    removed_id = await conn.fetchval(
+        "DELETE FROM info_tooltips WHERE subject_type = $1 AND subject_key = $2 RETURNING id",
         payload.subject_type, payload.subject_key,
     )
+    if removed_id is not None:
+        await staging.forget_entities(conn, "tooltip", [removed_id])
     return {"status": "ok"}
 
 

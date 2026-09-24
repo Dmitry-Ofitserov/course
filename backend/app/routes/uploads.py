@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
+import mimetypes
 import os
 from pathlib import Path
 
@@ -53,6 +54,22 @@ async def get_problem_condition_file(filename: str, name: str | None = None):
     media_type = CONDITION_MEDIA_TYPES.get(Path(filename).suffix.lower(), "application/octet-stream")
     download_name = Path(name).name if name else filename
     return FileResponse(file_path, filename=download_name, media_type=media_type)
+
+
+@router.get("/test-files/{filename}")
+async def get_test_condition_file(filename: str, name: str | None = None):
+    if ".." in filename or "/" in filename or "\\" in filename:
+        raise HTTPException(status_code=400, detail="Недопустимое имя файла")
+
+    file_path = UPLOADS_DIR / "test-files" / filename
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Файл не найден")
+
+    extension = Path(filename).suffix.lower()
+    media_type = CONDITION_MEDIA_TYPES.get(extension) or mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    if name is None:
+        return FileResponse(file_path, media_type=media_type)
+    return FileResponse(file_path, filename=Path(name).name or filename, media_type=media_type)
 
 
 @router.get("/board/{filename}")

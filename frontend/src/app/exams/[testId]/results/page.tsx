@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { TestResults, TestResultTask, fetchTestResults } from '@/lib/utils/api';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
-import { CONVERSION_TABLE, TASKS_ANSWERS_COUNT } from '@/lib/constants';
+import { CONVERSION_TABLE } from '@/lib/constants';
+import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 
 const NAVY = '#16345b';
 const TEAL = '#2bb3a0';
@@ -29,6 +30,7 @@ function formatAnswer(arr: string[], count: number): string {
 }
 
 function ResultsTable({ rows }: { rows: TestResultTask[] }) {
+    const answerCounts = useAnswerCounts();
     return (
         <table className="border-collapse text-sm">
             <thead>
@@ -41,7 +43,7 @@ function ResultsTable({ rows }: { rows: TestResultTask[] }) {
             </thead>
             <tbody>
                 {rows.map((r) => {
-                    const count = TASKS_ANSWERS_COUNT[r.taskNumber] || 1;
+                    const count = answerCounts[r.taskNumber] || 1;
                     return (
                         <tr key={r.taskNumber}>
                             <td className="border border-gray-300 px-2 py-1 text-center font-semibold" style={{ color: NAVY }}>{r.taskNumber}</td>

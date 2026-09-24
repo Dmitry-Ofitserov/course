@@ -1,32 +1,54 @@
 'use client';
-import { useProgressStore } from '@/lib/stores/useProgressStore';
+import type { ReactNode } from 'react';
 import { useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
-import { useViewedUserId } from '@/lib/stores/useViewStore';
+import { useProgressSource } from './ProgressSource';
 import Link from "next/link";
 import { useInfoTooltip } from '@/components/tooltips/useInfoTooltip';
 import TooltipTarget from '@/components/tooltips/TooltipTarget';
 import { taskSubject, variationSubject } from '@/lib/utils/tooltips';
 import { medalTarget } from '@/lib/utils/level';
+import { useProgressPulse } from '@/lib/utils/progressPulse';
+import { ProgressBar, ProgressDelta } from '@/components/ProgressBar';
 
 
-export default function TaskCard({ id, title, progress, medals = [] }: {
+function CardLink({ href, disabled, className, label, children }: {
+    href: string;
+    disabled?: boolean;
+    className?: string;
+    label: string;
+    children: ReactNode;
+}) {
+    if (disabled) return <div className={className}>{children}</div>;
+    return <Link href={href} aria-label={label} className={className}>{children}</Link>;
+}
+
+export default function TaskCard({ id, title, progress, medals = [], editing, onRename }: {
     id: string;
     title: string;
     progress: number;
     medals: number[];
+    editing?: boolean;
+    onRename?: (title: string) => void;
 }) {
-    const {progressData, completionData} = useProgressStore();
-    const { hasInVariation } = useHomeworkFlags(useViewedUserId());
+    const commit = (node: HTMLElement) => {
+        const value = (node.textContent ?? '').trim();
+        if (!value || value === title) {
+            node.textContent = title;
+            return;
+        }
+        onRename?.(value);
+    };
+    const { progressData, completionData, userId: viewedUserId, readOnly } = useProgressSource();
+    const { hasInVariation } = useHomeworkFlags(viewedUserId);
+    const inert = editing || readOnly;
+    const pulse = useProgressPulse(progressData?.tasksProgress[id]?.progress || 0, viewedUserId);
     const taskHover = useInfoTooltip(taskSubject(id, title));
     const variations = completionData?.tasks?.[id]?.variations;
     return (
         <div className="relative rounded-md w-[180px]">
 
-            <Link
-                href={`/tasks/${id}`}
-                aria-label={`Task ${id}: ${title}`}
-            >
-                <div className="interactable-element h-[45px] bg-white rounded-[6px] flex flex-1 border-2 border-gray-200">
+            <CardLink href={`/tasks/${id}`} label={`Task ${id}: ${title}`} disabled={inert}>
+                <div className={`${readOnly ? "" : "interactable-element "}h-[45px] bg-white rounded-[6px] flex flex-1 border-2 border-gray-200`}>
                     <div
                             className="flex items-center justify-center w-[44px] border-r-2 border-gray-200 rounded-l-[8px]"
                             style={{ '--char-count': id.toString().length } as React.CSSProperties}
@@ -36,30 +58,45 @@ export default function TaskCard({ id, title, progress, medals = [] }: {
                             </span>
                     </div>
                     <div className="w-full ">
-                        <div
-                            className="flex items-center justify-center h-[32px] px-1 text-[12px] font-medium text-center leading-[14px] overflow-hidden break-words text-ellipsis text-black"
-                            {...taskHover}
-                        >
-                            {title}
-                        </div>
-                        <div className="flex justify-center">
-                            <div className="w-[90%] h-[5px] bg-gray-200 rounded">
-                                <div className="h-full bg-green-500 rounded" style={{ width: `${(progressData?.tasksProgress[id]?.progress || 0) * 100}%` }} />
+                        {editing ? (
+                            <div className="flex items-center justify-center h-[32px] px-1 text-[12px] font-medium text-center leading-[14px] overflow-hidden text-black">
+                                <span
+                                    key={title}
+                                    contentEditable
+                                    suppressContentEditableWarning
+                                    onBlur={(event) => commit(event.currentTarget)}
+                                    onKeyDown={(event) => {
+                                        if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); }
+                                        if (event.key === 'Escape') { event.currentTarget.textContent = title; event.currentTarget.blur(); }
+                                    }}
+                                    title="Название задания"
+                                    className="min-w-[20px] max-w-full break-words rounded px-0.5 outline-none cursor-text focus:bg-gray-100"
+                                >
+                                    {title}
+                                </span>
                             </div>
+                        ) : (
+                            <div
+                                className="flex items-center justify-center h-[32px] px-1 text-[12px] font-medium text-center leading-[14px] overflow-hidden break-words text-ellipsis text-black"
+                                {...taskHover}
+                            >
+                                {title}
+                            </div>
+                        )}
+                        <div className="flex justify-center">
+                            <ProgressBar pulse={pulse} height={5} className="w-[90%]" />
                         </div>
                     </div>
                 </div>
-            </Link>
+            </CardLink>
 
             <div className="relative flex ml-[7px] w-fit h-[30px] rounded-b-[6px]" style={{ boxShadow: 'var(--shadow-s)' }}>
-                <Link
-                        href={`/tasks/${id}`}
-                        aria-label={`Task ${id}: ${title}`}
-                >
-                        <div className="flex justify-center items-center bg-white text-[10px] h-full w-[31px] text-green-600 rounded-bl-[8px] border-2 border-t-0 border-gray-200">
-                                {((progressData?.tasksProgress[id]?.progress || 0) * 100).toFixed(0)}%
+                <CardLink href={`/tasks/${id}`} label={`Task ${id}: ${title}`} disabled={inert}>
+                        <div className="relative flex justify-center items-center bg-white text-[10px] h-full w-[31px] text-[var(--progress-text)] font-semibold rounded-bl-[8px] border-2 border-t-0 border-gray-200">
+                                {(pulse.shown * 100).toFixed(0)}%
+                                <ProgressDelta pulse={pulse} digits={1} className="absolute right-full mr-1 top-1/2 -translate-y-1/2 pointer-events-none text-[10px]" />
                         </div>
-                </Link>
+                </CardLink>
                 <div className="flex gap-1 items-center bg-white px-[2px] rounded-br-[8px] border-r-2 border-b-2 border-gray-200 ">
                     {variations && Object.keys(variations).map((variationOrder) => {
                         const variation = variations[variationOrder];
@@ -73,16 +110,18 @@ export default function TaskCard({ id, title, progress, medals = [] }: {
                                     ? variationSubject(variation.id, id, variationOrder, variation.title, variations)
                                     : null}
                             >
-                                <Link
+                                <CardLink
                                     href={`/tasks/${id}/variations/${variationOrder}/levels/${level}?problem=${position}`}
-                                    aria-label={`Задание ${id}, вариация ${variationOrder}, уровень ${level}`}
+                                    label={`Задание ${id}, вариация ${variationOrder}, уровень ${level}`}
+                                    disabled={inert}
                                     className="block transition-transform duration-150 hover:scale-125"
                                 >
                                     <img
                                         src={`/medals/${variation.curlvl}.svg`}
                                         className="w-6 h-6"
+                                        draggable={false}
                                     />
-                                </Link>
+                                </CardLink>
                                 {outdated && (
                                     <span
                                         title="Задание обновлено: появились новые контрольные"
@@ -91,7 +130,7 @@ export default function TaskCard({ id, title, progress, medals = [] }: {
                                         !
                                     </span>
                                 )}
-                                {hasInVariation(parseInt(id), parseInt(variationOrder)) && (
+                                {!readOnly && hasInVariation(parseInt(id), parseInt(variationOrder)) && (
                                     <span
                                         title="Есть невыполненное домашнее задание"
                                         className="pointer-events-none absolute -top-0.5 -right-0.5 w-[9px] h-[9px] rounded-full bg-red-500 ring-2 ring-white"

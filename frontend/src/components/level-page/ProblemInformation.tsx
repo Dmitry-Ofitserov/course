@@ -10,12 +10,15 @@ import { useAuthStore } from "@/lib/stores/useAuthStore";
 import { useCodeStore } from "@/lib/stores/useCodeStore";
 import { setVariationHidden, createAttempt, moveAttempt, deleteAttempt, resetProblemAttempt, submitProblemAnswer } from "@/lib/utils/api";
 import { useViewedUserId } from "@/lib/stores/useViewStore";
+import { useProgressPulse } from "@/lib/utils/progressPulse";
+import { ProgressBar, ProgressDelta } from "@/components/ProgressBar";
 import { Eye, EyeOff, Plus, ChevronsLeft, ChevronsRight, RotateCcw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Tooltip } from 'react-tooltip';
 import TopicsSelector from "./TopicsSelector";
+import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 
 interface TopicInfo {
     id: number; 
@@ -73,10 +76,17 @@ export default function ProblemInformation(
     updateAnswer: (problemId: number, attemptPosition: number, answer: string[]) => void,
     onReloadProblems: () => void,
 }) {
+    const answerCounts = useAnswerCounts();
     const { completionData, progressData, updateProgressAfterSubmit, initializeProgress } = useProgressStore();
     const viewOnly = useAuthStore((s) => s.user?.role === 'teacher');
     const viewedUserId = useViewedUserId();
     const actingFor = viewOnly ? viewedUserId : null;
+    const [wrongShake, setWrongShake] = useState(false);
+    const taskPulse = useProgressPulse(progressData?.tasksProgress[taskId]?.progress || 0, viewedUserId);
+    const variationPulse = useProgressPulse(
+        progressData?.tasksProgress[taskId]?.variationsProgress[variationOrder] || 0,
+        viewedUserId,
+    );
     const router = useRouter();
 
     const handleToggleAttemptHidden = async () => {
@@ -132,9 +142,10 @@ export default function ProblemInformation(
     );
     const currentProblem = levelData?.problems.find(problem => problem.id === problemId) || levelData?.controls.find(control => control.id === problemId);
     const medalType = getLevelMedal(levelNum);
-    const answersCount = taskAnswersCount(taskId);
+    const answersCount = taskAnswersCount(taskId, answerCounts);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [cooldownSeconds, setCooldownSeconds] = useState(0);
+    const [submitNotice, setSubmitNotice] = useState<string | null>(null);
 
     const isSolved = currentAttemptData?.content?.correctAnswer?.length > 0;
     const correctAnswer = currentAttemptData?.content?.correctAnswer || [];
@@ -202,6 +213,7 @@ export default function ProblemInformation(
         if (!canActForStudent && cooldownSeconds > 0) return;
 
         setIsSubmitting(true);
+        setSubmitNotice(null);
 
         try {
             await useCodeStore.getState().save();
@@ -210,6 +222,18 @@ export default function ProblemInformation(
 
             if (!result) {
                 throw new Error("Failed to submit answer");
+            }
+
+            if (result.status === 'wrong attempt') {
+                setSubmitNotice('Эта попытка уже отправлена — возможно, в другом окне');
+                if (viewedUserId != null) initializeProgress(viewedUserId);
+                onReloadProblems();
+                return;
+            }
+
+            if (result.status === 'timeout') {
+                setSubmitNotice('Отправлять ответ можно раз в минуту');
+                return;
             }
 
             const updatedAttemptData: AttemptData = {
@@ -222,6 +246,17 @@ export default function ProblemInformation(
                 }
             }
             updateProblemsMap(problemId, attempt-1, updatedAttemptData);
+            try {
+                sessionStorage.removeItem(`answer-draft:${viewedUserId}:${problemId}:${attempt - 1}`);
+            } catch {
+                /* приватный режим */
+            }
+
+            if (result.isCorrect === 0 || result.isCorrect === 2) {
+                setWrongShake(false);
+                requestAnimationFrame(() => setWrongShake(true));
+                setTimeout(() => setWrongShake(false), 900);
+            }
 
             if (result.isCorrect !== -1) {
                 updateProgressAfterSubmit(taskId, variationOrder, `lvl${levelNum}`, problemId, result.isCorrect);
@@ -415,16 +450,16 @@ export default function ProblemInformation(
     };
 
     return (
-        <aside className="common-container bg-[var(--bg-light)] w-[300px] h-full ml-[25px] rounded-[15px] overflow-hidden flex flex-col">
+        <aside className="common-container bg-[var(--bg-light)] w-[300px] h-full ml-[25px] rounded-[15px] flex flex-col">
             <div 
-                className={`type-${taskType} h-[80px] flex`}
+                className={`type-${taskType} h-[80px] flex rounded-t-[15px]`}
                 style={{
                     backgroundColor: "var(--type-color-light)",
                 }}
             >
                 <div 
                     {...taskHover}
-                    className="font-hyperheading w-[50px] h-full rounded-br-[15px] flex items-center justify-center text-center leading-none"
+                    className="font-hyperheading w-[50px] h-full rounded-tl-[15px] rounded-br-[15px] flex items-center justify-center text-center leading-none"
                     style={{
                         backgroundColor: "var(--type-color)",
                         fontSize: taskLabel.length > 2 ? `${Math.max(11, Math.floor(64 / taskLabel.length))}px` : undefined,
@@ -435,38 +470,30 @@ export default function ProblemInformation(
                 <div className="w-full px-[5px] pb-[10px] flex flex-col gap-[12px]">
                     <div className="flex-1" {...taskHover}>
                         <div className="w-full h-full flex">
-                            <h1 className="font-heading w-full flex items-center justify-center">
+                            <h1 className="font-subheading w-full flex items-center justify-center text-center">
                                 {completionData?.tasks?.[taskId].title}
                             </h1>
-                            <div className="font-subheading text-green-500 flex items-center justify-center">
-                                {`${((progressData?.tasksProgress[taskId].progress || 0) * 100).toFixed(1)}%`}
+                            <div className="relative font-subheading text-[var(--progress-text)] flex items-center justify-end whitespace-nowrap tabular-nums min-w-[6ch]">
+                                <span>{`${(taskPulse.shown * 100).toFixed(1)}%`}</span>
+                                <ProgressDelta pulse={taskPulse} digits={1} className="absolute left-full ml-1.5 top-1/2 -translate-y-1/2 pointer-events-none text-[12px]" />
                             </div>
                         </div>
                         <div className="flex justify-center">
-                            <div className="w-[90%] h-[5px] bg-gray-300 rounded">
-                                <div 
-                                    className="h-full bg-[var(--success-dark)] rounded" 
-                                    style={{ width: `${(progressData?.tasksProgress[taskId].progress || 0) * 100}%` }} 
-                                />
-                            </div>
+                            <ProgressBar pulse={taskPulse} height={8} className="w-[90%]" />
                         </div>
                     </div>
                     <div className="flex-1" {...variationHover}>
                         <div className="flex flex-1 h-full">
-                            <h2 className="font-subheading w-full flex items-center justify-center">
+                            <h2 className="font-content w-full flex items-center justify-center text-center">
                                 {letter ? `${letter}) ${variationTitle}` : variationTitle}
                             </h2>
-                            <div className="font-content text-green-500 flex items-center justify-center">
-                                {`${((progressData?.tasksProgress[taskId].variationsProgress[variationOrder] || 0) * 100).toFixed(0)}%`}
+                            <div className="relative font-content text-[var(--progress-text)] flex items-center justify-end whitespace-nowrap tabular-nums min-w-[5ch]">
+                                <span>{`${(variationPulse.shown * 100).toFixed(0)}%`}</span>
+                                <ProgressDelta pulse={variationPulse} digits={1} className="absolute left-full ml-1.5 top-1/2 -translate-y-1/2 pointer-events-none text-[11px]" />
                             </div>
                         </div>
                         <div className="flex justify-center">
-                            <div className="w-[90%] h-[4px] bg-gray-300 rounded">
-                                <div 
-                                    className="h-full bg-[var(--success-dark)] rounded" 
-                                    style={{ width: `${(progressData?.tasksProgress[taskId].variationsProgress[variationOrder] || 0) * 100}%` }} 
-                                />
-                            </div>
+                            <ProgressBar pulse={variationPulse} height={8} className="w-[90%]" />
                         </div>
                     </div>
                 </div>
@@ -623,6 +650,9 @@ export default function ProblemInformation(
                     
                     <div className="flex items-center justify-between pb-[10px]">
                         <h3 className="font-content">{viewOnly ? 'Ответ ученика:' : 'Ваш ответ:'}</h3>
+                        {submitNotice && (
+                            <span className="text-xs text-red-500 pr-3 text-right">{submitNotice}</span>
+                        )}
                         {(!viewOnly || canSubmit) && (
                         <button
                             onClick={handleSubmitAnswer}
@@ -644,7 +674,9 @@ export default function ProblemInformation(
                         )}
                     </div>
 
-                    {renderAnswerTable(userAnswer, viewOnly && !answerEditable, false)}
+                    <div className={wrongShake ? 'answer-wrong' : ''}>
+                        {renderAnswerTable(userAnswer, viewOnly && !answerEditable, false)}
+                    </div>
 
                     <div className="font-muted flex justify-center items-center">
                         { submissionTime && isSolved && "Решено по мск:" } { submissionTime && !isSolved && `Последняя попытка №${currentProblem?.lastAttempts}:` } {formatSubmissionTime(submissionTime)}

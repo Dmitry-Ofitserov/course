@@ -1,16 +1,17 @@
 import TheoryPageClient from '@/components/theory/TheoryPageClient';
 import { bootstrapTasks, loadBootstrap } from '@/lib/server/bootstrap';
-import { serverFetchTheorySlides } from '@/lib/utils/serverApi';
+import { serverFetchTheory } from '@/lib/utils/serverApi';
 
 export default async function TheoryPage() {
-    const [bootstrap, slides] = await Promise.all([
+    const [bootstrap, theory] = await Promise.all([
         loadBootstrap(),
-        serverFetchTheorySlides(),
+        serverFetchTheory(),
     ]);
 
     return (
         <TheoryPageClient
-            initialSlides={slides}
+            initialSlides={theory.slides}
+            initialGroups={theory.groups}
             initialTasks={bootstrapTasks(bootstrap.userProgress)}
             initialIsTeacher={bootstrap.user?.role === 'teacher'}
         />

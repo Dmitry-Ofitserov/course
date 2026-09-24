@@ -29,10 +29,12 @@ import {
     type WidgetTab,
 } from './WidgetParts';
 import { WIDGET_NAV_BUTTON, WIDGET_SELECT, numericKeys, problemStart, type ProblemWidgetState, type WidgetProps } from './widgetTypes';
+import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 
 const EMPTY_ATTEMPT = {} as AttemptData;
 
 export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>) {
+    const answerCounts = useAnswerCounts();
     const completionData = useProgressStore((s) => s.completionData);
     const initializeProgress = useProgressStore((s) => s.initializeProgress);
     const updateProgressAfterSubmit = useProgressStore((s) => s.updateProgressAfterSubmit);
@@ -117,10 +119,11 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
     const draft = useSolutionDraft({
         contextKey: `${current?.id}:${attemptPosition}`,
         initialCode: solutions?.code ?? '',
+        initialCodeStamp: solutions?.codeUpdatedAt ?? null,
         initialFiles: { analytical: solutions?.analytical ?? [], spreadsheet: solutions?.spreadsheet ?? [] },
         viewOnly: (isTeacher && actingFor == null) || !current || !attemptData,
         api: {
-            saveCode: (code) => saveCode(current!.id, attemptPosition, code, actingFor),
+            saveCode: (code, base) => saveCode(current!.id, attemptPosition, code, actingFor, base),
             uploadFile: (kind, file) => uploadSolutionFile(
                 current!.id,
                 { solutionType: kind, attemptPosition, task, variation, level, position: problem },
@@ -131,7 +134,7 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
         },
     });
 
-    const answersCount = taskAnswersCount(task);
+    const answersCount = taskAnswersCount(task, answerCounts);
     const required = task === 25 ? Math.min(2, answersCount) : answersCount;
     const filled = Array.from({ length: required }, (_, i) => answer[i] ?? '').every((v) => v.trim() !== '');
     const canSubmit = !!current && !!attemptData && filled && !submitting && (canActForStudent
@@ -169,6 +172,10 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
             const submitted = answer;
             const result = await submitProblemAnswer(current.id, submitted, attemptPosition, actingFor);
             if (!result) return;
+            if (result.status === 'wrong attempt' || result.status === 'timeout') {
+                bump({ attempt: attemptPosition });
+                return;
+            }
             const problemId = current.id;
             setProblemsMap((prev) => ({
                 ...prev,

@@ -134,7 +134,7 @@ export const TASKS_ANSWERS_COUNT: Record<number, number> = {
     22: 1,
     23: 1,
     24: 1,
-    25: 20,
+    25: 28,
     26: 2,
     27: 4,
 }

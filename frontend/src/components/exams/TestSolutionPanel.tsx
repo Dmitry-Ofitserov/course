@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { BookOpen, Code2, Image as ImageIcon, Table2, Plus, X } from 'lucide-react';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
+import { registerPendingWork } from '@/lib/utils/pendingWork';
 import { useViewStore, useViewedUserId } from '@/lib/stores/useViewStore';
 import { taskTypeOf } from '@/lib/utils/tasks';
 import {
@@ -136,6 +137,8 @@ export default function TestSolutionPanel({
 
     const [code, setCode] = useState(solutions.code ?? '');
     const [savedCode, setSavedCode] = useState(solutions.code ?? '');
+    const [conflict, setConflict] = useState<{ code: string; codeUpdatedAt: string } | null>(null);
+    const baseStamp = useRef<string | null>(solutions.codeUpdatedAt ?? null);
     const [analyticalFiles, setAnalyticalFiles] = useState<string[]>(solutions.analytical ?? []);
     const [spreadsheetFiles, setSpreadsheetFiles] = useState<string[]>(solutions.spreadsheet ?? []);
     const [secondsLeft, setSecondsLeft] = useState(0);
@@ -145,8 +148,32 @@ export default function TestSolutionPanel({
 
     const saveCode = async () => {
         if (viewOnly || code === savedCode) return;
-        const ok = await saveTestSolutionCode(testId, taskNumber, code, actingFor);
-        if (ok) {
+        const result = await saveTestSolutionCode(testId, taskNumber, code, actingFor, baseStamp.current);
+        if (result.ok) {
+            baseStamp.current = result.codeUpdatedAt ?? null;
+            setConflict(null);
+            setSavedCode(code);
+            onChange({ code, analytical: analyticalFiles, spreadsheet: spreadsheetFiles });
+        } else if (result.conflict) {
+            setConflict(result.conflict);
+        }
+    };
+
+    const takeRemote = () => {
+        if (!conflict) return;
+        baseStamp.current = conflict.codeUpdatedAt;
+        setCode(conflict.code);
+        setSavedCode(conflict.code);
+        setConflict(null);
+    };
+
+    const keepMine = async () => {
+        if (!conflict) return;
+        baseStamp.current = conflict.codeUpdatedAt;
+        setConflict(null);
+        const result = await saveTestSolutionCode(testId, taskNumber, code, actingFor, conflict.codeUpdatedAt);
+        if (result.ok) {
+            baseStamp.current = result.codeUpdatedAt ?? null;
             setSavedCode(code);
             onChange({ code, analytical: analyticalFiles, spreadsheet: spreadsheetFiles });
         }
@@ -169,26 +196,44 @@ export default function TestSolutionPanel({
     useEffect(() => {
         return () => {
             const { code: c, savedCode: s } = latest.current;
-            if (!viewOnly && c !== s) saveTestSolutionCode(testId, taskNumber, c, actingFor);
+            if (!viewOnly && c !== s) saveTestSolutionCode(testId, taskNumber, c, actingFor, baseStamp.current);
         };
     }, [testId, taskNumber, viewOnly]);
+
+    const uploadingRef = useRef(0);
+    const saveRef = useRef(saveCode);
+    saveRef.current = saveCode;
+
+    useEffect(
+        () =>
+            registerPendingWork({
+                flush: () => saveRef.current(),
+                busy: () => uploadingRef.current > 0,
+            }),
+        [],
+    );
 
     const handleFiles = async (files: FileList | null, type: 'analytical' | 'spreadsheet') => {
         if (!files || viewOnly) return;
         setUploadError(null);
-        for (const file of Array.from(files)) {
-            const res = await uploadTestSolutionFile(testId, taskNumber, type, file, actingFor);
-            if (res.ok && res.files) {
-                if (type === 'analytical') {
-                    setAnalyticalFiles(res.files);
-                    onChange({ code, analytical: res.files, spreadsheet: spreadsheetFiles });
+        uploadingRef.current += 1;
+        try {
+            for (const file of Array.from(files)) {
+                const res = await uploadTestSolutionFile(testId, taskNumber, type, file, actingFor);
+                if (res.ok && res.files) {
+                    if (type === 'analytical') {
+                        setAnalyticalFiles(res.files);
+                        onChange({ code, analytical: res.files, spreadsheet: spreadsheetFiles });
+                    } else {
+                        setSpreadsheetFiles(res.files);
+                        onChange({ code, analytical: analyticalFiles, spreadsheet: res.files });
+                    }
                 } else {
-                    setSpreadsheetFiles(res.files);
-                    onChange({ code, analytical: analyticalFiles, spreadsheet: res.files });
+                    setUploadError(res.error || 'Ошибка загрузки');
                 }
-            } else {
-                setUploadError(res.error || 'Ошибка загрузки');
             }
+        } finally {
+            uploadingRef.current -= 1;
         }
     };
 
@@ -265,8 +310,27 @@ export default function TestSolutionPanel({
                 )}
 
                 {tab === 'code' && (
-                    <div className="h-full">
-                        <CodeEditor value={code} onChange={setCode} readOnly={viewOnly} />
+                    <div className="h-full flex flex-col">
+                        {conflict && (
+                            <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border-b border-red-200 text-xs text-red-700">
+                                <span className="flex-1">Код изменён в другом окне — сохранить не удалось</span>
+                                <button
+                                    onClick={takeRemote}
+                                    className="px-2 py-1 rounded bg-white border border-red-300 hover:bg-red-100 whitespace-nowrap"
+                                >
+                                    Взять актуальный
+                                </button>
+                                <button
+                                    onClick={keepMine}
+                                    className="px-2 py-1 rounded bg-red-600 text-white hover:bg-red-700 whitespace-nowrap"
+                                >
+                                    Оставить мой
+                                </button>
+                            </div>
+                        )}
+                        <div className="flex-1 min-h-0">
+                            <CodeEditor value={code} onChange={setCode} readOnly={viewOnly} />
+                        </div>
                     </div>
                 )}
 

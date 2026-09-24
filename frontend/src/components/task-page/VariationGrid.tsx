@@ -1,5 +1,8 @@
 'use client';
+import type { ReactNode } from 'react';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
+import { useProgressPulse } from '@/lib/utils/progressPulse';
+import { ProgressBar, ProgressDelta } from '@/components/ProgressBar';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
 import { useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
@@ -30,6 +33,32 @@ function getFirstUnsolvedTopicPosition(topic: any, level: any): number {
         }
     });
     return firstUnsolved ?? lastPosition;
+}
+
+function VariationMeter({
+    value,
+    resetKey,
+    children,
+}: {
+    value: number;
+    resetKey: number | null;
+    children: ReactNode;
+}) {
+    const pulse = useProgressPulse(value, resetKey);
+    return (
+        <>
+            <div className="flex items-center px-[10px] gap-2">
+                {children}
+                <div className="flex items-center justify-end gap-1.5 text-white/90 font-semibold whitespace-nowrap tabular-nums min-w-[12ch]">
+                    <ProgressDelta pulse={pulse} digits={1} className="progress-delta-on-dark text-[12px]" />
+                    <span>{`${(pulse.shown * 100).toFixed(1)}%`}</span>
+                </div>
+            </div>
+            <div className="flex justify-center">
+                <ProgressBar pulse={pulse} height={8} className="w-[90%]" />
+            </div>
+        </>
+    );
 }
 
 export default function VariationGrid({ 
@@ -114,7 +143,10 @@ export default function VariationGrid({
                                 opacity: variation?.is_hidden ? 0.5 : 1,
                             }}
                         >
-                            <div className="flex items-center px-[10px] gap-2">
+                            <VariationMeter
+                                value={progressData?.tasksProgress[taskId]?.variationsProgress[variationKey] || 0}
+                                resetKey={effectiveUserId}
+                            >
                                 {isTeacher && (
                                     <button
                                         onClick={() => toggleVariationHidden(variation?.id, !!variation?.is_hidden)}
@@ -142,18 +174,7 @@ export default function VariationGrid({
                                         />
                                     )}
                                 </h2>
-                                <div className="text-[var(--success-light)]">
-                                    {`${((progressData?.tasksProgress[taskId]?.variationsProgress[variationKey] || 0) * 100).toFixed(1)}%`}
-                                </div>
-                            </div>
-                            <div className="flex justify-center">
-                                <div className="w-[90%] h-[8px] bg-gray-300 rounded">
-                                    <div 
-                                        className="h-full bg-[var(--success-dark)] rounded" 
-                                        style={{ width: `${(progressData?.tasksProgress[taskId]?.variationsProgress[variationKey] || 0) * 100}%` }}
-                                    />
-                                </div>
-                            </div>
+                            </VariationMeter>
                             
                         </TooltipTarget>
 

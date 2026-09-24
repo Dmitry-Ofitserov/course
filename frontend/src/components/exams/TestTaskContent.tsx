@@ -2,8 +2,10 @@
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { taskTypeOf } from '@/lib/utils/tasks';
-import { TestCorrectSolutions } from '@/lib/utils/api';
+import { TestCorrectSolutions, testFileUrl } from '@/lib/utils/api';
+import type { ConditionFile } from '@/lib/utils/level';
 import MathHtml from '@/components/MathHtml';
+import ConditionFiles from '@/components/ConditionFiles';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 
 const CodeEditor = dynamic(() => import('@/components/level-page/CodeEditor'), { ssr: false });
@@ -27,12 +29,14 @@ function getIcon(type: string) {
 export default function TestTaskContent({
     taskNumber,
     conditionHtml,
+    files = [],
     reveal,
     correctSolutions,
     fontSize,
 }: {
     taskNumber: number;
     conditionHtml: string;
+    files?: ConditionFile[];
     reveal: boolean;
     correctSolutions?: TestCorrectSolutions;
     fontSize: string;
@@ -72,11 +76,14 @@ export default function TestTaskContent({
             )}
 
             {active?.type === 'description' && (
-                conditionHtml?.trim() ? (
-                    <MathHtml html={conditionHtml} className="prose max-w-none" style={{ fontSize }} />
-                ) : (
-                    <div className="text-gray-400 italic">Условие ещё не заполнено.</div>
-                )
+                <>
+                    {conditionHtml?.trim() ? (
+                        <MathHtml html={conditionHtml} className="prose max-w-none" style={{ fontSize }} />
+                    ) : (
+                        <div className="text-gray-400 italic">Условие ещё не заполнено.</div>
+                    )}
+                    <ConditionFiles files={files} urlFor={testFileUrl} />
+                </>
             )}
 
             {active?.type === 'analytical' && (

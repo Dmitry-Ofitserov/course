@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { BookOpen, Code2, Image as ImageIcon, Table2, Plus, X } from 'lucide-react';
 import { useCodeStore } from '@/lib/stores/useCodeStore';
+import { registerPendingWork } from '@/lib/utils/pendingWork';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewStore, useViewedUserId } from '@/lib/stores/useViewStore';
 import { taskTypeOf } from '@/lib/utils/tasks';
@@ -137,20 +138,38 @@ export default function SolutionPanel({
     const viewOnly = isTeacher && studentId == null;
     const ownerLogin = isTeacher ? viewedLogin : authLogin;
 
-    const { code, savedCode, setContext, setCode, save } = useCodeStore();
+    const { code, savedCode, setContext, setCode, save, conflict, takeRemote, keepMine } = useCodeStore();
     const dirty = code !== savedCode;
     const [secondsLeft, setSecondsLeft] = useState(0);
 
     const userSolutions = currentAttemptData?.content?.userSolutions;
     const initialCode = userSolutions?.code ?? '';
+    const initialCodeStamp = userSolutions?.codeUpdatedAt ?? null;
 
     const [analyticalFiles, setAnalyticalFiles] = useState<string[]>([]);
     const [spreadsheetFiles, setSpreadsheetFiles] = useState<string[]>([]);
     const [uploadError, setUploadError] = useState<string | null>(null);
+    const uploadingRef = useRef(0);
+
+    useEffect(
+        () =>
+            registerPendingWork({
+                flush: () => (viewOnly ? undefined : useCodeStore.getState().save()),
+                busy: () => uploadingRef.current > 0,
+            }),
+        [viewOnly],
+    );
 
     useEffect(() => {
-        setContext(problemId, attempt, initialCode, studentId);
-    }, [problemId, attempt, initialCode, studentId, setContext]);
+        if (viewOnly) return;
+        return () => {
+            useCodeStore.getState().save();
+        };
+    }, [viewOnly]);
+
+    useEffect(() => {
+        setContext(problemId, attempt, initialCode, studentId, initialCodeStamp);
+    }, [problemId, attempt, initialCode, studentId, initialCodeStamp, setContext]);
 
     useEffect(() => {
         setAnalyticalFiles(userSolutions?.analytical ?? []);
@@ -179,14 +198,19 @@ export default function SolutionPanel({
             level: levelNum,
             position: problemPosition,
         };
-        for (const file of Array.from(files)) {
-            const res = await uploadSolutionFile(problemId, params, file, studentId);
-            if (res.ok && res.files) {
-                if (type === 'analytical') setAnalyticalFiles(res.files);
-                else setSpreadsheetFiles(res.files);
-            } else {
-                setUploadError(res.error || 'Ошибка загрузки');
+        uploadingRef.current += 1;
+        try {
+            for (const file of Array.from(files)) {
+                const res = await uploadSolutionFile(problemId, params, file, studentId);
+                if (res.ok && res.files) {
+                    if (type === 'analytical') setAnalyticalFiles(res.files);
+                    else setSpreadsheetFiles(res.files);
+                } else {
+                    setUploadError(res.error || 'Ошибка загрузки');
+                }
             }
+        } finally {
+            uploadingRef.current -= 1;
         }
     };
 
@@ -259,8 +283,27 @@ export default function SolutionPanel({
                 )}
 
                 {tab === 'code' && (
-                    <div className="h-full">
-                        <CodeEditor value={code} onChange={setCode} readOnly={viewOnly} />
+                    <div className="h-full flex flex-col">
+                        {conflict && (
+                            <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border-b border-red-200 text-xs text-red-700">
+                                <span className="flex-1">Код изменён в другом окне — сохранить не удалось</span>
+                                <button
+                                    onClick={takeRemote}
+                                    className="px-2 py-1 rounded bg-white border border-red-300 hover:bg-red-100 whitespace-nowrap"
+                                >
+                                    Взять актуальный
+                                </button>
+                                <button
+                                    onClick={keepMine}
+                                    className="px-2 py-1 rounded bg-red-600 text-white hover:bg-red-700 whitespace-nowrap"
+                                >
+                                    Оставить мой
+                                </button>
+                            </div>
+                        )}
+                        <div className="flex-1 min-h-0">
+                            <CodeEditor value={code} onChange={setCode} readOnly={viewOnly} />
+                        </div>
                     </div>
                 )}
 

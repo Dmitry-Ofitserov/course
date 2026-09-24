@@ -8,6 +8,8 @@ import type {
     Student,
     TaskGroupConfig,
     TestPanel,
+    SlideGroup,
+    TheoryData,
     TheorySlide,
     TooltipRecord,
 } from '@/lib/utils/api';
@@ -63,9 +65,12 @@ export async function serverFetchUserProgress(userId: number): Promise<unknown> 
     return data.userProgress ?? null;
 }
 
-export async function serverFetchTheorySlides(): Promise<TheorySlide[]> {
-    const data = await serverJson<{ slides?: TheorySlide[] }>('/api/theory/slides', {});
-    return data.slides ?? [];
+export async function serverFetchTheory(): Promise<TheoryData> {
+    const data = await serverJson<{ slides?: TheorySlide[]; groups?: SlideGroup[] }>(
+        '/api/theory/slides',
+        {},
+    );
+    return { slides: data.slides ?? [], groups: data.groups ?? [] };
 }
 
 export async function serverFetchTestBoard(
@@ -118,6 +123,14 @@ export async function serverFetchProblemsByLevel(
 export async function serverFetchTooltips(): Promise<TooltipRecord[]> {
     const data = await serverJson<{ tooltips?: TooltipRecord[] }>('/api/tooltips', {});
     return data.tooltips ?? [];
+}
+
+export async function serverFetchAnswerCounts(): Promise<Record<number, number> | null> {
+    const data = await serverJson<{ counts?: Record<string, number> } | null>('/api/answer-counts', null);
+    if (!data?.counts) return null;
+    const counts: Record<number, number> = {};
+    for (const [key, value] of Object.entries(data.counts)) counts[Number(key)] = value;
+    return counts;
 }
 
 export async function serverFetchTaskGroups(): Promise<TaskGroupConfig[]> {

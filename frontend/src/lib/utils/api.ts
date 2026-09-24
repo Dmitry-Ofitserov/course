@@ -1,7 +1,45 @@
 import type { AttemptData, ConditionFile } from '@/lib/utils/level';
+import type { CompletionData } from '@/lib/stores/useProgressStore';
 
 const API_BASE_URL =
     process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+
+export type ContentView = 'live' | 'draft';
+
+let contentView: ContentView = 'live';
+let versionListener: ((version: number) => void) | null = null;
+let pendingListener: ((count: number) => void) | null = null;
+
+export function setContentView(view: ContentView): void {
+    contentView = view;
+}
+
+export function getContentView(): ContentView {
+    return contentView;
+}
+
+export function onContentVersion(listener: ((version: number) => void) | null): void {
+    versionListener = listener;
+}
+
+export function onPendingCount(listener: ((count: number) => void) | null): void {
+    pendingListener = listener;
+}
+
+export async function apiFetch(
+    input: string,
+    init: RequestInit & { view?: ContentView } = {},
+): Promise<Response> {
+    const { view, ...rest } = init;
+    const headers = new Headers(rest.headers as HeadersInit | undefined);
+    if ((view ?? contentView) === 'draft') headers.set('X-Content-View', 'draft');
+    const res = await fetch(input, { ...rest, credentials: 'include', headers });
+    const version = res.headers.get('X-Content-Version');
+    if (version && versionListener) versionListener(Number(version));
+    const pending = res.headers.get('X-Pending-Changes');
+    if (pending !== null && pendingListener) pendingListener(Number(pending));
+    return res;
+}
 
 function asStudent(studentId?: number | null, separator = '?'): string {
     return studentId != null ? `${separator}student_id=${studentId}` : '';
@@ -15,6 +53,7 @@ export interface AuthUser {
     is_superuser: boolean;
     is_verified: boolean;
     last_location?: (number | null)[] | null;
+    is_anonymous?: boolean;
 }
 
 export interface Student {
@@ -23,7 +62,7 @@ export interface Student {
 }
 
 export async function fetchUserProgress(userId: number) {
-    const res = await fetch(`${API_BASE_URL}/users/${userId}/progress`, {
+    const res = await apiFetch(`${API_BASE_URL}/users/${userId}/progress`, {
         credentials: 'include',
     });
     if (!res.ok) {
@@ -35,13 +74,15 @@ export async function fetchUserProgress(userId: number) {
 export interface LeaderboardEntry {
     id: number;
     login: string;
+    anonymous: boolean;
+    redacted: boolean;
     primaryScore: number;
     secondaryScore: number;
     lastSubmission: string | null;
 }
 
 export async function fetchLeaderboard(): Promise<LeaderboardEntry[]> {
-    const res = await fetch(`${API_BASE_URL}/users/leaderboard`, {
+    const res = await apiFetch(`${API_BASE_URL}/users/leaderboard`, {
         credentials: 'include',
     });
     if (!res.ok) return [];
@@ -50,7 +91,7 @@ export async function fetchLeaderboard(): Promise<LeaderboardEntry[]> {
 }
 
 export async function fetchStudents(): Promise<Student[]> {
-    const res = await fetch(`${API_BASE_URL}/users/students`, {
+    const res = await apiFetch(`${API_BASE_URL}/users/students`, {
         credentials: 'include',
     });
     if (!res.ok) return [];
@@ -58,8 +99,53 @@ export async function fetchStudents(): Promise<Student[]> {
     return data.students ?? [];
 }
 
+export async function renameStudent(studentId: number, login: string): Promise<string | null> {
+    const res = await apiFetch(`${API_BASE_URL}/users/students/${studentId}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ login }),
+    });
+    if (res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return (data?.detail as string) || 'Не удалось переименовать';
+}
+
+export async function renameMe(login: string): Promise<{ ok: boolean; error?: string }> {
+    const res = await apiFetch(`${API_BASE_URL}/users/me/login`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ login }),
+    });
+    return parseResult(res);
+}
+
+export async function setPrivacy(
+    isAnonymous: boolean,
+    studentId?: number | null,
+): Promise<{ ok: boolean; error?: string }> {
+    const res = await apiFetch(`${API_BASE_URL}/users/me/privacy${asStudent(studentId)}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_anonymous: isAnonymous }),
+    });
+    return parseResult(res);
+}
+
+export async function reorderStudents(ids: number[]): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/users/students/order`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+    });
+    return res.ok;
+}
+
 export async function fetchMe(): Promise<AuthUser | null> {
-    const res = await fetch(`${API_BASE_URL}/users/me`, {
+    const res = await apiFetch(`${API_BASE_URL}/users/me`, {
         credentials: 'include',
     });
     if (!res.ok) return null;
@@ -68,7 +154,7 @@ export async function fetchMe(): Promise<AuthUser | null> {
 
 export async function loginRequest(login: string, password: string): Promise<boolean> {
     const body = new URLSearchParams({ username: login, password });
-    const res = await fetch(`${API_BASE_URL}/auth/login`, {
+    const res = await apiFetch(`${API_BASE_URL}/auth/login`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -78,10 +164,35 @@ export async function loginRequest(login: string, password: string): Promise<boo
 }
 
 export async function logoutRequest(): Promise<void> {
-    await fetch(`${API_BASE_URL}/auth/logout`, {
+    await apiFetch(`${API_BASE_URL}/auth/logout`, {
         method: 'POST',
         credentials: 'include',
     });
+}
+
+export interface CodeSaveResult {
+    ok: boolean;
+    codeUpdatedAt?: string | null;
+    conflict?: { code: string; codeUpdatedAt: string };
+}
+
+async function readCodeSave(res: Response): Promise<CodeSaveResult> {
+    if (res.ok) {
+        const data = await res.json().catch(() => null);
+        return { ok: true, codeUpdatedAt: data?.codeUpdatedAt ?? null };
+    }
+    if (res.status === 409) {
+        const data = await res.json().catch(() => null);
+        const detail = data?.detail;
+        return {
+            ok: false,
+            conflict: {
+                code: typeof detail?.code === 'string' ? detail.code : '',
+                codeUpdatedAt: detail?.codeUpdatedAt ?? '',
+            },
+        };
+    }
+    return { ok: false };
 }
 
 export async function saveCode(
@@ -89,21 +200,26 @@ export async function saveCode(
     attemptPosition: number,
     code: string,
     studentId?: number | null,
-): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/code${asStudent(studentId)}`, {
+    baseUpdatedAt?: string | null,
+): Promise<CodeSaveResult> {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/${problemId}/code${asStudent(studentId)}`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ attempt_position: attemptPosition, code }),
+        body: JSON.stringify({
+            attempt_position: attemptPosition,
+            code,
+            base_updated_at: baseUpdatedAt ?? null,
+        }),
     });
-    return res.ok;
+    return readCodeSave(res);
 }
 
 export async function fetchProblemsBatch(
     problemIds: number[],
     userId: number,
 ): Promise<Record<number, AttemptData[]> | null> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/batch`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/batch`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -115,6 +231,7 @@ export async function fetchProblemsBatch(
 }
 
 export interface SubmitResult {
+    status?: string;
     isCorrect: number;
     answer: string[];
     solutions: AttemptData['content']['correctSolutions'];
@@ -127,7 +244,7 @@ export async function submitProblemAnswer(
     attemptPosition: number,
     studentId?: number | null,
 ): Promise<SubmitResult | null> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/submit${asStudent(studentId)}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/${problemId}/submit${asStudent(studentId)}`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -142,7 +259,7 @@ export async function resetProblemAttempt(
     attemptPosition: number,
     studentId: number,
 ): Promise<{ ok: boolean; error?: string }> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/reset`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/${problemId}/reset`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -174,7 +291,7 @@ export async function uploadSolutionFile(
     form.append('level', String(params.level));
     form.append('position', String(params.position));
     form.append('file', file);
-    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/files${asStudent(studentId)}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/${problemId}/files${asStudent(studentId)}`, {
         method: 'POST',
         credentials: 'include',
         body: form,
@@ -198,7 +315,7 @@ export async function updateSolutionFiles(
     files: string[],
     studentId?: number | null,
 ): Promise<string[] | null> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/files${asStudent(studentId)}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/${problemId}/files${asStudent(studentId)}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -225,7 +342,7 @@ export async function saveVariationContent(
     variationId: number,
     content: VariationContent,
 ): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/variations/${variationId}/content`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/variations/${variationId}/content`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -238,7 +355,7 @@ export async function cleanupContentFiles(
     variationId: number,
     files: { analytical: string[]; spreadsheet: string[]; condition: string[] },
 ): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/variations/${variationId}/content-files/cleanup`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/variations/${variationId}/content-files/cleanup`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -255,7 +372,7 @@ export async function uploadContentFile(
     const form = new FormData();
     form.append('solution_type', solutionType);
     form.append('file', file);
-    const res = await fetch(`${API_BASE_URL}/api/problems/variations/${variationId}/content-file`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/variations/${variationId}/content-file`, {
         method: 'POST',
         credentials: 'include',
         body: form,
@@ -272,7 +389,7 @@ export async function uploadConditionFile(
     const form = new FormData();
     form.append('solution_type', 'condition');
     form.append('file', file);
-    const res = await fetch(`${API_BASE_URL}/api/problems/variations/${variationId}/content-file`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/variations/${variationId}/content-file`, {
         method: 'POST',
         credentials: 'include',
         body: form,
@@ -297,7 +414,7 @@ export interface MissingConditionFile {
 export async function resolveConditionFiles(
     names: string[],
 ): Promise<{ files: ResolvedConditionFile[]; missing: MissingConditionFile[] }> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/condition-files/resolve`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/condition-files/resolve`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -308,7 +425,7 @@ export async function resolveConditionFiles(
 }
 
 export async function fetchConditionFileNames(): Promise<string[]> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/condition-files`, { credentials: 'include' });
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/condition-files`, { credentials: 'include' });
     if (!res.ok) return [];
     const data = await res.json();
     return data.names ?? [];
@@ -319,7 +436,7 @@ export function conditionFileUrl(file: { filename: string; name: string }): stri
 }
 
 export async function createAttempt(problemId: number): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/attempts`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/${problemId}/attempts`, {
         method: 'POST',
         credentials: 'include',
     });
@@ -327,7 +444,7 @@ export async function createAttempt(problemId: number): Promise<boolean> {
 }
 
 export async function createProblem(nodeId: number, before = false): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/tasks/nodes/${nodeId}/insert-problem?before=${before}`, {
+    const res = await apiFetch(`${API_BASE_URL}/tasks/nodes/${nodeId}/insert-problem?before=${before}`, {
         method: 'POST',
         credentials: 'include',
     });
@@ -343,7 +460,7 @@ async function parseData<T>(res: Response): Promise<ActionResult<T>> {
 }
 
 export async function moveProblem(nodeId: number, direction: 'up' | 'down') {
-    const res = await fetch(`${API_BASE_URL}/tasks/nodes/${nodeId}/move?direction=${direction}`, {
+    const res = await apiFetch(`${API_BASE_URL}/tasks/nodes/${nodeId}/move?direction=${direction}`, {
         method: 'POST',
         credentials: 'include',
     });
@@ -351,7 +468,7 @@ export async function moveProblem(nodeId: number, direction: 'up' | 'down') {
 }
 
 export async function deleteProblem(nodeId: number) {
-    const res = await fetch(`${API_BASE_URL}/tasks/nodes/${nodeId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/tasks/nodes/${nodeId}`, {
         method: 'DELETE',
         credentials: 'include',
     });
@@ -359,7 +476,7 @@ export async function deleteProblem(nodeId: number) {
 }
 
 export async function moveAttempt(attemptId: number, direction: 'up' | 'down') {
-    const res = await fetch(`${API_BASE_URL}/api/problems/variations/${attemptId}/move?direction=${direction}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/variations/${attemptId}/move?direction=${direction}`, {
         method: 'POST',
         credentials: 'include',
     });
@@ -367,7 +484,7 @@ export async function moveAttempt(attemptId: number, direction: 'up' | 'down') {
 }
 
 export async function deleteAttempt(attemptId: number) {
-    const res = await fetch(`${API_BASE_URL}/api/problems/variations/${attemptId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/variations/${attemptId}`, {
         method: 'DELETE',
         credentials: 'include',
     });
@@ -375,7 +492,7 @@ export async function deleteAttempt(attemptId: number) {
 }
 
 export async function setNodeHidden(nodeId: number, isHidden: boolean): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/tasks/nodes/${nodeId}/hidden`, {
+    const res = await apiFetch(`${API_BASE_URL}/tasks/nodes/${nodeId}/hidden`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -385,7 +502,7 @@ export async function setNodeHidden(nodeId: number, isHidden: boolean): Promise<
 }
 
 export async function createVariation(taskId: number, title?: string, taskTitle?: string): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/tasks/${taskId}/variations`, {
+    const res = await apiFetch(`${API_BASE_URL}/tasks/${taskId}/variations`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -395,7 +512,7 @@ export async function createVariation(taskId: number, title?: string, taskTitle?
 }
 
 export async function deleteVariation(variationId: number): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/tasks/variations/${variationId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/tasks/variations/${variationId}`, {
         method: 'DELETE',
         credentials: 'include',
     });
@@ -403,7 +520,7 @@ export async function deleteVariation(variationId: number): Promise<boolean> {
 }
 
 export async function setVariationHidden(variationId: number, isHidden: boolean): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/variations/${variationId}/hidden`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/variations/${variationId}/hidden`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -417,7 +534,7 @@ export async function updateLastLocation(payload: {
     level?: number[];
 }): Promise<void> {
     try {
-        await fetch(`${API_BASE_URL}/users/me/last-location`, {
+        await apiFetch(`${API_BASE_URL}/users/me/last-location`, {
             method: 'PATCH',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
@@ -430,7 +547,7 @@ export async function createStudent(
     login: string,
     password: string,
 ): Promise<{ ok: boolean; error?: string }> {
-    const res = await fetch(`${API_BASE_URL}/users`, {
+    const res = await apiFetch(`${API_BASE_URL}/users`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -443,7 +560,7 @@ export async function changePassword(
     currentPassword: string,
     newPassword: string,
 ): Promise<{ ok: boolean; error?: string }> {
-    const res = await fetch(`${API_BASE_URL}/users/me/password`, {
+    const res = await apiFetch(`${API_BASE_URL}/users/me/password`, {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -456,7 +573,7 @@ export async function resetStudentPassword(
     userId: number,
     newPassword: string,
 ): Promise<{ ok: boolean; error?: string }> {
-    const res = await fetch(`${API_BASE_URL}/users/${userId}/password`, {
+    const res = await apiFetch(`${API_BASE_URL}/users/${userId}/password`, {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -501,14 +618,14 @@ export interface SolvedTest {
 
 export async function fetchTestBoard(studentId?: number | null): Promise<{ panels: TestPanel[]; solvedTests: SolvedTest[] }> {
     const q = studentId != null ? `?student_id=${studentId}` : '';
-    const res = await fetch(`${API_BASE_URL}/api/tests/board${q}`, { credentials: 'include' });
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/board${q}`, { credentials: 'include' });
     if (!res.ok) return { panels: [], solvedTests: [] };
     const data = await res.json();
     return { panels: data.panels ?? [], solvedTests: data.solvedTests ?? [] };
 }
 
 export async function createTestPanel(title: string, zone: 'yearly' | 'custom'): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/panels`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/panels`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -518,7 +635,7 @@ export async function createTestPanel(title: string, zone: 'yearly' | 'custom'):
 }
 
 export async function renameTestPanel(panelId: number, title: string): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/panels/${panelId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/panels/${panelId}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -528,7 +645,7 @@ export async function renameTestPanel(panelId: number, title: string): Promise<b
 }
 
 export async function deleteTestPanel(panelId: number): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/panels/${panelId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/panels/${panelId}`, {
         method: 'DELETE',
         credentials: 'include',
     });
@@ -536,7 +653,7 @@ export async function deleteTestPanel(panelId: number): Promise<boolean> {
 }
 
 export async function createTest(panelId: number, title: string): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/panels/${panelId}/tests`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/panels/${panelId}/tests`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -546,7 +663,7 @@ export async function createTest(panelId: number, title: string): Promise<boolea
 }
 
 export async function renameTest(testId: number, title: string): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/tests/${testId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/tests/${testId}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -556,7 +673,7 @@ export async function renameTest(testId: number, title: string): Promise<boolean
 }
 
 export async function deleteTest(testId: number): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/tests/${testId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/tests/${testId}`, {
         method: 'DELETE',
         credentials: 'include',
     });
@@ -564,7 +681,7 @@ export async function deleteTest(testId: number): Promise<boolean> {
 }
 
 export async function setTestHidden(testId: number, isHidden: boolean): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/tests/${testId}/hidden`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/tests/${testId}/hidden`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -574,7 +691,7 @@ export async function setTestHidden(testId: number, isHidden: boolean): Promise<
 }
 
 export async function moveTest(testId: number, direction: 'up' | 'down'): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/tests/${testId}/move?direction=${direction}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/tests/${testId}/move?direction=${direction}`, {
         method: 'POST',
         credentials: 'include',
     });
@@ -585,6 +702,7 @@ export interface TestUserSolutions {
     code: string;
     analytical: string[];
     spreadsheet: string[];
+    codeUpdatedAt?: string | null;
 }
 
 export interface TestCorrectSolutions {
@@ -595,7 +713,7 @@ export interface TestCorrectSolutions {
 
 export interface TestSolveTask {
     taskNumber: number;
-    content: { text: string };
+    content: { text: string; files?: ConditionFile[] };
     answer: string[];
     userSolutions: TestUserSolutions;
     correctAnswer?: string[];
@@ -615,13 +733,13 @@ export interface TestSolveData {
 
 export async function fetchTestSolve(testId: number, studentId?: number | null): Promise<TestSolveData | null> {
     const q = studentId != null ? `?student_id=${studentId}` : '';
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/solve${q}`, { credentials: 'include' });
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/${testId}/solve${q}`, { credentials: 'include' });
     if (!res.ok) return null;
     return res.json();
 }
 
 export async function submitTest(testId: number, studentId?: number | null): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/submit${asStudent(studentId)}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/${testId}/submit${asStudent(studentId)}`, {
         method: 'POST',
         credentials: 'include',
     });
@@ -629,7 +747,7 @@ export async function submitTest(testId: number, studentId?: number | null): Pro
 }
 
 export async function reopenTest(testId: number, studentId: number): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/submission?student_id=${studentId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/${testId}/submission?student_id=${studentId}`, {
         method: 'DELETE',
         credentials: 'include',
     });
@@ -639,7 +757,7 @@ export async function reopenTest(testId: number, studentId: number): Promise<boo
 export async function uploadBoardImage(lessonId: number, file: File): Promise<string | null> {
     const form = new FormData();
     form.append('file', file);
-    const res = await fetch(`${API_BASE_URL}/api/board/${lessonId}/image`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/board/${lessonId}/image`, {
         method: 'POST',
         credentials: 'include',
         body: form,
@@ -677,6 +795,7 @@ export type ActivityState = 'unsolved' | 'solved' | 'failed' | 'exhausted';
 
 export interface ActivityBox {
     problemId: number | null;
+    attemptId: number | null;
     task: number;
     variation: number;
     level: number;
@@ -692,10 +811,20 @@ export interface ActivityBox {
     carried: boolean;
 }
 
+export interface LessonPoints {
+    before: number;
+    after: number;
+    gained: number;
+    gainedSecondary: number;
+    target: number | null;
+    targetSecondary: number | null;
+    goalId: number | null;
+    frozen: boolean;
+}
+
 export interface Lesson {
     id: number;
     student_id: number;
-    title: string;
     grade: string | null;
     grade_lesson: string | null;
     description: string | null;
@@ -703,6 +832,13 @@ export interface Lesson {
     started_at: string | null;
     ended_at: string | null;
     position: number;
+    week_offset: number;
+    week: string;
+    weekNumber: number;
+    weekIndex: number;
+    weekCount: number;
+    weeksLeft: number;
+    points: LessonPoints;
     tasks: LessonTask[];
     tests: LessonTest[];
     homework: ActivityBox[];
@@ -712,17 +848,17 @@ export interface Lesson {
 
 export async function fetchLessons(studentId?: number | null): Promise<Lesson[]> {
     const q = studentId != null ? `?student_id=${studentId}` : '';
-    const res = await fetch(`${API_BASE_URL}/api/lessons${q}`, { credentials: 'include' });
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons${q}`, { credentials: 'include' });
     if (!res.ok) return [];
     const data = await res.json();
     return data.lessons ?? [];
 }
 
-export async function createLesson(studentId: number, title: string): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/lessons`, {
+export async function createLesson(studentId: number): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons`, {
         method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ student_id: studentId, title }),
+        body: JSON.stringify({ student_id: studentId }),
     });
     return res.ok;
 }
@@ -730,14 +866,14 @@ export async function createLesson(studentId: number, title: string): Promise<bo
 export async function updateLesson(
     lessonId: number,
     patch: {
-        title?: string;
         grade?: string;
         grade_lesson?: string;
         description?: string;
         lesson_date?: string;
+        week_offset?: number;
     },
 ): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/lessons/${lessonId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/${lessonId}`, {
         method: 'PUT', credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(patch),
@@ -746,21 +882,92 @@ export async function updateLesson(
 }
 
 export async function startLesson(lessonId: number): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/lessons/${lessonId}/start`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/${lessonId}/start`, {
         method: 'POST', credentials: 'include',
     });
     return res.ok;
 }
 
 export async function finishLesson(lessonId: number): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/lessons/${lessonId}/finish`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/${lessonId}/finish`, {
         method: 'POST', credentials: 'include',
     });
     return res.ok;
 }
 
+export async function toggleLesson(studentId: number): Promise<{ active: boolean } | string> {
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/toggle?student_id=${studentId}`, {
+        method: 'POST', credentials: 'include',
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) return (data?.detail as string) || 'Не удалось переключить урок';
+    return { active: !!data.active };
+}
+
+export interface StudentGoal {
+    targetPrimary: number;
+    targetSecondary: number;
+    deadline: string;
+    deadlineEnd: string;
+    weekNumber: number;
+    weeksLeft: number;
+}
+
+export async function fetchGoal(studentId?: number | null): Promise<StudentGoal | null> {
+    const q = studentId != null ? `?student_id=${studentId}` : '';
+    const res = await apiFetch(`${API_BASE_URL}/api/goals${q}`, { credentials: 'include' });
+    if (!res.ok) return null;
+    return (await res.json()).goal ?? null;
+}
+
+export async function saveGoal(studentId: number, targetPrimary: number, deadline: string): Promise<string | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/goals`, {
+        method: 'PUT', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: studentId, target_primary: targetPrimary, deadline }),
+    });
+    if (res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return (data?.detail as string) || 'Не удалось сохранить цель';
+}
+
+export async function deleteGoal(studentId: number): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/goals?student_id=${studentId}`, { method: 'DELETE', credentials: 'include' });
+    return res.ok;
+}
+
+export type ActivityZone = 'homework' | 'extra' | 'lesson';
+
+export interface ActivityItem {
+    attempt_ids: number[];
+    lesson_task_id: number | null;
+}
+
+async function activityCall(url: string, body: object): Promise<string | null> {
+    const res = await apiFetch(url, {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+    if (res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return (data?.detail as string) || 'Не удалось изменить урок';
+}
+
+export function moveLessonActivity(
+    lessonId: number, item: ActivityItem, toLessonId: number, toColumn: ActivityZone,
+): Promise<string | null> {
+    return activityCall(`${API_BASE_URL}/api/lessons/${lessonId}/activity/move`, {
+        ...item, to_lesson_id: toLessonId, to_column: toColumn,
+    });
+}
+
+export function removeLessonActivity(lessonId: number, item: ActivityItem): Promise<string | null> {
+    return activityCall(`${API_BASE_URL}/api/lessons/${lessonId}/activity/remove`, item);
+}
+
 export async function deleteLesson(lessonId: number): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/lessons/${lessonId}`, { method: 'DELETE', credentials: 'include' });
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/${lessonId}`, { method: 'DELETE', credentials: 'include' });
     return res.ok;
 }
 
@@ -768,7 +975,7 @@ export async function addLessonTask(
     lessonId: number,
     coords: { task: number; variation: number; level: number; problem: number },
 ): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/lessons/${lessonId}/tasks`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/${lessonId}/tasks`, {
         method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(coords),
@@ -777,12 +984,12 @@ export async function addLessonTask(
 }
 
 export async function deleteLessonTask(taskId: number): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/lessons/tasks/${taskId}`, { method: 'DELETE', credentials: 'include' });
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/tasks/${taskId}`, { method: 'DELETE', credentials: 'include' });
     return res.ok;
 }
 
 export async function addLessonTest(lessonId: number, testId: number): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/lessons/${lessonId}/tests`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/${lessonId}/tests`, {
         method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ test_id: testId }),
@@ -802,7 +1009,7 @@ export interface HomeworkItem {
 
 export async function fetchHomework(studentId?: number): Promise<{ lessonId: number | null; tasks: HomeworkItem[] }> {
     const query = studentId != null ? `?student_id=${studentId}` : '';
-    const res = await fetch(`${API_BASE_URL}/api/lessons/homework${query}`, { credentials: 'include' });
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/homework${query}`, { credentials: 'include' });
     if (!res.ok) return { lessonId: null, tasks: [] };
     return res.json();
 }
@@ -811,7 +1018,7 @@ export async function addHomeworkProblem(
     studentId: number,
     coords: { task: number; variation: number; level: number; problem: number },
 ): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/lessons/homework`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/homework`, {
         method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ student_id: studentId, ...coords }),
@@ -820,7 +1027,7 @@ export async function addHomeworkProblem(
 }
 
 export async function deleteLessonTest(relId: number): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/lessons/tests/${relId}`, { method: 'DELETE', credentials: 'include' });
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/tests/${relId}`, { method: 'DELETE', credentials: 'include' });
     return res.ok;
 }
 
@@ -835,26 +1042,162 @@ export interface MockResult {
 
 export async function fetchMockResults(studentId?: number | null): Promise<MockResult[]> {
     const q = studentId != null ? `?student_id=${studentId}` : '';
-    const res = await fetch(`${API_BASE_URL}/api/tests/my-results${q}`, { credentials: 'include' });
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/my-results${q}`, { credentials: 'include' });
     if (!res.ok) return [];
     const data = await res.json();
     return data.results ?? [];
+}
+
+export interface StudentOverview {
+    id: number;
+    login: string;
+    redacted: boolean;
+    userProgress: CompletionData;
+    mockResults: MockResult[];
+}
+
+export async function fetchStudentOverview(studentId: number): Promise<StudentOverview> {
+    const res = await apiFetch(`${API_BASE_URL}/users/students/${studentId}/overview`, { view: 'live' });
+    if (!res.ok) throw new Error(`Не удалось загрузить прогресс ученика (${res.status})`);
+    return res.json();
 }
 
 export interface TestTaskContent {
     text: string;
     answer: (string | number)[];
     solutions: { analytical: string[]; spreadsheet: string[]; code: string[] };
+    files?: ConditionFile[];
+}
+
+export function testFileUrl(file: { filename: string; name: string }): string {
+    return `${API_BASE_URL}/uploads/test-files/${encodeURIComponent(file.filename)}?name=${encodeURIComponent(file.name)}`;
+}
+
+export async function uploadTestConditionFile(testId: number, taskNumber: number, file: File): Promise<ConditionFile | null> {
+    const form = new FormData();
+    form.append('solution_type', 'condition');
+    form.append('file', file);
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/content-file`, {
+        method: 'POST',
+        body: form,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.filename ? { filename: data.filename, name: data.name ?? data.filename } : null;
+}
+
+export interface AnswerCounts {
+    counts: Record<number, number>;
+    drafts: number[];
+}
+
+function parseAnswerCounts(data: { counts?: Record<string, number>; drafts?: number[] }): AnswerCounts {
+    const counts: Record<number, number> = {};
+    for (const [key, value] of Object.entries(data.counts ?? {})) counts[Number(key)] = value;
+    return { counts, drafts: data.drafts ?? [] };
+}
+
+export async function fetchAnswerCounts(view?: ContentView): Promise<AnswerCounts | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/answer-counts`, { view });
+    if (!res.ok) return null;
+    return parseAnswerCounts(await res.json());
+}
+
+export async function saveAnswerCounts(counts: Record<number, number>): Promise<Result<AnswerCounts>> {
+    const res = await apiFetch(`${API_BASE_URL}/api/answer-counts`, {
+        method: 'PUT',
+        view: 'live',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ counts }),
+    });
+    const result = await jsonResult<{ counts?: Record<string, number>; drafts?: number[] }>(res);
+    return result.ok ? { ok: true, data: parseAnswerCounts(result.data) } : result;
+}
+
+export interface KompegeImported {
+    id: number;
+    title: string;
+}
+
+export interface KompegeArchiveVariant {
+    kim: number;
+    title: string;
+    year: string;
+    group: string;
+    imported: KompegeImported | null;
+}
+
+export interface KompegePreviewTask {
+    index: number;
+    kompegeNumber: number | string | null;
+    number: number | null;
+    snippet: string;
+    answer: string[];
+    files: string[];
+    images: number;
+}
+
+export interface KompegePreview {
+    kim: number;
+    title: string;
+    description: string;
+    group: string;
+    year: string;
+    imported: KompegeImported | null;
+    tasks: KompegePreviewTask[];
+}
+
+export interface KompegeImportRequest {
+    kim: number;
+    title: string;
+    numbers: (number | null)[];
+    panel_id?: number;
+    new_panel?: { title: string; zone: 'yearly' | 'custom' };
+}
+
+export interface KompegeImportResult {
+    id: number;
+    title: string;
+    panelId: number;
+    warnings: string[];
+}
+
+type Result<T> = { ok: true; data: T } | { ok: false; error: string };
+
+async function jsonResult<T>(res: Response): Promise<Result<T>> {
+    if (res.ok) return { ok: true, data: await res.json() };
+    const failed = await parseResult(res);
+    return { ok: false, error: failed.error ?? 'Ошибка' };
+}
+
+export async function fetchKompegeArchive(): Promise<Result<{ variants: KompegeArchiveVariant[] }>> {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/import/kompege/archive`, { view: 'live' });
+    return jsonResult(res);
+}
+
+export async function previewKompegeVariant(source: string): Promise<Result<KompegePreview>> {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/import/kompege/variant?source=${encodeURIComponent(source)}`, { view: 'live' });
+    return jsonResult(res);
+}
+
+export async function importKompegeVariant(request: KompegeImportRequest): Promise<Result<KompegeImportResult>> {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/import/kompege`, {
+        method: 'POST',
+        view: 'live',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...request, api_base: API_BASE_URL }),
+    });
+    return jsonResult(res);
 }
 
 export async function getTestTaskContent(testId: number, taskNumber: number): Promise<TestTaskContent | null> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/content`, { credentials: 'include' });
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/content`, { credentials: 'include' });
     if (!res.ok) return null;
     return res.json();
 }
 
 export async function saveTestTaskContent(testId: number, taskNumber: number, content: TestTaskContent): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/content`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/content`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -872,7 +1215,7 @@ export async function uploadTestTaskFile(
     const form = new FormData();
     form.append('solution_type', solutionType);
     form.append('file', file);
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/content-file`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/content-file`, {
         method: 'POST',
         credentials: 'include',
         body: form,
@@ -904,13 +1247,13 @@ export interface TestResults {
 
 export async function fetchTestResults(testId: number, studentId?: number | null): Promise<TestResults | null> {
     const q = studentId != null ? `?student_id=${studentId}` : '';
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/results${q}`, { credentials: 'include' });
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/${testId}/results${q}`, { credentials: 'include' });
     if (!res.ok) return null;
     return res.json();
 }
 
 export async function saveTestAnswer(testId: number, taskNumber: number, answer: string[], studentId?: number | null): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/answer${asStudent(studentId)}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/answer${asStudent(studentId)}`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -919,14 +1262,20 @@ export async function saveTestAnswer(testId: number, taskNumber: number, answer:
     return res.ok;
 }
 
-export async function saveTestSolutionCode(testId: number, taskNumber: number, code: string, studentId?: number | null): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/solution/code${asStudent(studentId)}`, {
+export async function saveTestSolutionCode(
+    testId: number,
+    taskNumber: number,
+    code: string,
+    studentId?: number | null,
+    baseUpdatedAt?: string | null,
+): Promise<CodeSaveResult> {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/solution/code${asStudent(studentId)}`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({ code, base_updated_at: baseUpdatedAt ?? null }),
     });
-    return res.ok;
+    return readCodeSave(res);
 }
 
 export async function uploadTestSolutionFile(
@@ -939,7 +1288,7 @@ export async function uploadTestSolutionFile(
     const form = new FormData();
     form.append('solution_type', solutionType);
     form.append('file', file);
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/solution/files${asStudent(studentId)}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/solution/files${asStudent(studentId)}`, {
         method: 'POST',
         credentials: 'include',
         body: form,
@@ -963,7 +1312,7 @@ export async function updateTestSolutionFiles(
     files: string[],
     studentId?: number | null,
 ): Promise<string[] | null> {
-    const res = await fetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/solution/files${asStudent(studentId)}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tests/${testId}/tasks/${taskNumber}/solution/files${asStudent(studentId)}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -977,31 +1326,54 @@ export async function updateTestSolutionFiles(
 export interface TheorySlide {
     id: number;
     task_id: number;
+    group_id: number | null;
     position: number;
     content: { text: string };
     is_hidden: boolean;
+    hasDraft?: boolean;
+    pendingCreate?: boolean;
+    pendingReveal?: boolean;
 }
 
-export async function fetchTheorySlides(): Promise<TheorySlide[]> {
-    const res = await fetch(`${API_BASE_URL}/api/theory/slides`, { credentials: 'include' });
-    if (!res.ok) return [];
+export interface SlideGroup {
+    id: number;
+    title: string;
+    color: string;
+    position: number;
+}
+
+export interface TheoryData {
+    slides: TheorySlide[];
+    groups: SlideGroup[];
+}
+
+export async function fetchTheory(): Promise<TheoryData> {
+    const res = await apiFetch(`${API_BASE_URL}/api/theory/slides`, { credentials: 'include' });
+    if (!res.ok) return { slides: [], groups: [] };
     const data = await res.json();
-    return data.slides ?? [];
+    return { slides: data.slides ?? [], groups: data.groups ?? [] };
 }
 
-export async function createTheorySlide(taskId: number): Promise<TheorySlide | null> {
-    const res = await fetch(`${API_BASE_URL}/api/theory/slides`, {
+export async function createTheorySlide(
+    taskId: number,
+    neighbor?: { id: number; side: 'left' | 'right' },
+): Promise<TheorySlide | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/theory/slides`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ task_id: taskId }),
+        body: JSON.stringify({
+            task_id: taskId,
+            neighbor_id: neighbor?.id ?? null,
+            side: neighbor?.side ?? 'right',
+        }),
     });
     if (!res.ok) return null;
     return res.json();
 }
 
 export async function updateTheorySlide(slideId: number, text: string): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/theory/slides/${slideId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/theory/slides/${slideId}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -1011,7 +1383,7 @@ export async function updateTheorySlide(slideId: number, text: string): Promise<
 }
 
 export async function deleteTheorySlide(slideId: number): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/theory/slides/${slideId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/theory/slides/${slideId}`, {
         method: 'DELETE',
         credentials: 'include',
     });
@@ -1019,7 +1391,7 @@ export async function deleteTheorySlide(slideId: number): Promise<boolean> {
 }
 
 export async function moveTheorySlide(slideId: number, direction: 'up' | 'down'): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/theory/slides/${slideId}/move?direction=${direction}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/theory/slides/${slideId}/move?direction=${direction}`, {
         method: 'POST',
         credentials: 'include',
     });
@@ -1027,7 +1399,7 @@ export async function moveTheorySlide(slideId: number, direction: 'up' | 'down')
 }
 
 export async function setTheorySlideHidden(slideId: number, isHidden: boolean): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/theory/slides/${slideId}/hidden`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/theory/slides/${slideId}/hidden`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -1036,10 +1408,60 @@ export async function setTheorySlideHidden(slideId: number, isHidden: boolean): 
     return res.ok;
 }
 
+export async function setTheorySlideGroup(slideId: number, groupId: number | null): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/theory/slides/${slideId}/group`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ group_id: groupId }),
+    });
+    return res.ok;
+}
+
+export async function createSlideGroup(title: string, color: string): Promise<SlideGroup | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/theory/groups`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, color }),
+    });
+    if (!res.ok) return null;
+    return res.json();
+}
+
+export async function updateSlideGroup(
+    groupId: number,
+    patch: { title?: string; color?: string },
+): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/theory/groups/${groupId}`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+    });
+    return res.ok;
+}
+
+export async function moveSlideGroup(groupId: number, direction: 'up' | 'down'): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/theory/groups/${groupId}/move?direction=${direction}`, {
+        method: 'POST',
+        credentials: 'include',
+    });
+    return res.ok;
+}
+
+export async function deleteSlideGroup(groupId: number): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/theory/groups/${groupId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+    });
+    return res.ok;
+}
+
 export async function uploadTheoryImage(slideId: number, file: File): Promise<string | null> {
     const form = new FormData();
     form.append('file', file);
-    const res = await fetch(`${API_BASE_URL}/api/theory/slides/${slideId}/image`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/theory/slides/${slideId}/image`, {
         method: 'POST',
         credentials: 'include',
         body: form,
@@ -1062,7 +1484,7 @@ export async function getCategorizedTopics(
     variationOrder: number,
     level: number,
 ): Promise<CategorizedTopics | null> {
-    const res = await fetch(
+    const res = await apiFetch(
         `${API_BASE_URL}/tasks/${taskId}/variations/${variationOrder}/levels/${level}/topics`,
         { credentials: 'include' }
     );
@@ -1071,7 +1493,7 @@ export async function getCategorizedTopics(
 }
 
 export async function getProblemTopics(problemId: number): Promise<number[]> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/topics`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/${problemId}/topics`, {
         credentials: 'include',
     });
     if (!res.ok) return [];
@@ -1080,7 +1502,7 @@ export async function getProblemTopics(problemId: number): Promise<number[]> {
 }
 
 export async function updateProblemTopics(problemId: number, topicIds: number[]): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/problems/${problemId}/topics`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/${problemId}/topics`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -1106,14 +1528,14 @@ export interface TaskGroupConfig {
 }
 
 export async function fetchTaskGroups(): Promise<TaskGroupConfig[]> {
-    const res = await fetch(`${API_BASE_URL}/api/task-groups`, { credentials: 'include' });
+    const res = await apiFetch(`${API_BASE_URL}/api/task-groups`, { credentials: 'include' });
     if (!res.ok) return [];
     const data = await res.json();
     return data.groups ?? [];
 }
 
 export async function createTaskGroup(title: string, type: string): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/task-groups`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/task-groups`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -1126,7 +1548,7 @@ export async function updateTaskGroup(
     groupId: number,
     patch: { title?: string; x?: number; y?: number },
 ): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/task-groups/${groupId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/task-groups/${groupId}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -1136,7 +1558,7 @@ export async function updateTaskGroup(
 }
 
 export async function deleteTaskGroup(groupId: number): Promise<{ ok: boolean; error?: string }> {
-    const res = await fetch(`${API_BASE_URL}/api/task-groups/${groupId}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/task-groups/${groupId}`, {
         method: 'DELETE',
         credentials: 'include',
     });
@@ -1144,7 +1566,7 @@ export async function deleteTaskGroup(groupId: number): Promise<{ ok: boolean; e
 }
 
 export async function moveTaskCard(taskId: string, groupId: number, position: number): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/task-groups/tasks/${encodeURIComponent(taskId)}/move`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/task-groups/tasks/${encodeURIComponent(taskId)}/move`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -1154,7 +1576,7 @@ export async function moveTaskCard(taskId: string, groupId: number, position: nu
 }
 
 export async function renameTaskCard(taskId: string, title: string): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/task-groups/tasks/${encodeURIComponent(taskId)}/title`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/task-groups/tasks/${encodeURIComponent(taskId)}/title`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -1179,7 +1601,7 @@ export interface TooltipRecord {
 }
 
 export async function fetchTooltips(): Promise<TooltipRecord[]> {
-    const res = await fetch(`${API_BASE_URL}/api/tooltips`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tooltips`, {
         credentials: 'include',
     });
     if (!res.ok) return [];
@@ -1192,7 +1614,7 @@ export async function saveTooltip(
     subjectKey: string,
     blocks: TooltipBlock[],
 ): Promise<TooltipRecord | null> {
-    const res = await fetch(`${API_BASE_URL}/api/tooltips`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tooltips`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -1207,7 +1629,7 @@ export async function setTooltipHidden(
     subjectKey: string,
     isHidden: boolean,
 ): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tooltips/hidden`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tooltips/hidden`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -1220,7 +1642,7 @@ export async function deleteTooltip(
     subjectType: TooltipSubjectType,
     subjectKey: string,
 ): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/tooltips/delete`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tooltips/delete`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -1232,7 +1654,7 @@ export async function deleteTooltip(
 export async function uploadTooltipImage(file: File): Promise<string | null> {
     const formData = new FormData();
     formData.append('file', file);
-    const res = await fetch(`${API_BASE_URL}/api/tooltips/image`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/tooltips/image`, {
         method: 'POST',
         credentials: 'include',
         body: formData,
@@ -1240,4 +1662,153 @@ export async function uploadTooltipImage(file: File): Promise<string | null> {
     if (!res.ok) return null;
     const data = await res.json();
     return data.filename ?? null;
+}
+
+export interface ChangeTarget {
+    kind: string;
+    task?: number | null;
+    variation?: number | null;
+    level?: number | null;
+    number?: number | null;
+    attempt?: number | null;
+    taskId?: string;
+    testId?: number;
+    subjectType?: string;
+    subjectKey?: string;
+}
+
+export interface PendingChange {
+    id: number;
+    ids: number[];
+    target: ChangeTarget | null;
+    kind: string;
+    entityId: number;
+    op: string;
+    opTitle: string;
+    label: string;
+    group: string;
+    groupKey: string | null;
+    sort: number[];
+    createdAt: string | null;
+    updatedAt: string | null;
+}
+
+export interface PendingGroup {
+    title: string;
+    changes: PendingChange[];
+}
+
+export interface PendingChanges {
+    count: number;
+    version: number;
+    groups: PendingGroup[];
+}
+
+export async function fetchPendingChanges(): Promise<PendingChanges> {
+    const res = await apiFetch(`${API_BASE_URL}/api/staging/pending`);
+    if (!res.ok) return { count: 0, version: 0, groups: [] };
+    return res.json();
+}
+
+export async function publishChanges(revisionIds: number[], title?: string): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/staging/publish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision_ids: revisionIds, title: title || null }),
+    });
+    return res.ok;
+}
+
+export async function discardChanges(revisionIds: number[]): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/staging/discard`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision_ids: revisionIds }),
+    });
+    return res.ok;
+}
+
+
+export interface ScheduledBundle {
+    id: number;
+    title: string | null;
+    at: string | null;
+    changes: PendingChange[];
+}
+
+export async function fetchScheduled(): Promise<ScheduledBundle[]> {
+    const res = await apiFetch(`${API_BASE_URL}/api/staging/scheduled`);
+    if (!res.ok) return [];
+    return (await res.json()).scheduled ?? [];
+}
+
+export async function scheduleChanges(revisionIds: number[], at: string): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/staging/schedule`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision_ids: revisionIds, at }),
+    });
+    return res.ok;
+}
+
+export async function cancelScheduled(changesetId: number): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/staging/scheduled/${changesetId}`, {
+        method: 'DELETE',
+    });
+    return res.ok;
+}
+
+export async function fetchUpcomingPublish(): Promise<string | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/staging/upcoming`);
+    if (!res.ok) return null;
+    return (await res.json()).at ?? null;
+}
+
+
+export interface ExamDate {
+    date: string;
+    title: string;
+}
+
+export async function fetchExamDates(): Promise<ExamDate[] | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/exam-dates`);
+    if (!res.ok) return null;
+    return (await res.json()).dates ?? [];
+}
+
+export async function saveExamDates(dates: ExamDate[]): Promise<{ dates?: ExamDate[]; error?: string }> {
+    const res = await apiFetch(`${API_BASE_URL}/api/exam-dates`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dates }),
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+        const detail = body?.detail;
+        return { error: typeof detail === 'string' ? detail : 'Не удалось сохранить даты' };
+    }
+    return { dates: body?.dates ?? [] };
+}
+
+
+export interface ImpersonationStatus {
+    active: boolean;
+    actorLogin: string | null;
+    targetLogin: string | null;
+}
+
+export async function fetchImpersonation(): Promise<ImpersonationStatus> {
+    const res = await apiFetch(`${API_BASE_URL}/api/impersonate/status`);
+    if (!res.ok) return { active: false, actorLogin: null, targetLogin: null };
+    return res.json();
+}
+
+export async function impersonateStudent(studentId: number): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/impersonate/${studentId}`, { method: 'POST' });
+    return res.ok;
+}
+
+export async function stopImpersonation(): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/impersonate/stop/return`, { method: 'POST' });
+    return res.ok;
 }

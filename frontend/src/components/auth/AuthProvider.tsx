@@ -1,7 +1,9 @@
 'use client';
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
+import PresenceSocket from '@/components/presence/PresenceSocket';
+import SyncRefresher from '@/components/presence/SyncRefresher';
 
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
     const status = useAuthStore((s) => s.status);
@@ -19,5 +21,13 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
         }
     }, [status, pathname, router]);
 
-    return <>{children}</>;
+    return (
+        <>
+            <Suspense>
+                <PresenceSocket />
+                <SyncRefresher />
+            </Suspense>
+            {children}
+        </>
+    );
 }

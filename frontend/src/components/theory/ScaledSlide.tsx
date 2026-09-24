@@ -1,25 +1,26 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState } from 'react';
-import FrameViewer from '@/components/FrameViewer';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import FrameViewer, { FRAME_STRIPES } from '@/components/FrameViewer';
 
 export const SLIDE_WIDTH = 720;
 export const SLIDE_HEIGHT = 540;
 
-export default function ScaledSlide({ html, onMeasure }: { html: string; onMeasure?: (height: number) => void }) {
+export const SLIDE_FILL: CSSProperties = { ...FRAME_STRIPES };
+
+export default function ScaledSlide({ html }: { html: string }) {
     const outerRef = useRef<HTMLDivElement>(null);
     const innerRef = useRef<HTMLDivElement>(null);
-    const [scale, setScale] = useState(0);
-    const [height, setHeight] = useState(SLIDE_HEIGHT);
+    const [frame, setFrame] = useState({ width: 0, height: 0 });
+    const [contentHeight, setContentHeight] = useState(SLIDE_HEIGHT);
 
     useLayoutEffect(() => {
         const outer = outerRef.current;
         const inner = innerRef.current;
         if (!outer || !inner) return;
         const update = () => {
-            setScale(outer.clientWidth / SLIDE_WIDTH);
-            setHeight(inner.offsetHeight);
-            onMeasure?.(inner.offsetHeight);
+            setFrame({ width: outer.clientWidth, height: outer.clientHeight });
+            setContentHeight(inner.offsetHeight);
         };
         update();
         const observer = new ResizeObserver(update);
@@ -28,12 +29,22 @@ export default function ScaledSlide({ html, onMeasure }: { html: string; onMeasu
         return () => observer.disconnect();
     }, []);
 
+    const scale = frame.width === 0
+        ? 0
+        : Math.min(frame.width / SLIDE_WIDTH, frame.height / Math.max(contentHeight, 1));
+
     return (
-        <div ref={outerRef} className="relative w-full overflow-hidden" style={{ height: height * scale }}>
+        <div ref={outerRef} className="absolute inset-0 overflow-hidden">
             <div
                 ref={innerRef}
-                className="absolute top-0 left-0 p-[24px] prose max-w-none"
-                style={{ width: SLIDE_WIDTH, minHeight: SLIDE_HEIGHT, transform: `scale(${scale})`, transformOrigin: 'top left' }}
+                className="absolute p-[24px] prose max-w-none bg-white"
+                style={{
+                    left: (frame.width - SLIDE_WIDTH * scale) / 2,
+                    top: (frame.height - contentHeight * scale) / 2,
+                    width: SLIDE_WIDTH,
+                    transform: `scale(${scale})`,
+                    transformOrigin: 'top left',
+                }}
                 dangerouslySetInnerHTML={{ __html: html }}
             />
         </div>
@@ -41,22 +52,20 @@ export default function ScaledSlide({ html, onMeasure }: { html: string; onMeasu
 }
 
 export function SlidePreview({ html }: { html: string }) {
-    const [truncated, setTruncated] = useState(false);
-
     if (!html.trim()) {
         return (
-            <div className="absolute inset-0 bg-white flex items-center justify-center text-gray-400 italic text-sm">
+            <div
+                className="absolute inset-0 bg-gray-50 flex items-center justify-center text-gray-400 italic text-sm"
+                style={SLIDE_FILL}
+            >
                 Пустой слайд
             </div>
         );
     }
 
     return (
-        <div className="absolute inset-0 bg-white overflow-hidden">
-            <ScaledSlide html={html} onMeasure={(h) => setTruncated(h > SLIDE_HEIGHT + 1)} />
-            {truncated && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/5 bg-linear-to-t from-white to-transparent" />
-            )}
+        <div className="absolute inset-0 bg-gray-50 overflow-hidden" style={SLIDE_FILL}>
+            <ScaledSlide html={html} />
         </div>
     );
 }

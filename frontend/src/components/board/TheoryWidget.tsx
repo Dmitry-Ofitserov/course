@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { ChevronLeft, ChevronRight, LayoutGrid } from 'lucide-react';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
-import { TheorySlide, fetchTheorySlides } from '@/lib/utils/api';
-import { FrameGrid } from '@/components/FrameViewer';
+import { SlideGroup, TheorySlide, fetchTheory } from '@/lib/utils/api';
+import { FrameGrid, FRAME_STRIPES } from '@/components/FrameViewer';
 import ScaledSlide, { SlidePreview } from '@/components/theory/ScaledSlide';
+import { groupOf, slideOutlineStyle, sortSlides } from '@/lib/utils/slideGroups';
 import { WidgetEmpty } from './WidgetParts';
 import { taskIdOf } from '@/lib/utils/tasks';
 import { WIDGET_NAV_BUTTON, WIDGET_SELECT, type WidgetProps } from './widgetTypes';
@@ -16,9 +17,13 @@ const OPEN_FRAME_STYLE: CSSProperties = { width: 'min(100cqw, 100cqh * 4 / 3)', 
 export default function TheoryWidget({ state, onState }: WidgetProps<'theory'>) {
     const completionData = useProgressStore((s) => s.completionData);
     const [slides, setSlides] = useState<TheorySlide[] | null>(null);
+    const [groups, setGroups] = useState<SlideGroup[]>([]);
 
     useEffect(() => {
-        fetchTheorySlides().then(setSlides);
+        fetchTheory().then((data) => {
+            setGroups(data.groups);
+            setSlides(sortSlides(data.slides));
+        });
     }, []);
 
     const taskIds = useMemo(
@@ -38,7 +43,7 @@ export default function TheoryWidget({ state, onState }: WidgetProps<'theory'>) 
             role="button"
             onClick={() => openSlide(slide.id)}
             className="relative aspect-[4/3] rounded-[10px] border border-gray-200 overflow-hidden cursor-zoom-in"
-            style={{ opacity: slide.is_hidden ? 0.55 : 1 }}
+            style={{ opacity: slide.is_hidden ? 0.55 : 1, ...slideOutlineStyle(groupOf(groups, slide)) }}
         >
             <SlidePreview html={slide.content?.text || ''} />
         </div>
@@ -97,8 +102,8 @@ export default function TheoryWidget({ state, onState }: WidgetProps<'theory'>) 
             {open ? (
                 <div className="flex-1 min-h-0 p-3 flex items-center justify-center" style={{ containerType: 'size' }}>
                     <div
-                        className="relative rounded-[10px] border border-gray-200 bg-white overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                        style={OPEN_FRAME_STYLE}
+                        className="relative rounded-[10px] border border-gray-200 bg-gray-50 overflow-hidden flex items-center justify-center"
+                        style={{ ...OPEN_FRAME_STYLE, ...FRAME_STRIPES }}
                     >
                         {open.content?.text?.trim() ? <ScaledSlide html={open.content.text} /> : <WidgetEmpty text="Пустой слайд" />}
                     </div>

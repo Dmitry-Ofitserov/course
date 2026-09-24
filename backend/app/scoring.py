@@ -16,22 +16,30 @@ def _convert_score(primary: float) -> float:
     return _CONVERSION_Y[lower] + diff * (_CONVERSION_Y[lower + 1] - _CONVERSION_Y[lower])
 
 
+def level_progress(problems: list, controls: list) -> float:
+    if controls and all(controls):
+        return 1.0
+    flags = problems + controls
+    return sum(1 for f in flags if f) / len(flags) if flags else 0.0
+
+
+def task_weight(task_key) -> int:
+    key = str(task_key)
+    if key == "19":
+        return 3
+    if key in ("26", "27"):
+        return 2
+    return 1
+
+
 def _variation_progress(variation: dict) -> float:
     total = 0.0
     for level_key, level in variation["levels"].items():
-        controls = level["controls"]
-        problems = level["problems"]
-        all_controls_solved = len(controls) > 0 and all(
-            c["solvedAttempt"] > 0 for c in controls
+        level_value = level_progress(
+            [p["solvedAttempt"] > 0 for p in level["problems"]],
+            [c["solvedAttempt"] > 0 for c in level["controls"]],
         )
-        if all_controls_solved:
-            level_progress = 1.0
-        else:
-            flags = [p["solvedAttempt"] > 0 for p in problems] + [
-                c["solvedAttempt"] > 0 for c in controls
-            ]
-            level_progress = sum(1 for f in flags if f) / len(flags) if flags else 0.0
-        total += LEVELS_WEIGHT.get(level_key, 0) * level_progress
+        total += LEVELS_WEIGHT.get(level_key, 0) * level_value
     return total
 
 
@@ -42,11 +50,5 @@ def compute_scores(tasks: dict) -> tuple[float, float]:
         task_progress = (
             sum(variation_values) / len(variation_values) if variation_values else 0.0
         )
-        key = str(task_key)
-        if key == "19":
-            primary += task_progress * 3
-        elif key in ("26", "27"):
-            primary += task_progress * 2
-        else:
-            primary += task_progress
+        primary += task_progress * task_weight(task_key)
     return primary, _convert_score(primary)

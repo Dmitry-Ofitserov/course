@@ -3,13 +3,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import {
+    SlideGroup,
     TheorySlide,
-    fetchTheorySlides,
+    fetchTheory,
     createTheorySlide,
     moveTheorySlide,
     deleteTheorySlide,
     setTheorySlideHidden,
+    setTheorySlideGroup,
 } from '@/lib/utils/api';
+import { sortSlides } from '@/lib/utils/slideGroups';
 import { FrameGrid } from '@/components/FrameViewer';
 import TheorySlideCard from './TheorySlideCard';
 import { SlideViewer } from './ScaledSlide';
@@ -26,16 +29,14 @@ export default function TheorySlides({
     heading?: string;
 }) {
     const [slides, setSlides] = useState<TheorySlide[]>([]);
+    const [groups, setGroups] = useState<SlideGroup[]>([]);
     const [loading, setLoading] = useState(true);
     const [viewed, setViewed] = useState<number | null>(null);
 
     const reload = useCallback(async () => {
-        const data = await fetchTheorySlides();
-        setSlides(
-            data
-                .filter((s) => s.task_id === taskId)
-                .sort((a, b) => a.position - b.position)
-        );
+        const data = await fetchTheory();
+        setGroups(data.groups);
+        setSlides(sortSlides(data.slides.filter((s) => s.task_id === taskId)));
         setLoading(false);
     }, [taskId]);
 
@@ -43,8 +44,8 @@ export default function TheorySlides({
         reload();
     }, [reload]);
 
-    const handleAdd = async () => {
-        await createTheorySlide(taskId);
+    const handleAdd = async (neighbor?: { id: number; side: 'left' | 'right' }) => {
+        await createTheorySlide(taskId, neighbor);
         reload();
     };
 
@@ -59,7 +60,13 @@ export default function TheorySlides({
     };
 
     const handleToggleHidden = async (slide: TheorySlide) => {
-        await setTheorySlideHidden(slide.id, !slide.is_hidden);
+        const next = slide.is_hidden && slide.pendingReveal ? true : !slide.is_hidden;
+        await setTheorySlideHidden(slide.id, next);
+        reload();
+    };
+
+    const handleSetGroup = async (slideId: number, groupId: number | null) => {
+        await setTheorySlideGroup(slideId, groupId);
         reload();
     };
 
@@ -72,7 +79,7 @@ export default function TheorySlides({
                 <h2 className="text-lg font-semibold">{heading}</h2>
                 {isTeacher && (
                     <button
-                        onClick={handleAdd}
+                        onClick={() => handleAdd()}
                         className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-sm text-gray-700"
                     >
                         <Plus size={16} /> Слайд
@@ -86,12 +93,15 @@ export default function TheorySlides({
                         key={slide.id}
                         slide={slide}
                         isTeacher={isTeacher}
+                        groups={groups}
                         canMoveUp={idx > 0}
                         canMoveDown={idx < slides.length - 1}
                         onReload={reload}
                         onMove={(direction) => handleMove(slide.id, direction)}
                         onDelete={() => handleDelete(slide.id)}
                         onToggleHidden={() => handleToggleHidden(slide)}
+                        onSetGroup={(groupId) => handleSetGroup(slide.id, groupId)}
+                        onInsert={(side) => handleAdd({ id: slide.id, side })}
                         onOpen={() => setViewed(idx)}
                     />
                 ))}

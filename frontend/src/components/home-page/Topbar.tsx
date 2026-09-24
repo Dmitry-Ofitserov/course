@@ -1,55 +1,54 @@
 'use client';
-import React, { ReactNode, useState } from 'react';
+import React, { ReactNode } from 'react';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
+import { useViewedUserId } from '@/lib/stores/useViewStore';
+import { useProgressPulse } from '@/lib/utils/progressPulse';
+import { ProgressBar, ProgressDelta } from '@/components/ProgressBar';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
-import { useViewStore } from '@/lib/stores/useViewStore';
-import { ChevronDown, User } from 'lucide-react';
+import SessionBox from '@/components/home-page/SessionBox';
+import GoalBar from '@/components/home-page/GoalBar';
+import { useStagingStore } from '@/lib/stores/useStagingStore';
+import Link from 'next/link';
+import { Eye, PencilLine } from 'lucide-react';
 
 interface TopbarProps {
   children?: ReactNode;
   className?: string;
 }
 
-function StudentSelector() {
-  const { students, viewedUserId, viewedLogin, setViewedStudent } = useViewStore();
-  const [open, setOpen] = useState(false);
+function StagingControls() {
+  const view = useStagingStore((s) => s.view);
+  const count = useStagingStore((s) => s.count);
+  const setView = useStagingStore((s) => s.setView);
+  const draft = view === 'draft';
 
   return (
-    <div className="relative w-full min-w-0">
+    <div className="flex items-stretch gap-2">
       <button
-        onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 w-full px-3 py-1.5 rounded-lg border-2 border-gray-200 hover:bg-gray-50 text-sm font-medium text-gray-700"
+        onClick={() => setView(draft ? 'live' : 'draft')}
+        title={
+          draft
+            ? 'Сейчас видны неопубликованные изменения. Нажмите, чтобы смотреть как ученик'
+            : 'Сейчас видно то же, что и ученику. Нажмите, чтобы увидеть черновики'
+        }
+        className={`w-[124px] shrink-0 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border-2 text-sm font-semibold ${
+          draft
+            ? 'border-amber-400 bg-amber-400 text-amber-950'
+            : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+        }`}
       >
-        <User size={16} className="shrink-0" />
-        <span className="truncate min-w-0 flex-1 text-left">
-          {viewedLogin || 'Выберите ученика'}
-        </span>
-        <ChevronDown size={16} className="shrink-0" />
+        {draft ? <PencilLine size={16} /> : <Eye size={16} />}
+        <span className="whitespace-nowrap">{draft ? 'Черновик' : 'Как ученик'}</span>
       </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute top-full left-0 mt-1 w-52 max-h-72 overflow-auto bg-white border-2 border-gray-200 rounded-lg shadow-md z-50">
-            {students.length === 0 && (
-              <div className="px-3 py-2 text-sm text-gray-400">Нет учеников</div>
-            )}
-            {students.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => {
-                  setViewedStudent(s.id, s.login);
-                  setOpen(false);
-                }}
-                className={`block w-full text-left px-3 py-2 text-sm truncate hover:bg-gray-100 ${
-                  s.id === viewedUserId ? 'bg-green-50 text-green-700 font-medium' : 'text-gray-700'
-                }`}
-              >
-                {s.login}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+      <Link
+        href="/staging"
+        title="Изменения, ожидающие публикации"
+        className={`w-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-transparent text-sm font-semibold ${
+          count > 0 ? 'bg-amber-400 text-amber-950' : 'bg-gray-200 text-gray-500'
+        }`}
+      >
+        {count}
+      </Link>
     </div>
   );
 }
@@ -57,34 +56,43 @@ function StudentSelector() {
 export default function Topbar({ className }: TopbarProps) {
   const { progressData } = useProgressStore();
   const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
+  const viewedUserId = useViewedUserId();
+  const secondary = useProgressPulse((progressData?.secondaryScore ?? 0) / 100, viewedUserId);
+  const primary = useProgressPulse((progressData?.primaryScore ?? 0) / 29, viewedUserId);
 
   return (
     <header className={`w-full h-12 bg-white shadow-md flex items-center ${className || ''}`}>
-      <div className="w-[200px] shrink-0 flex items-center px-4">
-        {isTeacher && <StudentSelector />}
+      <div className="shrink-0 flex items-center pl-4 pr-3">
+        <SessionBox />
       </div>
 
       <div className="flex-1 min-w-0 mx-0 my-auto">
-        <div className="relative h-6.5 bg-gray-300 rounded-full overflow-visible">
-          <span className="
-            absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2
-            font-bold text-[25px] text-white
-          ">
-            {progressData?.secondaryScore?.toFixed(2)}
-          </span>
-          <div
-            className="absolute top-0 left-0 h-full bg-green-400 rounded-l-full overflow-hidden"
-            style={{ width: `${progressData?.secondaryScore || 0}%` }}
-          >
-          </div>
-        </div>
+        <GoalBar>
+          <ProgressBar
+            pulse={secondary}
+            height={26}
+            label={
+              <span className="relative font-bold text-[25px] leading-none tabular-nums inline-block min-w-[6ch] text-center">
+                {(secondary.shown * 100).toFixed(2)}
+                <ProgressDelta pulse={secondary} digits={2} className="absolute left-full ml-1.5 top-1/2 -translate-y-1/2 pointer-events-none text-[15px]" />
+              </span>
+            }
+          />
+        </GoalBar>
       </div>
 
       <div className="flex items-center justify-center w-[150px]">
-        <span className="text-brown-800 font-semibold text-lg whitespace-nowrap">
-          {`${progressData?.primaryScore?.toFixed(1) || '0.0'}`}/29
+        <span className="relative text-brown-800 font-semibold text-lg whitespace-nowrap tabular-nums inline-block min-w-[7ch] text-center">
+          {`${(primary.shown * 29).toFixed(1)}`}/29
+          <ProgressDelta pulse={primary} digits={2} scale={29} className="absolute left-full ml-1.5 top-1/2 -translate-y-1/2 pointer-events-none text-sm" />
         </span>
       </div>
+
+      {isTeacher && (
+        <div className="w-[190px] shrink-0 flex items-center justify-end pr-4">
+          <StagingControls />
+        </div>
+      )}
     </header>
   );
 }

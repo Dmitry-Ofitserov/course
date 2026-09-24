@@ -1,17 +1,22 @@
 'use client'
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
+import { useContentKey } from '@/lib/stores/useStagingStore';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
 import {
+    SlideGroup,
     TheorySlide,
-    fetchTheorySlides,
+    fetchTheory,
     createTheorySlide,
     moveTheorySlide,
     deleteTheorySlide,
     setTheorySlideHidden,
+    setTheorySlideGroup,
 } from '@/lib/utils/api';
+import { sortSlides } from '@/lib/utils/slideGroups';
+import SlideGroupsEditor from '@/components/theory/SlideGroupsEditor';
 import TheorySlideCard from '@/components/theory/TheorySlideCard';
 import { SlideViewer } from '@/components/theory/ScaledSlide';
 import { FrameGrid } from '@/components/FrameViewer';
@@ -23,10 +28,12 @@ const FALLBACK_TASKS: BootstrapTask[] = Array.from({ length: 27 }, (_, i) => ({ 
 
 export default function TheoryPageClient({
     initialSlides,
+    initialGroups,
     initialTasks,
     initialIsTeacher,
 }: {
     initialSlides: TheorySlide[];
+    initialGroups: SlideGroup[];
     initialTasks: BootstrapTask[];
     initialIsTeacher: boolean;
 }) {
@@ -34,15 +41,26 @@ export default function TheoryPageClient({
     const isTeacher = storedRole === undefined ? initialIsTeacher : storedRole === 'teacher';
     const completionData = useProgressStore((s) => s.completionData);
     const [slides, setSlides] = useState<TheorySlide[]>(initialSlides);
+    const [groups, setGroups] = useState<SlideGroup[]>(initialGroups);
     const [tab, setTab] = useState<'theory' | 'tooltips'>('theory');
     const [viewed, setViewed] = useState<{ taskId: number; index: number } | null>(null);
+    const contentKey = useContentKey();
+    const initialKey = useRef(contentKey);
 
     const reload = useCallback(async () => {
-        setSlides(await fetchTheorySlides());
+        const data = await fetchTheory();
+        setSlides(data.slides);
+        setGroups(data.groups);
     }, []);
 
-    const handleAdd = async (taskId: number) => {
-        await createTheorySlide(taskId);
+    useEffect(() => {
+        if (contentKey === initialKey.current) return;
+        initialKey.current = contentKey;
+        reload();
+    }, [contentKey, reload]);
+
+    const handleAdd = async (taskId: number, neighbor?: { id: number; side: 'left' | 'right' }) => {
+        await createTheorySlide(taskId, neighbor);
         reload();
     };
 
@@ -57,7 +75,13 @@ export default function TheoryPageClient({
     };
 
     const handleToggleHidden = async (slide: TheorySlide) => {
-        await setTheorySlideHidden(slide.id, !slide.is_hidden);
+        const next = slide.is_hidden && slide.pendingReveal ? true : !slide.is_hidden;
+        await setTheorySlideHidden(slide.id, next);
+        reload();
+    };
+
+    const handleSetGroup = async (slideId: number, groupId: number | null) => {
+        await setTheorySlideGroup(slideId, groupId);
         reload();
     };
 
@@ -69,10 +93,7 @@ export default function TheoryPageClient({
           ? initialTasks
           : FALLBACK_TASKS;
 
-    const slidesForTask = (taskId: number) =>
-        slides
-            .filter((s) => s.task_id === taskId)
-            .sort((a, b) => a.position - b.position);
+    const slidesForTask = (taskId: number) => sortSlides(slides.filter((s) => s.task_id === taskId));
 
     const tasksToShow = isTeacher
         ? tasks
@@ -98,6 +119,10 @@ export default function TheoryPageClient({
                     {tabButton('tooltips', 'Подсказки')}
                 </div>
             </div>
+
+            {tab === 'theory' && isTeacher && (
+                <SlideGroupsEditor groups={groups} onReload={reload} />
+            )}
 
             {tab === 'tooltips' ? (
                 <TooltipManager />
@@ -129,12 +154,16 @@ export default function TheoryPageClient({
                                         key={slide.id}
                                         slide={slide}
                                         isTeacher={isTeacher}
+                                        groups={groups}
+                                        showGroupLabel
                                         canMoveUp={idx > 0}
                                         canMoveDown={idx < taskSlides.length - 1}
                                         onReload={reload}
                                         onMove={(direction) => handleMove(slide.id, direction)}
                                         onDelete={() => handleDelete(slide.id)}
                                         onToggleHidden={() => handleToggleHidden(slide)}
+                                        onSetGroup={(groupId) => handleSetGroup(slide.id, groupId)}
+                                        onInsert={(side) => handleAdd(taskId, { id: slide.id, side })}
                                         onOpen={() => setViewed({ taskId, index: idx })}
                                     />
                                 ))}

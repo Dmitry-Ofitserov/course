@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Code2, Eye, EyeOff, FileText, Image as ImageIcon, Table2, type LucideIcon } from 'lucide-react';
 import { FileTiles } from '@/components/level-page/SolutionPanel';
+import type { CodeSaveResult } from '@/lib/utils/api';
 
 const CodeEditor = dynamic(() => import('@/components/level-page/CodeEditor'), { ssr: false });
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
@@ -153,7 +154,7 @@ export function solutionFileUrl(login: string | null | undefined, filename: stri
 }
 
 interface SolutionApi {
-    saveCode: (code: string) => Promise<boolean>;
+    saveCode: (code: string, baseUpdatedAt: string | null) => Promise<CodeSaveResult>;
     uploadFile: (kind: FileKind, file: File) => Promise<{ ok: boolean; files?: string[]; error?: string }>;
     setFiles: (kind: FileKind, files: string[]) => Promise<string[] | null>;
 }
@@ -163,12 +164,14 @@ export type SolutionDraft = ReturnType<typeof useSolutionDraft>;
 export function useSolutionDraft({
     contextKey,
     initialCode,
+    initialCodeStamp = null,
     initialFiles,
     viewOnly,
     api,
 }: {
     contextKey: string;
     initialCode: string;
+    initialCodeStamp?: string | null;
     initialFiles: Files;
     viewOnly: boolean;
     api: SolutionApi;
@@ -180,6 +183,7 @@ export function useSolutionDraft({
     const [secondsLeft, setSecondsLeft] = useState(0);
     const latest = useRef({ code, savedCode, api, viewOnly });
     const ownerKey = useRef(contextKey);
+    const baseStamp = useRef(initialCodeStamp);
 
     useEffect(() => {
         latest.current = { code, savedCode, api, viewOnly };
@@ -189,10 +193,11 @@ export function useSolutionDraft({
         const sameContext = ownerKey.current === contextKey;
         ownerKey.current = contextKey;
         if (sameContext && latest.current.code !== latest.current.savedCode) return;
+        baseStamp.current = initialCodeStamp;
         setCode(initialCode);
         setSavedCode(initialCode);
         setError(null);
-    }, [contextKey, initialCode]);
+    }, [contextKey, initialCode, initialCodeStamp]);
 
     const filesKey = JSON.stringify(initialFiles);
     useEffect(() => {
@@ -201,13 +206,20 @@ export function useSolutionDraft({
 
     useEffect(() => () => {
         const { code: current, savedCode: saved, api: prevApi, viewOnly: prevViewOnly } = latest.current;
-        if (!prevViewOnly && current !== saved) prevApi.saveCode(current);
+        if (!prevViewOnly && current !== saved) prevApi.saveCode(current, baseStamp.current);
     }, [contextKey]);
 
     const saveCode = async () => {
         const { code: current, savedCode: saved, api: currentApi, viewOnly: currentViewOnly } = latest.current;
         if (currentViewOnly || current === saved) return;
-        if (await currentApi.saveCode(current)) setSavedCode(current);
+        const result = await currentApi.saveCode(current, baseStamp.current);
+        if (result.ok) {
+            baseStamp.current = result.codeUpdatedAt ?? null;
+            setSavedCode(current);
+            setError(null);
+        } else if (result.conflict) {
+            setError('Код изменён в другом окне — перезагрузите виджет');
+        }
     };
 
     const dirty = code !== savedCode;

@@ -40,6 +40,28 @@
     --success-dark: hsl(146, 79%, 50%);
     --success: hsl(146, 79%, 75%);
     --success-light: hsl(146, 79%, 95%);
+    --success-text: hsl(146, 72%, 32%);
+
+    --progress-track: var(--bg-dark);
+    --progress-fill-from: var(--success-dark);
+    --progress-fill-to: var(--success);
+    --progress-glow: var(--success-light);
+    --progress-text: var(--success-text);
+    --progress-cavity:
+        inset 0 1px 2px hsl(0 0% 0% / 0.12),
+        inset 0 0 0 1px hsl(0 0% 0% / 0.035);
+    --progress-raised:
+        inset 0 1px 0 hsl(0 0% 100% / 0.28),
+        inset 0 -1px 0 hsl(0 0% 0% / 0.07),
+        1px 0 2px hsl(0 0% 0% / 0.13);
+    --progress-cavity-lg:
+        inset 0 2px 4px hsl(0 0% 0% / 0.12),
+        inset 0 0 0 1px hsl(0 0% 0% / 0.04);
+    --progress-raised-lg:
+        inset 0 2px 0 hsl(0 0% 100% / 0.25),
+        inset 0 -2px 1px hsl(0 0% 0% / 0.06),
+        2px 0 4px hsl(0 0% 0% / 0.12);
+    --progress-gloss: linear-gradient(180deg, hsl(0 0% 100% / 0.18), hsl(0 0% 100% / 0) 60%);
 
     --warning-dark: hsl(348, 85%, 50%);
     --warning: hsl(348, 85%, 70%);
@@ -215,3 +237,102 @@ header {
 
 .kege-content sup { vertical-align: super; font-size: 0.75em; }
 .kege-content sub { vertical-align: sub; font-size: 0.75em; }
+
+
+.progress-track {
+    background: var(--progress-track);
+    box-shadow: var(--progress-cavity);
+}
+
+.progress-fill {
+    background: var(--progress-gloss), linear-gradient(90deg, var(--progress-fill-from), var(--progress-fill-to));
+    box-shadow: var(--progress-raised);
+    transition: width 120ms linear;
+    overflow: hidden;
+}
+
+.progress-track-lg {
+    box-shadow: var(--progress-cavity-lg);
+}
+
+.progress-track-lg .progress-fill,
+.progress-track-lg .progress-glow {
+    box-shadow: var(--progress-raised-lg);
+}
+
+.progress-fill-empty,
+.progress-track-lg .progress-fill-empty {
+    box-shadow: none;
+}
+
+.progress-label-on,
+.progress-label-off {
+    line-height: 1;
+    transform: translateY(0.055em);
+}
+
+.progress-label-on,
+.progress-label-on .progress-delta {
+    color: var(--text);
+}
+
+.progress-delta-on-dark {
+    color: #fff;
+}
+
+.progress-label-off {
+    color: var(--progress-text);
+}
+
+.progress-fill-done {
+    background: var(--progress-gloss), linear-gradient(90deg, var(--gold-dark), var(--gold));
+}
+
+.progress-flash {
+    background: #fff;
+    pointer-events: none;
+    animation: progress-flash-fade 1400ms ease-out forwards;
+}
+
+.progress-glow {
+    background: var(--progress-glow);
+    box-shadow: var(--progress-raised);
+    pointer-events: none;
+}
+
+.progress-delta {
+    color: var(--progress-text);
+    font-weight: 700;
+    white-space: nowrap;
+    animation: progress-delta-in 220ms ease-out;
+}
+
+@keyframes progress-flash-fade {
+    from { opacity: 0.4; }
+    to { opacity: 0; }
+}
+
+@keyframes progress-delta-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+}
+
+
+.answer-wrong {
+    animation: answer-wrong-shake 500ms ease-in-out, answer-wrong-flash 900ms ease-out;
+    border-radius: 10px;
+}
+
+@keyframes answer-wrong-shake {
+    0%, 100% { transform: translateX(0); }
+    15% { transform: translateX(-6px); }
+    30% { transform: translateX(5px); }
+    45% { transform: translateX(-4px); }
+    60% { transform: translateX(3px); }
+    75% { transform: translateX(-2px); }
+}
+
+@keyframes answer-wrong-flash {
+    0% { box-shadow: 0 0 0 3px var(--warning); }
+    100% { box-shadow: 0 0 0 0 transparent; }
+}

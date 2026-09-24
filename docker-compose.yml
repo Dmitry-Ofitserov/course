@@ -31,6 +31,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,https://localhost:3000}
     volumes:
       - ./backend/uploads:/app/uploads
+      - ./backend/backups:/app/backups
     ports:
       - "8000:8000"
 

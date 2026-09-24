@@ -5,7 +5,7 @@ export default function HomePage() {
 
     return (
         <DataInitializer>
-            <div className="flex justify-center items-center relative w-full h-full overflow-auto p-10">
+            <div className="relative w-full h-full overflow-hidden">
                 <TaskBoard />
             </div>
         </DataInitializer>

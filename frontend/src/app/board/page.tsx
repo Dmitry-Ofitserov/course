@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
 import { fetchLessons } from '@/lib/utils/api';
+import { lessonLabel } from '@/lib/utils/lessons';
 import Whiteboard from '@/components/board/Whiteboard';
 
 export default function BoardPage() {
@@ -15,7 +16,7 @@ export default function BoardPage() {
         if (studentId == null) { setHasLesson(false); return; }
         fetchLessons(studentId).then((ls) => {
             const lesson = ls[ls.length - 1] ?? null;
-            setTitle(lesson?.title ?? null);
+            setTitle(lesson ? lessonLabel(lesson) : null);
             setLessonId(lesson?.id ?? null);
             setHasLesson(!!lesson);
         });

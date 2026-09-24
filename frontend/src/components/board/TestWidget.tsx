@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import TestTaskContent from '@/components/exams/TestTaskContent';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewStore, useViewedUserId } from '@/lib/stores/useViewStore';
-import { CONVERSION_TABLE, TASKS_ANSWERS_COUNT } from '@/lib/constants';
+import { CONVERSION_TABLE } from '@/lib/constants';
 import {
     TestPanel,
     TestResultTask,
@@ -33,6 +33,7 @@ import {
     type WidgetTab,
 } from './WidgetParts';
 import { WIDGET_NAV_BUTTON, WIDGET_SELECT, type WidgetProps } from './widgetTypes';
+import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 
 const NAVY = '#16345b';
 const TEAL = '#2bb3a0';
@@ -56,6 +57,7 @@ function formatAnswer(values: string[], count: number): string {
 }
 
 function ResultsTable({ rows, ownerLabel }: { rows: TestResultTask[]; ownerLabel: string }) {
+    const answerCounts = useAnswerCounts();
     return (
         <table className="border-collapse text-sm">
             <thead>
@@ -68,7 +70,7 @@ function ResultsTable({ rows, ownerLabel }: { rows: TestResultTask[]; ownerLabel
             </thead>
             <tbody>
                 {rows.map((row) => {
-                    const count = TASKS_ANSWERS_COUNT[row.taskNumber] || 1;
+                    const count = answerCounts[row.taskNumber] || 1;
                     return (
                         <tr key={row.taskNumber}>
                             <td className="border border-gray-300 px-2 py-1 text-center font-semibold" style={{ color: NAVY }}>{row.taskNumber}</td>
@@ -84,6 +86,7 @@ function ResultsTable({ rows, ownerLabel }: { rows: TestResultTask[]; ownerLabel
 }
 
 export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
+    const answerCounts = useAnswerCounts();
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const ownLogin = useAuthStore((s) => s.user?.login);
     const viewedLogin = useViewStore((s) => s.viewedLogin);
@@ -117,7 +120,7 @@ export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
     const total = ready?.total ?? 0;
     const taskNumber = Math.min(Math.max(1, state.task), Math.max(1, total));
     const current = ready?.tasks.find((t) => t.taskNumber === taskNumber);
-    const answersCount = TASKS_ANSWERS_COUNT[taskNumber] || 1;
+    const answersCount = answerCounts[taskNumber] || 1;
     const submitted = !!ready?.submitted;
     const actingFor = isTeacher ? userId : null;
     const canActForStudent = isTeacher && actingFor != null;
@@ -134,13 +137,14 @@ export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
     const draft = useSolutionDraft({
         contextKey: `${testId}:${taskNumber}`,
         initialCode: current?.userSolutions?.code ?? '',
+        initialCodeStamp: current?.userSolutions?.codeUpdatedAt ?? null,
         initialFiles: {
             analytical: current?.userSolutions?.analytical ?? [],
             spreadsheet: current?.userSolutions?.spreadsheet ?? [],
         },
         viewOnly: (isTeacher && !canActForStudent) || !current || testId == null,
         api: {
-            saveCode: (code) => saveTestSolutionCode(testId!, taskNumber, code, actingFor),
+            saveCode: (code, base) => saveTestSolutionCode(testId!, taskNumber, code, actingFor, base),
             uploadFile: (kind, file) => uploadTestSolutionFile(testId!, taskNumber, kind, file, actingFor),
             setFiles: (kind, files) => updateTestSolutionFiles(testId!, taskNumber, kind, files, actingFor),
         },
@@ -248,6 +252,7 @@ export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
                         key={`${testId}:${taskNumber}`}
                         taskNumber={taskNumber}
                         conditionHtml={current.content?.text ?? ''}
+                        files={current.content?.files}
                         reveal={submitted || isTeacher}
                         correctSolutions={current.correctSolutions}
                         fontSize="1rem"

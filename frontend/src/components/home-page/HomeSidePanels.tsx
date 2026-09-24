@@ -3,15 +3,23 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { Maximize2, Pencil, Check, Square, Plus, X, Trash2, Play, Pause, Info } from 'lucide-react';
+import { Maximize2, Pencil, Check, Square, Plus, X, Trash2, Play, Pause, Info, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
+import { useStagingStore } from '@/lib/stores/useStagingStore';
+import { usePresenceStore } from '@/lib/stores/usePresenceStore';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
-import { CONVERSION_TABLE } from '@/lib/constants';
+import { useGoalStore } from '@/lib/stores/useGoalStore';
+import { useExamDatesStore } from '@/lib/stores/useExamDatesStore';
 import { taskIdOf, taskTypeOf } from '@/lib/utils/tasks';
 import { LetteredVariations, variationLetter } from '@/lib/utils/level';
+import { formatPoints, formatWeekRange, lessonLabel } from '@/lib/utils/lessons';
+import { convertScore } from '@/lib/utils/progressCalculator';
+import HoverCard from '@/components/HoverCard';
+import MockResultsPanel from './MockResultsPanel';
 import {
-    Lesson, LessonTest, MockResult, ActivityBox,
+    Lesson, LessonTest, MockResult, ActivityBox, ActivityItem, ActivityZone,
+    moveLessonActivity, removeLessonActivity,
     fetchLessons, fetchMockResults, fetchTestBoard,
     createLesson, deleteLesson, updateLesson, startLesson, finishLesson,
     addLessonTask, deleteLessonTask, addLessonTest, deleteLessonTest,
@@ -21,11 +29,6 @@ const MONTHS_RU = [
     'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
     'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
 ];
-
-function toSecondary(primary: number): number {
-    const entry = CONVERSION_TABLE.find(([p]) => p === primary);
-    return entry ? entry[1] : 0;
-}
 
 const GRADE_PATTERN = /^([1-5])([+-])?$/;
 
@@ -198,42 +201,8 @@ function SendsCard({ sends, label, anchorRect }: {
     label: string;
     anchorRect: DOMRect;
 }) {
-    const card = useRef<HTMLDivElement>(null);
-    const [placed, setPlaced] = useState<{ left: number; top: number; side: 'left' | 'right' } | null>(null);
-
-    useLayoutEffect(() => {
-        const box = card.current?.getBoundingClientRect();
-        if (!box) return;
-        const margin = 8;
-        const gap = 10;
-        const fitsRight = anchorRect.right + gap + box.width + margin <= window.innerWidth;
-        const side = fitsRight ? 'right' : 'left';
-        const left = side === 'right' ? anchorRect.right + gap : anchorRect.left - gap - box.width;
-        const wanted = anchorRect.top + anchorRect.height / 2 - box.height / 2;
-        const top = Math.max(margin, Math.min(wanted, window.innerHeight - box.height - margin));
-        setPlaced({ left: Math.max(margin, left), top, side });
-    }, [anchorRect, sends.length]);
-
-    const arrowTop = placed
-        ? Math.max(10, Math.min(anchorRect.top + anchorRect.height / 2 - placed.top, (card.current?.offsetHeight ?? 0) - 10))
-        : 0;
-
     return (
-        <div
-            ref={card}
-            style={{ left: placed?.left ?? anchorRect.right + 10, top: placed?.top ?? anchorRect.top, opacity: placed ? 1 : 0 }}
-            className="pointer-events-none fixed z-[100] max-h-[80vh] overflow-hidden rounded-lg bg-gray-900/95 px-2.5 py-1.5 shadow-xl ring-1 ring-black/10"
-        >
-            {placed && (
-                <div
-                    style={{
-                        top: arrowTop,
-                        left: placed.side === 'right' ? -4 : undefined,
-                        right: placed.side === 'left' ? -4 : undefined,
-                    }}
-                    className="absolute -mt-1 h-2 w-2 rotate-45 rounded-[1px] bg-gray-900/95"
-                />
-            )}
+        <HoverCard anchorRect={anchorRect}>
             <div className="text-[10px] font-medium uppercase tracking-wide text-gray-400">
                 {label} ({sends.length})
             </div>
@@ -244,7 +213,7 @@ function SendsCard({ sends, label, anchorRect }: {
                     </div>
                 ))}
             </div>
-        </div>
+        </HoverCard>
     );
 }
 
@@ -269,7 +238,7 @@ function useSendsTooltip(sends: string[], label: string) {
 
 function demoBox(over: Partial<ActivityBox>): ActivityBox {
     return {
-        problemId: null, task: 7, variation: 3, level: 2, problem: 4, attempt: 3, attemptTotal: 5,
+        problemId: null, attemptId: null, task: 7, variation: 3, level: 2, problem: 4, attempt: 3, attemptTotal: 5,
         state: 'unsolved', repeats: 0, extra: false, submittedAt: null, sends: [],
         lessonTaskId: null, carried: false, ...over,
     };
@@ -323,7 +292,7 @@ function LegendCard({ anchorRect }: { anchorRect: DOMRect }) {
             <div className="mt-1 flex gap-6">
                 <div className="flex-1">
                     <LegendTitle>Название задачи</LegendTitle>
-                    <LegendRow sample={<span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[12px] text-gray-800">7.c.2.4.3/5</span>}>
+                    <LegendRow sample={<span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[12px] text-gray-800">7.c.2.4.3</span>}>
                         Задание 7, вариация c (третья по счёту), уровень 2, четвёртая задача уровня,
                         третья попытка. Номер попытки отображается только в задачах с отправленным ответом.
                     </LegendRow>
@@ -447,7 +416,7 @@ function StateBox({ box, simple }: { box: ActivityBox; simple?: boolean }) {
 
 function boxLabel(box: ActivityBox, variations: LetteredVariations): string {
     const attempt = box.state === 'unsolved' && !box.extra ? null : box.attempt;
-    const suffix = attempt ? `.${attempt}${box.attemptTotal ? `/${box.attemptTotal}` : ''}` : '';
+    const suffix = attempt ? `.${attempt}` : '';
     const letter = variationLetter(variations, box.variation) ?? box.variation;
     return `${taskIdOf(box.task)}.${letter}.${box.level}.${box.problem}${suffix}`;
 }
@@ -531,8 +500,8 @@ function TaskRow({ box, simple, showTime, compact }: {
                 {...hoverProps}
                 className={`relative flex items-center justify-between gap-1 ${compact ? 'px-1.5 py-0.5 text-[12px]' : 'px-2 py-1 text-[13px]'}`}
             >
-                <span className="min-w-0 flex flex-col">
-                    <span className="truncate">{boxLabel(box, variations)}</span>
+                <span className={`${compact ? 'shrink-0' : 'min-w-0'} flex flex-col`}>
+                    <span className={compact ? 'whitespace-nowrap' : 'truncate'}>{boxLabel(box, variations)}</span>
                     {showTime && (
                         <span className="text-[10px] text-gray-500 leading-tight">
                             {box.submittedAt ? formatSendTime(box.submittedAt) : '—'}
@@ -553,13 +522,14 @@ function outlineOf(group: BoxGroup): string {
     return '';
 }
 
-function TaskGroupBox({ group, simple, showTime, compact, className, onRemove }: {
+function TaskGroupBox({ group, simple, showTime, compact, className, onRemove, onDragStart }: {
     group: BoxGroup;
     simple?: boolean;
     showTime?: boolean;
     compact?: boolean;
     className?: string;
     onRemove?: () => void;
+    onDragStart?: (event: React.DragEvent) => void;
 }) {
     const type = taskTypeOf(group.boxes[0].task);
     const rows = simple
@@ -567,7 +537,7 @@ function TaskGroupBox({ group, simple, showTime, compact, className, onRemove }:
         : group.boxes;
 
     return (
-        <div className={`relative group ${className ?? ''}`}>
+        <div className={`relative group ${className ?? ''}`} draggable={!!onDragStart} onDragStart={onDragStart}>
             <div
                 title={group.extra ? 'Решена ещё одна попытка уже решённой задачи' : undefined}
                 className={`${type ? `type-${type}` : ''} interactable-element rounded-md ${outlineOf(group)}`}
@@ -606,13 +576,13 @@ function collapseBoxes(boxes: ActivityBox[]): ActivityBox[] {
     return [...merged.values()];
 }
 
-function Modal({ title, onClose, children, wide, headerAction }: {
-    title: string; onClose: () => void; children: React.ReactNode; wide?: boolean; headerAction?: React.ReactNode;
+function Modal({ title, onClose, children, wide, width, headerAction }: {
+    title: string; onClose: () => void; children: React.ReactNode; wide?: boolean; width?: string; headerAction?: React.ReactNode;
 }) {
     return (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center" onClick={onClose}>
             <div
-                className={`bg-white rounded-xl p-5 ${wide ? 'w-[min(92vw,1100px)]' : 'w-[340px]'}`}
+                className={`bg-white rounded-xl p-5 ${wide ? 'w-[min(92vw,1100px)]' : width ?? 'w-[340px]'}`}
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="flex items-center justify-between mb-4">
@@ -794,7 +764,20 @@ function InlineText({ value, placeholder, editable, multiline, className, clamp,
 }) {
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState(value ?? '');
+    const [hoverRect, setHoverRect] = useState<DOMRect | null>(null);
+    const [truncated, setTruncated] = useState(false);
+    const textRef = useRef<HTMLDivElement>(null);
     useEffect(() => setDraft(value ?? ''), [value]);
+
+    useLayoutEffect(() => {
+        const node = textRef.current;
+        if (!clamp || !node) return;
+        const check = () => setTruncated(node.scrollHeight > node.clientHeight + 1);
+        check();
+        const observer = new ResizeObserver(check);
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, [clamp, value, editing]);
 
     const commit = () => {
         setEditing(false);
@@ -824,17 +807,36 @@ function InlineText({ value, placeholder, editable, multiline, className, clamp,
     }
 
     return (
-        <div
-            onClick={() => editable && setEditing(true)}
-            title={clamp && value ? value : undefined}
-            className={`${editable ? 'cursor-text hover:bg-gray-50 rounded' : ''} ${className ?? ''} ${clamp ? 'line-clamp-3' : ''} ${!value ? 'text-gray-400 italic' : ''}`}
-        >
-            {value || placeholder}
-        </div>
+        <>
+            <div
+                onClick={() => { setHoverRect(null); if (editable) setEditing(true); }}
+                onMouseEnter={(event) => { if (truncated) setHoverRect(event.currentTarget.getBoundingClientRect()); }}
+                onMouseLeave={() => setHoverRect(null)}
+                className={`relative ${editable ? 'cursor-text hover:bg-gray-50 rounded' : ''}`}
+            >
+                <div
+                    ref={textRef}
+                    className={`${className ?? ''} ${clamp ? 'line-clamp-3' : ''} ${!value ? 'text-gray-400 italic' : ''}`}
+                >
+                    {value || placeholder}
+                </div>
+                {truncated && (
+                    <span className="pointer-events-none absolute bottom-0 right-0 pl-6 bg-gradient-to-r from-transparent via-white via-50% to-white text-[10px] leading-[1.4] font-medium text-blue-500">
+                        ещё
+                    </span>
+                )}
+            </div>
+            {hoverRect && typeof document !== 'undefined' && createPortal(
+                <HoverCard anchorRect={hoverRect}>
+                    <div className="max-w-[320px] whitespace-pre-wrap break-words text-[12px] leading-snug text-gray-100">{value}</div>
+                </HoverCard>,
+                document.body,
+            )}
+        </>
     );
 }
 
-function TestRow({ test, onRemove }: { test: LessonTest; onRemove?: () => void }) {
+function TestRow({ test, showTime = true, onRemove }: { test: LessonTest; showTime?: boolean; onRemove?: () => void }) {
     const moment = test.finished ? test.finishedAt : test.lastAnswerAt;
     const { anchor, tooltip, hoverProps } = useSendsTooltip(test.sends ?? [], 'Ответы');
 
@@ -848,9 +850,11 @@ function TestRow({ test, onRemove }: { test: LessonTest; onRemove?: () => void }
             >
                 <span className="min-w-0 flex flex-col">
                     <span className="truncate">{test.title}</span>
-                    <span className="text-[10px] text-gray-500 leading-tight">
-                        {moment ? formatSendTime(moment) : '—'}
-                    </span>
+                    {showTime && (
+                        <span className="text-[10px] text-gray-500 leading-tight">
+                            {moment ? formatSendTime(moment) : '—'}
+                        </span>
+                    )}
                 </span>
                 <span
                     className={`shrink-0 rounded px-1 text-[11px] font-semibold ${test.finished ? 'bg-green-100 text-green-700' : 'bg-[#cfe0fb] text-[#2c5cc5]'}`}
@@ -868,31 +872,199 @@ function TestRow({ test, onRemove }: { test: LessonTest; onRemove?: () => void }
     );
 }
 
-function ActivityColumn({ title, grade, editable, boxes, extra, orderByTime, showCount, isLast, onGrade, onRemoveTask }: {
+interface DraggedGroup {
+    lessonId: number;
+    zone: ActivityZone;
+    item: ActivityItem;
+}
+
+let draggedGroup: DraggedGroup | null = null;
+
+const ITEM_GAP = 6;
+const DEFAULT_ITEM_HEIGHT = 36;
+
+function fillColumns<T>(items: T[], capacity: number, heightOf: (item: T) => number): T[][] {
+    const columns: T[][] = [[]];
+    let used = 0;
+    for (const item of items) {
+        const column = columns[columns.length - 1];
+        const next = used + (column.length ? ITEM_GAP : 0) + heightOf(item);
+        if (column.length && next > capacity) {
+            columns.push([item]);
+            used = heightOf(item);
+        } else {
+            column.push(item);
+            used = next;
+        }
+    }
+    return columns;
+}
+
+function groupItem(group: BoxGroup): ActivityItem {
+    return {
+        attempt_ids: group.boxes.flatMap((b) => (b.attemptId != null ? [b.attemptId] : [])),
+        lesson_task_id: group.boxes.find((b) => b.lessonTaskId)?.lessonTaskId ?? null,
+    };
+}
+
+function ActivityColumn({ title, grade, editable, lessonId, column, dragging, boxes, extra, orderByTime, showCount, isLast, onGrade, onDragging, onRemoveGroup, onDropGroup }: {
     title: string;
     grade: string | null;
     editable: boolean;
+    lessonId: number;
+    column: 'homework' | 'lesson';
+    dragging: boolean;
     boxes: ActivityBox[];
     extra?: ActivityBox[];
     orderByTime?: boolean;
     showCount?: boolean;
     isLast?: boolean;
     onGrade: (next: string) => void;
-    onRemoveTask?: (lessonTaskId: number) => void;
+    onDragging: (active: boolean) => void;
+    onRemoveGroup: (group: BoxGroup) => void;
+    onDropGroup: (dragged: DraggedGroup, zone: ActivityZone) => void;
 }) {
+    const [over, setOver] = useState<ActivityZone | null>(null);
     const main = orderByTime ? { solved: byTime(boxes), unsolved: [] as BoxGroup[] } : splitHomework(boxes);
     const extraSplit = extra && extra.length > 0 ? splitHomework(extra) : null;
     const extraGroups = extraSplit ? [...extraSplit.solved, ...extraSplit.unsolved] : [];
+    const showExtra = column === 'homework' && (extraGroups.length > 0 || (editable && dragging));
 
-    const removeHandler = (g: BoxGroup) => {
-        const lessonTaskId = g.boxes.find((b) => b.lessonTaskId)?.lessonTaskId;
-        if (!editable || !lessonTaskId || g.carried || !onRemoveTask) return undefined;
-        return () => onRemoveTask(lessonTaskId);
+    const root = useRef<HTMLDivElement>(null);
+    const header = useRef<HTMLDivElement>(null);
+    const [heights, setHeights] = useState<Record<string, number>>({});
+    const [room, setRoom] = useState(Infinity);
+
+    const limit = () => {
+        const area = root.current?.parentElement;
+        const lessonColumn = area?.parentElement;
+        const row = lessonColumn?.parentElement;
+        if (!area || !lessonColumn || !row) return Infinity;
+        const areaStyle = getComputedStyle(area);
+        const rowStyle = getComputedStyle(row);
+        const padding = parseFloat(areaStyle.paddingTop) + parseFloat(areaStyle.paddingBottom);
+        const others = [...lessonColumn.children].reduce(
+            (sum, child) => (child === area ? sum : sum + (child as HTMLElement).offsetHeight), 2,
+        );
+        const rowRoom = parseFloat(rowStyle.maxHeight) - parseFloat(rowStyle.paddingBottom) - 12 - others;
+        return (Number.isFinite(rowRoom) ? rowRoom : Infinity) - padding;
     };
 
+    useLayoutEffect(() => {
+        const node = root.current;
+        if (!node) return;
+        const measure = () => {
+            const next: Record<string, number> = {};
+            node.querySelectorAll<HTMLElement>('[data-item]').forEach((item) => {
+                next[item.dataset.item as string] = item.offsetHeight;
+            });
+            setHeights(next);
+            setRoom(Math.max(DEFAULT_ITEM_HEIGHT, limit() - (header.current?.offsetHeight ?? 0) - ITEM_GAP));
+        };
+        measure();
+        window.addEventListener('resize', measure);
+        return () => window.removeEventListener('resize', measure);
+    }, [boxes, extra, showExtra]);
+
+    const heightOf = (key: string) => heights[key] ?? DEFAULT_ITEM_HEIGHT;
+
+    const removeHandler = (g: BoxGroup) => {
+        const item = groupItem(g);
+        if (!editable || g.solved || (item.attempt_ids.length === 0 && item.lesson_task_id === null)) return undefined;
+        return () => onRemoveGroup(g);
+    };
+
+    const dragHandler = (g: BoxGroup, zone: ActivityZone) => {
+        if (!editable) return undefined;
+        return (event: React.DragEvent) => {
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', g.key);
+            draggedGroup = { lessonId, zone, item: groupItem(g) };
+            setTimeout(() => onDragging(true));
+        };
+    };
+
+    const dropZone = (zone: ActivityZone) => editable ? {
+        onDragOver: (event: React.DragEvent) => {
+            if (!draggedGroup) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            setOver(zone);
+        },
+        onDragLeave: (event: React.DragEvent) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null);
+        },
+        onDrop: (event: React.DragEvent) => {
+            event.preventDefault();
+            setOver(null);
+            onDragging(false);
+            const dragged = draggedGroup;
+            draggedGroup = null;
+            if (dragged && (dragged.lessonId !== lessonId || dragged.zone !== zone)) onDropGroup(dragged, zone);
+        },
+    } : {};
+
+    const zoneClass = (zone: ActivityZone) =>
+        `shrink-0 flex flex-col gap-1.5 rounded-md min-h-[28px] ${over === zone ? 'bg-green-50 outline outline-2 outline-green-300' : ''}`;
+
+    const box = (g: BoxGroup, zone: ActivityZone, key: string, className?: string) => (
+        <div key={key} data-item={key}>
+            <TaskGroupBox
+                group={g}
+                showTime
+                compact
+                className={className}
+                onRemove={removeHandler(g)}
+                onDragStart={dragHandler(g, zone)}
+            />
+        </div>
+    );
+
+    const mainZone: ActivityZone = column;
+    type Cell = { key: string; node: React.ReactNode };
+    const cellHeight = (item: Cell) => heightOf(item.key);
+    const stackHeight = (cells: Cell[]) => cells.reduce((sum, item, i) => sum + cellHeight(item) + (i ? ITEM_GAP : 0), 0);
+    const mainCells: Cell[] = [
+        ...main.solved.map((g) => ({ key: `s-${g.key}`, node: box(g, mainZone, `s-${g.key}`) })),
+        ...main.unsolved.map((g, i) => ({
+            key: `u-${g.key}`,
+            node: box(g, mainZone, `u-${g.key}`, i === 0 && main.solved.length > 0 ? 'mt-[3px]' : undefined),
+        })),
+    ];
+    const extraCells: Cell[] = extraGroups.map((g) => ({ key: `e-${g.key}`, node: box(g, 'extra', `e-${g.key}`) }));
+    const layout = (() => {
+        for (let count = 1; ; count++) {
+            const perColumn = Math.max(1, Math.ceil(extraCells.length / count));
+            const extraColumns = Array.from(
+                { length: Math.ceil(extraCells.length / perColumn) },
+                (_, i) => extraCells.slice(i * perColumn, (i + 1) * perColumn),
+            );
+            const extraHeight = showExtra ? Math.max(28, ...extraColumns.map(stackHeight)) + 2 * ITEM_GAP + 1 : 0;
+            const mainColumns = fillColumns(mainCells, Math.max(DEFAULT_ITEM_HEIGHT, room - extraHeight - 3), cellHeight);
+            if (mainColumns.length <= count || count >= mainCells.length + extraCells.length) {
+                return { mainColumns, extraColumns };
+            }
+        }
+    })();
+
+    const grid = (columns: Cell[][]) => (
+        <div className="flex gap-1.5">
+            {columns.map((column, i) => (
+                <div key={i} className="flex-1 min-w-max flex flex-col gap-1.5">
+                    {column.map((item) => item.node)}
+                </div>
+            ))}
+        </div>
+    );
+
+
     return (
-        <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-            <div className="flex items-center justify-center gap-1.5 pb-1 border-b border-gray-200">
+        <div
+            ref={root}
+            onDragEnd={() => { draggedGroup = null; onDragging(false); }}
+            className="flex-1 min-w-max flex flex-col gap-1.5"
+        >
+            <div ref={header} className="shrink-0 min-w-[106px] flex items-center justify-center gap-1.5 pb-1 border-b border-gray-200">
                 <GradeBadge
                     label={title}
                     value={grade}
@@ -907,47 +1079,91 @@ function ActivityColumn({ title, grade, editable, boxes, extra, orderByTime, sho
                     onChange={onGrade}
                 />
             </div>
-            {main.solved.length === 0 && main.unsolved.length === 0 && extraGroups.length === 0 ? (
-                <div className="text-gray-300 text-[11px] italic text-center py-1">пусто</div>
-            ) : (
-                <>
-                    {main.solved.map((g) => (
-                        <TaskGroupBox
-                            key={`s-${g.key}`}
-                            group={g}
-                            showTime
-                            compact
-                            onRemove={removeHandler(g)}
-                        />
-                    ))}
-                    {main.unsolved.map((g, i) => (
-                        <TaskGroupBox
-                            key={`u-${g.key}`}
-                            group={g}
-                            showTime
-                            compact
-                            className={i === 0 && main.solved.length > 0 ? 'mt-[3px]' : undefined}
-                            onRemove={removeHandler(g)}
-                        />
-                    ))}
-                    {extraGroups.length > 0 && (
-                        <>
-                            <div className="border-t border-gray-200 my-0.5" />
-                            {extraGroups.map((g) => (
-                                <TaskGroupBox key={`e-${g.key}`} group={g} showTime compact />
-                            ))}
-                        </>
-                    )}
-                </>
+            <div {...dropZone(mainZone)} className={`${zoneClass(mainZone)} ${showExtra ? '' : 'grow'}`}>
+                {main.solved.length === 0 && main.unsolved.length === 0 && !showExtra ? (
+                    <div className="text-gray-300 text-[11px] italic text-center py-1">пусто</div>
+                ) : grid(layout.mainColumns)}
+            </div>
+            {showExtra && (
+                <div {...dropZone('extra')} className={`${zoneClass('extra')} grow border-t border-gray-200 pt-1.5`}>
+                    {extraGroups.length === 0 ? (
+                        <div className="text-gray-300 text-[11px] italic text-center py-1">решено самостоятельно</div>
+                    ) : grid(layout.extraColumns)}
+                </div>
             )}
         </div>
     );
 }
 
-function LessonColumn({ lesson, isTeacher, isLast, onReload }: {
+function PointsStat({ label, start, gained, target, digits, closed }: {
+    label: string;
+    start: number;
+    gained: number;
+    target: number | null;
+    digits: number;
+    closed: boolean;
+}) {
+    const met = target !== null && gained >= target - 0.5 * 10 ** -digits;
+    const tone = target === null ? 'text-gray-700' : met ? 'text-green-600' : closed ? 'text-red-500' : 'text-gray-700';
+    return (
+        <span className="inline-flex items-baseline gap-1 whitespace-nowrap tabular-nums">
+            <span className="text-gray-700">{formatPoints(start, digits)}</span>
+            <span className="text-[11px] text-gray-400">{label}</span>
+            <span className={`font-semibold ${tone}`}>
+                +{formatPoints(gained, digits)}
+                {target !== null && <span className="font-normal text-gray-400">/{formatPoints(target, digits)}</span>}
+            </span>
+        </span>
+    );
+}
+
+function LessonPoints({ lesson, closed }: { lesson: Lesson; closed: boolean }) {
+    const p = lesson.points;
+    const hint = p.target === null
+        ? 'Баллы в начале урока, затем набранные на уроке и в дз к нему. Цели на эту неделю нет.'
+        : 'Баллы в начале урока, затем набранные на уроке и в дз к нему / сколько нужно набрать за урок, чтобы успеть к цели.';
+    return (
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-xs" title={hint}>
+            <PointsStat label="п." start={p.before} gained={p.gained} target={p.target} digits={2} closed={closed} />
+            <PointsStat label="в." start={convertScore(p.before)} gained={p.gainedSecondary} target={p.targetSecondary} digits={1} closed={closed} />
+        </div>
+    );
+}
+
+function WeekTitle({ lesson, editable, className, onShift }: {
+    lesson: Lesson;
+    editable: boolean;
+    className?: string;
+    onShift: (weekOffset: number) => void;
+}) {
+    const shifted = lesson.week_offset !== 0;
+    const range = `${formatWeekRange(lesson.week)}${shifted ? ' · неделя изменена вручную' : ''}`;
+    const arrow = 'shrink-0 p-0.5 rounded text-gray-400 hover:bg-gray-100 hover:text-gray-700';
+    return (
+        <div className="flex items-center justify-center gap-0.5 min-w-0">
+            {editable && (
+                <button onClick={() => onShift(lesson.week_offset - 1)} title="Отнести к предыдущей неделе" className={arrow}>
+                    <ChevronLeft size={14} />
+                </button>
+            )}
+            <span title={range} className={`truncate ${shifted ? 'text-purple-700' : ''} ${className ?? ''}`}>
+                {lessonLabel(lesson)}
+            </span>
+            {editable && (
+                <button onClick={() => onShift(lesson.week_offset + 1)} title="Отнести к следующей неделе" className={arrow}>
+                    <ChevronRight size={14} />
+                </button>
+            )}
+        </div>
+    );
+}
+
+function LessonColumn({ lesson, isTeacher, isLast, dragging, onDragging, onReload }: {
     lesson: Lesson;
     isTeacher: boolean;
     isLast: boolean;
+    dragging: boolean;
+    onDragging: (active: boolean) => void;
     onReload: () => void;
 }) {
     const running = !!lesson.started_at && !lesson.ended_at;
@@ -957,13 +1173,26 @@ function LessonColumn({ lesson, isTeacher, isLast, onReload }: {
         onReload();
     };
 
+    const removeGroup = async (group: BoxGroup) => {
+        const failure = await removeLessonActivity(lesson.id, groupItem(group));
+        if (failure) alert(failure);
+        onReload();
+    };
+
+    const dropGroup = async (dragged: DraggedGroup, zone: ActivityZone) => {
+        const failure = await moveLessonActivity(dragged.lessonId, dragged.item, lesson.id, zone);
+        if (failure) alert(failure);
+        onReload();
+    };
+
     return (
-        <div className="shrink-0 w-[218px] flex flex-col rounded-lg border border-gray-200">
+        <div className="shrink-0 w-max min-w-[240px] flex flex-col rounded-lg border border-gray-200">
             <div className="flex items-center gap-1 px-1.5 py-1 border-b border-gray-200">
                 {isTeacher && (
                     <button
                         onClick={async () => {
-                            if (running) await finishLesson(lesson.id); else await startLesson(lesson.id);
+                            if (running) await finishLesson(lesson.id);
+                            else { useStagingStore.getState().forceLive(); await startLesson(lesson.id); }
                             onReload();
                         }}
                         title={running ? 'Завершить урок' : 'Начать урок'}
@@ -973,17 +1202,16 @@ function LessonColumn({ lesson, isTeacher, isLast, onReload }: {
                     </button>
                 )}
                 <div className="flex-1 min-w-0">
-                    <InlineText
-                        value={lesson.title}
-                        placeholder="Без названия"
+                    <WeekTitle
+                        lesson={lesson}
                         editable={isTeacher}
-                        className="text-sm font-semibold text-center truncate"
-                        onChange={(title) => patch({ title })}
+                        className="text-sm font-semibold"
+                        onShift={(week_offset) => patch({ week_offset })}
                     />
                 </div>
                 {isTeacher && (
                     <button
-                        onClick={async () => { if (confirm(`Удалить «${lesson.title}»?`)) { await deleteLesson(lesson.id); onReload(); } }}
+                        onClick={async () => { if (confirm(`Удалить «${lessonLabel(lesson)}»?`)) { await deleteLesson(lesson.id); onReload(); } }}
                         title="Удалить урок"
                         className="shrink-0 p-1 rounded text-red-500 hover:bg-red-50"
                     >
@@ -992,7 +1220,7 @@ function LessonColumn({ lesson, isTeacher, isLast, onReload }: {
                 )}
             </div>
 
-            <div className="px-2 py-1 border-b border-gray-200 text-center text-xs text-gray-600">
+            <div className="w-0 min-w-full px-2 py-1 border-b border-gray-200 text-center text-xs text-gray-600">
                 <LessonDateField
                     value={lesson.lesson_date}
                     editable={isTeacher}
@@ -1000,7 +1228,11 @@ function LessonColumn({ lesson, isTeacher, isLast, onReload }: {
                 />
             </div>
 
-            <div className="px-2 py-1 border-b border-gray-200 text-xs text-gray-600 h-[58px] overflow-hidden">
+            <div className="w-0 min-w-full px-2 py-1 border-b border-gray-200">
+                <LessonPoints lesson={lesson} closed={!isLast} />
+            </div>
+
+            <div className="w-0 min-w-full px-2 py-1 border-b border-gray-200 text-xs text-gray-600 h-[58px] overflow-hidden">
                 <InlineText
                     value={lesson.description}
                     placeholder="Описание урока…"
@@ -1013,32 +1245,42 @@ function LessonColumn({ lesson, isTeacher, isLast, onReload }: {
             </div>
 
             <div
-                className="flex gap-1.5 p-1.5 min-h-0 max-h-[46vh] overflow-y-auto"
-                style={{ scrollbarGutter: 'stable' }}
+                className="flex gap-1.5 p-1.5 min-h-0 overflow-y-auto"
             >
                 <ActivityColumn
                     title="дз"
                     grade={lesson.grade}
                     editable={isTeacher}
+                    lessonId={lesson.id}
+                    column="homework"
                     boxes={lesson.homework}
                     extra={lesson.homeworkExtra}
                     showCount
                     isLast={isLast}
                     onGrade={(grade) => patch({ grade })}
-                    onRemoveTask={async (id) => { await deleteLessonTask(id); onReload(); }}
+                    dragging={dragging}
+                    onDragging={onDragging}
+                    onRemoveGroup={removeGroup}
+                    onDropGroup={dropGroup}
                 />
                 <div className="w-px bg-gray-200" />
                 <ActivityColumn
                     title="урок"
                     grade={lesson.grade_lesson}
                     editable={isTeacher}
+                    lessonId={lesson.id}
+                    column="lesson"
                     boxes={lesson.lesson}
                     orderByTime
                     onGrade={(grade_lesson) => patch({ grade_lesson })}
+                    dragging={dragging}
+                    onDragging={onDragging}
+                    onRemoveGroup={removeGroup}
+                    onDropGroup={dropGroup}
                 />
             </div>
 
-            <div className="mt-auto px-1.5 py-1 border-t border-gray-200 flex flex-col gap-1">
+            <div className="w-0 min-w-full mt-auto px-1.5 py-1 border-t border-gray-200 flex flex-col gap-1">
                 <div className="flex items-center justify-center gap-1.5 text-xs text-gray-500">
                     <SolvedCount
                         solved={lesson.tests.filter((t) => t.finished).length}
@@ -1072,11 +1314,11 @@ function AllLessonsModal({ lessons, isTeacher, studentId, onClose, onReload }: {
     onClose: () => void;
     onReload: () => void;
 }) {
+    const [dragging, setDragging] = useState(false);
     const createLessonButton = isTeacher && studentId != null ? (
         <button
             onClick={async () => {
-                const maxPos = lessons.reduce((m, l) => Math.max(m, l.position), 0);
-                await createLesson(studentId, `Урок ${maxPos + 1}`);
+                await createLesson(studentId);
                 onReload();
             }}
             title="Создать урок"
@@ -1096,13 +1338,15 @@ function AllLessonsModal({ lessons, isTeacher, studentId, onClose, onReload }: {
             {lessons.length === 0 ? (
                 <div className="text-gray-400 text-sm italic text-center py-4">Уроков пока нет</div>
             ) : (
-                <div className="flex gap-3 overflow-x-auto pb-2 max-h-[70vh]">
+                <div className="flex gap-3 overflow-x-auto pb-2 max-h-[calc(90vh-5rem)]">
                     {lessons.map((l, i) => (
                         <LessonColumn
                             key={l.id}
                             lesson={l}
                             isTeacher={isTeacher}
                             isLast={i === lessons.length - 1}
+                            dragging={dragging}
+                            onDragging={setDragging}
                             onReload={onReload}
                         />
                     ))}
@@ -1129,7 +1373,11 @@ export default function HomeSidePanels() {
         setMockResults(mr);
     }, [studentId]);
 
-    useEffect(() => { reload(); }, [reload]);
+    const lessonPulse = usePresenceStore((s) => s.lessonPulse);
+    const goalRevision = useGoalStore((s) => s.revision);
+    const examRevision = useExamDatesStore((s) => s.revision);
+
+    useEffect(() => { reload(); }, [reload, lessonPulse, goalRevision, examRevision]);
 
     useEffect(() => {
         if (!isTeacher) return;
@@ -1151,7 +1399,7 @@ export default function HomeSidePanels() {
 
     const createNew = async () => {
         if (studentId == null) return;
-        await createLesson(studentId, `Урок ${(current?.position ?? 0) + 1}`);
+        await createLesson(studentId);
         reload();
     };
 
@@ -1162,22 +1410,12 @@ export default function HomeSidePanels() {
     };
 
     return (
-        <div className="flex flex-col gap-[15px] w-[260px]">
+        <div className="flex items-start gap-[15px] h-full">
             {/* Homework (ДЗ) */}
-            <div className="bg-white shadow-md rounded-xl p-4">
+            <div className="w-[260px] max-h-full overflow-y-auto bg-white shadow-md rounded-xl p-4">
                 <div className="flex items-center justify-between gap-2 mb-2">
                     <div className="min-w-0 flex-1">
-                        {current ? (
-                            <InlineText
-                                value={current.title}
-                                placeholder="Урок"
-                                editable={isTeacher}
-                                className="text-[15px] font-semibold truncate"
-                                onChange={(title) => patchCurrent({ title })}
-                            />
-                        ) : (
-                            <h2 className="text-[15px] font-semibold">ДЗ</h2>
-                        )}
+                        <h2 className="text-[15px] font-semibold">ДЗ</h2>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                         <LegendButton className="mr-0.5" />
@@ -1194,7 +1432,7 @@ export default function HomeSidePanels() {
                                 </button>
                                 {current && (
                                     <button
-                                        onClick={async () => { if (confirm(`Удалить «${current.title}»?`)) { await deleteLesson(current.id); reload(); } }}
+                                        onClick={async () => { if (confirm(`Удалить «${lessonLabel(current)}»?`)) { await deleteLesson(current.id); reload(); } }}
                                         title="Удалить урок"
                                         className="p-1 rounded-lg border border-gray-200 text-red-500 hover:bg-red-50"
                                     >
@@ -1212,16 +1450,34 @@ export default function HomeSidePanels() {
                     </div>
                 ) : (
                     <>
+                        <div className="flex items-baseline justify-center gap-1.5 mb-1.5">
+                            <span className="text-sm font-semibold">{lessonLabel(current)}</span>
+                        </div>
                         <div className="flex items-center justify-center gap-3 mb-2">
                             <GradeBadge
                                 label="дз"
                                 value={current.grade}
                                 editable={isTeacher}
-                                count={<SolvedCount solved={preview.solved.length} total={preview.solved.length + preview.unsolved.length} />}
                                 onChange={(grade) => patchCurrent({ grade })}
                             />
                             <GradeBadge label="урок" value={current.grade_lesson} editable={isTeacher} onChange={(grade_lesson) => patchCurrent({ grade_lesson })} />
                         </div>
+                        <div className="mb-2">
+                            <LessonPoints lesson={current} closed={false} />
+                        </div>
+                        {(isTeacher || current.description) && (
+                            <div className="mb-2 text-xs text-gray-600">
+                                <InlineText
+                                    value={current.description}
+                                    placeholder="Описание урока…"
+                                    editable={isTeacher}
+                                    multiline
+                                    clamp
+                                    className="text-xs"
+                                    onChange={(description) => patchCurrent({ description })}
+                                />
+                            </div>
+                        )}
                         <div className="flex items-center justify-center gap-1 text-sm text-gray-500 font-medium mb-2">
                             <SolvedCount solved={preview.solved.length} total={preview.solved.length + preview.unsolved.length} />
                             <span>Задания</span>
@@ -1266,6 +1522,7 @@ export default function HomeSidePanels() {
                                         <TestRow
                                             key={`${lt.carried ? 'p' : 'c'}-${lt.id}`}
                                             test={lt}
+                                            showTime={false}
                                             onRemove={isTeacher && !lt.carried
                                                 ? async () => { await deleteLessonTest(lt.id); reload(); }
                                                 : undefined}
@@ -1281,27 +1538,7 @@ export default function HomeSidePanels() {
                 )}
             </div>
 
-            {/* Mock results (Пробники) */}
-            <div className="bg-white shadow-md rounded-xl p-4">
-                <h2 className="text-lg font-semibold mb-3">Пробники</h2>
-                {mockResults.length === 0 ? (
-                    <div className="text-gray-400 text-sm italic text-center py-1">Пока нет результатов</div>
-                ) : (
-                    <div className="space-y-2 text-sm">
-                        {mockResults.map((r) => (
-                            <Link key={r.testId} href={`/exams/${r.testId}/results`} className="interactable-element flex items-center justify-between gap-2 bg-white rounded-lg px-2 py-1">
-                                <span className="flex justify-center min-w-[30px] bg-green-400 text-white font-bold px-2 py-1 rounded-lg">
-                                    {toSecondary(r.primaryScore)}
-                                </span>
-                                <span className="min-w-0 flex flex-col text-right">
-                                    <span className="truncate">{r.title}</span>
-                                    <span className="text-gray-400 text-xs truncate">{r.panelTitle}</span>
-                                </span>
-                            </Link>
-                        ))}
-                    </div>
-                )}
-            </div>
+            <MockResultsPanel results={mockResults} />
 
             {modal === 'task' && current && (
                 <AddTaskModal lessonId={current.id} completionData={completionData} onClose={() => setModal(null)} onDone={() => { setModal(null); reload(); }} />

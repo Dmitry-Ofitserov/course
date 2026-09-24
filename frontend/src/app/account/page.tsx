@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import Leaderboard from '@/components/account/Leaderboard';
 import PasswordChangeForm from '@/components/account/PasswordChangeForm';
+import NameChangeForm from '@/components/account/NameChangeForm';
 import StudentRegistrationForm from '@/components/account/StudentRegistrationForm';
 import PasswordResetForm from '@/components/account/PasswordResetForm';
 
@@ -48,7 +49,10 @@ export default function AccountPage() {
                             <PasswordResetForm />
                         </>
                     ) : (
-                        <PasswordChangeForm />
+                        <>
+                            <NameChangeForm />
+                            <PasswordChangeForm />
+                        </>
                     )}
                 </div>
             </div>

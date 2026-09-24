@@ -2,17 +2,34 @@ from fastapi import APIRouter, HTTPException, Depends, status
 from fastapi_users import exceptions
 from ..schemas import (
     UserProgressResponse, UserCreate, UserRead, LastLocationUpdate,
-    PasswordChange, PasswordReset,
+    PasswordChange, PasswordReset, PrivacyUpdate,
 )
 from ..database import get_db
 from ..levels import pending_controls, raise_variation_level, real_level
 from ..auth.backend import current_active_user, current_teacher
 from ..auth.manager import get_user_manager, UserManager
 from ..auth.models import User
+from ..acting import acting_user
 from ..scoring import compute_scores
+from .. import staging
 import asyncpg
+import shutil
+from pathlib import Path
+from pydantic import BaseModel
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+USER_SOLUTIONS_DIR = Path(__file__).parent.parent.parent / "uploads" / "user-solutions"
+STUDENT_ORDER = "ORDER BY position NULLS LAST, login"
+ANONYMOUS_LOGIN = "Скрытый ученик"
+
+
+class StudentRename(BaseModel):
+    login: str
+
+
+class StudentOrder(BaseModel):
+    ids: list[int]
 
 
 @router.get("/students")
@@ -21,9 +38,86 @@ async def list_students(
     conn: asyncpg.Connection = Depends(get_db),
 ):
     rows = await conn.fetch(
-        "SELECT id, login FROM users WHERE role = 'student' ORDER BY login"
+        f"SELECT id, login FROM users WHERE role = 'student' {STUDENT_ORDER}"
     )
     return {"students": [dict(row) for row in rows]}
+
+
+async def _rename_student(
+    conn: asyncpg.Connection, student_id: int, raw_login: str, actor: str
+) -> str:
+    login = raw_login.strip()
+    if not login:
+        raise HTTPException(status_code=400, detail="Имя не может быть пустым")
+    if len(login) > 64:
+        raise HTTPException(status_code=400, detail="Имя слишком длинное")
+
+    row = await conn.fetchrow(
+        "SELECT login FROM users WHERE id = $1 AND role = 'student'", student_id
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Ученик не найден")
+    old_login = row["login"]
+    if login == old_login:
+        return login
+
+    taken = await conn.fetchval(
+        "SELECT 1 FROM users WHERE lower(login) = lower($1) AND id <> $2", login, student_id
+    )
+    if taken:
+        raise HTTPException(status_code=409, detail="Такое имя уже занято")
+
+    await conn.execute("UPDATE users SET login = $1 WHERE id = $2", login, student_id)
+
+    old_dir = USER_SOLUTIONS_DIR / old_login
+    new_dir = USER_SOLUTIONS_DIR / login
+    if old_dir.is_dir() and not new_dir.exists():
+        try:
+            shutil.move(str(old_dir), str(new_dir))
+        except OSError as error:
+            print(f"[rename] не удалось перенести файлы {old_login} -> {login}: {error}")
+
+    print(f"[rename] {actor} переименовал {old_login} -> {login}")
+    return login
+
+
+@router.patch("/students/{student_id}")
+async def rename_student(
+    student_id: int,
+    payload: StudentRename,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    login = await _rename_student(conn, student_id, payload.login, teacher.login)
+    return {"status": "ok", "login": login}
+
+
+@router.patch("/me/login")
+async def rename_me(
+    payload: StudentRename,
+    user: User = Depends(current_active_user),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    if user.role != "student":
+        raise HTTPException(status_code=403, detail="Преподаватель не может сменить имя")
+    login = await _rename_student(conn, user.id, payload.login, user.login)
+    return {"status": "ok", "login": login}
+
+
+@router.post("/students/order")
+async def reorder_students(
+    payload: StudentOrder,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    rows = await conn.fetch("SELECT id FROM users WHERE role = 'student'")
+    known = {row["id"] for row in rows}
+    ordered = [student_id for student_id in payload.ids if student_id in known]
+    if set(ordered) != known:
+        raise HTTPException(status_code=400, detail="Список учеников не совпадает")
+    for index, student_id in enumerate(ordered, start=1):
+        await conn.execute("UPDATE users SET position = $1 WHERE id = $2", index, student_id)
+    return {"status": "ok"}
 
 
 @router.get("/leaderboard")
@@ -32,20 +126,24 @@ async def leaderboard(
     conn: asyncpg.Connection = Depends(get_db),
 ):
     students = await conn.fetch(
-        "SELECT id, login FROM users WHERE role = 'student' ORDER BY login"
+        f"SELECT id, login, is_anonymous FROM users WHERE role = 'student' {STUDENT_ORDER}"
     )
     subs = await conn.fetch(
         "SELECT user_id, MAX(submission_time) AS last_submission FROM user_solutions GROUP BY user_id"
     )
     last_map = {row["user_id"]: row["last_submission"] for row in subs}
+    may_see_all = user.role == "teacher"
 
     entries = []
     for student in students:
         progress = await _compute_user_progress(conn, student["id"])
         primary, secondary = compute_scores(progress["userProgress"]["tasks"])
+        redacted = student["is_anonymous"] and not may_see_all and student["id"] != user.id
         entries.append({
             "id": student["id"],
-            "login": student["login"],
+            "login": ANONYMOUS_LOGIN if redacted else student["login"],
+            "anonymous": student["is_anonymous"],
+            "redacted": redacted,
             "primaryScore": primary,
             "secondaryScore": secondary,
             "lastSubmission": last_map.get(student["id"]),
@@ -53,6 +151,46 @@ async def leaderboard(
 
     entries.sort(key=lambda e: (e["primaryScore"], e["secondaryScore"]), reverse=True)
     return {"leaderboard": entries}
+
+
+@router.get("/students/{student_id}/overview")
+async def student_overview(
+    student_id: int,
+    user: User = Depends(current_active_user),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    from .tests import mock_results
+
+    student = await conn.fetchrow(
+        "SELECT id, login, is_anonymous FROM users WHERE id = $1 AND role = 'student'", student_id
+    )
+    if student is None:
+        raise HTTPException(status_code=404, detail="Ученик не найден")
+    redacted = student["is_anonymous"] and user.role != "teacher" and student["id"] != user.id
+    progress = await _compute_user_progress(conn, student_id, False, "public")
+    return {
+        "id": student["id"],
+        "login": ANONYMOUS_LOGIN if redacted else student["login"],
+        "redacted": redacted,
+        "userProgress": progress["userProgress"],
+        "mockResults": await mock_results(conn, student_id),
+    }
+
+
+@router.patch("/me/privacy")
+async def update_privacy(
+    payload: PrivacyUpdate,
+    student_id: int | None = None,
+    user: User = Depends(current_active_user),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    target_id, _ = await acting_user(conn, user, student_id)
+    if target_id == user.id and user.role == "teacher":
+        raise HTTPException(status_code=400, detail="Выберите ученика")
+    await conn.execute(
+        "UPDATE users SET is_anonymous = $1 WHERE id = $2", payload.is_anonymous, target_id
+    )
+    return {"status": "ok", "is_anonymous": payload.is_anonymous, "studentId": target_id}
 
 
 @router.patch("/me/last-location")
@@ -141,22 +279,29 @@ async def reset_student_password(
 async def read_my_progress(
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
+    view: str = Depends(staging.content_view),
 ):
-    return await _compute_user_progress(conn, user.id, user.role == "teacher")
+    return await _compute_user_progress(conn, user.id, user.role == "teacher", view)
 
 
 @router.get("/{user_id}/progress", response_model=UserProgressResponse)
 async def read_user_progress(
     user_id: int,
     user: User = Depends(current_active_user),
-    conn: asyncpg.Connection = Depends(get_db)
+    conn: asyncpg.Connection = Depends(get_db),
+    view: str = Depends(staging.content_view),
 ):
     if user.id != user_id and user.role != "teacher":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Доступ запрещён")
-    return await _compute_user_progress(conn, user_id, user.role == "teacher")
+    return await _compute_user_progress(conn, user_id, user.role == "teacher", view)
 
 
-async def _compute_user_progress(conn: asyncpg.Connection, user_id: int, include_hidden: bool = False):
+async def _compute_user_progress(
+    conn: asyncpg.Connection,
+    user_id: int,
+    include_hidden: bool = False,
+    view: str = "live",
+):
     tree_nodes = await conn.fetch("""
         SELECT id, parent_id, title, position, is_hidden
         FROM task_tree
@@ -164,6 +309,7 @@ async def _compute_user_progress(conn: asyncpg.Connection, user_id: int, include
     """)
     if not tree_nodes:
         return {"userProgress": {"tasks": {}}}
+    tree_nodes = await staging.resolve(conn, "tree_node", tree_nodes, view)
     tree_nodes = dict((node['id'], node) for node in tree_nodes)
 
     progress_rows = await conn.fetch("""
@@ -211,7 +357,11 @@ async def _compute_user_progress(conn: asyncpg.Connection, user_id: int, include
     progress_dict = {}
     for task_node in task_nodes:
         task_key = task_node["position"]
-        progress_dict[task_key] = {"variations": {}, "title": task_node["title"]}
+        progress_dict[task_key] = {
+            "variations": {},
+            "title": task_node["title"],
+            "hasDraft": bool(task_node.get("hasDraft")),
+        }
     for variation_node in variation_nodes:
         variation_key = variation_node['position']
         task_key = tree_nodes[variation_node["parent_id"]]["position"]
@@ -235,6 +385,7 @@ async def _compute_user_progress(conn: asyncpg.Connection, user_id: int, include
             problem_dict = {
                 "id": problem_node["id"],
                 "is_hidden": problem_node["is_hidden"],
+                "hasDraft": bool(problem_node.get("hasDraft")),
                 "progress": progress_rows[problem_node["id"]]["progress"] if problem_node["id"] in progress_rows else 1,
                 "solvedAttempt": progress_rows[problem_node["id"]]["solved_attempt"] if problem_node["id"] in progress_rows and progress_rows[problem_node["id"]]["solved_attempt"] != None else 0,
                 "lastAttempts": progress_rows[problem_node["id"]]["last_attempts"] if problem_node["id"] in progress_rows and progress_rows[problem_node["id"]]["last_attempts"] != None else 0,
@@ -276,12 +427,13 @@ async def _compute_user_progress(conn: asyncpg.Connection, user_id: int, include
         ]
         actual_level = real_level(visible_controls)
         current_level = max(stored_level, actual_level)
-        if actual_level > stored_level:
+        if actual_level > stored_level and view != "draft":
             await raise_variation_level(conn, user_id, variation_node["id"], actual_level)
         progress_dict[task_key]["variations"][variation_key] = {
             "id": variation_node["id"],
             "is_hidden": variation_node["is_hidden"],
             "title": variation_node["title"],
+            "hasDraft": bool(variation_node.get("hasDraft")),
             "curlvl": current_level,
             "realLevel": actual_level,
             "pendingControls": pending_controls(visible_controls, current_level),

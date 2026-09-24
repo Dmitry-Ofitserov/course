@@ -3,20 +3,20 @@
 import { AttemptData, ConditionFile } from "@/lib/utils/level"
 import { taskAnswersCount, taskTypeOf } from "@/lib/utils/tasks";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
-import { saveVariationContent, uploadContentFile, uploadConditionFile, cleanupContentFiles, conditionFileUrl } from "@/lib/utils/api";
+import { useStagingStore } from "@/lib/stores/useStagingStore";
+import { saveVariationContent, uploadContentFile, uploadConditionFile, cleanupContentFiles } from "@/lib/utils/api";
 import { useEffect, useRef, useState } from "react";
 import dynamic from 'next/dynamic';
-import { Pencil, Save, X, Plus, ImagePlus, Paperclip, FileSpreadsheet, FileText, File as FileIcon } from 'lucide-react';
+import { Pencil, Save, X, Plus, ImagePlus, Paperclip } from 'lucide-react';
 import FrameViewer, { FrameGrid, FramedImage, VIEWER_IMAGE_STYLE } from '@/components/FrameViewer';
 import MathHtml from '@/components/MathHtml';
 import SymbolPanel from '@/components/editor/SymbolPanel';
+import ConditionFiles, { conditionFileIcon } from '@/components/ConditionFiles';
+import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 
 const CodeEditor = dynamic(() => import('./CodeEditor'), { ssr: false });
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
-
-const SPREADSHEET_FILE_EXTENSIONS = ['.xlsx', '.xls', '.csv', '.ods'];
-const TEXT_FILE_EXTENSIONS = ['.txt'];
 
 const CONDITION_FILE_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -25,36 +25,6 @@ function conditionFileLabel(file: ConditionFile, index: number, count: number): 
     const suffix = count > 1 && index < CONDITION_FILE_LETTERS.length ? `.${CONDITION_FILE_LETTERS[index]}` : '';
     return `${file.base}${suffix}${file.ext ?? ''}`;
 }
-
-function conditionFileIcon(name: string) {
-    const lower = name.toLowerCase();
-    if (SPREADSHEET_FILE_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
-        return <FileSpreadsheet size={20} className="text-green-700 shrink-0" />;
-    }
-    if (TEXT_FILE_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
-        return <FileText size={20} className="text-blue-700 shrink-0" />;
-    }
-    return <FileIcon size={20} className="text-gray-500 shrink-0" />;
-}
-
-const ConditionFiles = ({ files }: { files: ConditionFile[] }) => {
-    if (!files.length) return null;
-    return (
-        <div className="not-prose flex flex-wrap gap-2 mt-3">
-            {files.map((file) => (
-                <a
-                    key={file.filename}
-                    href={conditionFileUrl(file)}
-                    download={file.name}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm text-[#000] no-underline hover:bg-gray-100 transition-colors max-w-full"
-                >
-                    {conditionFileIcon(file.name)}
-                    <span className="truncate font-mono">{file.name}</span>
-                </a>
-            ))}
-        </div>
-    );
-};
 
 const DescriptionTab = ({ content }: { content: { text: string; files: ConditionFile[] } }) => (
     <>
@@ -163,6 +133,7 @@ export default function ProblemContent({
     currentAttemptData: AttemptData,
     onReload: () => void,
 }) {
+    const answerCounts = useAnswerCounts();
     const [ activeIndex, setActiveIndex ] = useState(0);
     const [ editing, setEditing ] = useState(false);
     const [ saving, setSaving ] = useState(false);
@@ -221,7 +192,7 @@ export default function ProblemContent({
     const handleSave = async () => {
         if (!currentAttemptData?.id) return;
 
-        const answersCount = taskAnswersCount(taskId);
+        const answersCount = taskAnswersCount(taskId, answerCounts);
         const isTask25 = taskId === 25;
         const fieldsToCheck = isTask25 ? Math.min(2, answersCount) : answersCount;
         const allFieldsFilled = Array.from({ length: fieldsToCheck }).every((_, i) => String(answer[i] ?? '').trim() !== '');
@@ -317,8 +288,11 @@ export default function ProblemContent({
     const TabComponent = activeTab ? tabComponents[activeTab.type as keyof typeof tabComponents] : null;
 
     const canEdit = isTeacher && !!currentAttemptData?.id;
+    const setContentView = useStagingStore((s) => s.setView);
+    const contentViewMode = useStagingStore((s) => s.view);
+    const hiddenDraft = !!currentAttemptData?.hasDraft && contentViewMode === 'live' && !editing;
 
-    const answersCount = taskAnswersCount(taskId);
+    const answersCount = taskAnswersCount(taskId, answerCounts);
     const isTask25 = taskId === 25;
     const fieldsToCheck = isTask25 ? Math.min(2, answersCount) : answersCount;
     const answerFieldsFilled = Array.from({ length: fieldsToCheck }).every((_, i) => String(answer[i] ?? '').trim() !== '');
@@ -327,6 +301,15 @@ export default function ProblemContent({
         <div className={`type-${taskType} common-container text-[#000] bg-[var(--bg-light)] rounded-[10px] prose max-w-none min-h-[30px] max-h-full flex flex-col overflow-hidden relative`}>
             {canEdit && (
                 <div className="absolute top-2 right-2 z-20 flex gap-2">
+                    {currentAttemptData?.hasDraft && !editing && (
+                        <button
+                            onClick={() => setContentView('draft')}
+                            title="У этой задачи есть неопубликованные изменения — показать их"
+                            className="px-3 py-1 rounded-lg bg-amber-100 border-2 border-amber-300 text-amber-900 text-sm font-semibold"
+                        >
+                            Есть черновик
+                        </button>
+                    )}
                     {editing && (
                         <button
                             onClick={cancelEditing}
@@ -337,7 +320,8 @@ export default function ProblemContent({
                     )}
                     <button
                         onClick={editing ? handleSave : startEditing}
-                        disabled={saving || (editing && !answerFieldsFilled)}
+                        disabled={saving || (editing && !answerFieldsFilled) || hiddenDraft}
+                        title={hiddenDraft ? 'Сначала откройте черновик — иначе правка перезапишет его' : undefined}
                         className="px-3 py-1 rounded-lg text-white text-sm font-semibold flex items-center gap-1 disabled:opacity-60"
                         style={{ backgroundColor: editing ? 'var(--success)' : 'var(--type-color-dark)' }}
                     >
@@ -411,7 +395,7 @@ export default function ProblemContent({
                     <section>
                         <h3 className="font-bold mb-2">Ответ</h3>
                         {(() => {
-                            const answersCount = taskAnswersCount(taskId);
+                            const answersCount = taskAnswersCount(taskId, answerCounts);
                             const numberOfRows = Math.ceil(answersCount / 2);
 
                             if (answersCount === 1) {

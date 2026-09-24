@@ -5,12 +5,13 @@ from pydantic import BaseModel
 from ..database import get_db
 from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
+from .. import staging
 
 router = APIRouter(prefix="/api/task-groups", tags=["task-groups"])
 
 GROUP_TYPES = ("analytical", "spreadsheet", "code")
 COLUMN_STEP = 210
-COLUMN_SLOTS = 6
+COLUMN_SLOTS = 5
 SECOND_ROW_Y = 425
 
 
@@ -48,16 +49,22 @@ async def _renumber(conn, group_id: int) -> None:
 async def list_task_groups(
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
+    view: str = Depends(staging.content_view),
 ):
     groups = await conn.fetch(
         "SELECT id, slug, title, type, icon, x, y, position FROM task_groups ORDER BY position, id"
     )
     cards = await conn.fetch(
-        "SELECT task_id, group_id, title, position FROM task_cards ORDER BY position, task_id"
+        "SELECT id, task_id, group_id, title, position FROM task_cards ORDER BY position, task_id"
     )
+    cards = await staging.resolve(conn, "task_card", cards, view)
     by_group: dict[int, list] = {}
     for card in cards:
-        by_group.setdefault(card["group_id"], []).append({"id": card["task_id"], "title": card["title"]})
+        by_group.setdefault(card["group_id"], []).append({
+            "id": card["task_id"],
+            "title": card["title"],
+            "hasDraft": bool(card.get("hasDraft")),
+        })
     return {
         "groups": [
             {
@@ -189,17 +196,8 @@ async def rename_task_card(
     title = payload.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Название не может быть пустым")
-    result = await conn.execute(
-        "UPDATE task_cards SET title = $1 WHERE task_id = $2", title, task_id
-    )
-    if result.endswith(" 0"):
+    card_id = await conn.fetchval("SELECT id FROM task_cards WHERE task_id = $1", task_id)
+    if card_id is None:
         raise HTTPException(status_code=404, detail="Задание не найдено")
-    try:
-        position = int(task_id.split("-")[0])
-    except ValueError:
-        position = None
-    if position is not None:
-        await conn.execute(
-            "UPDATE task_tree SET title = $1 WHERE parent_id IS NULL AND position = $2", title, position
-        )
-    return {"status": "ok"}
+    await staging.stage(conn, "task_card", card_id, {"title": title}, author_id=teacher.id)
+    return {"status": "ok", "staged": True}

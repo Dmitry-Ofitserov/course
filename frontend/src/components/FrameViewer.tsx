@@ -137,10 +137,20 @@ export default function FrameViewer({ count, index, onSelect, onClose, renderThu
         window.addEventListener('pointerup', up);
     };
 
+    const passRightClick = (e: ReactPointerEvent<HTMLButtonElement>) => {
+        if (e.button !== 2) return;
+        const zone = e.currentTarget;
+        zone.style.pointerEvents = 'none';
+        const restore = () => { zone.style.pointerEvents = ''; };
+        window.addEventListener('pointerup', restore, { once: true });
+        window.setTimeout(restore, 1000);
+    };
+
     const navZone = (side: 'left' | 'right', target: number) => (
         <button
             type="button"
             onClick={() => onSelect(target)}
+            onPointerDown={passRightClick}
             onWheel={fill ? (e) => scrollRef.current?.scrollBy({ top: e.deltaY }) : undefined}
             className="group absolute top-0 h-full cursor-pointer"
             style={side === 'left'
@@ -181,8 +191,8 @@ export default function FrameViewer({ count, index, onSelect, onClose, renderThu
                     ))}
                 </div>
                 <div
-                    className={`relative shrink-0 h-full aspect-[4/3] flex items-center justify-center border rounded overflow-hidden ${fill ? 'bg-white' : 'bg-gray-300'}`}
-                    style={fill ? undefined : FRAME_STRIPES_DARK}
+                    className={`relative shrink-0 h-full aspect-[4/3] flex items-center justify-center border rounded overflow-hidden ${fill ? 'bg-gray-50' : 'bg-gray-300'}`}
+                    style={fill ? FRAME_STRIPES : FRAME_STRIPES_DARK}
                     onClick={(e) => e.stopPropagation()}
                 >
                     {fill ? (
@@ -191,7 +201,7 @@ export default function FrameViewer({ count, index, onSelect, onClose, renderThu
                                 key={index}
                                 ref={scrollRef}
                                 onScroll={updateScrollThumb}
-                                className="absolute inset-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                                className="absolute inset-0 overflow-y-auto flex items-center justify-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                             >
                                 {renderMain(index)}
                             </div>

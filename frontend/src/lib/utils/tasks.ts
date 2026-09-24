@@ -1,5 +1,6 @@
-import { TASKS_ANSWERS_COUNT, TASKS_TYPES, TASK_ANSWERS_COUNT_BY_ID, TASK_GROUPS, TaskType } from '@/lib/constants';
+import { TASKS_TYPES, TASK_ANSWERS_COUNT_BY_ID, TASK_GROUPS, TaskType } from '@/lib/constants';
 import { useTaskConfigStore } from '@/lib/stores/useTaskConfigStore';
+import { useAnswerCountsStore } from '@/lib/stores/useAnswerCountsStore';
 
 export function taskNumberOf(task: string | number): number {
     const number = typeof task === 'number' ? task : parseInt(task);
@@ -47,9 +48,12 @@ export function taskTitleOf(task: string | number): string {
     return TASK_GROUPS.flatMap((group) => group.tasks).find((entry) => entry.id === id)?.title ?? '';
 }
 
-export function taskAnswersCount(task: string | number): number {
+export function taskAnswersCount(
+    task: string | number,
+    counts: Record<number, number> = useAnswerCountsStore.getState().counts,
+): number {
     const id = taskIdOf(task);
-    return TASK_ANSWERS_COUNT_BY_ID[id] ?? TASKS_ANSWERS_COUNT[taskRangeOf(id)[0]] ?? 1;
+    return TASK_ANSWERS_COUNT_BY_ID[id] ?? counts[taskRangeOf(id)[0]] ?? 1;
 }
 
 export function adjacentTaskId(task: string | number, offset: 1 | -1): string | null {

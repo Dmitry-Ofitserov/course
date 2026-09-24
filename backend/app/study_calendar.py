@@ -1,0 +1,64 @@
+from datetime import date, datetime, timedelta, timezone
+
+MOSCOW = timezone(timedelta(hours=3))
+
+
+def _valid_dates(value) -> list[dict]:
+    result = []
+    for entry in value if isinstance(value, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            day = date.fromisoformat(str(entry.get("date")))
+        except ValueError:
+            continue
+        result.append({"date": day.isoformat(), "title": str(entry.get("title") or "")})
+    return sorted(result, key=lambda entry: entry["date"])
+
+
+async def exam_dates(conn) -> list[dict]:
+    value = await conn.fetchval("SELECT value FROM course_settings WHERE key = 'exam_dates'")
+    if value is not None:
+        return _valid_dates(value)
+    legacy = await conn.fetchval("SELECT value FROM course_settings WHERE key = 'exam_date'")
+    return _valid_dates([{"date": legacy}]) if legacy else []
+
+
+async def exam_date(conn) -> date:
+    dates = [date.fromisoformat(entry["date"]) for entry in await exam_dates(conn)]
+    today = moscow_today()
+    upcoming = [day for day in dates if day >= today]
+    if upcoming:
+        return upcoming[0]
+    if dates:
+        return dates[-1]
+    candidate = date(today.year, 6, 15)
+    return candidate if today <= candidate else date(today.year + 1, 6, 15)
+
+
+def monday_of(day: date) -> date:
+    return day - timedelta(days=day.weekday())
+
+
+def moscow_today() -> date:
+    return datetime.now(MOSCOW).date()
+
+
+def lesson_week(lesson) -> date:
+    base = lesson["lesson_date"]
+    if base is None:
+        created = lesson["created_at"]
+        base = created.astimezone(MOSCOW).date() if created else moscow_today()
+    return monday_of(base) + timedelta(weeks=lesson["week_offset"] or 0)
+
+
+def year_start(exam: date) -> date:
+    return monday_of(date(exam.year - 1, 9, 1))
+
+
+def week_number(week: date, exam: date) -> int:
+    return (week - year_start(exam)).days // 7 + 1
+
+
+def weeks_left(week: date, exam: date) -> int:
+    return (monday_of(exam) - week).days // 7

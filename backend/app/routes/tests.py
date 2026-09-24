@@ -1,5 +1,7 @@
 from typing import Any, Dict, List
 from pathlib import Path
+from datetime import datetime, timezone
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 import asyncpg
@@ -11,6 +13,8 @@ from ..auth.models import User
 from ..schemas import HiddenUpdate
 from ..scoring import _convert_score
 from ..acting import acting_user
+from .. import staging
+from .. import notify
 
 router = APIRouter(prefix="/api/tests", tags=["tests"])
 
@@ -18,12 +22,26 @@ NUM_TASKS = 27
 
 TEST_SOLUTIONS_DIR = Path(__file__).parent.parent.parent / "uploads" / "test-solutions"
 USER_SOLUTIONS_DIR = Path(__file__).parent.parent.parent / "uploads" / "user-solutions"
+TEST_FILES_DIR = Path(__file__).parent.parent.parent / "uploads" / "test-files"
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"}
 SPREADSHEET_EXTENSIONS = {".xlsx", ".xls", ".csv", ".ods"}
+FORBIDDEN_CONDITION_EXTENSIONS = {".exe", ".bat", ".cmd", ".com", ".msi", ".sh", ".ps1", ".scr", ".vbs", ".jar", ".html", ".htm", ".js"}
 
 
 def _default_task_content():
-    return {"text": "", "answer": [], "solutions": {"analytical": [], "spreadsheet": [], "code": []}}
+    return {"text": "", "answer": [], "solutions": {"analytical": [], "spreadsheet": [], "code": []}, "files": []}
+
+
+def _condition_files(content) -> list[dict]:
+    if not isinstance(content, dict):
+        return []
+    files = []
+    for item in content.get("files") or []:
+        if isinstance(item, dict) and isinstance(item.get("filename"), str):
+            filename = Path(item["filename"]).name
+            if filename:
+                files.append({"filename": filename, "name": Path(str(item.get("name") or "")).name or filename})
+    return files
 
 
 class TitlePayload(BaseModel):
@@ -43,10 +61,12 @@ class TaskContentUpdate(BaseModel):
     text: str
     answer: List[Any]
     solutions: Dict[str, List[Any]]
+    files: List[Dict[str, Any]] = []
 
 
 class TestCodeSave(BaseModel):
     code: str
+    base_updated_at: datetime | None = None
 
 
 class TestSolutionFilesUpdate(BaseModel):
@@ -79,6 +99,7 @@ async def get_task_content(
         "text": content.get("text", ""),
         "answer": content.get("answer", []),
         "solutions": content.get("solutions", {"analytical": [], "spreadsheet": [], "code": []}),
+        "files": _condition_files(content),
     }
 
 
@@ -90,13 +111,16 @@ async def update_task_content(
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    new_content = {"text": payload.text, "answer": payload.answer, "solutions": payload.solutions}
-    result = await conn.execute(
-        "UPDATE test_tasks SET content = $1 WHERE test_id = $2 AND task_number = $3",
-        new_content, test_id, task_number,
-    )
-    if result.endswith(" 0"):
+    new_content = {
+        "text": payload.text,
+        "answer": payload.answer,
+        "solutions": payload.solutions,
+        "files": _condition_files({"files": payload.files}),
+    }
+    task_id = await _get_test_task_id(conn, test_id, task_number)
+    if task_id is None:
         raise HTTPException(status_code=404, detail="Задание не найдено")
+    await staging.stage(conn, "test_task", task_id, {"content": new_content}, author_id=teacher.id)
     return {"status": "ok"}
 
 
@@ -109,9 +133,16 @@ async def upload_task_file(
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    if solution_type not in ("analytical", "spreadsheet"):
+    if solution_type not in ("analytical", "spreadsheet", "condition"):
         raise HTTPException(status_code=400, detail="Недопустимый тип решения")
     extension = Path(file.filename or "").suffix.lower()
+    if solution_type == "condition":
+        if extension in FORBIDDEN_CONDITION_EXTENSIONS:
+            raise HTTPException(status_code=400, detail="Неподдерживаемый тип файла")
+        TEST_FILES_DIR.mkdir(parents=True, exist_ok=True)
+        filename = f"{uuid4().hex}{extension}"
+        (TEST_FILES_DIR / filename).write_bytes(await file.read())
+        return {"filename": filename, "name": Path(file.filename or filename).name}
     allowed = IMAGE_EXTENSIONS if solution_type == "analytical" else SPREADSHEET_EXTENSIONS
     if extension not in allowed:
         raise HTTPException(status_code=400, detail="Неподдерживаемый тип файла")
@@ -134,6 +165,7 @@ async def get_test_solve(
     student_id: int | None = None,
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
+    view: str = Depends(staging.content_view),
 ):
     test = await conn.fetchrow("SELECT id, title, is_hidden FROM tests WHERE id = $1", test_id)
     if test is None:
@@ -152,6 +184,7 @@ async def get_test_solve(
         "SELECT id, task_number, content FROM test_tasks WHERE test_id = $1 ORDER BY task_number",
         test_id,
     )
+    tasks = await staging.resolve(conn, "test_task", tasks, view)
     task_ids = [t["id"] for t in tasks]
     answers: dict[int, list] = {}
     solutions: dict[int, dict] = {}
@@ -163,7 +196,7 @@ async def get_test_solve(
         answers = {r["test_task_id"]: (r["answer"] if isinstance(r["answer"], list) else []) for r in rows}
 
         sol_rows = await conn.fetch(
-            "SELECT test_task_id, code, analytical, spreadsheet FROM test_user_solutions WHERE user_id = $1 AND test_task_id = ANY($2::int[])",
+            "SELECT test_task_id, code, analytical, spreadsheet, code_updated_at FROM test_user_solutions WHERE user_id = $1 AND test_task_id = ANY($2::int[])",
             target_id, task_ids,
         )
         solutions = {
@@ -171,6 +204,7 @@ async def get_test_solve(
                 "code": r["code"] or "",
                 "analytical": list(r["analytical"]) if r["analytical"] else [],
                 "spreadsheet": list(r["spreadsheet"]) if r["spreadsheet"] else [],
+                "codeUpdatedAt": r["code_updated_at"],
             }
             for r in sol_rows
         }
@@ -185,7 +219,7 @@ async def get_test_solve(
         text = content.get("text", "")
         task_out = {
             "taskNumber": t["task_number"],
-            "content": {"text": text},
+            "content": {"text": text, "files": _condition_files(content)},
             "answer": ans,
             "userSolutions": solutions.get(t["id"], {"code": "", "analytical": [], "spreadsheet": []}),
         }
@@ -263,6 +297,10 @@ async def my_test_results(
     conn: asyncpg.Connection = Depends(get_db),
 ):
     target = student_id if (user.role == "teacher" and student_id is not None) else user.id
+    return {"results": await mock_results(conn, target)}
+
+
+async def mock_results(conn: asyncpg.Connection, target: int) -> list:
     rows = await conn.fetch(
         """
         SELECT DISTINCT tt.test_id, t.title, p.title AS panel_title
@@ -286,7 +324,7 @@ async def my_test_results(
             "maxPrimary": max_primary,
             "answeredCount": answered,
         })
-    return {"results": results}
+    return results
 
 
 @router.get("/{test_id}/results")
@@ -399,6 +437,7 @@ async def save_test_answer(
         """,
         target_id, task["id"], payload.answer,
     )
+    await notify.invalidate(target_id, "test", testId=test_id)
     return {"status": "ok"}
 
 
@@ -423,6 +462,7 @@ async def submit_test(
         """,
         target_id, test_id,
     )
+    await notify.invalidate(target_id, "test", testId=test_id)
     return {"status": "ok"}
 
 
@@ -440,6 +480,7 @@ async def reopen_test(
         "DELETE FROM test_submissions WHERE user_id = $1 AND test_id = $2",
         target_id, test_id,
     )
+    await notify.invalidate(target_id, "test", testId=test_id)
     return {"status": "ok"}
 
 
@@ -456,15 +497,29 @@ async def save_test_solution_code(
     task_id = await _get_test_task_id(conn, test_id, task_number)
     if task_id is None:
         raise HTTPException(status_code=404, detail="Задание не найдено")
+    row = await conn.fetchrow(
+        "SELECT code, code_updated_at FROM test_user_solutions WHERE user_id = $1 AND test_task_id = $2",
+        target_id, task_id,
+    )
+    stored_at = row["code_updated_at"] if row else None
+    if stored_at is not None and (payload.base_updated_at is None or stored_at > payload.base_updated_at):
+        raise HTTPException(status_code=409, detail={
+            "message": "Код изменён в другом окне",
+            "code": row["code"] or "",
+            "codeUpdatedAt": stored_at.isoformat(),
+        })
+
+    saved_at = datetime.now(timezone.utc)
     await conn.execute(
         """
-        INSERT INTO test_user_solutions (user_id, test_task_id, code)
-        VALUES ($1, $2, $3)
-        ON CONFLICT (user_id, test_task_id) DO UPDATE SET code = $3
+        INSERT INTO test_user_solutions (user_id, test_task_id, code, code_updated_at)
+        VALUES ($1, $2, $3, $4)
+        ON CONFLICT (user_id, test_task_id) DO UPDATE SET code = $3, code_updated_at = $4
         """,
-        target_id, task_id, payload.code,
+        target_id, task_id, payload.code, saved_at,
     )
-    return {"status": "ok"}
+    await notify.invalidate(target_id, "test", testId=test_id)
+    return {"status": "ok", "codeUpdatedAt": saved_at.isoformat()}
 
 
 @router.post("/{test_id}/tasks/{task_number}/solution/files")
@@ -514,6 +569,7 @@ async def upload_test_solution_file(
         """,
         target_id, task_id, files_list,
     )
+    await notify.invalidate(target_id, "test", testId=test_id)
     return {"filename": filename, "files": files_list}
 
 
@@ -556,6 +612,7 @@ async def update_test_solution_files(
         """,
         target_id, task_id, new_list,
     )
+    await notify.invalidate(target_id, "test", testId=test_id)
     return {"files": new_list}
 
 
@@ -564,6 +621,7 @@ async def get_board(
     student_id: int | None = None,
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
+    view: str = Depends(staging.content_view),
 ):
     panels = await conn.fetch(
         "SELECT id, title, position, zone FROM test_panels ORDER BY position, id"
@@ -571,6 +629,7 @@ async def get_board(
     tests = await conn.fetch(
         "SELECT id, panel_id, title, position, is_hidden FROM tests ORDER BY panel_id, position, id"
     )
+    tests = await staging.resolve(conn, "test", tests, view)
 
     is_teacher = user.role == "teacher"
     target = student_id if (is_teacher and student_id is not None) else user.id
@@ -744,6 +803,10 @@ async def create_test(
             "INSERT INTO test_tasks (test_id, task_number, content) VALUES ($1, $2, $3)",
             new_id, n, _default_task_content(),
         )
+    await staging.stage(
+        conn, "test", new_id, {"hidden": False}, op="create",
+        author_id=teacher.id, label=f"Новый вариант «{payload.title}»",
+    )
     return {"id": new_id, "title": payload.title, "position": max_pos + 1, "is_hidden": True}
 
 
@@ -754,11 +817,10 @@ async def rename_test(
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    result = await conn.execute(
-        "UPDATE tests SET title = $1 WHERE id = $2", payload.title, test_id
-    )
-    if result.endswith(" 0"):
+    exists = await conn.fetchval("SELECT 1 FROM tests WHERE id = $1", test_id)
+    if exists is None:
         raise HTTPException(status_code=404, detail="Вариант не найден")
+    await staging.stage(conn, "test", test_id, {"title": payload.title}, author_id=teacher.id)
     return {"status": "ok"}
 
 
@@ -768,10 +830,32 @@ async def delete_test(
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    result = await conn.execute("DELETE FROM tests WHERE id = $1", test_id)
-    if result.endswith(" 0"):
+    exists = await conn.fetchval("SELECT 1 FROM tests WHERE id = $1", test_id)
+    if exists is None:
         raise HTTPException(status_code=404, detail="Вариант не найден")
-    return {"status": "ok"}
+
+    pending_create = await conn.fetchval(
+        "SELECT 1 FROM content_revisions WHERE entity_kind = 'test' AND entity_id = $1 AND state = 'draft' AND op = 'create'",
+        test_id,
+    )
+    if pending_create:
+        await _perform_delete_test(conn, test_id)
+        await staging.bump_version(conn)
+        return {"status": "ok", "staged": False}
+
+    await staging.stage(
+        conn, "test", test_id, {}, op="delete", author_id=teacher.id, label="Вариант удалён",
+    )
+    await staging.bump_version(conn)
+    return {"status": "ok", "staged": True}
+
+
+async def _perform_delete_test(conn, test_id: int) -> bool:
+    task_ids = [r["id"] for r in await conn.fetch("SELECT id FROM test_tasks WHERE test_id = $1", test_id)]
+    result = await conn.execute("DELETE FROM tests WHERE id = $1", test_id)
+    await staging.forget_entities(conn, "test", [test_id])
+    await staging.forget_entities(conn, "test_task", task_ids)
+    return not result.endswith(" 0")
 
 
 @router.post("/tests/{test_id}/hidden")
@@ -781,12 +865,18 @@ async def set_test_hidden(
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    result = await conn.execute(
-        "UPDATE tests SET is_hidden = $1 WHERE id = $2", payload.is_hidden, test_id
-    )
-    if result.endswith(" 0"):
+    exists = await conn.fetchval("SELECT 1 FROM tests WHERE id = $1", test_id)
+    if exists is None:
         raise HTTPException(status_code=404, detail="Вариант не найден")
-    return {"status": "ok", "is_hidden": payload.is_hidden}
+
+    if payload.is_hidden:
+        await conn.execute("UPDATE tests SET is_hidden = true WHERE id = $1", test_id)
+        await staging.drop_keys(conn, "test", test_id, ["hidden"])
+        await staging.bump_version(conn)
+        return {"status": "ok", "is_hidden": True, "staged": False}
+
+    await staging.stage(conn, "test", test_id, {"hidden": False}, author_id=teacher.id)
+    return {"status": "ok", "is_hidden": False, "staged": True}
 
 
 @router.post("/tests/{test_id}/move")
@@ -798,23 +888,35 @@ async def move_test(
 ):
     if direction not in ("up", "down"):
         raise HTTPException(status_code=400, detail="Недопустимое направление")
-    test = await conn.fetchrow("SELECT id, panel_id, position FROM tests WHERE id = $1", test_id)
-    if test is None:
+    panel_id = await conn.fetchval("SELECT panel_id FROM tests WHERE id = $1", test_id)
+    if panel_id is None:
         raise HTTPException(status_code=404, detail="Вариант не найден")
 
-    if direction == "up":
-        neighbor = await conn.fetchrow(
-            "SELECT id, position FROM tests WHERE panel_id = $1 AND position < $2 ORDER BY position DESC LIMIT 1",
-            test["panel_id"], test["position"],
-        )
-    else:
-        neighbor = await conn.fetchrow(
-            "SELECT id, position FROM tests WHERE panel_id = $1 AND position > $2 ORDER BY position ASC LIMIT 1",
-            test["panel_id"], test["position"],
-        )
-    if neighbor is None:
+    rows = await staging.overlay(
+        conn, "test",
+        await conn.fetch(
+            "SELECT id, position FROM tests WHERE panel_id = $1 ORDER BY position, id", panel_id
+        ),
+        "draft",
+    )
+    rows.sort(key=lambda row: (row["position"], row["id"]))
+    index = next(i for i, row in enumerate(rows) if row["id"] == test_id)
+    target = index - 1 if direction == "up" else index + 1
+    if not 0 <= target < len(rows):
         return {"status": "ok"}
+    rows[index], rows[target] = rows[target], rows[index]
 
-    await conn.execute("UPDATE tests SET position = $1 WHERE id = $2", neighbor["position"], test["id"])
-    await conn.execute("UPDATE tests SET position = $1 WHERE id = $2", test["position"], neighbor["id"])
-    return {"status": "ok"}
+    changed = [
+        (row["id"], {"position": position})
+        for position, row in enumerate(rows, start=1)
+        if row["position"] != position
+    ]
+    if changed:
+        await staging.stage_order(
+            conn, "test", f"order-tests:{panel_id}", changed,
+            author_id=teacher.id, label="Порядок вариантов",
+        )
+    return {"status": "ok", "staged": True}
+
+
+staging.register_deleter("test", _perform_delete_test)

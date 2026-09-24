@@ -7,7 +7,9 @@ import PanelSplitter, { CollapsedPanel } from "@/components/level-page/PanelSpli
 import { useProgressStore } from "@/lib/stores/useProgressStore"
 import { useAuthStore } from "@/lib/stores/useAuthStore"
 import { useViewedUserId } from "@/lib/stores/useViewStore"
-import { updateLastLocation } from "@/lib/utils/api"
+import { useSyncStore } from "@/lib/stores/useSyncStore"
+import { apiFetch, updateLastLocation } from "@/lib/utils/api"
+import { useContentKey } from "@/lib/stores/useStagingStore"
 import { AttemptData, attemptLabels } from "@/lib/utils/level"
 import { taskIdOf, taskNumberOf } from "@/lib/utils/tasks"
 import { produce } from "immer"
@@ -15,6 +17,35 @@ import { useSearchParams } from 'next/navigation'
 import { useEffect, useState, useRef } from 'react'
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+
+const draftKey = (userId: number, problemId: number, position: number) =>
+    `answer-draft:${userId}:${problemId}:${position}`;
+
+function readDraft(userId: number, problemId: number, position: number): string[] | null {
+    try {
+        const raw = sessionStorage.getItem(draftKey(userId, problemId, position));
+        const parsed = raw ? JSON.parse(raw) : null;
+        return Array.isArray(parsed) ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+function applyDrafts(
+    map: Record<number, AttemptData[]>,
+    userId: number | null,
+): Record<number, AttemptData[]> {
+    if (userId == null) return map;
+    return produce(map, (draft) => {
+        Object.entries(draft).forEach(([id, attempts]) => {
+            attempts.forEach((data, index) => {
+                if (!data?.content || data.content.submissionTime) return;
+                const stored = readDraft(userId, Number(id), index);
+                if (stored) data.content.userAnswer = stored;
+            });
+        });
+    });
+}
 
 export default function ProblemPageClient({
     id,
@@ -33,7 +64,13 @@ export default function ProblemPageClient({
     const setLastLocation = useAuthStore((s) => s.setLastLocation);
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const effectiveUserId = useViewedUserId();
+    const contentKey = useContentKey();
+    const solutionPulse = useSyncStore((s) => s.solution);
     const [ problemsMap, setProblemsMap ] = useState<Record<number, AttemptData[]>>(initialProblemsMap);
+
+    useEffect(() => {
+        setProblemsMap((prev) => applyDrafts(prev, initialUserId));
+    }, [initialUserId]);
     const [ reloadKey, setReloadKey ] = useState(0);
     const [ collapsedPanel, setCollapsedPanel ] = useState<CollapsedPanel>(null);
     const fetchedKeyRef = useRef<string | null>(
@@ -58,15 +95,14 @@ export default function ProblemPageClient({
     useEffect(() => {
         if (effectiveUserId == null) return
 
-        const key = `${effectiveUserId}:${id}:${VariationOrder}:${level}`;
+        const key = `${effectiveUserId}:${id}:${VariationOrder}:${level}:${contentKey}:${solutionPulse}`;
         if (fetchedKeyRef.current === key) return
         fetchedKeyRef.current = key;
 
         const fetchProblem = async () => {
             try {
-                const response = await fetch(`${API_BASE_URL}/api/problems/batch`, {
+                const response = await apiFetch(`${API_BASE_URL}/api/problems/batch`, {
                     method: "POST",
-                    credentials: "include",
                     headers: {
                         "Content-Type": "application/json",
                     },
@@ -78,7 +114,7 @@ export default function ProblemPageClient({
                     })
                 });
                 const data = await response.json();
-                setProblemsMap(data.problems);
+                setProblemsMap(applyDrafts(data.problems, effectiveUserId));
 
             } catch (error) {
                 console.error("Failed to load problem:", error);
@@ -86,7 +122,7 @@ export default function ProblemPageClient({
             }
         }
         fetchProblem();
-    }, [id, VariationOrder, level, effectiveUserId, reloadKey])
+    }, [id, VariationOrder, level, effectiveUserId, reloadKey, contentKey, solutionPulse])
 
     const taskId = parseInt(id);
     const variationOrder = parseInt(VariationOrder);
@@ -120,6 +156,16 @@ export default function ProblemPageClient({
     }
 
     const updateAnswer = (problemId: number, attemptPosition: number, answer: string[]) => { 
+        if (effectiveUserId != null) {
+            try {
+                sessionStorage.setItem(
+                    draftKey(effectiveUserId, problemId, attemptPosition),
+                    JSON.stringify(answer),
+                );
+            } catch {
+                /* приватный режим — черновик просто не сохранится */
+            }
+        }
         setProblemsMap(prevMap => 
             produce(prevMap, draft => {
             draft[problemId][attemptPosition].content.userAnswer = answer;

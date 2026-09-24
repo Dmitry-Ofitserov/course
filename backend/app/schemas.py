@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict
 from fastapi_users.schemas import CreateUpdateDictModel
 from typing import List, Optional, Dict, Any
+from datetime import datetime
 
 
 class UserRead(BaseModel):
@@ -13,6 +14,11 @@ class UserRead(BaseModel):
     is_superuser: bool
     is_verified: bool
     last_location: Optional[List[Optional[int]]] = None
+    is_anonymous: bool = False
+
+
+class PrivacyUpdate(BaseModel):
+    is_anonymous: bool
 
 
 class LastLocationUpdate(BaseModel):
@@ -107,6 +113,7 @@ class BatchRequest(BaseModel):
 class CodeSaveRequest(BaseModel):
     attempt_position: int
     code: str
+    base_updated_at: datetime | None = None
 
 
 class SolutionFilesUpdate(BaseModel):

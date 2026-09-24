@@ -7,6 +7,9 @@ import Link from "next/link";
 import VariationGrid from "@/components/task-page/VariationGrid";
 import { useInfoTooltip } from "@/components/tooltips/useInfoTooltip";
 import { taskSubject } from "@/lib/utils/tooltips";
+import { useViewedUserId } from "@/lib/stores/useViewStore";
+import { useProgressPulse } from "@/lib/utils/progressPulse";
+import { ProgressBar, ProgressDelta } from "@/components/ProgressBar";
 import { use, useEffect } from "react";
 
 export default function TaskPage({ params }: { params: Promise<{ id: string }> }) {
@@ -22,6 +25,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
     }, [taskNumber, setLastLocation]);
     const title = completionData?.tasks?.[taskNumber]?.title || taskTitleOf(id) || '';
     const taskProgress = progressData?.tasksProgress[taskNumber]?.progress || 0;
+    const viewedUserId = useViewedUserId();
     const currentTaskType = taskTypeOf(id);
     const previousTaskId = adjacentTaskId(id, -1);
     const nextTaskId = adjacentTaskId(id, 1);
@@ -29,6 +33,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
     const nextTaskType = nextTaskId ? taskTypeOf(nextTaskId) : null;
 
     const taskHover = useInfoTooltip(taskSubject(id, title));
+    const taskPulse = useProgressPulse(taskProgress, viewedUserId);
 
 
     return (
@@ -72,12 +77,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
                             {title}
                         </div>
                         <div className="flex justify-center">
-                            <div className="w-[90%] h-[8px] bg-gray-200 rounded">
-                                <div 
-                                    className="h-full bg-green-500 rounded" 
-                                    style={{ width: `${taskProgress * 100}%` }}
-                                />
-                            </div>
+                            <ProgressBar pulse={taskPulse} height={8} className="w-[90%]" />
                         </div>
                     </div>
                     <div 
@@ -85,8 +85,9 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
                         style={{ '--char-count': id.toString().length } as React.CSSProperties}
                     >
                         <span className="text-[length:min(15px,calc(33px/(var(--char-count,1)*0.6)))] leading-none">
-                            <div className="font-content flex justify-center items-center bg-white text-green-600">
-                                {(taskProgress * 100).toFixed(0)}%
+                            <div className="font-content relative flex justify-center items-center bg-white text-[var(--progress-text)] font-semibold">
+                                {(taskPulse.shown * 100).toFixed(0)}%
+                                <ProgressDelta pulse={taskPulse} digits={1} className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 pointer-events-none text-[11px]" />
                             </div>
                         </span>
                     </div>
