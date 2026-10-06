@@ -8,7 +8,7 @@ import TooltipTarget from '@/components/tooltips/TooltipTarget';
 import { taskSubject, variationSubject } from '@/lib/utils/tooltips';
 import { medalTarget } from '@/lib/utils/level';
 import { useProgressPulse } from '@/lib/utils/progressPulse';
-import { ProgressBar, ProgressDelta } from '@/components/ProgressBar';
+import { ProgressBar, ProgressDelta, ProgressValue } from '@/components/ProgressBar';
 
 
 function CardLink({ href, disabled, className, label, children }: {
@@ -92,8 +92,8 @@ export default function TaskCard({ id, title, progress, medals = [], editing, on
 
             <div className="relative flex ml-[7px] w-fit h-[30px] rounded-b-[6px]" style={{ boxShadow: 'var(--shadow-s)' }}>
                 <CardLink href={`/tasks/${id}`} label={`Task ${id}: ${title}`} disabled={inert}>
-                        <div className="relative flex justify-center items-center bg-white text-[10px] h-full w-[31px] text-[var(--progress-text)] font-semibold rounded-bl-[8px] border-2 border-t-0 border-gray-200">
-                                {(pulse.shown * 100).toFixed(0)}%
+                        <div className="relative flex justify-center items-center bg-white text-[10px] h-full w-[35px] text-[var(--progress-text)] font-semibold rounded-bl-[8px] border-2 border-t-0 border-gray-200">
+                                <ProgressValue pulse={pulse} />
                                 <ProgressDelta pulse={pulse} digits={1} className="absolute right-full mr-1 top-1/2 -translate-y-1/2 pointer-events-none text-[10px]" />
                         </div>
                 </CardLink>

@@ -1,13 +1,10 @@
 'use client';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { CONVERSION_TABLE } from '@/lib/constants';
+import { secondaryForPrimary as toSecondary } from '@/lib/utils/progressCalculator';
+import { useConversion } from '@/lib/stores/useConversion';
 import type { MockResult } from '@/lib/utils/api';
 
-function toSecondary(primary: number): number {
-    const entry = CONVERSION_TABLE.find(([p]) => p === primary);
-    return entry ? entry[1] : 0;
-}
 
 function Row({ href, children }: { href: string | null; children: ReactNode }) {
     const className = 'flex items-center justify-between gap-2 bg-white rounded-lg px-2 py-1';
@@ -16,6 +13,7 @@ function Row({ href, children }: { href: string | null; children: ReactNode }) {
 }
 
 export default function MockResultsPanel({ results, linked = true }: { results: MockResult[]; linked?: boolean }) {
+    useConversion();
     return (
         <div className="w-[260px] max-h-full overflow-y-auto bg-white shadow-md rounded-xl p-4">
             <h2 className="text-lg font-semibold mb-3">Пробники</h2>

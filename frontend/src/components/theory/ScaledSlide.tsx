@@ -1,14 +1,24 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import FrameViewer, { FRAME_STRIPES } from '@/components/FrameViewer';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import FrameViewer, { FRAME_STRIPES, FramedImage } from '@/components/FrameViewer';
+import MathHtml from '@/components/MathHtml';
+import { soleImageSrc } from '@/lib/utils/richPage';
 
 export const SLIDE_WIDTH = 720;
 export const SLIDE_HEIGHT = 540;
 
 export const SLIDE_FILL: CSSProperties = { ...FRAME_STRIPES };
 
+export const PAGE_CLASS = 'rich-page p-[24px] bg-white';
+
 export default function ScaledSlide({ html }: { html: string }) {
+    const soleImage = useMemo(() => soleImageSrc(html), [html]);
+    if (soleImage) return <FramedImage src={soleImage} />;
+    return <ScaledPage html={html} />;
+}
+
+function ScaledPage({ html }: { html: string }) {
     const outerRef = useRef<HTMLDivElement>(null);
     const innerRef = useRef<HTMLDivElement>(null);
     const [frame, setFrame] = useState({ width: 0, height: 0 });
@@ -37,7 +47,7 @@ export default function ScaledSlide({ html }: { html: string }) {
         <div ref={outerRef} className="absolute inset-0 overflow-hidden">
             <div
                 ref={innerRef}
-                className="absolute p-[24px] prose max-w-none bg-white"
+                className="absolute"
                 style={{
                     left: (frame.width - SLIDE_WIDTH * scale) / 2,
                     top: (frame.height - contentHeight * scale) / 2,
@@ -45,20 +55,21 @@ export default function ScaledSlide({ html }: { html: string }) {
                     transform: `scale(${scale})`,
                     transformOrigin: 'top left',
                 }}
-                dangerouslySetInnerHTML={{ __html: html }}
-            />
+            >
+                <MathHtml html={html} className={PAGE_CLASS} pairImages />
+            </div>
         </div>
     );
 }
 
-export function SlidePreview({ html }: { html: string }) {
+export function SlidePreview({ html, emptyText = 'Пустой слайд' }: { html: string; emptyText?: string }) {
     if (!html.trim()) {
         return (
             <div
                 className="absolute inset-0 bg-gray-50 flex items-center justify-center text-gray-400 italic text-sm"
                 style={SLIDE_FILL}
             >
-                Пустой слайд
+                {emptyText}
             </div>
         );
     }
@@ -70,8 +81,9 @@ export function SlidePreview({ html }: { html: string }) {
     );
 }
 
-export function SlideViewer({ slides, index, onSelect, onClose }: {
+export function SlideViewer({ slides, index, onSelect, onClose, emptyText = 'Пустой слайд' }: {
     slides: string[];
+    emptyText?: string;
     index: number;
     onSelect: (idx: number) => void;
     onClose: () => void;
@@ -83,10 +95,10 @@ export function SlideViewer({ slides, index, onSelect, onClose }: {
             index={index}
             onSelect={onSelect}
             onClose={onClose}
-            renderThumb={(idx) => <SlidePreview html={slides[idx]} />}
+            renderThumb={(idx) => <SlidePreview html={slides[idx]} emptyText={emptyText} />}
             renderMain={(idx) => slides[idx].trim()
                 ? <ScaledSlide html={slides[idx]} />
-                : <div className="p-6 text-gray-400 italic">Пустой слайд</div>}
+                : <div className="p-6 text-gray-400 italic">{emptyText}</div>}
         />
     );
 }

@@ -3,9 +3,71 @@
 import { ReactNode } from 'react';
 import { Pin, PinOff } from 'lucide-react';
 import { TooltipBlock } from '@/lib/utils/api';
-import { TooltipSubject } from '@/lib/stores/useTooltipStore';
+import { TooltipLevelStats, TooltipProgress, TooltipSubject } from '@/lib/stores/useTooltipStore';
+import Medal from '@/components/Medal';
 import { PendingControl } from '@/lib/stores/useProgressStore';
-import { pendingNoticeLine } from '@/lib/utils/tooltips';
+import { pendingNoticeLine, pluralRu } from '@/lib/utils/tooltips';
+import { ProgressBar, ProgressValue } from '@/components/ProgressBar';
+import type { ProgressPulse } from '@/lib/utils/progressPulse';
+
+function staticPulse(value: number): ProgressPulse {
+    return { value, shown: value, from: value, delta: 0, gaining: false, holding: false, complete: value >= 1, pulseId: 0 };
+}
+
+function ProgressRow({ progress }: { progress: TooltipProgress }) {
+    const value = progress.kind === 'fraction'
+        ? progress.value
+        : progress.total > 0 ? progress.solved / progress.total : 0;
+    const caption = progress.kind === 'fraction'
+        ? <ProgressValue value={progress.value} className="origin-right" />
+        : `${progress.solved} из ${progress.total}`;
+    const title = progress.kind === 'count'
+        ? `Решено ${progress.solved} из ${progress.total} ${pluralRu(progress.total, ['задачи', 'задач', 'задач'])} (без контрольных)`
+        : 'Выполнено';
+    return (
+        <div className="shrink-0 flex items-center gap-[8px]" title={title}>
+            <ProgressBar pulse={staticPulse(value)} height={10} className="w-[110px]" />
+            <span className="min-w-[4.5ch] text-right font-content font-semibold tabular-nums text-[var(--progress-text)] whitespace-nowrap">
+                {caption}
+            </span>
+        </div>
+    );
+}
+
+function LevelStats({ medal, levels }: { medal: number; levels: TooltipLevelStats[] }) {
+    return (
+        <div className="flex items-center gap-[8px]">
+            <img
+                src={`/medals/${medal}.svg`}
+                alt=""
+                title={medal > 0 ? `Пройдено уровней: ${medal}` : 'Ни один уровень ещё не пройден'}
+                className="w-[34px] h-[34px] shrink-0"
+            />
+            {levels.map(({ level, passed, problems, controls }) => (
+                <div
+                    key={level}
+                    className="flex-1 flex items-center justify-center gap-[6px] h-[40px] rounded-[12px] border-2"
+                    style={{
+                        backgroundColor: passed ? 'var(--success-light)' : 'var(--bg-light)',
+                        borderColor: passed ? 'var(--success-dark)' : 'var(--bg-dark)',
+                    }}
+                >
+                    <Medal level={level} size={24} />
+                    <span className="font-bold text-[13px] text-gray-700 flex items-center gap-[5px] leading-none tabular-nums">
+                        <span title="Решено задач">{problems[0]}/{problems[1]}</span>
+                        {controls[1] > 0 && (
+                            <>
+                                <span className="w-px h-[11px] bg-gray-500/40" />
+                                <span title="Решено контрольных" className="text-gray-900">{controls[0]}/{controls[1]}</span>
+                            </>
+                        )}
+                    </span>
+                </div>
+            ))}
+        </div>
+    );
+}
+
 import MarkdownContent from './MarkdownContent';
 import RichContent from './RichContent';
 
@@ -67,12 +129,17 @@ export default function TooltipView({
                     {subject.label}
                 </span>
                 <div
-                    className="w-full rounded-[14px] px-[14px] py-[10px] text-center font-subheading"
+                    className={`w-full rounded-[14px] px-[14px] py-[10px] font-subheading flex items-center gap-[12px] ${subject.progress ? '' : 'justify-center'}`}
                     style={{ backgroundColor: 'var(--type-color)' }}
                 >
-                    {subject.title}
+                    <span className={subject.progress ? 'flex-1 min-w-0' : 'text-center'}>{subject.title}</span>
+                    {subject.progress && <ProgressRow progress={subject.progress} />}
                 </div>
             </div>
+
+            {subject.progress?.kind === 'fraction' && subject.progress.levels && (
+                <LevelStats medal={subject.progress.medal ?? 0} levels={subject.progress.levels} />
+            )}
 
             {isHidden && (
                 <div className="font-muted text-center text-[var(--text-muted)]">

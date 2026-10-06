@@ -12,12 +12,24 @@ import { isBlockBodyEmpty } from '@/lib/utils/richText';
 
 export type TooltipTaskType = 'analytical' | 'spreadsheet' | 'code';
 
+export interface TooltipLevelStats {
+    level: number;
+    passed: boolean;
+    problems: [number, number];
+    controls: [number, number];
+}
+
+export type TooltipProgress =
+    | { kind: 'fraction'; value: number; medal?: number; levels?: TooltipLevelStats[] }
+    | { kind: 'count'; solved: number; total: number };
+
 export interface TooltipSubject {
     type: TooltipSubjectType;
     key: string;
     label: string;
     title: string;
     taskType: TooltipTaskType;
+    progress?: TooltipProgress;
 }
 
 export interface TooltipEntry {

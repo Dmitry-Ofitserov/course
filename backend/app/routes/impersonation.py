@@ -5,6 +5,7 @@ from ..database import get_db
 from ..auth.backend import COOKIE_MAX_AGE, current_active_user, current_teacher, get_jwt_strategy
 from ..auth.manager import UserManager, get_user_manager
 from ..auth.models import User
+from ..security import COOKIE_SECURE
 
 router = APIRouter(prefix="/api/impersonate", tags=["impersonate"])
 
@@ -19,7 +20,7 @@ def _set_cookie(response: Response, name: str, value: str) -> None:
         max_age=COOKIE_MAX_AGE,
         path="/",
         httponly=True,
-        secure=False,
+        secure=COOKIE_SECURE,
         samesite="lax",
     )
 
@@ -36,7 +37,7 @@ async def impersonation_status(
         return {"active": False, "actorLogin": None, "targetLogin": user.login}
     actor = await get_jwt_strategy().read_token(token, user_manager)
     if actor is None or actor.role != "teacher":
-        response.delete_cookie(IMPERSONATOR_COOKIE, path="/")
+        response.delete_cookie(IMPERSONATOR_COOKIE, path="/", secure=COOKIE_SECURE, httponly=True, samesite="lax")
         return {"active": False, "actorLogin": None, "targetLogin": user.login}
     return {"active": True, "actorLogin": actor.login, "targetLogin": user.login}
 
@@ -82,10 +83,10 @@ async def stop_impersonation(
         raise HTTPException(status_code=400, detail="Режим просмотра не активен")
     actor = await get_jwt_strategy().read_token(token, user_manager)
     if actor is None or actor.role != "teacher":
-        response.delete_cookie(IMPERSONATOR_COOKIE, path="/")
+        response.delete_cookie(IMPERSONATOR_COOKIE, path="/", secure=COOKIE_SECURE, httponly=True, samesite="lax")
         raise HTTPException(status_code=401, detail="Сессия преподавателя истекла")
 
     _set_cookie(response, AUTH_COOKIE, token)
-    response.delete_cookie(IMPERSONATOR_COOKIE, path="/")
+    response.delete_cookie(IMPERSONATOR_COOKIE, path="/", secure=COOKIE_SECURE, httponly=True, samesite="lax")
     print(f"[impersonate] return -> {actor.login}", flush=True)
     return {"status": "ok", "actorLogin": actor.login}

@@ -1,9 +1,10 @@
-fastapi>=0.110,<0.116
-uvicorn>=0.29,<0.31
-python-multipart>=0.0.9
+fastapi>=0.141,<0.142
+starlette>=1.7,<2
+uvicorn[standard]>=0.54,<0.55
+python-multipart>=0.0.32
 pydantic[email]>=2.6,<3
 asyncpg==0.29.0
 sqlalchemy[asyncio]>=2.0,<2.1
-fastapi-users[sqlalchemy]>=14,<15
+fastapi-users[sqlalchemy]>=15,<16
 python-dotenv>=1.0
 websockets>=12

@@ -7,7 +7,7 @@ import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewStore } from '@/lib/stores/useViewStore';
 import { usePresenceStore } from '@/lib/stores/usePresenceStore';
 import { useStagingStore } from '@/lib/stores/useStagingStore';
-import { describeRoute } from '@/lib/utils/presence';
+import { describeRoute, isAppRoute } from '@/lib/utils/presence';
 import StatusDot from '@/components/presence/StatusDot';
 import { Student, fetchStudents, renameStudent, reorderStudents, toggleLesson } from '@/lib/utils/api';
 
@@ -144,7 +144,7 @@ function TeacherBox() {
             </button>
 
             <button
-                onClick={() => current?.route && router.push(current.route)}
+                onClick={() => isAppRoute(current?.route) && router.push(current.route)}
                 disabled={!current?.route}
                 title={current?.route ? `Перейти туда, где сейчас ${viewedLogin}` : 'Ученик не в сети'}
                 className={`flex items-center gap-1.5 flex-1 min-w-0 px-2 py-1 rounded-lg border-2 disabled:hover:bg-transparent ${
@@ -271,7 +271,7 @@ function TeacherBox() {
                                             {entry?.route && (
                                                 <button
                                                     onClick={() => {
-                                                        router.push(entry.route as string);
+                                                        if (isAppRoute(entry.route)) router.push(entry.route);
                                                         setOpen(false);
                                                     }}
                                                     title="Перейти на страницу ученика"

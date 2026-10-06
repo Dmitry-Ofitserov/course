@@ -44,15 +44,6 @@ class UserCreate(CreateUpdateDictModel):
     is_superuser: Optional[bool] = False
 
 
-class UserUpdate(CreateUpdateDictModel):
-    password: Optional[str] = None
-    login: Optional[str] = None
-    role: Optional[str] = None
-    is_active: Optional[bool] = None
-    is_verified: Optional[bool] = None
-    is_superuser: Optional[bool] = None
-
-
 class UserProgressResponse(BaseModel):
     userProgress: Dict[str, Any]
 
@@ -127,10 +118,10 @@ class HiddenUpdate(BaseModel):
 
 
 class ContentUpdate(BaseModel):
-    text: str
-    answer: List[Any]
-    solutions: Dict[str, List[Any]]
-    files: List[str] = []
+    text: Optional[str] = None
+    answer: Optional[List[Any]] = None
+    solutions: Optional[Dict[str, List[Any]]] = None
+    files: Optional[List[str]] = None
     session_uploads: Optional[Dict[str, List[str]]] = None
 
 

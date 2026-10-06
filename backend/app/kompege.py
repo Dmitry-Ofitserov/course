@@ -2,10 +2,13 @@ import asyncio
 import base64
 import hashlib
 import html
+import ipaddress
 import json
 import re
+import socket
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
@@ -54,12 +57,35 @@ class KompegeError(Exception):
         self.status = status
 
 
+def check_public_url(url: str) -> None:
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise KompegeError("Недопустимая ссылка", 400)
+    try:
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        addresses = {info[4][0] for info in socket.getaddrinfo(parsed.hostname, port, type=socket.SOCK_STREAM)}
+    except (OSError, ValueError) as error:
+        raise KompegeError("kompege.ru не отвечает, попробуйте позже") from error
+    if not addresses or any(not ipaddress.ip_address(address.split("%")[0]).is_global for address in addresses):
+        raise KompegeError("Ссылка ведёт во внутреннюю сеть", 400)
+
+
+class _PublicRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_public_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_opener = urllib.request.build_opener(_PublicRedirects)
+
+
 def _fetch(url: str) -> bytes:
+    check_public_url(url)
     last = None
     for attempt in range(RETRIES):
         try:
             request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            with _opener.open(request, timeout=TIMEOUT_SECONDS) as response:
                 data = response.read(MAX_DOWNLOAD_BYTES + 1)
             if len(data) > MAX_DOWNLOAD_BYTES:
                 raise KompegeError("Файл на kompege.ru слишком большой")
@@ -191,15 +217,18 @@ def current_tasks(tasks: list) -> list:
 
 def suggest_numbers(tasks: list) -> list[int | None]:
     numbers: list[int | None] = []
-    taken: set[int] = set()
     for task in tasks:
         number = task_number(task)
-        if number is None or not 1 <= number <= NUM_TASKS or number in taken:
-            numbers.append(None)
-        else:
-            taken.add(number)
-            numbers.append(number)
+        numbers.append(number if number is not None and 1 <= number <= NUM_TASKS else None)
     return numbers
+
+
+def slot_plan(numbers: list[int | None]) -> list[tuple[int, int | None]]:
+    plan: list[tuple[int, int | None]] = []
+    for exam_number in range(1, NUM_TASKS + 1):
+        indexes = [index for index, number in enumerate(numbers) if number == exam_number]
+        plan.extend((exam_number, index) for index in indexes or [None])
+    return plan
 
 
 def answer_values(key) -> list[str]:

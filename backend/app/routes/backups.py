@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from ..database import get_db
 from ..auth.backend import current_teacher
 from ..auth.models import User
-from .. import backups
+from .. import backups, scoring
 
 router = APIRouter(prefix="/api/backups", tags=["backups"])
 
@@ -92,9 +92,11 @@ async def restore_backup(
 ):
     async with backups.LOCK:
         try:
-            return await backups.restore(conn, backup_id, payload.keys, teacher.login)
+            result = await backups.restore(conn, backup_id, payload.keys, teacher.login)
         except backups.BackupError as error:
             _fail(error)
+    await scoring.load_conversion(conn)
+    return result
 
 
 @router.get("/{backup_id}/download")

@@ -1,10 +1,17 @@
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-12345}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?задайте DB_PASSWORD в .env}
       POSTGRES_DB: ${DB_NAME:-course}
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -15,38 +22,65 @@ services:
       retries: 10
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      additional_contexts:
+        fixtures: ./tests/fixtures
     restart: unless-stopped
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy
     environment:
       DB_HOST: db
       DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-12345}
+      DB_PASSWORD: ${DB_PASSWORD:?задайте DB_PASSWORD в .env}
       DB_NAME: ${DB_NAME:-course}
-      AUTH_SECRET: ${AUTH_SECRET:-fz38ZDi6yeON2CT4OvF1U3qpz4U0T-r_gEjc7odsO2ed0IodI_-ydRy8OEhMErsq}
+      AUTH_SECRET: ${AUTH_SECRET:?задайте AUTH_SECRET в .env}
       TEACHER_LOGIN: ${TEACHER_LOGIN:-teacher}
       TEACHER_PASSWORD: ${TEACHER_PASSWORD:-teacher123}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,https://localhost:3000}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost}
+      EXTRA_ORIGINS: ${EXTRA_ORIGINS:-}
     volumes:
       - ./backend/uploads:/app/uploads
       - ./backend/backups:/app/backups
+      - ./deploy/status:/app/deploy-status:ro
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
 
   frontend:
     build:
       context: ./frontend
+      additional_contexts:
+        fixtures: ./tests/fixtures
       args:
-        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:-http://localhost:8000}
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_URL:-http://localhost}/backend
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - backend
     environment:
-      INTERNAL_API_URL: ${INTERNAL_API_URL:-http://backend:8000}
+      INTERNAL_API_URL: http://backend:8000
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      - backend
+      - frontend
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
     ports:
-      - "3000:3000"
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
 
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:

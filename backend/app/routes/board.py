@@ -5,11 +5,31 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, WebSock
 import asyncpg
 from fastapi_users.jwt import decode_jwt
 
-from ..database import get_db, DB_USER, DB_PASSWORD, DB_HOST, DB_NAME, init_jsonb_codec
+from ..database import connection, get_db
 from ..auth.manager import SECRET
+import json
+import time
+
+from ..security import PUBLIC_URL, origin_allowed
 from ..auth.backend import current_active_user
 from ..auth.models import User
 from .lessons import teacher_joined_board, teacher_left_board, lesson_is_active, on_lesson_state
+
+MAX_ROOM_CLIENTS = 20
+MAX_BOARD_OBJECTS = 5000
+MAX_OBJECT_BYTES = 256 * 1024
+BOARD_MESSAGES_PER_SECOND = 200
+BOARD_IMAGE_PREFIX = f"{PUBLIC_URL}/backend/uploads/board/"
+
+
+def _acceptable(obj) -> bool:
+    if not isinstance(obj, dict) or len(json.dumps(obj, ensure_ascii=False)) > MAX_OBJECT_BYTES:
+        return False
+    if obj.get("type") == "image":
+        src = obj.get("src")
+        return isinstance(src, str) and src.startswith(BOARD_IMAGE_PREFIX) and ".." not in src
+    return True
+
 
 router = APIRouter(tags=["board"])
 
@@ -19,12 +39,6 @@ AUDIENCE = ["fastapi-users:auth"]
 CURSOR_COLORS = ["#ef4444", "#2563eb", "#16a34a", "#f59e0b", "#a855f7", "#ec4899", "#14b8a6", "#f97316"]
 CODE_PERSIST_DELAY_SECONDS = 2
 CODE_MAX_UNITS = 200_000
-
-
-async def _open_conn() -> asyncpg.Connection:
-    conn = await asyncpg.connect(user=DB_USER, password=DB_PASSWORD, database=DB_NAME, host=DB_HOST)
-    await init_jsonb_codec(conn)
-    return conn
 
 
 def _apply_changes(text: str, changes) -> str:
@@ -73,6 +87,7 @@ class Room:
         self.docs: dict[str, CodeDoc] = {}
         self.code_dirty = False
         self.persist_task: asyncio.Task | None = None
+        self.lesson_active = False
 
     def peers(self, exclude: WebSocket | None = None):
         return [
@@ -111,6 +126,7 @@ class Room:
 async def _broadcast_lesson_state(lesson_id: int, active: bool) -> None:
     room = rooms.get(lesson_id)
     if room is not None:
+        room.lesson_active = active
         await room.broadcast({"type": "lesson_state", "active": active})
 
 
@@ -125,13 +141,10 @@ def _get_room(lesson_id: int) -> Room:
 
 
 async def _persist(lesson_id: int, objects: list):
-    conn = await _open_conn()
-    try:
+    async with connection() as conn:
         await conn.execute(
             "UPDATE lessons SET board = $1 WHERE id = $2", {"objects": objects}, lesson_id
         )
-    finally:
-        await conn.close()
 
 
 async def _flush_code(lesson_id: int, room: Room):
@@ -184,6 +197,9 @@ async def upload_board_image(
 async def board_ws(websocket: WebSocket, lesson_id: int):
     global _next_client_id
 
+    if not origin_allowed(websocket.headers.get("origin")):
+        await websocket.close(code=4403)
+        return
     token = websocket.cookies.get("course_auth")
     user_id = None
     if token:
@@ -196,13 +212,10 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
         await websocket.close(code=4401)
         return
 
-    conn = await _open_conn()
-    try:
-        user_row = await conn.fetchrow("SELECT login, role FROM users WHERE id = $1", user_id)
+    async with connection() as conn:
+        user_row = await conn.fetchrow("SELECT login, role FROM users WHERE id = $1 AND is_active", user_id)
         lesson = await conn.fetchrow("SELECT student_id, board FROM lessons WHERE id = $1", lesson_id)
         lesson_active = await lesson_is_active(conn, lesson_id)
-    finally:
-        await conn.close()
 
     if user_row is None or lesson is None:
         await websocket.close(code=4404)
@@ -211,9 +224,13 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
         await websocket.close(code=4403)
         return
 
+    room = _get_room(lesson_id)
+    room.lesson_active = lesson_active
+    if len(room.clients) >= MAX_ROOM_CLIENTS:
+        await websocket.close(code=4008)
+        return
     await websocket.accept()
 
-    room = _get_room(lesson_id)
     if not room.loaded:
         board = lesson["board"] if isinstance(lesson["board"], dict) else {}
         room.objects = board.get("objects", []) if isinstance(board, dict) else []
@@ -241,8 +258,18 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
         teacher_joined_board(lesson_id)
 
     try:
+        window_start, window_count = time.monotonic(), 0
         while True:
             msg = await websocket.receive_json()
+            now = time.monotonic()
+            if now - window_start >= 1:
+                window_start, window_count = now, 0
+            window_count += 1
+            if window_count > BOARD_MESSAGES_PER_SECOND:
+                await websocket.close(code=4008)
+                break
+            if not isinstance(msg, dict):
+                continue
             t = msg.get("type")
 
             if t == "cursor":
@@ -254,6 +281,8 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
                 continue
 
             if t == "add" and isinstance(msg.get("object"), dict):
+                if len(room.objects) >= MAX_BOARD_OBJECTS or not _acceptable(msg["object"]):
+                    continue
                 async with room.lock:
                     room.objects.append(msg["object"])
                     await _persist(lesson_id, room.objects)
@@ -261,6 +290,8 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
 
             elif t == "update" and isinstance(msg.get("object"), dict):
                 obj = msg["object"]
+                if not _acceptable(obj):
+                    continue
                 async with room.lock:
                     for i, o in enumerate(room.objects):
                         if o.get("id") == obj.get("id"):
@@ -271,6 +302,9 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
 
             elif t == "patch" and msg.get("id") is not None and isinstance(msg.get("fields"), dict):
                 fields = {k: v for k, v in msg["fields"].items() if k not in ("id", "type", "code")}
+                target = next((o for o in room.objects if o.get("id") == msg["id"]), None)
+                if target is None or not _acceptable({**target, **fields}):
+                    continue
                 async with room.lock:
                     for o in room.objects:
                         if o.get("id") == msg["id"]:
@@ -299,6 +333,11 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
                 doc = room.doc(widget_id)
                 version = msg.get("version")
                 if doc is None or not isinstance(version, int):
+                    continue
+                if not is_teacher and not room.lesson_active:
+                    await websocket.send_json(
+                        {"type": "code_doc", "id": widget_id, "version": doc.version, "doc": doc.text}
+                    )
                     continue
                 if version != doc.version:
                     if 0 <= version < doc.version:

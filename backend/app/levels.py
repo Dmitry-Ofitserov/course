@@ -1,4 +1,5 @@
 import asyncpg
+from fastapi import HTTPException
 
 LEVEL_COUNT = 3
 
@@ -74,3 +75,56 @@ async def set_variation_level(conn: asyncpg.Connection, user_id: int, variation_
         """,
         user_id, variation_id, level,
     )
+
+
+def open_level(controls: list[list[int]], stored: int, touched: list[int]) -> int:
+    level = 1
+    for solved in controls[:-1]:
+        if solved and any(attempt <= 0 for attempt in solved):
+            break
+        level += 1
+    return min(LEVEL_COUNT, max([level, stored + 1, *touched]))
+
+
+def row_levels(rows) -> list[int]:
+    levels = []
+    current_level = 1
+    for row in rows:
+        title = row["title"]
+        if title and title.startswith("lvl"):
+            current_level = int(title[3])
+        levels.append(current_level)
+    return levels
+
+
+async def require_level_open(conn: asyncpg.Connection, user, target_id: int, problem_id: int) -> None:
+    if user.role == "teacher":
+        return
+    variation_id = await conn.fetchval("SELECT parent_id FROM task_tree WHERE id = $1", problem_id)
+    if variation_id is None:
+        return
+    rows = await conn.fetch(
+        """
+        SELECT t.id, t.title, t.is_hidden, up.solved_attempt,
+               COALESCE(up.progress, 1) > 1 OR COALESCE(up.solved_attempt, 0) > 0
+                   OR COALESCE(up.last_attempts, 0) > 0 AS touched
+        FROM task_tree t
+        LEFT JOIN user_progress up ON up.task_tree_id = t.id AND up.user_id = $2
+        WHERE t.parent_id = $1
+        ORDER BY t.position, t.id
+        """,
+        variation_id, target_id,
+    )
+    levels = row_levels(rows)
+    level = next((lvl for row, lvl in zip(rows, levels) if row["id"] == problem_id), None)
+    stored = await conn.fetchval(
+        "SELECT progress FROM user_progress WHERE user_id = $1 AND task_tree_id = $2",
+        target_id, variation_id,
+    )
+    touched = [lvl for row, lvl in zip(rows, levels) if row["touched"]]
+    highest = open_level(walk_controls(rows), int(stored or 0), touched)
+    if level is not None and level > highest:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Уровень {level} ещё не открыт. Сначала решите контрольные уровня {highest}",
+        )

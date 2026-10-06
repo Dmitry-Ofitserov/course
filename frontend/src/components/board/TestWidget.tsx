@@ -5,7 +5,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import TestTaskContent from '@/components/exams/TestTaskContent';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewStore, useViewedUserId } from '@/lib/stores/useViewStore';
-import { CONVERSION_TABLE } from '@/lib/constants';
+import { secondaryForPrimary as toSecondary } from '@/lib/utils/progressCalculator';
+import { useConversion } from '@/lib/stores/useConversion';
+import { formatExamPoints, slotLabels } from '@/lib/utils/examSlots';
 import {
     TestPanel,
     TestResultTask,
@@ -38,12 +40,6 @@ import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 const NAVY = '#16345b';
 const TEAL = '#2bb3a0';
 
-function toSecondary(primary: number): number {
-    const entry = CONVERSION_TABLE.find(([p]) => p === primary);
-    if (entry) return entry[1];
-    const last = CONVERSION_TABLE[CONVERSION_TABLE.length - 1];
-    return primary >= last[0] ? last[1] : 0;
-}
 
 function formatAnswer(values: string[], count: number): string {
     const cells = (values || []).map((v) => String(v ?? ''));
@@ -56,7 +52,7 @@ function formatAnswer(values: string[], count: number): string {
     return lines.join('\n');
 }
 
-function ResultsTable({ rows, ownerLabel }: { rows: TestResultTask[]; ownerLabel: string }) {
+function ResultsTable({ rows, labels, ownerLabel }: { rows: TestResultTask[]; labels: Record<number, string>; ownerLabel: string }) {
     const answerCounts = useAnswerCounts();
     return (
         <table className="border-collapse text-sm">
@@ -70,11 +66,11 @@ function ResultsTable({ rows, ownerLabel }: { rows: TestResultTask[]; ownerLabel
             </thead>
             <tbody>
                 {rows.map((row) => {
-                    const count = answerCounts[row.taskNumber] || 1;
+                    const count = answerCounts[row.examNumber ?? row.taskNumber] || 1;
                     return (
                         <tr key={row.taskNumber}>
-                            <td className="border border-gray-300 px-2 py-1 text-center font-semibold" style={{ color: NAVY }}>{row.taskNumber}</td>
-                            <td className="border border-gray-300 px-2 py-1 text-center">{row.points}/{row.maxPoints}</td>
+                            <td className="border border-gray-300 px-2 py-1 text-center font-semibold" style={{ color: NAVY }}>{labels[row.taskNumber] ?? row.taskNumber}</td>
+                            <td className="border border-gray-300 px-2 py-1 text-center">{formatExamPoints(row.points)}/{formatExamPoints(row.maxPoints)}</td>
                             <td className="border border-gray-300 px-2 py-1 text-center whitespace-pre-line">{formatAnswer(row.yourAnswer, count)}</td>
                             <td className="border border-gray-300 px-2 py-1 text-center whitespace-pre-line">{formatAnswer(row.correctAnswer, count)}</td>
                         </tr>
@@ -86,6 +82,7 @@ function ResultsTable({ rows, ownerLabel }: { rows: TestResultTask[]; ownerLabel
 }
 
 export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
+    useConversion();
     const answerCounts = useAnswerCounts();
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const ownLogin = useAuthStore((s) => s.user?.login);
@@ -120,7 +117,9 @@ export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
     const total = ready?.total ?? 0;
     const taskNumber = Math.min(Math.max(1, state.task), Math.max(1, total));
     const current = ready?.tasks.find((t) => t.taskNumber === taskNumber);
-    const answersCount = answerCounts[taskNumber] || 1;
+    const examNumber = current?.examNumber ?? taskNumber;
+    const labels = slotLabels(ready?.tasks ?? []);
+    const answersCount = answerCounts[examNumber] || 1;
     const submitted = !!ready?.submitted;
     const actingFor = isTeacher ? userId : null;
     const canActForStudent = isTeacher && actingFor != null;
@@ -215,15 +214,15 @@ export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
                         </div>
                     </div>
                     <div className="text-sm text-gray-600">
-                        Первичный балл: <b>{results.primaryScore}</b>/{results.maxPrimary}
+                        Первичный балл: <b>{formatExamPoints(results.primaryScore)}</b>/{results.maxPrimary}
                     </div>
                     <div className="text-sm text-gray-600">
                         Дано ответов: <b>{results.answeredCount}</b>/{results.total}
                     </div>
                 </div>
                 <div className="flex flex-wrap gap-4 items-start">
-                    <ResultsTable rows={results.tasks.filter((t) => t.taskNumber <= 18)} ownerLabel={isTeacher ? 'Ответ ученика' : 'Ваш ответ'} />
-                    <ResultsTable rows={results.tasks.filter((t) => t.taskNumber > 18)} ownerLabel={isTeacher ? 'Ответ ученика' : 'Ваш ответ'} />
+                    <ResultsTable rows={results.tasks.filter((t) => (t.examNumber ?? t.taskNumber) <= 18)} labels={slotLabels(results.tasks)} ownerLabel={isTeacher ? 'Ответ ученика' : 'Ваш ответ'} />
+                    <ResultsTable rows={results.tasks.filter((t) => (t.examNumber ?? t.taskNumber) > 18)} labels={slotLabels(results.tasks)} ownerLabel={isTeacher ? 'Ответ ученика' : 'Ваш ответ'} />
                 </div>
             </div>
         );
@@ -247,10 +246,10 @@ export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
         return (
             <div className="h-full flex">
                 <div className="flex-1 min-w-0 overflow-auto [scrollbar-gutter:stable] p-4">
-                    <div className="font-bold text-lg mb-2" style={{ color: NAVY }}>Задание {taskNumber}</div>
+                    <div className="font-bold text-lg mb-2" style={{ color: NAVY }}>Задание {labels[taskNumber] ?? taskNumber}</div>
                     <TestTaskContent
                         key={`${testId}:${taskNumber}`}
-                        taskNumber={taskNumber}
+                        taskNumber={examNumber}
                         conditionHtml={current.content?.text ?? ''}
                         files={current.content?.files}
                         reveal={submitted || isTeacher}
@@ -365,7 +364,7 @@ export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
                                             ? { backgroundColor: '#d1fae5', borderColor: '#34d399', color: '#065f46' }
                                             : { backgroundColor: '#fff', borderColor: '#cbd5e1', color: '#334155' }}
                                 >
-                                    {t.taskNumber}
+                                    {labels[t.taskNumber] ?? t.taskNumber}
                                 </button>
                             );
                         })}

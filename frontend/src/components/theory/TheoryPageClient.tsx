@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { useContentKey } from '@/lib/stores/useStagingStore';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
@@ -14,6 +14,8 @@ import {
     deleteTheorySlide,
     setTheorySlideHidden,
     setTheorySlideGroup,
+    setTheorySlideTasks,
+    BASIC_THEORY_TASK,
 } from '@/lib/utils/api';
 import { sortSlides } from '@/lib/utils/slideGroups';
 import SlideGroupsEditor from '@/components/theory/SlideGroupsEditor';
@@ -64,8 +66,13 @@ export default function TheoryPageClient({
         reload();
     };
 
-    const handleMove = async (slideId: number, direction: 'up' | 'down') => {
-        await moveTheorySlide(slideId, direction);
+    const handleMove = async (slideId: number, direction: 'up' | 'down', taskId: number) => {
+        await moveTheorySlide(slideId, direction, taskId);
+        reload();
+    };
+
+    const handleSetTasks = async (slideId: number, taskIds: number[]) => {
+        await setTheorySlideTasks(slideId, taskIds);
         reload();
     };
 
@@ -85,19 +92,82 @@ export default function TheoryPageClient({
         reload();
     };
 
-    const tasks = completionData?.tasks
+    const knownTasks = completionData?.tasks
         ? Object.keys(completionData.tasks)
               .map((key) => ({ id: Number(key), title: completionData.tasks[key]?.title || '' }))
-              .sort((a, b) => a.id - b.id)
         : initialTasks.length > 0
           ? initialTasks
           : FALLBACK_TASKS;
+    const slideTasks = slides
+        .map((s) => s.task_id)
+        .filter((id) => id !== BASIC_THEORY_TASK && !knownTasks.some((t) => t.id === id));
+    const tasks = [
+        ...knownTasks,
+        ...Array.from(new Set(slideTasks)).map((id) => ({ id, title: '' })),
+    ].sort((a, b) => a.id - b.id);
 
     const slidesForTask = (taskId: number) => sortSlides(slides.filter((s) => s.task_id === taskId));
 
     const tasksToShow = isTeacher
         ? tasks
         : tasks.filter((t) => slides.some((s) => s.task_id === t.id));
+    const basicSlides = slidesForTask(BASIC_THEORY_TASK);
+    const showBasic = isTeacher || basicSlides.length > 0;
+
+    const section = (taskId: number, heading: ReactNode, hint?: string) => {
+        const taskSlides = slidesForTask(taskId);
+        return (
+            <section key={taskId} className="mb-8">
+                <div className="flex items-center justify-between mb-3">
+                    <div>
+                        <h2 className="text-lg font-semibold">{heading}</h2>
+                        {hint && <div className="text-sm text-gray-500">{hint}</div>}
+                    </div>
+                    {isTeacher && (
+                        <button
+                            onClick={() => handleAdd(taskId)}
+                            className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-sm text-gray-700"
+                        >
+                            <Plus size={16} /> Слайд
+                        </button>
+                    )}
+                </div>
+
+                <FrameGrid>
+                    {taskSlides.map((slide, idx) => (
+                        <TheorySlideCard
+                            key={`${slide.id}:${taskId}`}
+                            slide={slide}
+                            isTeacher={isTeacher}
+                            groups={groups}
+                            showGroupLabel
+                            canMoveUp={idx > 0 && slide.link_id != null}
+                            canMoveDown={idx < taskSlides.length - 1 && slide.link_id != null}
+                            onReload={reload}
+                            onMove={(direction) => handleMove(slide.id, direction, taskId)}
+                            onDelete={() => handleDelete(slide.id)}
+                            onToggleHidden={() => handleToggleHidden(slide)}
+                            onSetGroup={(groupId) => handleSetGroup(slide.id, groupId)}
+                            onSetTasks={(taskIds) => handleSetTasks(slide.id, taskIds)}
+                            onInsert={(side) => handleAdd(taskId, { id: slide.id, side })}
+                            onOpen={() => setViewed({ taskId, index: idx })}
+                        />
+                    ))}
+                    {taskSlides.length === 0 && isTeacher && (
+                        <div className="text-gray-400 text-sm italic col-span-full">Нет слайдов</div>
+                    )}
+                </FrameGrid>
+                {viewed?.taskId === taskId && viewed.index < taskSlides.length && (
+                    <SlideViewer
+                        slides={taskSlides.map((s) => s.content?.text || '')}
+                        index={viewed.index}
+                        onSelect={(index) => setViewed({ taskId, index })}
+                        onClose={() => setViewed(null)}
+                    />
+                )}
+            </section>
+        );
+    };
 
     const tabButton = (value: 'theory' | 'tooltips', label: string) => (
         <button
@@ -126,62 +196,21 @@ export default function TheoryPageClient({
 
             {tab === 'tooltips' ? (
                 <TooltipManager />
-            ) : tasksToShow.length === 0 ? (
+            ) : tasksToShow.length === 0 && !showBasic ? (
                 <div className="text-gray-400">Пока нет теоретических материалов.</div>
             ) : (
-                tasksToShow.map(({ id: taskId, title }) => {
-                    const taskSlides = slidesForTask(taskId);
-                    return (
-                        <section key={taskId} className="mb-8">
-                            <div className="flex items-center justify-between mb-3">
-                                <h2 className="text-lg font-semibold">
-                                    Задание {taskIdOf(taskId)}
-                                    {title ? <span className="text-gray-500 font-normal"> — {title}</span> : null}
-                                </h2>
-                                {isTeacher && (
-                                    <button
-                                        onClick={() => handleAdd(taskId)}
-                                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-sm text-gray-700"
-                                    >
-                                        <Plus size={16} /> Слайд
-                                    </button>
-                                )}
-                            </div>
-
-                            <FrameGrid>
-                                {taskSlides.map((slide, idx) => (
-                                    <TheorySlideCard
-                                        key={slide.id}
-                                        slide={slide}
-                                        isTeacher={isTeacher}
-                                        groups={groups}
-                                        showGroupLabel
-                                        canMoveUp={idx > 0}
-                                        canMoveDown={idx < taskSlides.length - 1}
-                                        onReload={reload}
-                                        onMove={(direction) => handleMove(slide.id, direction)}
-                                        onDelete={() => handleDelete(slide.id)}
-                                        onToggleHidden={() => handleToggleHidden(slide)}
-                                        onSetGroup={(groupId) => handleSetGroup(slide.id, groupId)}
-                                        onInsert={(side) => handleAdd(taskId, { id: slide.id, side })}
-                                        onOpen={() => setViewed({ taskId, index: idx })}
-                                    />
-                                ))}
-                                {taskSlides.length === 0 && isTeacher && (
-                                    <div className="text-gray-400 text-sm italic col-span-full">Нет слайдов</div>
-                                )}
-                            </FrameGrid>
-                            {viewed?.taskId === taskId && viewed.index < taskSlides.length && (
-                                <SlideViewer
-                                    slides={taskSlides.map((s) => s.content?.text || '')}
-                                    index={viewed.index}
-                                    onSelect={(index) => setViewed({ taskId, index })}
-                                    onClose={() => setViewed(null)}
-                                />
-                            )}
-                        </section>
-                    );
-                })
+                <>
+                    {showBasic && section(BASIC_THEORY_TASK, 'Базовая теория', 'Общие темы, не привязанные к заданиям. Видны только на этой странице.')}
+                    {tasksToShow.map(({ id: taskId, title }) =>
+                        section(
+                            taskId,
+                            <>
+                                Задание {taskIdOf(taskId)}
+                                {title ? <span className="text-gray-500 font-normal"> — {title}</span> : null}
+                            </>,
+                        ),
+                    )}
+                </>
             )}
         </div>
     );

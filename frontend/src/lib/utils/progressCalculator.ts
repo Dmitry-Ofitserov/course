@@ -1,4 +1,5 @@
-import { CONVERSION_TABLE, LEVELS_WEIGHT } from '@/lib/constants';
+import { LEVELS_WEIGHT } from '@/lib/constants';
+import { useConversionStore } from '@/lib/stores/useConversionStore';
 import { produce } from 'immer';
 import { CompletionData, TaskCompletion, VariationCompletion, TaskProgress, ProgressData } from '../stores/useProgressStore';
 
@@ -98,16 +99,22 @@ export function calculateTaskProgress(task: TaskProgress): TaskProgress {
 }
 
 export function convertScore(primaryScore: number): number {
-    if (primaryScore <= 0) return 0;
-    if (primaryScore >= 29) return 100;
+    const table = useConversionStore.getState().table;
+    const last = table.length - 1;
+    if (primaryScore <= 0) return table[0][1];
+    if (primaryScore >= last) return table[last][1];
 
     const lowerBound = Math.floor(primaryScore);
     const difference = primaryScore - lowerBound;
 
-    const [, y0] = CONVERSION_TABLE[lowerBound];
-    const [, y1] = CONVERSION_TABLE[lowerBound+1];
+    const [, y0] = table[lowerBound];
+    const [, y1] = table[lowerBound + 1];
 
     return y0 + difference * (y1 - y0);
+}
+
+export function secondaryForPrimary(primaryScore: number): number {
+    return Math.round(convertScore(primaryScore));
 }
 
 export function calculateOverallProgress(progressData: ProgressData): ProgressData {
@@ -147,10 +154,33 @@ export function computeLevelState(variation: VariationCompletion, storedLevel: n
 }
 
 export function primaryForSecondary(secondary: number): number {
-    for (let i = 0; i < CONVERSION_TABLE.length - 1; i++) {
-        const [x0, y0] = CONVERSION_TABLE[i];
-        const [x1, y1] = CONVERSION_TABLE[i + 1];
+    const table = useConversionStore.getState().table;
+    for (let i = 0; i < table.length - 1; i++) {
+        const [x0, y0] = table[i];
+        const [x1, y1] = table[i + 1];
         if (secondary <= y1) return x0 + (y1 === y0 ? 0 : ((secondary - y0) / (y1 - y0)) * (x1 - x0));
     }
-    return CONVERSION_TABLE[CONVERSION_TABLE.length - 1][0];
+    return table[table.length - 1][0];
+}
+
+const LEVEL_KEYS = ['lvl1', 'lvl2', 'lvl3'];
+
+export function openLevel(variation: VariationCompletion): number {
+    const controls = LEVEL_KEYS.map((key) =>
+        (variation.levels[key]?.controls || [])
+            .filter((control) => !control.is_hidden)
+            .map((control) => control.solvedAttempt),
+    );
+    let level = 1;
+    for (const solved of controls.slice(0, -1)) {
+        if (solved.length > 0 && solved.some((attempt) => !(attempt > 0))) break;
+        level += 1;
+    }
+    const touched = LEVEL_KEYS.flatMap((key, index) => {
+        const entry = variation.levels[key];
+        const items = [...(entry?.problems || []), ...(entry?.controls || [])];
+        return items.some((item) => item.progress > 1 || item.solvedAttempt > 0 || item.lastAttempts > 0) ? [index + 1] : [];
+    });
+    const stored = parseInt(String(variation.curlvl)) || 0;
+    return Math.min(LEVEL_KEYS.length, Math.max(level, stored + 1, ...touched));
 }

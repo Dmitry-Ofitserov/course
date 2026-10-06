@@ -117,16 +117,18 @@ function FileTiles({
 export default function TestSolutionPanel({
     testId,
     taskNumber,
+    examNumber = taskNumber,
     solutions,
     onChange,
 }: {
     testId: number;
     taskNumber: number;
+    examNumber?: number;
     solutions: TestUserSolutions;
     onChange: (solutions: TestUserSolutions) => void;
 }) {
     const [tab, setTab] = useState<Tab>('code');
-    const taskType = taskTypeOf(taskNumber);
+    const taskType = taskTypeOf(examNumber);
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const authLogin = useAuthStore((s) => s.user?.login);
     const viewedLogin = useViewStore((s) => s.viewedLogin);
@@ -305,7 +307,7 @@ export default function TestSolutionPanel({
             <div className="flex-1 min-h-0">
                 {tab === 'theory' && (
                     <div className="h-full overflow-auto p-4">
-                        <TheorySlides taskId={taskNumber} isTeacher={viewOnly} heading="" />
+                        <TheorySlides taskId={examNumber} isTeacher={viewOnly} heading="" />
                     </div>
                 )}
 

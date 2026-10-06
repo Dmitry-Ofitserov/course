@@ -1,0 +1,98 @@
+name: course-e2e
+
+x-backend-env: &backend-env
+  DB_HOST: db
+  DB_USER: postgres
+  DB_PASSWORD: e2e
+  DB_NAME: course_e2e
+  AUTH_SECRET: e2e-test-secret-not-for-production-use-0123456789
+  TEACHER_LOGIN: Учитель
+  TEACHER_PASSWORD: teacher-e2e
+  PUBLIC_URL: http://site
+  E2E_SANDBOX: "1"
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: e2e
+      POSTGRES_DB: course_e2e
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d course_e2e"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    build:
+      context: ./backend
+      additional_contexts:
+        fixtures: ./tests/fixtures
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *backend-env
+    tmpfs:
+      - /app/uploads:uid=1000,gid=1000
+      - /app/backups:uid=1000,gid=1000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 8000), 1)"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  seed:
+    build:
+      context: ./backend
+      additional_contexts:
+        fixtures: ./tests/fixtures
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      <<: *backend-env
+      E2E_BACKEND_URL: http://backend:8000
+    entrypoint: ["python", "scripts/e2e_seed.py"]
+
+  frontend:
+    build:
+      context: ./frontend
+      additional_contexts:
+        fixtures: ./tests/fixtures
+      args:
+        NEXT_PUBLIC_API_BASE_URL: http://site/backend
+    depends_on:
+      - backend
+    environment:
+      INTERNAL_API_URL: http://backend:8000
+
+  site:
+    image: caddy:2-alpine
+    depends_on:
+      - backend
+      - frontend
+    environment:
+      SITE_ADDRESS: http://site
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+
+  e2e:
+    build: ./e2e
+    depends_on:
+      site:
+        condition: service_started
+      seed:
+        condition: service_completed_successfully
+    user: "${E2E_UID:-1000}:${E2E_GID:-1000}"
+    environment:
+      HOME: /tmp
+      E2E_BASE_URL: http://site
+    volumes:
+      - ./e2e/tests:/e2e/tests
+      - ./e2e/playwright.config.ts:/e2e/playwright.config.ts:ro
+      - ./e2e/results:/e2e/results

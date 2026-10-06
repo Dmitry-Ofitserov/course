@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Check, Plus, Settings2 } from 'lucide-react';
 import HomeSidePanels from './HomeSidePanels';
 import TaskColumn from './TaskColumn';
@@ -19,6 +19,7 @@ export const CANVAS_HEIGHT = 541;
 export const ICON_SPACE = 36;
 export const PANELS_GAP = 36;
 const PAGE_PADDING = 40;
+const TOP_PADDING = 14;
 const BOTTOM_PADDING = 12;
 const TOOLBAR_SPACE = 40;
 const COLUMN_WIDTH = 196;
@@ -44,16 +45,16 @@ export default function TaskBoard() {
   const draggedTask = useRef<string | null>(null);
   const area = useRef<HTMLDivElement>(null);
   const panels = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState({ scale: 1, height: CANVAS_HEIGHT });
+  const [fit, setFit] = useState({ scale: 1, height: CANVAS_HEIGHT, measured: false });
   const { scale, height: canvasHeight } = fit;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const update = () => {
       if (!area.current || !panels.current) return;
       const width = area.current.offsetWidth - 2 * PAGE_PADDING - panels.current.offsetWidth - PANELS_GAP;
-      const height = area.current.offsetHeight - PAGE_PADDING - BOTTOM_PADDING - (isTeacher ? TOOLBAR_SPACE : 0);
+      const height = area.current.offsetHeight - TOP_PADDING - BOTTOM_PADDING - (isTeacher ? TOOLBAR_SPACE : 0);
       const next = Math.max(1, Math.min(width / CANVAS_WIDTH, height / (CANVAS_HEIGHT + ICON_SPACE)));
-      setFit({ scale: next, height: Math.max(CANVAS_HEIGHT, height / next - ICON_SPACE) });
+      setFit({ scale: next, height: Math.max(CANVAS_HEIGHT, height / next - ICON_SPACE), measured: true });
     };
     update();
     const observer = new ResizeObserver(update);
@@ -135,7 +136,7 @@ export default function TaskBoard() {
     <div ref={area} className="h-full w-full overflow-auto">
       <div
         className="flex min-h-full min-w-full w-fit flex-col"
-        style={{ padding: `${PAGE_PADDING}px ${PAGE_PADDING}px ${BOTTOM_PADDING}px` }}
+        style={{ padding: `${TOP_PADDING}px ${PAGE_PADDING}px ${BOTTOM_PADDING}px`, visibility: fit.measured ? undefined : 'hidden' }}
       >
         <div className="flex flex-1 items-start" style={{ gap: PANELS_GAP, justifyContent: 'safe center' }}>
           <div
@@ -170,7 +171,7 @@ export default function TaskBoard() {
               </div>
             </div>
           </div>
-          <div ref={panels} className="shrink-0" style={{ height: canvasHeight * scale, marginTop: ICON_SPACE * scale }}>
+          <div ref={panels} data-e2e="lessons-panel" className="shrink-0" style={{ height: canvasHeight * scale, marginTop: ICON_SPACE * scale }}>
             <HomeSidePanels />
           </div>
         </div>

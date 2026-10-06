@@ -9,7 +9,7 @@ export function taskNumberOf(task: string | number): number {
 
 export function taskRangeOf(task: string | number): [number, number] {
     const [from, to] = String(task).split('-').map(Number);
-    return [from, Number.isNaN(to) ? from : to];
+    return [from, to === undefined || Number.isNaN(to) ? from : to];
 }
 
 export const TASK_IDS: string[] = [

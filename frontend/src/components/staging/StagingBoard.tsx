@@ -56,6 +56,8 @@ function hrefFor(target: ChangeTarget | null): string | null {
             return target.testId ? `/exams/${target.testId}` : null;
         case 'answers':
             return '/staging?tab=answers';
+        case 'conversion':
+            return '/staging?tab=conversion';
         case 'tooltip':
             if (target.subjectType === 'task' && target.subjectKey) return `/tasks/${target.subjectKey}`;
             return '/theory';

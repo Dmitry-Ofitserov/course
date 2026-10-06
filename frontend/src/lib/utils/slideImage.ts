@@ -1,12 +1,19 @@
 import { toBlob } from 'html-to-image';
-import { SLIDE_WIDTH } from '@/components/theory/ScaledSlide';
+import { PAGE_CLASS, SLIDE_WIDTH } from '@/components/theory/ScaledSlide';
+import { pairImages, soleImageSrc } from '@/lib/utils/richPage';
+import { renderMath } from '@/lib/utils/richMath';
 
 async function renderSlideImage(html: string): Promise<Blob | null> {
     const host = document.createElement('div');
-    host.className = 'p-[24px] prose max-w-none bg-white';
-    host.style.cssText = `position:fixed;left:-20000px;top:0;width:${SLIDE_WIDTH}px;background:#fff;`;
+    const sole = soleImageSrc(html) != null;
+    host.className = sole ? 'kege-content rich-page bg-white' : `kege-content ${PAGE_CLASS}`;
+    host.style.cssText = sole
+        ? 'position:fixed;left:-20000px;top:0;width:max-content;line-height:0;background:#fff;'
+        : `position:fixed;left:-20000px;top:0;width:${SLIDE_WIDTH}px;background:#fff;`;
     host.innerHTML = html;
     document.body.appendChild(host);
+    pairImages(host);
+    await renderMath(host);
     try {
         await Promise.all(
             Array.from(host.querySelectorAll('img')).map((img) =>

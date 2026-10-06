@@ -7,6 +7,7 @@ import { useHomeworkStore } from '@/lib/stores/useHomeworkStore';
 import { useTooltipStore } from '@/lib/stores/useTooltipStore';
 import { useTaskConfigStore } from '@/lib/stores/useTaskConfigStore';
 import { useAnswerCountsStore } from '@/lib/stores/useAnswerCountsStore';
+import { useConversionStore } from '@/lib/stores/useConversionStore';
 import type { AuthUser, HomeworkItem, Student, TaskGroupConfig, TooltipRecord } from '@/lib/utils/api';
 
 export interface BootstrapData {
@@ -18,6 +19,7 @@ export interface BootstrapData {
     tooltips: TooltipRecord[] | null;
     taskGroups: TaskGroupConfig[] | null;
     answerCounts: Record<number, number> | null;
+    conversion: number[] | null;
 }
 
 const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -34,6 +36,9 @@ export default function StoreHydrator({ data }: { data: BootstrapData }) {
         }
         if (data.students.length > 0) {
             useViewStore.getState().hydrateStudents(data.students);
+        }
+        if (data.conversion) {
+            useConversionStore.getState().hydrate(data.conversion);
         }
         if (data.userProgress && data.effectiveUserId != null) {
             useProgressStore

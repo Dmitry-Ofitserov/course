@@ -1,3 +1,4 @@
+from contextvars import ContextVar
 from typing import Any, Iterable
 
 import asyncpg
@@ -9,17 +10,26 @@ from .auth.models import User
 LIVE_TARGETS: dict[str, tuple[str, dict[str, str]]] = {
     "tree_node": ("task_tree", {"title": "title", "hidden": "is_hidden", "position": "position"}),
     "problem_attempt": ("problem_variations", {"content": "content", "hidden": "is_hidden", "position": "position"}),
-    "slide": ("theory_slides", {"content": "content", "hidden": "is_hidden", "position": "position"}),
+    "slide": ("theory_slides", {"content": "content", "hidden": "is_hidden"}),
+    "slide_link": ("theory_slide_tasks", {"position": "position"}),
     "test": ("tests", {"title": "title", "hidden": "is_hidden", "position": "position"}),
     "test_task": ("test_tasks", {"content": "content"}),
     "tooltip": ("info_tooltips", {"content": "content", "hidden": "is_hidden"}),
     "task_card": ("task_cards", {"title": "title"}),
     "answer_count": ("task_answer_counts", {"answers": "answers"}),
+    "conversion": ("score_conversion", {"secondary": "secondary"}),
 }
 
-KIND_ORDER = ["tree_node", "problem_attempt", "slide", "test", "test_task", "tooltip", "task_card", "answer_count"]
+KIND_ORDER = ["tree_node", "problem_attempt", "slide", "slide_link", "test", "test_task", "tooltip", "task_card", "answer_count", "conversion"]
 
 _DELETERS: dict[str, Any] = {}
+_STAGED_IN_REQUEST: ContextVar[list | None] = ContextVar("staged_in_request", default=None)
+
+
+def track_request() -> list:
+    staged: list = []
+    _STAGED_IN_REQUEST.set(staged)
+    return staged
 
 
 def register_deleter(kind: str, handler) -> None:
@@ -131,7 +141,37 @@ async def stage(
         kind, entity_id, op, payload, changeset_id, author_id, label, group_key,
     )
     await refresh_pending_count(conn)
+    staged = _STAGED_IN_REQUEST.get()
+    if staged is not None:
+        staged.append(kind)
     return revision_id
+
+
+async def stage_field(
+    conn: asyncpg.Connection,
+    kind: str,
+    entity_id: int,
+    key: str,
+    value: Any,
+    *,
+    author_id: int | None = None,
+) -> bool:
+    live = await live_payload(conn, kind, entity_id)
+    revision = (await pending(conn, kind, [entity_id])).get(entity_id)
+    staged = (revision or {}).get("payload") or {}
+    if value == staged.get(key, (live or {}).get(key)):
+        return False
+    if (
+        live is not None
+        and value == live.get(key)
+        and revision is not None
+        and revision["state"] == "draft"
+        and revision["op"] == "edit"
+    ):
+        await drop_keys(conn, kind, entity_id, [key])
+        return True
+    await stage(conn, kind, entity_id, {key: value}, author_id=author_id)
+    return True
 
 
 async def drop_keys(conn: asyncpg.Connection, kind: str, entity_id: int, keys: list[str]) -> None:

@@ -8,6 +8,7 @@ import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewStore, useViewedUserId } from '@/lib/stores/useViewStore';
 import { taskTypeOf } from '@/lib/utils/tasks';
 import { uploadSolutionFile, updateSolutionFiles, SolutionFileParams } from '@/lib/utils/api';
+import { useLevelLock } from '@/lib/stores/useLevelLock';
 import { AttemptData } from '@/lib/utils/level';
 import TheorySlides from '@/components/theory/TheorySlides';
 
@@ -136,6 +137,8 @@ export default function SolutionPanel({
     const viewedId = useViewedUserId();
     const studentId = isTeacher ? viewedId : null;
     const viewOnly = isTeacher && studentId == null;
+    const levelLock = useLevelLock(taskId, variationOrder, levelNum);
+    const readOnly = viewOnly || levelLock.locked;
     const ownerLogin = isTeacher ? viewedLogin : authLogin;
 
     const { code, savedCode, setContext, setCode, save, conflict, takeRemote, keepMine } = useCodeStore();
@@ -154,18 +157,18 @@ export default function SolutionPanel({
     useEffect(
         () =>
             registerPendingWork({
-                flush: () => (viewOnly ? undefined : useCodeStore.getState().save()),
+                flush: () => (readOnly ? undefined : useCodeStore.getState().save()),
                 busy: () => uploadingRef.current > 0,
             }),
-        [viewOnly],
+        [readOnly],
     );
 
     useEffect(() => {
-        if (viewOnly) return;
+        if (readOnly) return;
         return () => {
             useCodeStore.getState().save();
         };
-    }, [viewOnly]);
+    }, [readOnly]);
 
     useEffect(() => {
         setContext(problemId, attempt, initialCode, studentId, initialCodeStamp);
@@ -177,7 +180,7 @@ export default function SolutionPanel({
     }, [problemId, attempt, userSolutions]);
 
     useEffect(() => {
-        if (viewOnly || !dirty) {
+        if (readOnly || !dirty) {
             setSecondsLeft(0);
             return;
         }
@@ -185,10 +188,10 @@ export default function SolutionPanel({
         const interval = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
         const timeout = setTimeout(() => { save(); }, 10000);
         return () => { clearInterval(interval); clearTimeout(timeout); };
-    }, [code, savedCode, viewOnly, dirty, save]);
+    }, [code, savedCode, readOnly, dirty, save]);
 
     const handleFiles = async (files: FileList | null, type: 'analytical' | 'spreadsheet') => {
-        if (!files || viewOnly) return;
+        if (!files || readOnly) return;
         setUploadError(null);
         const params: SolutionFileParams = {
             solutionType: type,
@@ -259,7 +262,7 @@ export default function SolutionPanel({
                         </button>
                     ))}
                 </div>
-                {tab === 'code' && !viewOnly && (
+                {tab === 'code' && !readOnly && (
                     <button
                         onClick={save}
                         disabled={!dirty}
@@ -302,7 +305,7 @@ export default function SolutionPanel({
                             </div>
                         )}
                         <div className="flex-1 min-h-0">
-                            <CodeEditor value={code} onChange={setCode} readOnly={viewOnly} />
+                            <CodeEditor value={code} onChange={setCode} readOnly={readOnly} />
                         </div>
                     </div>
                 )}
@@ -313,7 +316,7 @@ export default function SolutionPanel({
                         <FileTiles
                             type="analytical"
                             files={analyticalFiles}
-                            viewOnly={viewOnly}
+                            viewOnly={readOnly}
                             accept="image/*"
                             fileUrl={fileUrl}
                             onUpload={(f) => handleFiles(f, 'analytical')}
@@ -329,7 +332,7 @@ export default function SolutionPanel({
                         <FileTiles
                             type="spreadsheet"
                             files={spreadsheetFiles}
-                            viewOnly={viewOnly}
+                            viewOnly={readOnly}
                             accept=".xlsx,.xls,.csv,.ods"
                             fileUrl={fileUrl}
                             onUpload={(f) => handleFiles(f, 'spreadsheet')}

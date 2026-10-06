@@ -11,6 +11,7 @@ import {
     deleteTheorySlide,
     setTheorySlideHidden,
     setTheorySlideGroup,
+    setTheorySlideTasks,
 } from '@/lib/utils/api';
 import { sortSlides } from '@/lib/utils/slideGroups';
 import { FrameGrid } from '@/components/FrameViewer';
@@ -50,7 +51,7 @@ export default function TheorySlides({
     };
 
     const handleMove = async (slideId: number, direction: 'up' | 'down') => {
-        await moveTheorySlide(slideId, direction);
+        await moveTheorySlide(slideId, direction, taskId);
         reload();
     };
 
@@ -62,6 +63,11 @@ export default function TheorySlides({
     const handleToggleHidden = async (slide: TheorySlide) => {
         const next = slide.is_hidden && slide.pendingReveal ? true : !slide.is_hidden;
         await setTheorySlideHidden(slide.id, next);
+        reload();
+    };
+
+    const handleSetTasks = async (slideId: number, taskIds: number[]) => {
+        await setTheorySlideTasks(slideId, taskIds);
         reload();
     };
 
@@ -90,7 +96,7 @@ export default function TheorySlides({
             <FrameGrid>
                 {slides.map((slide, idx) => (
                     <TheorySlideCard
-                        key={slide.id}
+                        key={`${slide.id}:${slide.task_id}`}
                         slide={slide}
                         isTeacher={isTeacher}
                         groups={groups}
@@ -101,6 +107,7 @@ export default function TheorySlides({
                         onDelete={() => handleDelete(slide.id)}
                         onToggleHidden={() => handleToggleHidden(slide)}
                         onSetGroup={(groupId) => handleSetGroup(slide.id, groupId)}
+                        onSetTasks={(taskIds) => handleSetTasks(slide.id, taskIds)}
                         onInsert={(side) => handleAdd({ id: slide.id, side })}
                         onOpen={() => setViewed(idx)}
                     />

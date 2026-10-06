@@ -15,6 +15,7 @@ import { taskIdOf, taskTypeOf } from '@/lib/utils/tasks';
 import { LetteredVariations, variationLetter } from '@/lib/utils/level';
 import { formatPoints, formatWeekRange, lessonLabel } from '@/lib/utils/lessons';
 import { convertScore } from '@/lib/utils/progressCalculator';
+import { useConversion } from '@/lib/stores/useConversion';
 import HoverCard from '@/components/HoverCard';
 import MockResultsPanel from './MockResultsPanel';
 import {
@@ -1118,6 +1119,7 @@ function PointsStat({ label, start, gained, target, digits, closed }: {
 }
 
 function LessonPoints({ lesson, closed }: { lesson: Lesson; closed: boolean }) {
+    useConversion();
     const p = lesson.points;
     const hint = p.target === null
         ? 'Баллы в начале урока, затем набранные на уроке и в дз к нему. Цели на эту неделю нет.'

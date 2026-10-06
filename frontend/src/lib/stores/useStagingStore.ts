@@ -9,6 +9,7 @@ import {
     fetchScheduled,
     onContentVersion,
     onPendingCount,
+    onDraftStaged,
     publishChanges,
     scheduleChanges,
     setContentView,
@@ -98,6 +99,11 @@ export const useStagingStore = create<StagingState>((set, get) => ({
 
 onContentVersion((version) => useStagingStore.getState().noteVersion(version));
 onPendingCount((count) => useStagingStore.getState().noteCount(count));
+onDraftStaged(() => {
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/board')) return;
+    const state = useStagingStore.getState();
+    if (state.view !== 'draft') state.setView('draft');
+});
 
 export function useContentKey(): string {
     const view = useStagingStore((s) => s.view);

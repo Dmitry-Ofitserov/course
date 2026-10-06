@@ -18,7 +18,6 @@ export interface BackupMeta {
     author: string | null;
     createdAt: string;
     sourceCreatedAt?: string | null;
-    migration: string | null;
     sections: string[];
     items: BackupItem[];
     size: number;

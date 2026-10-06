@@ -1,13 +1,14 @@
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
-from ..schemas import ProblemListResponse, TaskListResponse, TopicListResponse, VariationListResponse, HiddenUpdate
+from ..schemas import HiddenUpdate
 from .. database import get_db
 from ..auth.backend import current_teacher
 from ..auth.models import User
 from .lessons import _tree_index
 from .problems import _delete_attempts
 from .. import staging
+from ..condition_files import VARIATION_LETTERS
 import asyncpg
 
 
@@ -419,47 +420,90 @@ async def _perform_delete_variation(conn, variation_id: int) -> bool:
     return True
 
 
-@router.get("/", response_model=TaskListResponse)
-async def get_tasks(
-    conn: asyncpg.Connection = Depends(get_db)
-):
-    tasks = await conn.fetch(
-        '''SELECT tasks.id as task_id, tasks.name as task_name, variations.variation_order, variations.name as variation_name, topics.level, topic_order, topics.name as topic_name 
-        FROM tasks 
-        LEFT JOIN variations ON tasks.id = variations.task_id
-        LEFT JOIN topics ON variations.task_id = topics.task_id AND variations.variation_order = topics.variation_order
-        ORDER BY id'''
-    )
-    if not tasks:
-        raise HTTPException(status_code=404, detail="Задания не найдены")
-    tasks = [dict(task) for task in tasks]
-    return {"tasks": tasks}
+class TopicCreate(BaseModel):
+    title: str
 
-@router.get("{task_id}/variations/{variation_order}", response_model=VariationListResponse)
-async def get_task_variations(
-    task_id: int,
-    conn: asyncpg.Connection = Depends(get_db)
-):
-    variations = await conn.fetchval(
-        "SELECT * FROM variations WHERE task_id = $1",
-        task_id
-    )
-    if not variations:
-        raise HTTPException(status_code=404, detail="Варианты не найдены")
-    return {"variations": variations}
 
-@router.get("/{task_id}/topics", response_model=TopicListResponse)
-async def get_task_topics(
-    task_id: int,
-    conn: asyncpg.Connection = Depends(get_db)
+TOPIC_TITLE_LIMIT = 200
+HIDDEN_VARIATION_MARK = "скр"
+
+
+async def _topic_places(conn) -> tuple[dict, dict]:
+    nodes = await conn.fetch("SELECT id, parent_id, position, title, is_hidden FROM task_tree ORDER BY position, id")
+    tasks = {node["id"]: node for node in nodes if node["parent_id"] is None}
+    variations = [node for node in nodes if node["parent_id"] in tasks]
+    children: dict[int, list] = {}
+    for node in nodes:
+        children.setdefault(node["parent_id"], []).append(node)
+
+    place_of = {}
+    seen: dict[int, int] = {}
+    for variation in variations:
+        task = tasks[variation["parent_id"]]
+        if variation["is_hidden"]:
+            letter = HIDDEN_VARIATION_MARK
+        else:
+            index = seen.get(task["id"], 0)
+            seen[task["id"]] = index + 1
+            letter = VARIATION_LETTERS[index] if index < len(VARIATION_LETTERS) else str(index + 1)
+        label = f"{task['position']}.{letter}"
+        order = (task["position"], variation["position"], variation["id"])
+        level = 1
+        control = False
+        for problem in children.get(variation["id"], []):
+            title = problem["title"] or ""
+            if title.startswith("lvl") and title[3:].isdigit():
+                level = int(title[3:])
+                control = False
+            elif title == "control":
+                control = True
+            hidden = bool(problem["is_hidden"] or variation["is_hidden"] or task["is_hidden"])
+            place_of[problem["id"]] = (task["position"], variation["position"], level, label, order, control, hidden)
+    return place_of, tasks
+
+
+@router.post("/topics")
+async def create_topic(
+    payload: TopicCreate,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
 ):
-    topics = await conn.fetchval(
-        "SELECT * FROM topics WHERE task_id = $1",
-        task_id
+    title = payload.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Введите название темы")
+    if len(title) > TOPIC_TITLE_LIMIT:
+        raise HTTPException(status_code=400, detail=f"Название темы длиннее {TOPIC_TITLE_LIMIT} символов")
+    existing = await conn.fetchrow("SELECT id, title FROM topics WHERE lower(title) = lower($1) ORDER BY id LIMIT 1", title)
+    if existing is not None:
+        return {"id": existing["id"], "title": existing["title"], "existing": True}
+    await conn.execute(
+        "SELECT setval(pg_get_serial_sequence('topics','id'), (SELECT COALESCE(MAX(id),1) FROM topics))"
     )
-    if not topics:
-        raise HTTPException(status_code=404, detail="Темы не найдены")
-    return {"topics": topics}
+    row = await conn.fetchrow("INSERT INTO topics (title) VALUES ($1) RETURNING id, title", title)
+    return {"id": row["id"], "title": row["title"], "existing": False}
+
+
+@router.patch("/topics/{topic_id}")
+async def rename_topic(
+    topic_id: int,
+    payload: TopicCreate,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    title = payload.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Введите название темы")
+    if len(title) > TOPIC_TITLE_LIMIT:
+        raise HTTPException(status_code=400, detail=f"Название темы длиннее {TOPIC_TITLE_LIMIT} символов")
+    clash = await conn.fetchval(
+        "SELECT 1 FROM topics WHERE lower(title) = lower($1) AND id <> $2", title, topic_id
+    )
+    if clash:
+        raise HTTPException(status_code=409, detail="Тема с таким названием уже есть")
+    row = await conn.fetchrow("UPDATE topics SET title = $2 WHERE id = $1 RETURNING id, title", topic_id, title)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Тема не найдена")
+    return {"id": row["id"], "title": row["title"]}
 
 
 @router.get("/{task_id}/variations/{variation_order}/levels/{level}/topics")
@@ -470,116 +514,42 @@ async def get_categorized_topics(
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    all_topics = await conn.fetch(
-        "SELECT id, title FROM topics ORDER BY id"
-    )
+    all_topics = await conn.fetch("SELECT id, title FROM topics ORDER BY id")
+    links = await conn.fetch("SELECT topic_id, task_tree_id FROM topics_has_task_tree")
+    place_of, _tasks = await _topic_places(conn)
 
-    tree_nodes = await conn.fetch("SELECT id, parent_id, position, title FROM task_tree ORDER BY id")
-    tree_nodes_dict = {node["id"]: node for node in tree_nodes}
+    problems_of: dict[int, set] = {}
+    for row in links:
+        problems_of.setdefault(row["topic_id"], set()).add(row["task_tree_id"])
 
-    topics_has_task_rows = await conn.fetch(
-        "SELECT topic_id, task_tree_id FROM topics_has_task_tree"
-    )
-
-    topic_problems_map = {}
-    for row in topics_has_task_rows:
-        if row["topic_id"] not in topic_problems_map:
-            topic_problems_map[row["topic_id"]] = set()
-        topic_problems_map[row["topic_id"]].add(row["task_tree_id"])
-
-    task_node = await conn.fetchrow(
-        "SELECT id FROM task_tree WHERE position = $1 AND parent_id IS NULL",
-        task_id,
-    )
-    if not task_node:
-        return {"orphaned": [], "current_level": [], "same_variation": [], "same_task": [], "other": []}
-
-    variation_node = await conn.fetchrow(
-        "SELECT id FROM task_tree WHERE position = $1 AND parent_id = $2",
-        variation_order, task_node["id"]
-    )
-    if not variation_node:
-        return {"orphaned": [], "current_level": [], "same_variation": [], "same_task": [], "other": []}
-
-    level_node = await conn.fetchrow(
-        "SELECT id FROM task_tree WHERE title = $1 AND parent_id = $2",
-        f"lvl{level}", variation_node["id"]
-    )
-
-    current_level_problem_ids = set()
-    same_variation_problem_ids = set()
-    same_task_problem_ids = set()
-
-    if level_node:
-        current_level_children = await conn.fetch(
-            "SELECT id FROM task_tree WHERE parent_id = $1",
-            level_node["id"]
-        )
-        current_level_problem_ids = {row["id"] for row in current_level_children}
-
-    variation_children = await conn.fetch(
-        "SELECT id FROM task_tree WHERE parent_id = $1",
-        variation_node["id"]
-    )
-    same_variation_problem_ids = {row["id"] for row in variation_children} - current_level_problem_ids
-
-    task_variations = await conn.fetch(
-        "SELECT id FROM task_tree WHERE parent_id = $1 AND id != $2",
-        task_node["id"], variation_node["id"]
-    )
-    for var in task_variations:
-        var_children = await conn.fetch(
-            "SELECT id FROM task_tree WHERE parent_id = $1",
-            var["id"]
-        )
-        same_task_problem_ids.update({row["id"] for row in var_children})
-
-    categories = {
-        "orphaned": [],
-        "current_level": [],
-        "same_variation": [],
-        "same_task": [],
-        "other": [],
-    }
-
+    categories = {"orphaned": [], "current_level": [], "same_variation": [], "same_task": [], "other": []}
     for topic in all_topics:
-        topic_problems = topic_problems_map.get(topic["id"], set())
-
-        if not topic_problems:
-            categories["orphaned"].append({"id": topic["id"], "title": topic["title"]})
-        elif topic_problems & current_level_problem_ids:
-            categories["current_level"].append({"id": topic["id"], "title": topic["title"]})
-        elif topic_problems & same_variation_problem_ids:
-            categories["same_variation"].append({"id": topic["id"], "title": topic["title"]})
-        elif topic_problems & same_task_problem_ids:
-            categories["same_task"].append({"id": topic["id"], "title": topic["title"]})
+        places = [place_of[p] for p in problems_of.get(topic["id"], set()) if p in place_of]
+        labels = sorted({(place[4], place[3]) for place in places})
+        visible = [place for place in places if not place[6]]
+        controls = sum(1 for place in visible if place[5])
+        entry = {
+            "id": topic["id"],
+            "title": topic["title"],
+            "places": [label for _order, label in labels],
+            "problems": len(visible) - controls,
+            "controls": controls,
+        }
+        same_task = [place for place in places if place[0] == task_id]
+        same_variation = [place for place in same_task if place[1] == variation_order]
+        if not places:
+            key = "orphaned"
+        elif any(place[2] == level for place in same_variation):
+            key = "current_level"
+        elif same_variation:
+            key = "same_variation"
+        elif same_task:
+            key = "same_task"
         else:
-            categories["other"].append({"id": topic["id"], "title": topic["title"]})
-
+            key = "other"
+        categories[key].append(entry)
     return categories
     
-@router.get("/{task_id}/variations/{variation_order}/levels/{level}", response_model=ProblemListResponse)
-async def get_task_level_problems(
-    task_id: int,
-    variation_order: int,
-    level: int,
-    conn: asyncpg.Connection = Depends(get_db)
-):
-    problems = await conn.fetchval(
-        '''SELECT * FROM problems 
-        WHERE task_id = $1 AND variation_order = $2 AND level = $3
-        ORDER BY problem_order''',
-        task_id, variation_order, level
-    )
-    if not problems:
-        raise HTTPException(status_code=404, detail="Задачи не найдены")
-    return {"problems": problems}
-
-
-
-
-
-
 async def _delete_tree_node(conn, node_id: int) -> bool:
     row = await conn.fetchrow(
         """

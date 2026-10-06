@@ -7,14 +7,11 @@ import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useContentKey } from '@/lib/stores/useStagingStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
 import { TestPanel, MockResult, fetchTestBoard, fetchMockResults, createTestPanel } from '@/lib/utils/api';
-import { CONVERSION_TABLE } from '@/lib/constants';
+import { secondaryForPrimary as toSecondary } from '@/lib/utils/progressCalculator';
+import { useConversion } from '@/lib/stores/useConversion';
 import PanelCard from '@/components/exams/PanelCard';
 import KompegeImportModal from '@/components/exams/KompegeImportModal';
 
-function toSecondary(primary: number): number {
-    const entry = CONVERSION_TABLE.find(([p]) => p === primary);
-    return entry ? entry[1] : 0;
-}
 
 function AddPanelButton({ zone, onReload }: { zone: 'yearly' | 'custom'; onReload: () => void }) {
     const [adding, setAdding] = useState(false);
@@ -60,6 +57,7 @@ function AddPanelButton({ zone, onReload }: { zone: 'yearly' | 'custom'; onReloa
 }
 
 function SolvedTestsCard({ results }: { results: MockResult[] }) {
+    useConversion();
     return (
         <div className="bg-white rounded-xl border border-gray-200 p-4">
             <h2 className="font-semibold text-gray-800 text-center mb-3">Твои результаты</h2>

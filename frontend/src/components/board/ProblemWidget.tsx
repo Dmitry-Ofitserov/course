@@ -14,6 +14,7 @@ import {
     medalTarget,
     variationLetter,
 } from '@/lib/utils/level';
+import { useLevelLock } from '@/lib/stores/useLevelLock';
 import { fetchProblemsBatch, resetProblemAttempt, saveCode, submitProblemAnswer, updateSolutionFiles, uploadSolutionFile } from '@/lib/utils/api';
 import {
     AnswerFields,
@@ -30,6 +31,8 @@ import {
 } from './WidgetParts';
 import { WIDGET_NAV_BUTTON, WIDGET_SELECT, numericKeys, problemStart, type ProblemWidgetState, type WidgetProps } from './widgetTypes';
 import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
+import { useAnswerCooldown } from '@/lib/stores/useAnswerCooldown';
+import { useHomeworkFlags, useHomeworkStore } from '@/lib/stores/useHomeworkStore';
 
 const EMPTY_ATTEMPT = {} as AttemptData;
 
@@ -48,6 +51,8 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
     const [answer, setAnswer] = useState<string[]>([]);
     const [submitting, setSubmitting] = useState(false);
     const [cooldown, setCooldown] = useState(0);
+    const cooldownLimit = useAnswerCooldown();
+    const homeworkFlags = useHomeworkFlags(userId);
 
     const { task, variation, level, problem } = state;
     const tasks = completionData?.tasks;
@@ -90,7 +95,6 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
     const answered = hasAnswer(userAnswer);
     const correctlySolved = revealed && sameAnswers(userAnswer, correctAnswer);
     const submissionTime = content?.submissionTime;
-    const isLastAttempt = attemptPosition === lastAttempt;
     const userAnswerKey = JSON.stringify(userAnswer);
 
     useEffect(() => {
@@ -98,11 +102,11 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
     }, [attemptData?.id, userAnswerKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
-        if (!(submissionTime && isLastAttempt && !revealed)) {
+        if (!(submissionTime && !revealed) || isTeacher) {
             setCooldown(0);
             return;
         }
-        const remaining = () => Math.max(0, 60 - Math.floor((Date.now() - new Date(submissionTime).getTime()) / 1000));
+        const remaining = () => Math.max(0, cooldownLimit - Math.floor((Date.now() - new Date(submissionTime).getTime()) / 1000));
         setCooldown(remaining());
         const interval = setInterval(() => {
             const left = remaining();
@@ -110,18 +114,19 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
             if (left <= 0) clearInterval(interval);
         }, 1000);
         return () => clearInterval(interval);
-    }, [submissionTime, isLastAttempt, revealed]);
+    }, [submissionTime, revealed, isTeacher, cooldownLimit]);
 
     const actingFor = isTeacher ? userId : null;
     const canActForStudent = isTeacher && actingFor != null;
     const studentProgress = current?.progress ?? 0;
     const solutions = content?.userSolutions;
+    const levelLock = useLevelLock(task, variation, level);
     const draft = useSolutionDraft({
         contextKey: `${current?.id}:${attemptPosition}`,
         initialCode: solutions?.code ?? '',
         initialCodeStamp: solutions?.codeUpdatedAt ?? null,
         initialFiles: { analytical: solutions?.analytical ?? [], spreadsheet: solutions?.spreadsheet ?? [] },
-        viewOnly: (isTeacher && actingFor == null) || !current || !attemptData,
+        viewOnly: (isTeacher && actingFor == null) || !current || !attemptData || levelLock.locked,
         api: {
             saveCode: (code, base) => saveCode(current!.id, attemptPosition, code, actingFor, base),
             uploadFile: (kind, file) => uploadSolutionFile(
@@ -137,10 +142,15 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
     const answersCount = taskAnswersCount(task, answerCounts);
     const required = task === 25 ? Math.min(2, answersCount) : answersCount;
     const filled = Array.from({ length: required }, (_, i) => answer[i] ?? '').every((v) => v.trim() !== '');
-    const canSubmit = !!current && !!attemptData && filled && !submitting && (canActForStudent
-        ? attemptPosition === studentProgress
-        : !isTeacher && !revealed && cooldown === 0);
-    const answerEditable = canActForStudent ? canSubmit : (!isTeacher && !revealed);
+    const homework = homeworkFlags.find({ task, variation, level, problem });
+    const homeworkAttempt = homework && !homework.solved && (current?.solvedAttempt ?? 0) > 0 && studentProgress <= attempts.length
+        ? studentProgress
+        : null;
+    const waitsForHomework = homeworkAttempt != null && attemptPosition !== homeworkAttempt && !revealed;
+    const canSubmit = !!current && !!attemptData && filled && !submitting && !waitsForHomework && (canActForStudent
+        ? attemptPosition === studentProgress || ((current?.reopened ?? []).includes(attemptPosition) && attemptPosition < studentProgress)
+        : !isTeacher && !revealed && cooldown === 0 && !levelLock.locked);
+    const answerEditable = !waitsForHomework && (canActForStudent ? canSubmit : (!isTeacher && !revealed && !levelLock.locked));
     const canReset = canActForStudent && (!!submissionTime || attemptPosition < studentProgress);
 
     const resetAttempt = async () => {
@@ -172,7 +182,8 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
             const submitted = answer;
             const result = await submitProblemAnswer(current.id, submitted, attemptPosition, actingFor);
             if (!result) return;
-            if (result.status === 'wrong attempt' || result.status === 'timeout') {
+            if (result.status === 'homework attempt' && userId != null) useHomeworkStore.getState().load(userId);
+            if (result.status === 'wrong attempt' || result.status === 'timeout' || result.status === 'homework attempt') {
                 bump({ attempt: attemptPosition });
                 return;
             }
@@ -185,15 +196,16 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
                         content: {
                             ...a.content,
                             userAnswer: submitted,
-                            correctAnswer: result.answer,
-                            correctSolutions: result.solutions,
+                            correctAnswer: result.answer ?? [],
+                            correctSolutions: result.solutions ?? a.content.correctSolutions,
                             submissionTime: result.submissionTime,
                         },
                     }
                     : a)),
             }));
+            if (result.isCorrect === 1 && homeworkAttempt != null && userId != null) useHomeworkStore.getState().load(userId);
             if (result.isCorrect !== -1) {
-                updateProgressAfterSubmit(task, variation, `lvl${level}`, problemId, result.isCorrect);
+                updateProgressAfterSubmit(task, variation, `lvl${level}`, problemId, result.isCorrect, result);
                 bump({ attempt: attemptPosition });
             }
         } finally {
@@ -205,6 +217,7 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
         ? (submitting ? 'Отправляем...' : 'Отправить за ученика')
         : revealed
         ? (correctlySolved ? 'Правильно' : 'Неправильно!')
+        : waitsForHomework ? `Ждёт дз (попытка ${homeworkAttempt})`
         : cooldown > 0 ? `${cooldown}с` : submitting ? 'Отправляем...' : 'Отправить ответ';
 
     const renderBody = () => {
@@ -276,6 +289,11 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
                         >
                             Сбросить попытку
                         </button>
+                    )}
+                    {levelLock.locked && !revealed && (
+                        <div className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
+                            {levelLock.message}
+                        </div>
                     )}
                     {(!isTeacher || canSubmit) && (
                         <button

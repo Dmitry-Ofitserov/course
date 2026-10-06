@@ -1,3 +1,4 @@
+import type { AnalyticalPage } from '@/lib/utils/richPage';
 import type { AttemptData, ConditionFile } from '@/lib/utils/level';
 import type { CompletionData } from '@/lib/stores/useProgressStore';
 
@@ -9,6 +10,7 @@ export type ContentView = 'live' | 'draft';
 let contentView: ContentView = 'live';
 let versionListener: ((version: number) => void) | null = null;
 let pendingListener: ((count: number) => void) | null = null;
+let stagedListener: (() => void) | null = null;
 
 export function setContentView(view: ContentView): void {
     contentView = view;
@@ -20,6 +22,10 @@ export function getContentView(): ContentView {
 
 export function onContentVersion(listener: ((version: number) => void) | null): void {
     versionListener = listener;
+}
+
+export function onDraftStaged(listener: (() => void) | null): void {
+    stagedListener = listener;
 }
 
 export function onPendingCount(listener: ((count: number) => void) | null): void {
@@ -38,6 +44,7 @@ export async function apiFetch(
     if (version && versionListener) versionListener(Number(version));
     const pending = res.headers.get('X-Pending-Changes');
     if (pending !== null && pendingListener) pendingListener(Number(pending));
+    if (res.headers.get('X-Draft-Staged') && stagedListener) stagedListener();
     return res;
 }
 
@@ -160,8 +167,14 @@ export async function loginRequest(login: string, password: string): Promise<boo
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body,
     });
+    if (res.status === 429) {
+        const data = await res.json().catch(() => null);
+        throw new LoginThrottled(data?.detail ?? 'Слишком много попыток входа. Попробуйте позже.');
+    }
     return res.ok;
 }
+
+export class LoginThrottled extends Error {}
 
 export async function logoutRequest(): Promise<void> {
     await apiFetch(`${API_BASE_URL}/auth/logout`, {
@@ -233,9 +246,15 @@ export async function fetchProblemsBatch(
 export interface SubmitResult {
     status?: string;
     isCorrect: number;
-    answer: string[];
-    solutions: AttemptData['content']['correctSolutions'];
+    answer?: string[];
+    solutions?: AttemptData['content']['correctSolutions'];
     submissionTime: string;
+    cooldown?: number;
+    homeworkAttempt?: number;
+    progress?: number;
+    solvedAttempt?: number;
+    lastAttempts?: number | null;
+    reopened?: number[];
 }
 
 export async function submitProblemAnswer(
@@ -331,10 +350,10 @@ export async function updateSolutionFiles(
 }
 
 export interface VariationContent {
-    text: string;
-    answer: (string | number)[];
-    solutions: { analytical: string[]; spreadsheet: string[]; code: string[] };
-    files: string[];
+    text?: string;
+    answer?: (string | number)[];
+    solutions?: { analytical: AnalyticalPage[]; spreadsheet: string[]; code: string[] };
+    files?: string[];
     session_uploads?: { analytical: string[]; spreadsheet: string[]; condition: string[] };
 }
 
@@ -706,13 +725,14 @@ export interface TestUserSolutions {
 }
 
 export interface TestCorrectSolutions {
-    analytical: string[];
+    analytical: AnalyticalPage[];
     spreadsheet: string[];
     code: string[];
 }
 
 export interface TestSolveTask {
     taskNumber: number;
+    examNumber: number;
     content: { text: string; files?: ConditionFile[] };
     answer: string[];
     userSolutions: TestUserSolutions;
@@ -844,6 +864,21 @@ export interface Lesson {
     homework: ActivityBox[];
     homeworkExtra: ActivityBox[];
     lesson: ActivityBox[];
+}
+
+export interface LessonTarget {
+    lessonId: number;
+    before: number;
+    end: number;
+    endSecondary: number;
+}
+
+export async function fetchLessonTarget(studentId?: number | null): Promise<LessonTarget | null> {
+    const q = studentId != null ? `?student_id=${studentId}` : '';
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/current-target${q}`, { credentials: 'include' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.target ?? null;
 }
 
 export async function fetchLessons(studentId?: number | null): Promise<Lesson[]> {
@@ -1065,7 +1100,7 @@ export async function fetchStudentOverview(studentId: number): Promise<StudentOv
 export interface TestTaskContent {
     text: string;
     answer: (string | number)[];
-    solutions: { analytical: string[]; spreadsheet: string[]; code: string[] };
+    solutions: { analytical: AnalyticalPage[]; spreadsheet: string[]; code: string[] };
     files?: ConditionFile[];
 }
 
@@ -1112,6 +1147,29 @@ export async function saveAnswerCounts(counts: Record<number, number>): Promise<
     });
     const result = await jsonResult<{ counts?: Record<string, number>; drafts?: number[] }>(res);
     return result.ok ? { ok: true, data: parseAnswerCounts(result.data) } : result;
+}
+
+export interface ScoreConversion {
+    values: number[];
+    drafts: number[];
+}
+
+export async function fetchScoreConversion(view?: ContentView): Promise<ScoreConversion | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/score-conversion`, { view });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return { values: data.values ?? [], drafts: data.drafts ?? [] };
+}
+
+export async function saveScoreConversion(values: Record<number, number>): Promise<Result<ScoreConversion>> {
+    const res = await apiFetch(`${API_BASE_URL}/api/score-conversion`, {
+        method: 'PUT',
+        view: 'live',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ values }),
+    });
+    const result = await jsonResult<ScoreConversion>(res);
+    return result.ok ? { ok: true, data: { values: result.data.values ?? [], drafts: result.data.drafts ?? [] } } : result;
 }
 
 export interface KompegeImported {
@@ -1227,6 +1285,7 @@ export async function uploadTestTaskFile(
 
 export interface TestResultTask {
     taskNumber: number;
+    examNumber: number;
     maxPoints: number;
     points: number;
     yourAnswer: string[];
@@ -1323,11 +1382,15 @@ export async function updateTestSolutionFiles(
     return data.files ?? [];
 }
 
+export const BASIC_THEORY_TASK = 0;
+
 export interface TheorySlide {
     id: number;
     task_id: number;
     group_id: number | null;
     position: number;
+    link_id: number | null;
+    tasks: number[];
     content: { text: string };
     is_hidden: boolean;
     hasDraft?: boolean;
@@ -1390,10 +1453,20 @@ export async function deleteTheorySlide(slideId: number): Promise<boolean> {
     return res.ok;
 }
 
-export async function moveTheorySlide(slideId: number, direction: 'up' | 'down'): Promise<boolean> {
-    const res = await apiFetch(`${API_BASE_URL}/api/theory/slides/${slideId}/move?direction=${direction}`, {
+export async function moveTheorySlide(slideId: number, direction: 'up' | 'down', taskId: number): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/theory/slides/${slideId}/move?direction=${direction}&task_id=${taskId}`, {
         method: 'POST',
         credentials: 'include',
+    });
+    return res.ok;
+}
+
+export async function setTheorySlideTasks(slideId: number, taskIds: number[]): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/theory/slides/${slideId}/tasks`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task_ids: taskIds }),
     });
     return res.ok;
 }
@@ -1471,12 +1544,44 @@ export async function uploadTheoryImage(slideId: number, file: File): Promise<st
     return data.filename ?? null;
 }
 
+export interface CategorizedTopic {
+    id: number;
+    title: string;
+    places: string[];
+    problems: number;
+    controls: number;
+}
+
+export async function renameTopic(topicId: number, title: string): Promise<{ id: number; title: string } | { error: string }> {
+    const res = await apiFetch(`${API_BASE_URL}/tasks/topics/${topicId}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) return { error: data?.detail || 'Не удалось переименовать тему' };
+    return data;
+}
+
 export interface CategorizedTopics {
-    orphaned: Array<{ id: number; title: string }>;
-    current_level: Array<{ id: number; title: string }>;
-    same_variation: Array<{ id: number; title: string }>;
-    same_task: Array<{ id: number; title: string }>;
-    other: Array<{ id: number; title: string }>;
+    orphaned: CategorizedTopic[];
+    current_level: CategorizedTopic[];
+    same_variation: CategorizedTopic[];
+    same_task: CategorizedTopic[];
+    other: CategorizedTopic[];
+}
+
+export async function createTopic(title: string): Promise<{ id: number; title: string } | { error: string }> {
+    const res = await apiFetch(`${API_BASE_URL}/tasks/topics`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) return { error: data?.detail || 'Не удалось создать тему' };
+    return data;
 }
 
 export async function getCategorizedTopics(
@@ -1811,4 +1916,40 @@ export async function impersonateStudent(studentId: number): Promise<boolean> {
 export async function stopImpersonation(): Promise<boolean> {
     const res = await apiFetch(`${API_BASE_URL}/api/impersonate/stop/return`, { method: 'POST' });
     return res.ok;
+}
+
+
+export interface DeployStatus {
+    state: 'ok' | 'failed' | 'rolled_back';
+    at: string | null;
+    release: string | null;
+    subject: string | null;
+    step: string | null;
+    message: string | null;
+    tail: string | null;
+    log: string | null;
+}
+
+export async function fetchDeployStatus(): Promise<DeployStatus | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/deploy/status`);
+    if (!res.ok) return null;
+    return (await res.json()).status ?? null;
+}
+
+
+export async function fetchAnswerCooldown(): Promise<number | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/answer-cooldown`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return typeof data.seconds === 'number' ? data.seconds : null;
+}
+
+export async function saveAnswerCooldown(seconds: number): Promise<Result<number>> {
+    const res = await apiFetch(`${API_BASE_URL}/api/answer-cooldown`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seconds }),
+    });
+    const result = await jsonResult<{ seconds: number }>(res);
+    return result.ok ? { ok: true, data: result.data.seconds } : result;
 }

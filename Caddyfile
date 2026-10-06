@@ -1,0 +1,34 @@
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		?Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+		-X-Powered-By
+	}
+
+	handle_path /backend/* {
+		@backup_upload path /api/backups/upload
+		@regular not path /api/backups/upload
+		request_body @backup_upload {
+			max_size 2GB
+		}
+		request_body @regular {
+			max_size 50MB
+		}
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		request_body {
+			max_size 1MB
+		}
+		header /python-worker.mjs Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; connect-src {http.request.scheme}://{http.request.hostport}/pyodide/; worker-src 'none'"
+		reverse_proxy frontend:3000
+	}
+}

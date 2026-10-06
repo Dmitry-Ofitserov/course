@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { startProgressIntro } from '@/lib/utils/progressPulse';
+import { LoginThrottled } from '@/lib/utils/api';
 
 export default function LoginPage() {
     const router = useRouter();
@@ -24,8 +25,8 @@ export default function LoginPage() {
             } else {
                 setError('Неверный логин или пароль');
             }
-        } catch {
-            setError('Не удалось войти. Попробуйте позже.');
+        } catch (err) {
+            setError(err instanceof LoginThrottled ? err.message : 'Не удалось войти. Попробуйте позже.');
         } finally {
             setSubmitting(false);
         }

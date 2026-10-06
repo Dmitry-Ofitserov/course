@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react';
-import { Pencil, Save, X, ImagePlus, Trash2, ChevronLeft, ChevronRight, Eye, EyeOff, Tag, Plus, Copy, Check, ExternalLink } from 'lucide-react';
-import { SlideGroup, TheorySlide, updateTheorySlide, uploadTheoryImage } from '@/lib/utils/api';
+import { useRef, useState } from 'react';
+import RichPageEditor, { editorHtml } from '@/components/editor/RichPageEditor';
+import { Pencil, Save, X, Trash2, ChevronLeft, ChevronRight, Eye, EyeOff, Tag, Plus, Copy, Check, ExternalLink, ListChecks } from 'lucide-react';
+import { BASIC_THEORY_TASK, SlideGroup, TheorySlide, updateTheorySlide, uploadTheoryImage } from '@/lib/utils/api';
+import { TASK_IDS, taskIdOf, taskNumberOf } from '@/lib/utils/tasks';
 import { groupOf, slideOutlineStyle } from '@/lib/utils/slideGroups';
 import { copySlideImage, openSlideImage } from '@/lib/utils/slideImage';
 import { SlidePreview, SLIDE_WIDTH, SLIDE_HEIGHT } from './ScaledSlide';
@@ -21,6 +23,7 @@ export default function TheorySlideCard({
     onDelete,
     onToggleHidden,
     onSetGroup,
+    onSetTasks,
     onInsert,
     onOpen,
 }: {
@@ -35,16 +38,15 @@ export default function TheorySlideCard({
     onDelete: () => void;
     onToggleHidden: () => void;
     onSetGroup?: (groupId: number | null) => void;
+    onSetTasks?: (taskIds: number[]) => void;
     onInsert?: (side: 'left' | 'right') => void;
     onOpen: () => void;
 }) {
     const [editing, setEditing] = useState(false);
     const [saving, setSaving] = useState(false);
     const editorRef = useRef<HTMLDivElement>(null);
-    const imageInputRef = useRef<HTMLInputElement>(null);
-    const [selectedImage, setSelectedImage] = useState<HTMLImageElement | null>(null);
-    const [imageWidth, setImageWidth] = useState(300);
     const [groupMenu, setGroupMenu] = useState(false);
+    const [taskMenu, setTaskMenu] = useState(false);
     const [photo, setPhoto] = useState<'open' | 'copy' | 'done' | 'failed' | null>(null);
     const group = groupOf(groups, slide);
     const pendingReveal = !!slide.pendingReveal && slide.is_hidden;
@@ -56,25 +58,12 @@ export default function TheorySlideCard({
             ? 'Показать студентам'
             : 'Скрыть от студентов';
 
-    useEffect(() => {
-        if (editing && editorRef.current) {
-            editorRef.current.innerHTML = slide.content?.text || '';
-        }
-    }, [editing]);
-
-    const startEditing = () => {
-        setSelectedImage(null);
-        setEditing(true);
-    };
-
-    const cancelEditing = () => {
-        setSelectedImage(null);
-        setEditing(false);
-    };
+    const startEditing = () => setEditing(true);
+    const cancelEditing = () => setEditing(false);
 
     const handleSave = async () => {
         setSaving(true);
-        const text = editorRef.current?.innerHTML ?? '';
+        const text = editorHtml(editorRef.current);
         const ok = await updateTheorySlide(slide.id, text);
         setSaving(false);
         if (ok) {
@@ -83,29 +72,9 @@ export default function TheorySlideCard({
         }
     };
 
-    const handleEditorClick = (e: React.MouseEvent) => {
-        const target = e.target as HTMLElement;
-        if (target.tagName === 'IMG') {
-            const img = target as HTMLImageElement;
-            setSelectedImage(img);
-            setImageWidth(parseInt(img.style.width) || img.offsetWidth || 300);
-        } else {
-            setSelectedImage(null);
-        }
-    };
-
-    const handleImageWidth = (value: number) => {
-        setImageWidth(value);
-        if (selectedImage) selectedImage.style.width = `${value}px`;
-    };
-
-    const insertImage = async (files: FileList | null) => {
-        if (!files || !files[0]) return;
-        const filename = await uploadTheoryImage(slide.id, files[0]);
-        if (!filename) return;
-        const url = `${API_URL}/uploads/theory/${filename}`;
-        editorRef.current?.focus();
-        document.execCommand('insertHTML', false, `<img src="${url}" style="width:300px; max-width:100%;" />`);
+    const uploadImage = async (file: File) => {
+        const filename = await uploadTheoryImage(slide.id, file);
+        return filename ? `${API_URL}/uploads/theory/${filename}` : null;
     };
 
     const btn = "p-1.5 rounded-lg flex items-center justify-center";
@@ -114,32 +83,13 @@ export default function TheorySlideCard({
         return (
             <div className="col-span-full bg-white rounded-[10px] border border-gray-200 overflow-hidden flex">
                 <div className="flex-1 min-w-0 p-[24px] overflow-x-auto">
-                    <div className="flex items-center gap-3 mb-2">
-                        <button
-                            onClick={() => imageInputRef.current?.click()}
-                            className="px-2 py-1 rounded-lg border-2 border-gray-200 hover:bg-gray-100 text-sm flex items-center gap-1"
-                        >
-                            <ImagePlus size={16} /> Изображение
-                        </button>
-                        <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => insertImage(e.target.files)} />
-                        {selectedImage && (
-                            <div className="flex items-center gap-2 text-sm">
-                                <span>Ширина:</span>
-                                <input
-                                    type="range" min={50} max={SLIDE_WIDTH - 48} value={imageWidth}
-                                    onChange={(e) => handleImageWidth(parseInt(e.target.value))}
-                                />
-                                <span className="w-12 text-right">{imageWidth}px</span>
-                            </div>
-                        )}
-                    </div>
-                    <div
-                        ref={editorRef}
-                        contentEditable
-                        suppressContentEditableWarning
-                        onClick={handleEditorClick}
-                        style={{ width: SLIDE_WIDTH, minHeight: SLIDE_HEIGHT }}
-                        className="border-2 border-gray-200 rounded p-[22px] focus:outline-none focus:border-green-400 prose max-w-none"
+                    <RichPageEditor
+                        editorRef={editorRef}
+                        initialHtml={slide.content?.text || ''}
+                        uploadImage={uploadImage}
+                        pageWidth={SLIDE_WIDTH}
+                        maxImageWidth={SLIDE_WIDTH - 48}
+                        minHeight={SLIDE_HEIGHT}
                     />
                 </div>
                 <div className="flex flex-col gap-2 p-2 border-l border-gray-200 bg-gray-50 shrink-0">
@@ -277,6 +227,59 @@ export default function TheorySlideCard({
         </div>
     );
 
+    const tasks = slide.tasks ?? [slide.task_id];
+    const basic = tasks.includes(BASIC_THEORY_TASK);
+    const taskNames = tasks.filter((t) => t !== BASIC_THEORY_TASK).map((t) => taskIdOf(t));
+    const toggleTask = (task: number) => {
+        const next = task === BASIC_THEORY_TASK
+            ? [BASIC_THEORY_TASK]
+            : tasks.includes(task)
+                ? tasks.filter((t) => t !== task)
+                : [...tasks.filter((t) => t !== BASIC_THEORY_TASK), task];
+        onSetTasks?.(next);
+    };
+    const chip = (active: boolean) =>
+        `h-7 rounded-md text-[12px] font-medium tabular-nums border ${
+            active ? 'bg-gray-800 border-gray-800 text-white' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-100'
+        }`;
+
+    const taskPicker = (
+        <div className="relative">
+            <button
+                onClick={() => setTaskMenu((open) => !open)}
+                title={basic ? 'Базовая теория — только на странице теории' : `Задания: ${taskNames.join(', ')}`}
+                className={`${btn} bg-gray-100 hover:bg-gray-200 text-gray-700`}
+            >
+                <ListChecks size={16} />
+            </button>
+            {taskMenu && (
+                <div className="absolute right-0 top-full mt-1 w-[232px] rounded-lg border border-gray-200 bg-white shadow-lg p-2 z-20 flex flex-col gap-2">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Где показывать слайд</div>
+                    <button onClick={() => toggleTask(BASIC_THEORY_TASK)} className={chip(basic)}>
+                        Базовая теория
+                    </button>
+                    <div className="grid grid-cols-6 gap-1">
+                        {TASK_IDS.map((cardId) => {
+                            const task = taskNumberOf(cardId);
+                            return (
+                                <button
+                                    key={cardId}
+                                    onClick={() => toggleTask(task)}
+                                    className={`${chip(tasks.includes(task))} ${cardId.includes('-') ? 'col-span-2' : ''}`}
+                                >
+                                    {cardId}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <div className="text-[11px] leading-snug text-gray-500">
+                        Слайд может быть в нескольких заданиях. Базовая теория видна только на странице теории.
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+
     return (
         <div className="min-w-0">
             {showGroupLabel && groupLabel}
@@ -307,6 +310,7 @@ export default function TheorySlideCard({
                         <Pencil size={16} />
                     </button>
                     {onSetGroup && groupPicker}
+                    {onSetTasks && taskPicker}
                     <button
                         onClick={onToggleHidden}
                         disabled={slide.pendingCreate}
@@ -337,7 +341,7 @@ export default function TheorySlideCard({
                     </button>
                     <button
                         onClick={onDelete}
-                        title="Удалить слайд"
+                        title={taskNames.length > 1 ? `Удалить слайд из всех заданий (${taskNames.join(', ')})` : 'Удалить слайд'}
                         className={`${btn} bg-red-50 hover:bg-red-100 text-red-600`}
                     >
                         <Trash2 size={16} />

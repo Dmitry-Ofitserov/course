@@ -44,6 +44,20 @@ const RECURSION_MESSAGE = 'Слишком глубокая рекурсия: в 
 
 const MOUNT_DIR = '/mnt/files';
 
+const NETWORK_APIS = [
+    'fetch', 'fetchLater', 'XMLHttpRequest', 'WebSocket', 'WebSocketStream', 'WebTransport', 'EventSource',
+    'Worker', 'SharedWorker', 'BroadcastChannel', 'caches', 'importScripts',
+];
+
+function sealNetwork() {
+    for (const name of NETWORK_APIS) {
+        for (let target = self; target; target = Object.getPrototypeOf(target)) {
+            if (!Object.prototype.hasOwnProperty.call(target, name)) continue;
+            Object.defineProperty(target, name, { value: undefined, writable: false, configurable: false });
+        }
+    }
+}
+
 let pyodide = null;
 let mounted = [];
 let interrupt = null;
@@ -106,6 +120,7 @@ async function init(message) {
         pyodide.setStdin({ stdin: readLine });
         pyodide.runPython(PRELUDE);
         if (interrupt) pyodide.setInterruptBuffer(interrupt);
+        sealNetwork();
         postMessage({ type: 'ready' });
     } catch (err) {
         postMessage({ type: 'load_error', error: String((err && err.message) || err) });

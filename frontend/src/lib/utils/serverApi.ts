@@ -133,6 +133,11 @@ export async function serverFetchAnswerCounts(): Promise<Record<number, number> 
     return counts;
 }
 
+export async function serverFetchScoreConversion(): Promise<number[] | null> {
+    const data = await serverJson<{ values?: number[] } | null>('/api/score-conversion', null);
+    return data?.values ?? null;
+}
+
 export async function serverFetchTaskGroups(): Promise<TaskGroupConfig[]> {
     const data = await serverJson<{ groups?: TaskGroupConfig[] }>('/api/task-groups', {});
     return data.groups ?? [];

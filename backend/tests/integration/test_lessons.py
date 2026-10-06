@@ -1,0 +1,509 @@
+from datetime import date, timedelta
+
+import pytest
+
+from app.routes import lessons as lessons_module
+
+from .helpers import WRONG, expire_cooldown, my_variation, progress_row, submit
+
+
+async def new_lesson(teacher, student) -> int:
+    return (await teacher.ok("POST", "/api/lessons", json={"student_id": student.id}))["id"]
+
+
+async def lessons_of(api, student_id: int | None = None) -> list[dict]:
+    params = {"student_id": student_id} if student_id else None
+    return (await api.ok("GET", "/api/lessons", params=params))["lessons"]
+
+
+async def lesson(api, lesson_id: int, student_id: int | None = None) -> dict:
+    return next(l for l in await lessons_of(api, student_id) if l["id"] == lesson_id)
+
+
+async def assign(teacher, student, variation, level: int, number: int):
+    return await teacher.post("/api/lessons/homework", json={
+        "student_id": student.id, "task": variation.task, "variation": variation.position,
+        "level": level, "problem": number,
+    })
+
+
+async def homework(api, student_id: int | None = None) -> dict:
+    params = {"student_id": student_id} if student_id else None
+    return await api.ok("GET", "/api/lessons/homework", params=params)
+
+
+def boxes(column: list[dict]) -> list[tuple]:
+    return [(b["problem"], b["attempt"], b["state"]) for b in column]
+
+
+async def backdate(db, lesson_id: int, hours_ago: int, length: int = 1):
+    await db.execute(
+        "UPDATE lessons SET started_at = now() - make_interval(hours => $2), "
+        "ended_at = now() - make_interval(hours => $2 - $3) WHERE id = $1",
+        lesson_id, hours_ago, length,
+    )
+
+
+async def test_a_new_lesson_is_listed_for_teacher_and_student(teacher, student):
+    lesson_id = await new_lesson(teacher, student)
+    assert [l["id"] for l in await lessons_of(teacher, student.id)] == [lesson_id]
+    assert [l["id"] for l in await lessons_of(student)] == [lesson_id]
+
+
+async def test_a_student_cannot_list_someone_elses_lessons(users, teacher, student):
+    other = await users.student("Маша")
+    await new_lesson(teacher, other)
+    assert await lessons_of(student, other.id) == []
+
+
+async def test_starting_a_lesson_fills_the_date_and_closes_the_others(db, teacher, student):
+    first = await new_lesson(teacher, student)
+    second = await new_lesson(teacher, student)
+    await teacher.ok("POST", f"/api/lessons/{first}/start")
+    await teacher.ok("POST", f"/api/lessons/{second}/start")
+    rows = {r["id"]: r for r in await db.fetch("SELECT id, started_at, ended_at, lesson_date FROM lessons")}
+    assert rows[first]["ended_at"] is not None
+    assert rows[second]["ended_at"] is None
+    assert rows[second]["lesson_date"] is not None
+    assert await lessons_module.lesson_is_active(db, second)
+    assert not await lessons_module.lesson_is_active(db, first)
+
+
+async def test_starting_arms_the_idle_timer_and_finishing_cancels_it(teacher, student):
+    lesson_id = await new_lesson(teacher, student)
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/start")
+    assert lesson_id in lessons_module._idle_timers
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/finish")
+    assert lesson_id not in lessons_module._idle_timers
+
+
+async def test_a_lesson_older_than_six_hours_is_not_active(db, teacher, student):
+    lesson_id = await new_lesson(teacher, student)
+    await db.execute("UPDATE lessons SET started_at = now() - interval '7 hours' WHERE id = $1", lesson_id)
+    assert not await lessons_module.lesson_is_active(db, lesson_id)
+
+
+async def test_toggle_starts_the_last_lesson_then_finishes_it(teacher, student):
+    assert (await teacher.post("/api/lessons/toggle", params={"student_id": student.id})).status_code == 400
+    await new_lesson(teacher, student)
+    last = await new_lesson(teacher, student)
+    started = await teacher.ok("POST", "/api/lessons/toggle", params={"student_id": student.id})
+    assert started == {"status": "ok", "active": True, "lessonId": last}
+    finished = await teacher.ok("POST", "/api/lessons/toggle", params={"student_id": student.id})
+    assert finished == {"status": "ok", "active": False, "lessonId": last}
+
+
+async def test_setting_a_date_resets_the_week_shift(db, teacher, student):
+    lesson_id = await new_lesson(teacher, student)
+    await teacher.ok("PUT", f"/api/lessons/{lesson_id}", json={"week_offset": -1})
+    await teacher.ok("PUT", f"/api/lessons/{lesson_id}", json={"lesson_date": "2026-10-01"})
+    assert await db.fetchval("SELECT week_offset FROM lessons WHERE id = $1", lesson_id) == 0
+
+
+async def test_starting_keeps_a_week_shift_made_beforehand(db, teacher, student):
+    lesson_id = await new_lesson(teacher, student)
+    await teacher.ok("PUT", f"/api/lessons/{lesson_id}", json={"week_offset": -1})
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/start")
+    assert await db.fetchval("SELECT week_offset FROM lessons WHERE id = $1", lesson_id) == -1
+
+
+async def test_lesson_label_numbers_weeks_and_splits_shared_weeks(db, teacher, student):
+    first = await new_lesson(teacher, student)
+    second = await new_lesson(teacher, student)
+    await db.execute("UPDATE lessons SET lesson_date = '2026-09-02'")
+    await db.execute("UPDATE course_settings SET value = '[{\"date\": \"2027-06-01\", \"title\": \"\"}]' WHERE key = 'exam_dates'")
+    listed = {l["id"]: l for l in await lessons_of(teacher, student.id)}
+    assert listed[first]["weekNumber"] == 1
+    assert (listed[first]["weekIndex"], listed[first]["weekCount"]) == (1, 2)
+    assert (listed[second]["weekIndex"], listed[second]["weekCount"]) == (2, 2)
+    assert listed[first]["weeksLeft"] == (date(2027, 5, 31) - date(2026, 8, 31)).days // 7
+
+
+async def test_work_during_a_lesson_is_frozen_into_it(db, content, teacher, student):
+    problem = (await content.variation()).problem(1, 1)
+    lesson_id = await new_lesson(teacher, student)
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/start")
+    await submit(student, problem)
+    assert await db.fetchrow("SELECT bucket, bucket_lesson_id FROM submission_log") == ("lesson", lesson_id)
+    assert boxes((await lesson(teacher, lesson_id, student.id))["lesson"]) == [(1, 1, "solved")]
+
+
+async def test_work_after_a_lesson_is_homework_of_that_lesson(db, content, teacher, student):
+    problem = (await content.variation()).problem(1, 1)
+    lesson_id = await new_lesson(teacher, student)
+    await backdate(db, lesson_id, hours_ago=3)
+    await submit(student, problem)
+    assert await db.fetchrow("SELECT bucket, bucket_lesson_id FROM submission_log") == ("homework", lesson_id)
+    assert boxes((await lesson(teacher, lesson_id, student.id))["homeworkExtra"]) == [(1, 1, "solved")]
+
+
+async def test_work_before_any_lesson_belongs_to_none(db, content, teacher, student):
+    problem = (await content.variation()).problem(1, 1)
+    await submit(student, problem)
+    lesson_id = await new_lesson(teacher, student)
+    assert await db.fetchval("SELECT bucket FROM submission_log") is None
+    listed = await lesson(teacher, lesson_id, student.id)
+    assert listed["lesson"] == listed["homework"] == listed["homeworkExtra"] == []
+
+
+async def test_frozen_work_does_not_move_when_windows_change(db, content, teacher, student):
+    variation = await content.variation()
+    lesson_id = await new_lesson(teacher, student)
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/start")
+    await submit(student, variation.problem(1, 1))
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/finish")
+    await submit(student, variation.problem(1, 2))
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/start")
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/finish")
+    buckets = [tuple(r) for r in await db.fetch("SELECT problem_id, bucket FROM submission_log ORDER BY id")]
+    assert buckets == [(variation.problem(1, 1).id, "lesson"), (variation.problem(1, 2).id, "homework")]
+
+
+async def test_assigned_homework_counts_only_work_done_after_it_was_given(db, content, teacher, student):
+    variation = await content.variation(attempts=2)
+    lesson_id = await new_lesson(teacher, student)
+    await backdate(db, lesson_id, hours_ago=3)
+    await submit(student, variation.problem(1, 1), 1, WRONG)
+    (await assign(teacher, student, variation, 1, 1)).raise_for_status()
+    overview = await homework(student)
+    assert [(t["problem"], t["solved"]) for t in overview["tasks"]] == [(1, False)]
+    listed = await lesson(teacher, lesson_id, student.id)
+    assert boxes(listed["homeworkExtra"]) == [(1, 1, "failed")]
+    assert [(b["problem"], b["state"]) for b in listed["homework"]] == [(1, "unsolved")]
+
+    await submit(student, variation.problem(1, 1), 2)
+    assert [(t["problem"], t["solved"]) for t in (await homework(student))["tasks"]] == [(1, True)]
+    listed = await lesson(teacher, lesson_id, student.id)
+    assert boxes(listed["homework"]) == [(1, 2, "solved")]
+
+
+async def test_homework_solved_during_a_lesson_stays_in_the_homework_column(db, content, teacher, student):
+    variation = await content.variation()
+    lesson_id = await new_lesson(teacher, student)
+    (await assign(teacher, student, variation, 1, 1)).raise_for_status()
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/start")
+    await submit(student, variation.problem(1, 1))
+    await submit(student, variation.problem(1, 2))
+    listed = await lesson(teacher, lesson_id, student.id)
+    assert boxes(listed["homework"]) == [(1, 1, "solved")]
+    assert boxes(listed["lesson"]) == [(2, 1, "solved")]
+
+
+async def test_assigning_twice_returns_the_existing_slot(teacher, student, content):
+    variation = await content.variation()
+    await new_lesson(teacher, student)
+    first = (await assign(teacher, student, variation, 1, 1)).json()
+    second = (await assign(teacher, student, variation, 1, 1)).json()
+    assert first == second
+
+
+async def test_assigning_needs_a_lesson_and_an_existing_problem(teacher, student, content):
+    variation = await content.variation()
+    assert (await assign(teacher, student, variation, 1, 1)).status_code == 404
+    await new_lesson(teacher, student)
+    assert (await assign(teacher, student, variation, 1, 9)).status_code == 404
+
+
+async def test_a_problem_solved_on_its_last_attempt_cannot_be_assigned(db, content, teacher, student):
+    variation = await content.variation(attempts=2)
+    await new_lesson(teacher, student)
+    problem = variation.problem(1, 1)
+    await submit(student, problem, 1, WRONG)
+    await submit(student, problem, 2)
+    assert (await assign(teacher, student, variation, 1, 1)).status_code == 400
+
+
+async def test_a_failed_last_attempt_can_still_be_assigned(db, content, teacher, student):
+    variation = await content.variation(attempts=1)
+    await new_lesson(teacher, student)
+    await submit(student, variation.problem(1, 1), 1, WRONG)
+    assert (await progress_row(db, student.id, variation.problem(1, 1).id))["last_attempts"] == 1
+    assert (await assign(teacher, student, variation, 1, 1)).status_code == 200
+
+
+async def test_a_problem_solved_early_shows_the_attempt_the_student_is_on(db, content, teacher, student):
+    variation = await content.variation(attempts=2)
+    await submit(student, variation.problem(1, 1))
+    lesson_id = await new_lesson(teacher, student)
+    (await assign(teacher, student, variation, 1, 1)).raise_for_status()
+    box = (await lesson(teacher, lesson_id, student.id))["homework"][0]
+    assert (box["state"], box["attempt"], box["extra"]) == ("unsolved", 2, True)
+
+
+async def test_unsolved_homework_carries_to_the_next_lesson(db, content, teacher, student):
+    variation = await content.variation()
+    first = await new_lesson(teacher, student)
+    await backdate(db, first, hours_ago=5)
+    (await assign(teacher, student, variation, 1, 1)).raise_for_status()
+    (await assign(teacher, student, variation, 1, 2)).raise_for_status()
+    await submit(student, variation.problem(1, 2))
+    second = await new_lesson(teacher, student)
+
+    overview = await homework(student)
+    assert overview["lessonId"] == second
+    assert [(t["problem"], t["carried"]) for t in overview["tasks"]] == [(1, True)]
+    listed = await lesson(teacher, second, student.id)
+    assert [(b["problem"], b["carried"]) for b in listed["homework"]] == [(1, True)]
+
+
+async def test_activity_remove_refuses_solved_work(db, content, teacher, student):
+    variation = await content.variation()
+    lesson_id = await new_lesson(teacher, student)
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/start")
+    await submit(student, variation.problem(1, 1))
+    response = await teacher.post(f"/api/lessons/{lesson_id}/activity/remove",
+                                  json={"attempt_ids": [variation.problem(1, 1).attempts[0]]})
+    assert response.status_code == 400
+
+
+async def test_activity_remove_hides_unsolved_work_and_its_slot(db, content, teacher, student):
+    variation = await content.variation(attempts=2)
+    lesson_id = await new_lesson(teacher, student)
+    slot = (await assign(teacher, student, variation, 1, 1)).json()["id"]
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/start")
+    await submit(student, variation.problem(1, 1), 1, WRONG)
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/activity/remove",
+                     json={"attempt_ids": [variation.problem(1, 1).attempts[0]], "lesson_task_id": slot})
+    assert await db.fetchval("SELECT bucket FROM submission_log") == "removed"
+    assert await db.fetchval("SELECT count(*) FROM lesson_tasks") == 0
+    listed = await lesson(teacher, lesson_id, student.id)
+    assert listed["homework"] == listed["lesson"] == listed["homeworkExtra"] == []
+
+
+async def test_removing_a_carried_slot_keeps_the_previous_lessons_record(db, content, teacher, student):
+    variation = await content.variation()
+    first = await new_lesson(teacher, student)
+    slot = (await assign(teacher, student, variation, 1, 1)).json()["id"]
+    second = await new_lesson(teacher, student)
+    await teacher.ok("POST", f"/api/lessons/{second}/activity/remove", json={"attempt_ids": [], "lesson_task_id": slot})
+    assert await db.fetchrow("SELECT lesson_id, no_carry FROM lesson_tasks WHERE id = $1", slot) == (first, True)
+    assert (await homework(student))["tasks"] == []
+
+
+async def test_moving_extra_work_into_homework_creates_a_slot_that_counts(db, content, teacher, student):
+    variation = await content.variation()
+    lesson_id = await new_lesson(teacher, student)
+    await backdate(db, lesson_id, hours_ago=3)
+    await submit(student, variation.problem(1, 1))
+    attempt = variation.problem(1, 1).attempts[0]
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/activity/move",
+                     json={"attempt_ids": [attempt], "to_lesson_id": lesson_id, "to_column": "homework"})
+    listed = await lesson(teacher, lesson_id, student.id)
+    assert boxes(listed["homework"]) == [(1, 1, "solved")]
+    assert listed["homeworkExtra"] == []
+    assert [(t["problem"], t["solved"]) for t in (await homework(student))["tasks"]] == [(1, True)]
+
+
+async def test_moving_work_into_the_lesson_column_drops_its_slot(db, content, teacher, student):
+    variation = await content.variation()
+    lesson_id = await new_lesson(teacher, student)
+    slot = (await assign(teacher, student, variation, 1, 1)).json()["id"]
+    await backdate(db, lesson_id, hours_ago=3)
+    await submit(student, variation.problem(1, 1))
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/activity/move", json={
+        "attempt_ids": [variation.problem(1, 1).attempts[0]], "lesson_task_id": slot,
+        "to_lesson_id": lesson_id, "to_column": "lesson",
+    })
+    listed = await lesson(teacher, lesson_id, student.id)
+    assert boxes(listed["lesson"]) == [(1, 1, "solved")]
+    assert listed["homework"] == []
+
+
+async def test_an_unsolved_box_cannot_leave_the_homework_column(content, teacher, student):
+    variation = await content.variation()
+    lesson_id = await new_lesson(teacher, student)
+    slot = (await assign(teacher, student, variation, 1, 1)).json()["id"]
+    response = await teacher.post(f"/api/lessons/{lesson_id}/activity/move", json={
+        "attempt_ids": [], "lesson_task_id": slot, "to_lesson_id": lesson_id, "to_column": "lesson",
+    })
+    assert response.status_code == 400
+
+
+async def test_work_cannot_move_between_students(users, content, teacher, student):
+    other = await users.student("Маша")
+    mine = await new_lesson(teacher, student)
+    theirs = await new_lesson(teacher, other)
+    response = await teacher.post(f"/api/lessons/{mine}/activity/move",
+                                  json={"attempt_ids": [], "to_lesson_id": theirs, "to_column": "homework"})
+    assert response.status_code == 400
+
+
+async def test_a_move_clears_the_stored_points_of_both_lessons(db, content, teacher, student):
+    variation = await content.variation()
+    first = await new_lesson(teacher, student)
+    await backdate(db, first, hours_ago=5)
+    await submit(student, variation.problem(1, 1))
+    second = await new_lesson(teacher, student)
+    await lessons_of(teacher, student.id)
+    assert await db.fetchval("SELECT score_after FROM lessons WHERE id = $1", first) is not None
+    await teacher.ok("POST", f"/api/lessons/{first}/activity/move", json={
+        "attempt_ids": [variation.problem(1, 1).attempts[0]], "to_lesson_id": second, "to_column": "homework",
+    })
+    assert await db.fetchval("SELECT score_after FROM lessons WHERE id = $1", first) is None
+
+
+async def test_lesson_points_add_up_to_the_leaderboard_score(db, content, teacher, student):
+    variation = await content.variation(levels=((2, 0), (1, 0), (1, 0)))
+    first = await new_lesson(teacher, student)
+    await teacher.ok("POST", f"/api/lessons/{first}/start")
+    await submit(student, variation.problem(1, 1))
+    await teacher.ok("POST", f"/api/lessons/{first}/finish")
+    second = await new_lesson(teacher, student)
+    await teacher.ok("POST", f"/api/lessons/{second}/start")
+    await submit(student, variation.problem(2, 1))
+    listed = {l["id"]: l["points"] for l in await lessons_of(teacher, student.id)}
+    assert abs(listed[first]["gained"] - 0.2) < 1e-9
+    assert abs(listed[second]["gained"] - 0.35) < 1e-9
+    board = (await student.ok("GET", "/users/leaderboard"))["leaderboard"]
+    total = next(e["primaryScore"] for e in board if e["id"] == student.id)
+    assert abs(listed[second]["before"] + listed[second]["gained"] - total) < 1e-9
+
+
+async def test_past_lessons_never_lose_points(db, content, teacher, student):
+    variation = await content.variation(levels=((1, 0), (1, 0), (1, 0)))
+    first = await new_lesson(teacher, student)
+    await teacher.ok("POST", f"/api/lessons/{first}/start")
+    await submit(student, variation.problem(1, 1))
+    await teacher.ok("POST", f"/api/lessons/{first}/finish")
+    await new_lesson(teacher, student)
+    before = {l["id"]: l["points"]["gained"] for l in await lessons_of(teacher, student.id)}[first]
+    await teacher.ok("POST", f"/api/problems/{variation.problem(1, 1).id}/reset",
+                     json={"attempt_position": 1, "student_id": student.id})
+    after = {l["id"]: l["points"]["gained"] for l in await lessons_of(teacher, student.id)}[first]
+    assert abs(before - 0.4) < 1e-9 and abs(after - before) < 1e-9
+
+
+async def test_deleting_a_lesson_takes_its_homework(db, teacher, student, content):
+    variation = await content.variation()
+    lesson_id = await new_lesson(teacher, student)
+    (await assign(teacher, student, variation, 1, 1)).raise_for_status()
+    await teacher.ok("DELETE", f"/api/lessons/{lesson_id}")
+    assert await db.fetchval("SELECT count(*) FROM lesson_tasks") == 0
+    assert (await teacher.delete(f"/api/lessons/{lesson_id}")).status_code == 404
+
+
+async def test_creating_a_lesson_for_a_missing_user_is_refused(teacher):
+    response = await teacher.post("/api/lessons", json={"student_id": 99999})
+    assert response.status_code == 404
+
+
+async def test_creating_a_lesson_for_a_teacher_is_refused(users, teacher):
+    other = await users.create("teacher", "Второй учитель")
+    response = await teacher.post("/api/lessons", json={"student_id": other["id"]})
+    assert response.status_code == 404
+
+
+class TestReset:
+    async def test_reset_makes_only_that_attempt_solvable_again(self, db, content, teacher, student):
+        problem = (await content.variation(attempts=3)).problem(1, 1)
+        await submit(student, problem, 1, WRONG)
+        await submit(student, problem, 2)
+        await student.ok("POST", f"/api/problems/{problem.id}/code", json={"attempt_position": 1, "code": "print(1)"})
+        result = await teacher.ok("POST", f"/api/problems/{problem.id}/reset",
+                                  json={"attempt_position": 1, "student_id": student.id})
+        assert result == {"status": "ok", "progress": 3, "solvedAttempt": 2, "reopened": [1]}
+        assert await db.fetchval("SELECT count(*) FROM submission_log WHERE attempt_position = 1") == 0
+        assert await db.fetchval("SELECT count(*) FROM submission_log WHERE attempt_position = 2") == 1
+        first = await db.fetchrow("SELECT answer, submission_time, code FROM user_solutions WHERE attempt_id = $1",
+                                  problem.attempts[0])
+        assert (first["answer"], first["submission_time"], first["code"]) == ([], None, "print(1)")
+
+    async def test_resetting_the_solved_attempt_unsolves_the_problem(self, db, content, teacher, student):
+        problem = (await content.variation(attempts=2)).problem(1, 1)
+        await submit(student, problem, 1)
+        await teacher.ok("POST", f"/api/problems/{problem.id}/reset",
+                         json={"attempt_position": 1, "student_id": student.id})
+        assert await progress_row(db, student.id, problem.id) == {"progress": 2, "solved_attempt": 0, "last_attempts": 0}
+        assert (await submit(student, problem, 1))["isCorrect"] == 1
+        assert await progress_row(db, student.id, problem.id) == {"progress": 2, "solved_attempt": 1, "last_attempts": 0}
+
+    async def test_reset_recounts_exhausted_tries(self, db, content, teacher, student):
+        problem = (await content.variation(attempts=1)).problem(1, 1)
+        await submit(student, problem, 1, WRONG)
+        await expire_cooldown(db, student.id)
+        await submit(student, problem, 1, WRONG)
+        await teacher.ok("POST", f"/api/problems/{problem.id}/reset",
+                         json={"attempt_position": 1, "student_id": student.id})
+        assert (await progress_row(db, student.id, problem.id))["last_attempts"] == 0
+
+    async def test_reset_hides_the_reference_answer_again(self, content, teacher, student):
+        from .helpers import batch
+        problem = (await content.variation(attempts=2)).problem(1, 1)
+        await submit(student, problem, 1, WRONG)
+        assert (await batch(student, [problem.id]))[str(problem.id)][0]["content"]["correctAnswer"] != []
+        await teacher.ok("POST", f"/api/problems/{problem.id}/reset",
+                         json={"attempt_position": 1, "student_id": student.id})
+        assert (await batch(student, [problem.id]))[str(problem.id)][0]["content"]["correctAnswer"] == []
+
+    async def test_reset_may_lower_the_medal(self, content, teacher, student):
+        variation = await content.variation(levels=((1, 1), (1, 0), (1, 0)))
+        control = variation.controls(1)[0]
+        await submit(student, control)
+        assert (await my_variation(student, 17, variation.position))["curlvl"] == 1
+        await teacher.ok("POST", f"/api/problems/{control.id}/reset",
+                         json={"attempt_position": 1, "student_id": student.id})
+        assert (await my_variation(student, 17, variation.position))["curlvl"] == 0
+
+    @pytest.mark.parametrize("position", [0, 2])
+    async def test_reset_of_a_missing_attempt_is_404(self, content, teacher, student, position):
+        problem = (await content.variation()).problem(1, 1)
+        response = await teacher.post(f"/api/problems/{problem.id}/reset",
+                                      json={"attempt_position": position, "student_id": student.id})
+        assert response.status_code == 404
+
+    async def test_reset_needs_a_student(self, content, teacher):
+        problem = (await content.variation()).problem(1, 1)
+        response = await teacher.post(f"/api/problems/{problem.id}/reset",
+                                      json={"attempt_position": 1, "student_id": teacher.id})
+        assert response.status_code == 400
+
+
+class TestGoals:
+    def monday(self, weeks: int) -> str:
+        today = date.today()
+        return (today - timedelta(days=today.weekday()) + timedelta(weeks=weeks)).isoformat()
+
+    async def test_a_goal_is_set_read_and_dropped(self, teacher, student):
+        body = {"student_id": student.id, "target_primary": 20, "deadline": self.monday(10)}
+        await teacher.ok("PUT", "/api/goals", json=body)
+        goal = await student.ok("GET", "/api/goals")
+        assert goal["goal"]["targetPrimary"] == 20
+        await teacher.ok("DELETE", "/api/goals", params={"student_id": student.id})
+        assert (await student.ok("GET", "/api/goals"))["goal"] is None
+
+    async def test_a_student_has_at_most_one_goal_and_keeps_its_start_week(self, db, teacher, student):
+        await teacher.ok("PUT", "/api/goals", json={"student_id": student.id, "target_primary": 20, "deadline": self.monday(10)})
+        start = await db.fetchval("SELECT start_week FROM student_goals")
+        await db.execute("UPDATE student_goals SET start_week = start_week - 14")
+        await teacher.ok("PUT", "/api/goals", json={"student_id": student.id, "target_primary": 25, "deadline": self.monday(12)})
+        assert await db.fetchval("SELECT count(*) FROM student_goals") == 1
+        assert await db.fetchval("SELECT start_week FROM student_goals") == start - timedelta(days=14)
+
+    async def test_a_deadline_in_the_past_is_refused(self, teacher, student):
+        response = await teacher.put("/api/goals", json={"student_id": student.id, "target_primary": 20,
+                                                         "deadline": self.monday(-2)})
+        assert response.status_code == 400
+
+    async def test_the_lesson_target_follows_where_work_counts_and_stays_put(self, content, teacher, student):
+        variation = await content.variation()
+        assert (await student.ok("GET", "/api/lessons/current-target"))["target"] is None
+        await teacher.ok("PUT", "/api/goals", json={"student_id": student.id, "target_primary": 20, "deadline": self.monday(9)})
+        finished = await new_lesson(teacher, student)
+        assert (await student.ok("GET", "/api/lessons/current-target"))["target"] is None
+        await teacher.ok("POST", f"/api/lessons/{finished}/start")
+        await teacher.ok("POST", f"/api/lessons/{finished}/finish")
+        upcoming = await new_lesson(teacher, student)
+
+        before = (await student.ok("GET", "/api/lessons/current-target"))["target"]
+        assert before["lessonId"] == finished
+        points = next(l for l in (await student.ok("GET", "/api/lessons"))["lessons"] if l["id"] == finished)["points"]
+        assert before["end"] == pytest.approx(points["before"] + points["target"])
+
+        for number in (1, 2):
+            await submit(student, variation.problem(1, number))
+        after = (await student.ok("GET", "/api/lessons/current-target"))["target"]
+        assert after == before
+        assert (await teacher.ok("GET", "/api/lessons/current-target", params={"student_id": student.id}))["target"] == after
+
+        await teacher.ok("POST", f"/api/lessons/{upcoming}/start")
+        assert (await student.ok("GET", "/api/lessons/current-target"))["target"]["lessonId"] == upcoming

@@ -12,11 +12,13 @@ from pathlib import Path
 
 import asyncpg
 
+from fastapi import HTTPException
+
 from . import notify, staging
+from .security import child_dir
 
 BACKUPS_DIR = Path(__file__).parent.parent / "backups"
 UPLOADS_DIR = Path(__file__).parent.parent / "uploads"
-MIGRATIONS_DIR = Path(__file__).parent.parent / "migrations"
 
 FORMAT = 1
 MOSCOW = timezone(timedelta(hours=3))
@@ -53,17 +55,19 @@ DRAFT_KINDS = {
     "task_tree": "tree_node",
     "problem_variations": "problem_attempt",
     "theory_slides": "slide",
+    "theory_slide_tasks": "slide_link",
     "tests": "test",
     "test_tasks": "test_task",
     "info_tooltips": "tooltip",
     "task_answer_counts": "answer_count",
+    "score_conversion": "conversion",
 }
 KNOWN_TABLES = {
     "task_tree", "problem_variations", "topics_has_task_tree", "task_cards", "info_tooltips",
-    "task_groups", "topics", "slide_groups", "theory_slides", "test_panels", "tests", "test_tasks",
+    "task_groups", "topics", "slide_groups", "theory_slides", "theory_slide_tasks", "test_panels", "tests", "test_tasks",
     "users", "lessons", "lesson_tasks", "lesson_tests", "student_goals", "user_progress",
     "user_solutions", "submission_log", "test_answers", "test_submissions", "test_user_solutions",
-    "course_settings", "task_answer_counts",
+    "course_settings", "task_answer_counts", "score_conversion",
 }
 
 LOCK = asyncio.Lock()
@@ -131,7 +135,11 @@ def entries_for(key: str) -> list[Entry]:
     if kind == "slide_groups":
         return [Entry("slide_groups", "TRUE")]
     if kind == "theory":
-        return [Entry("theory_slides", "task_id = $1", (int(arg),))]
+        task = int(arg)
+        return [
+            Entry("theory_slides", "id IN (SELECT slide_id FROM theory_slide_tasks WHERE task_id = $1)", (task,), keep=True),
+            Entry("theory_slide_tasks", "task_id = $1", (task,)),
+        ]
     if kind == "test_panels":
         return [Entry("test_panels", "TRUE")]
     if kind == "test":
@@ -157,7 +165,11 @@ def entries_for(key: str) -> list[Entry]:
             Entry("test_user_solutions", "user_id = $1", by_user),
         ]
     if kind == "settings":
-        return [Entry("course_settings", "TRUE"), Entry("task_answer_counts", "TRUE", keep=True)]
+        return [
+            Entry("course_settings", "TRUE"),
+            Entry("task_answer_counts", "TRUE", keep=True),
+            Entry("score_conversion", "TRUE", keep=True),
+        ]
     raise BackupError(f"Неизвестная часть копии: {key}")
 
 
@@ -249,10 +261,13 @@ async def catalog(conn: asyncpg.Connection) -> list[dict]:
     items["topics"].append({"key": "topics", "title": "Список тем"})
     items["theory"].append({"key": "slide_groups", "title": "Группы слайдов"})
     card_by_position = {card_position(card["task_id"]): card for card in cards}
-    slide_tasks = {row["task_id"] for row in await conn.fetch("SELECT DISTINCT task_id FROM theory_slides")}
+    slide_tasks = {row["task_id"] for row in await conn.fetch("SELECT DISTINCT task_id FROM theory_slide_tasks")}
     for position in sorted(set(card_by_position) | slide_tasks):
         card = card_by_position.get(position)
-        title = f"{card['task_id']}. {card['title']}" if card else f"Задание {position}"
+        if position == 0:
+            title = "Базовая теория"
+        else:
+            title = f"{card['task_id']}. {card['title']}" if card else f"Задание {position}"
         items["theory"].append({"key": f"theory:{position}", "title": title})
     items["tests"].append({"key": "test_panels", "title": "Разделы вариантов"})
     for row in await conn.fetch(
@@ -271,11 +286,6 @@ async def catalog(conn: asyncpg.Connection) -> list[dict]:
         {"key": section, "title": title, "items": items[section]}
         for section, title in SECTIONS
     ]
-
-
-def _latest_migration() -> str | None:
-    names = sorted(path.name for path in MIGRATIONS_DIR.glob("*.sql"))
-    return names[-1] if names else None
 
 
 def _meta_path(backup_id: str) -> Path:
@@ -437,7 +447,6 @@ async def create(
         "kind": kind,
         "title": title,
         "author": author,
-        "migration": _latest_migration(),
         "sections": full,
         "items": items,
     }
@@ -661,7 +670,23 @@ async def _write_rows(
             stats["skippedTables"][table] = stats["skippedTables"].get(table, 0) + len(layer) - written
 
 
+async def _links_from_old_copy(conn: asyncpg.Connection, key: str, stored: dict) -> dict:
+    if not key.startswith("theory:") or "theory_slide_tasks" in stored:
+        return stored
+    task = int(key.split(":")[1])
+    links = []
+    for row in stored.get("theory_slides", []):
+        if row.get("task_id") != task:
+            continue
+        link_id = await conn.fetchval(
+            "SELECT id FROM theory_slide_tasks WHERE slide_id = $1 AND task_id = $2", row["id"], task
+        ) or await conn.fetchval("SELECT nextval(pg_get_serial_sequence('theory_slide_tasks', 'id'))")
+        links.append({"id": link_id, "slide_id": row["id"], "task_id": task, "position": row.get("position") or 0})
+    return {**stored, "theory_slide_tasks": links}
+
+
 async def _restore_item(conn: asyncpg.Connection, sch: Schema, key: str, stored: dict, stats: dict) -> None:
+    stored = await _links_from_old_copy(conn, key, stored)
     entries = [entry for entry in entries_for(key) if entry.table in sch.pk]
     current = {entry.table: await _fetch_rows(conn, entry) for entry in entries}
     for entry in entries:
@@ -745,7 +770,11 @@ def _restore_files(backup_id: str, mapping: list[tuple[str, str]]) -> int:
 
 def _move_solutions(old_login: str, new_login: str) -> None:
     base = UPLOADS_DIR / "user-solutions"
-    old_dir, new_dir = base / old_login, base / new_login
+    try:
+        old_dir, new_dir = child_dir(base, old_login), child_dir(base, new_login)
+    except HTTPException:
+        print(f"[backup] недопустимое имя папки: {old_login!r} -> {new_login!r}")
+        return
     if old_dir.is_dir() and not new_dir.exists():
         try:
             shutil.move(str(old_dir), str(new_dir))
@@ -926,7 +955,6 @@ async def import_archive(temp: Path, author: str | None) -> dict:
         "kind": "uploaded",
         "title": title if isinstance(title, str) else None,
         "author": author,
-        "migration": manifest.get("migration") if isinstance(manifest.get("migration"), str) else None,
         "sections": sections,
         "items": items,
         "size": final.stat().st_size,
@@ -955,7 +983,7 @@ BACKUP_CHECK_SECONDS = 300
 
 
 async def backup_loop() -> None:
-    from .database import get_db
+    from .database import connection
 
     while True:
         try:
@@ -963,10 +991,9 @@ async def backup_loop() -> None:
             if datetime.now(MOSCOW).hour < DAILY_HOUR or _has_daily_today():
                 continue
             async with LOCK:
-                async for conn in get_db():
+                async with connection() as conn:
                     meta = await create(conn, kind="daily", title=None, author=None)
                     print(f"[backup] ежедневная копия {meta['id']} ({meta['size']} байт)")
-                    break
         except asyncio.CancelledError:
             raise
         except Exception as error:

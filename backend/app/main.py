@@ -1,47 +1,78 @@
-import os
+import asyncio
+from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from .routes import users, tasks, problems, uploads, theory, tests, lessons, goals, board, tooltips, task_groups, staging as staging_routes, impersonation, presence, backups as backup_routes, exam_dates, kompege, answer_counts
-from . import staging, backups
+from fastapi.responses import JSONResponse
+from .routes import users, tasks, problems, uploads, theory, tests, lessons, goals, board, tooltips, task_groups, staging as staging_routes, impersonation, presence, backups as backup_routes, exam_dates, kompege, answer_counts, score_conversion, deploy_status, answer_cooldown
+from . import staging, backups, scoring
+from .security import ALLOWED_ORIGINS, COOKIE_SECURE, DOCS_ENABLED, IP_THROTTLE, TOO_MANY_ATTEMPTS, origin_allowed
+from .routes.impersonation import IMPERSONATOR_COOKIE
+from .database import close_pool, connection
 from .auth.backend import auth_backend, fastapi_users
-from .schemas import UserRead, UserUpdate
 
-app = FastAPI(title="Course Platform API")
 
-CORS_ORIGINS = os.getenv(
-    "CORS_ORIGINS", "http://localhost:3000,https://localhost:3000"
-).split(",")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    async with connection() as conn:
+        await staging.current_version(conn)
+        await staging.refresh_pending_count(conn)
+        await scoring.load_conversion(conn)
+    loops = [asyncio.create_task(staging_routes.scheduler_loop()), asyncio.create_task(backups.backup_loop())]
+    yield
+    for task in loops:
+        task.cancel()
+    await close_pool()
+
+
+app = FastAPI(
+    title="Course Platform API",
+    lifespan=lifespan,
+    docs_url="/docs" if DOCS_ENABLED else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if DOCS_ENABLED else None,
+)
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=CORS_ORIGINS,
+    allow_origins=sorted(ALLOWED_ORIGINS),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Content-Version", "X-Pending-Changes"],
+    expose_headers=["X-Content-Version", "X-Pending-Changes", "X-Draft-Staged"],
 )
 
 
 @app.middleware("http")
-async def cross_origin_resource_policy(request, call_next):
+async def guard(request: Request, call_next):
+    if request.method not in SAFE_METHODS and not origin_allowed(request.headers.get("origin")):
+        return JSONResponse({"detail": "Запрос с чужого сайта отклонён"}, status_code=403)
+    login = request.method == "POST" and request.url.path == "/auth/login"
+    client_ip = request.client.host if request.client else "unknown"
+    if login and IP_THROTTLE.blocked(client_ip):
+        return JSONResponse({"detail": TOO_MANY_ATTEMPTS}, status_code=429)
+
+    staged = staging.track_request()
     response = await call_next(request)
-    response.headers.setdefault("Cross-Origin-Resource-Policy", "cross-origin")
+
+    if login and response.status_code == 400:
+        IP_THROTTLE.fail(client_ip)
+    if request.method == "POST" and request.url.path == "/auth/logout":
+        response.delete_cookie(IMPERSONATOR_COOKIE, path="/", secure=COOKIE_SECURE, httponly=True, samesite="lax")
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    if request.url.path.startswith("/uploads/"):
+        response.headers["Cache-Control"] = "private, no-cache"
+        if response.headers.get("content-type", "").split(";")[0] != "application/pdf":
+            response.headers["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'"
     response.headers["X-Content-Version"] = str(staging.CURRENT_VERSION)
     response.headers["X-Pending-Changes"] = str(staging.PENDING_COUNT)
+    if staged:
+        response.headers["X-Draft-Staged"] = "1"
     return response
 
-
-@app.on_event("startup")
-async def load_content_version():
-    import asyncio
-    from .database import get_db
-    async for conn in get_db():
-        await staging.current_version(conn)
-        await staging.refresh_pending_count(conn)
-        break
-    asyncio.create_task(staging_routes.scheduler_loop())
-    asyncio.create_task(backups.backup_loop())
 
 app.include_router(
     fastapi_users.get_auth_router(auth_backend),
@@ -49,11 +80,6 @@ app.include_router(
     tags=["auth"],
 )
 app.include_router(users.router)
-app.include_router(
-    fastapi_users.get_users_router(UserRead, UserUpdate),
-    prefix="/users",
-    tags=["users"],
-)
 
 app.include_router(tasks.router)
 app.include_router(problems.router)
@@ -70,8 +96,11 @@ app.include_router(staging_routes.router)
 app.include_router(backup_routes.router)
 app.include_router(exam_dates.router)
 app.include_router(answer_counts.router)
+app.include_router(score_conversion.router)
 app.include_router(impersonation.router)
 app.include_router(presence.router)
+app.include_router(deploy_status.router)
+app.include_router(answer_cooldown.router)
 
 @app.get("/")
 async def root():

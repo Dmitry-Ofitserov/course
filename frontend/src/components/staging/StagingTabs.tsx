@@ -1,15 +1,19 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Archive, FilePenLine, ListOrdered } from 'lucide-react';
+import { Archive, ArrowRightLeft, FilePenLine, ListOrdered, Timer } from 'lucide-react';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import StagingBoard from './StagingBoard';
 import BackupsPanel from './BackupsPanel';
 import AnswerCountsPanel from './AnswerCountsPanel';
+import ConversionPanel from './ConversionPanel';
+import AnswerCooldownPanel from './AnswerCooldownPanel';
 
 const TABS = [
     { key: 'drafts', title: 'Черновики', icon: FilePenLine },
     { key: 'answers', title: 'Поля ответа', icon: ListOrdered },
+    { key: 'conversion', title: 'Перевод баллов', icon: ArrowRightLeft },
+    { key: 'cooldown', title: 'Пауза ответа', icon: Timer },
     { key: 'backups', title: 'Резервные копии', icon: Archive },
 ] as const;
 
@@ -19,7 +23,7 @@ export default function StagingTabs() {
     const router = useRouter();
     const pathname = usePathname();
     const requested = params.get('tab');
-    const tab = requested === 'backups' || requested === 'answers' ? requested : 'drafts';
+    const tab = requested === 'backups' || requested === 'answers' || requested === 'conversion' || requested === 'cooldown' ? requested : 'drafts';
 
     if (!isTeacher) return <StagingBoard />;
 
@@ -43,7 +47,11 @@ export default function StagingTabs() {
                     ))}
                 </div>
             </div>
-            {tab === 'backups' ? <BackupsPanel /> : tab === 'answers' ? <AnswerCountsPanel /> : <StagingBoard />}
+            {tab === 'backups' ? <BackupsPanel />
+                : tab === 'answers' ? <AnswerCountsPanel />
+                : tab === 'conversion' ? <ConversionPanel />
+                : tab === 'cooldown' ? <AnswerCooldownPanel />
+                : <StagingBoard />}
         </div>
     );
 }

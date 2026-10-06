@@ -13,6 +13,7 @@ from ..auth.models import User
 from ..schemas import HiddenUpdate
 from ..scoring import _convert_score
 from ..acting import acting_user
+from ..security import child_dir
 from .. import staging
 from .. import notify
 
@@ -120,8 +121,12 @@ async def update_task_content(
     task_id = await _get_test_task_id(conn, test_id, task_number)
     if task_id is None:
         raise HTTPException(status_code=404, detail="Задание не найдено")
-    await staging.stage(conn, "test_task", task_id, {"content": new_content}, author_id=teacher.id)
-    return {"status": "ok"}
+    live = (await staging.live_payload(conn, "test_task", task_id) or {}).get("content") or {}
+    draft = ((await staging.pending(conn, "test_task", [task_id])).get(task_id) or {}).get("payload") or {}
+    if not new_content["files"] and "files" not in draft.get("content", live):
+        del new_content["files"]
+    staged = await staging.stage_field(conn, "test_task", task_id, "content", new_content, author_id=teacher.id)
+    return {"status": "ok", "staged": staged}
 
 
 @router.post("/{test_id}/tasks/{task_number}/content-file")
@@ -180,10 +185,7 @@ async def get_test_solve(
     ) or False
     reveal = bool(submitted) or user.role == "teacher"
 
-    tasks = await conn.fetch(
-        "SELECT id, task_number, content FROM test_tasks WHERE test_id = $1 ORDER BY task_number",
-        test_id,
-    )
+    tasks = await _test_slots(conn, test_id)
     tasks = await staging.resolve(conn, "test_task", tasks, view)
     task_ids = [t["id"] for t in tasks]
     answers: dict[int, list] = {}
@@ -219,6 +221,7 @@ async def get_test_solve(
         text = content.get("text", "")
         task_out = {
             "taskNumber": t["task_number"],
+            "examNumber": t["exam_number"],
             "content": {"text": text, "files": _condition_files(content)},
             "answer": ans,
             "userSolutions": solutions.get(t["id"], {"code": "", "analytical": [], "spreadsheet": []}),
@@ -247,47 +250,79 @@ async def get_test_solve(
 
 
 TWO_POINT_TASKS = {26, 27}
+EXAM_NUMBER = "COALESCE(exam_number, task_number)"
+
+
+def _norm(seq) -> list[str]:
+    return [str(x).strip().lower() for x in (seq or [])]
+
+
+def _has_answer(answer) -> bool:
+    return isinstance(answer, list) and any(str(x).strip() for x in answer)
+
+
+def answer_matches(correct, user_answer) -> bool:
+    correct_norm = _norm(correct if isinstance(correct, list) else [])
+    if not any(c != "" for c in correct_norm):
+        return False
+    user_norm = _norm(user_answer if isinstance(user_answer, list) else [])
+    user_norm = (user_norm + [""] * len(correct_norm))[: len(correct_norm)]
+    return user_norm == correct_norm
+
+
+def score_slots(slots: list[tuple[int, int, list]], answers: dict[int, list]) -> dict:
+    groups: dict[int, list] = {}
+    for task_id, exam_number, correct in slots:
+        groups.setdefault(exam_number, []).append((task_id, correct))
+    points: dict[int, float] = {}
+    max_points: dict[int, float] = {}
+    max_primary = 0
+    for exam_number, members in groups.items():
+        weight = 2 if exam_number in TWO_POINT_TASKS else 1
+        max_primary += weight
+        share = weight / len(members)
+        for task_id, correct in members:
+            max_points[task_id] = share
+            points[task_id] = share if answer_matches(correct, answers.get(task_id, [])) else 0
+    primary = round(sum(points.values()), 6)
+    answered = sum(1 for task_id, _, _ in slots if _has_answer(answers.get(task_id)))
+    return {
+        "primary": int(primary) if primary.is_integer() else primary,
+        "max_primary": max_primary,
+        "answered": answered,
+        "points": points,
+        "max_points": max_points,
+    }
+
+
+def _slot(row) -> tuple[int, int, list]:
+    content = row["content"] if isinstance(row["content"], dict) else {}
+    correct = content.get("answer", [])
+    return row["id"], row["exam_number"], correct if isinstance(correct, list) else []
+
+
+async def _test_slots(conn, test_id: int):
+    return await conn.fetch(
+        f"SELECT id, task_number, {EXAM_NUMBER} AS exam_number, content FROM test_tasks WHERE test_id = $1 ORDER BY task_number",
+        test_id,
+    )
+
+
+async def _user_answers(conn, user_id: int, task_ids: list[int]) -> dict[int, list]:
+    if not task_ids:
+        return {}
+    rows = await conn.fetch(
+        "SELECT test_task_id, answer FROM test_answers WHERE user_id = $1 AND test_task_id = ANY($2::int[])",
+        user_id, task_ids,
+    )
+    return {r["test_task_id"]: (r["answer"] if isinstance(r["answer"], list) else []) for r in rows}
 
 
 async def _compute_primary(conn, test_id: int, user_id: int):
-    tasks = await conn.fetch(
-        "SELECT id, task_number, content FROM test_tasks WHERE test_id = $1 ORDER BY task_number",
-        test_id,
-    )
-    task_ids = [t["id"] for t in tasks]
-    answers: dict[int, list] = {}
-    if task_ids:
-        rows = await conn.fetch(
-            "SELECT test_task_id, answer FROM test_answers WHERE user_id = $1 AND test_task_id = ANY($2::int[])",
-            user_id, task_ids,
-        )
-        answers = {r["test_task_id"]: (r["answer"] if isinstance(r["answer"], list) else []) for r in rows}
-
-    def norm(seq):
-        return [str(x).strip().lower() for x in (seq or [])]
-
-    primary = 0
-    max_primary = 0
-    answered = 0
-    for t in tasks:
-        content = t["content"] if isinstance(t["content"], dict) else {}
-        correct = content.get("answer", []) if isinstance(content, dict) else []
-        correct = correct if isinstance(correct, list) else []
-        user_ans = answers.get(t["id"], [])
-        user_ans = user_ans if isinstance(user_ans, list) else []
-        if any(str(x).strip() for x in user_ans):
-            answered += 1
-        max_points = 2 if t["task_number"] in TWO_POINT_TASKS else 1
-        max_primary += max_points
-        correct_norm = norm(correct)
-        if any(c != "" for c in correct_norm):
-            user_norm = norm(user_ans)
-            while len(user_norm) < len(correct_norm):
-                user_norm.append("")
-            user_norm = user_norm[: len(correct_norm)]
-            if user_norm == correct_norm:
-                primary += max_points
-    return primary, max_primary, answered
+    tasks = await _test_slots(conn, test_id)
+    answers = await _user_answers(conn, user_id, [t["id"] for t in tasks])
+    score = score_slots([_slot(t) for t in tasks], answers)
+    return score["primary"], score["max_primary"], score["answered"]
 
 
 @router.get("/my-results")
@@ -341,55 +376,24 @@ async def get_test_results(
         raise HTTPException(status_code=404, detail="Вариант не найден")
 
     target_id = student_id if user.role == "teacher" and student_id is not None else user.id
-    tasks = await conn.fetch(
-        "SELECT id, task_number, content FROM test_tasks WHERE test_id = $1 ORDER BY task_number",
-        test_id,
-    )
-    task_ids = [t["id"] for t in tasks]
-    answers: dict[int, list] = {}
-    if task_ids:
-        rows = await conn.fetch(
-            "SELECT test_task_id, answer FROM test_answers WHERE user_id = $1 AND test_task_id = ANY($2::int[])",
-            target_id, task_ids,
-        )
-        answers = {r["test_task_id"]: (r["answer"] if isinstance(r["answer"], list) else []) for r in rows}
-
-    def norm(seq):
-        return [str(x).strip().lower() for x in (seq or [])]
+    if user.role != "teacher" and not await conn.fetchval(
+        "SELECT true FROM test_submissions WHERE user_id = $1 AND test_id = $2", target_id, test_id,
+    ):
+        raise HTTPException(status_code=403, detail="Результаты откроются после завершения варианта")
+    tasks = await _test_slots(conn, test_id)
+    answers = await _user_answers(conn, target_id, [t["id"] for t in tasks])
+    score = score_slots([_slot(t) for t in tasks], answers)
+    primary, max_primary, answered = score["primary"], score["max_primary"], score["answered"]
 
     result_tasks = []
-    primary = 0
-    max_primary = 0
-    answered = 0
     for t in tasks:
-        content = t["content"] if isinstance(t["content"], dict) else {}
-        correct = content.get("answer", []) if isinstance(content, dict) else []
-        correct = correct if isinstance(correct, list) else []
+        _, _, correct = _slot(t)
         user_ans = answers.get(t["id"], [])
-        user_ans = user_ans if isinstance(user_ans, list) else []
-
-        if any(str(x).strip() for x in user_ans):
-            answered += 1
-
-        max_points = 2 if t["task_number"] in TWO_POINT_TASKS else 1
-        max_primary += max_points
-
-        points = 0
-        correct_norm = norm(correct)
-        has_correct = any(c != "" for c in correct_norm)
-        if has_correct:
-            user_norm = norm(user_ans)
-            while len(user_norm) < len(correct_norm):
-                user_norm.append("")
-            user_norm = user_norm[: len(correct_norm)]
-            if user_norm == correct_norm:
-                points = max_points
-        primary += points
-
         result_tasks.append({
             "taskNumber": t["task_number"],
-            "maxPoints": max_points,
-            "points": points,
+            "examNumber": t["exam_number"],
+            "maxPoints": score["max_points"][t["id"]],
+            "points": score["points"][t["id"]],
             "yourAnswer": user_ans,
             "correctAnswer": correct,
         })
@@ -544,7 +548,7 @@ async def upload_test_solution_file(
     if task_id is None:
         raise HTTPException(status_code=404, detail="Задание не найдено")
 
-    user_dir = USER_SOLUTIONS_DIR / target_login
+    user_dir = child_dir(USER_SOLUTIONS_DIR, target_login)
     user_dir.mkdir(parents=True, exist_ok=True)
     base = f"test{test_id}_{task_number}"
     filename = f"{base}{extension}"
@@ -599,7 +603,7 @@ async def update_test_solution_files(
     new_list = [f for f in payload.files if f in current_set]
     removed = [f for f in current if f not in set(new_list)]
 
-    user_dir = USER_SOLUTIONS_DIR / target_login
+    user_dir = child_dir(USER_SOLUTIONS_DIR, target_login)
     for name in removed:
         if "/" not in name and "\\" not in name and ".." not in name:
             (user_dir / name).unlink(missing_ok=True)
@@ -634,38 +638,16 @@ async def get_board(
     is_teacher = user.role == "teacher"
     target = student_id if (is_teacher and student_id is not None) else user.id
 
-    all_tasks = await conn.fetch("SELECT id, test_id, task_number, content FROM test_tasks")
-    tasks_by_test: dict[int, list] = {}
+    all_tasks = await conn.fetch(f"SELECT id, test_id, {EXAM_NUMBER} AS exam_number, content FROM test_tasks")
+    slots_by_test: dict[int, list] = {}
     task_meta: dict[int, tuple] = {}
     for r in all_tasks:
-        content = r["content"] if isinstance(r["content"], dict) else {}
-        correct = content.get("answer", []) if isinstance(content, dict) else []
-        correct = correct if isinstance(correct, list) else []
-        tasks_by_test.setdefault(r["test_id"], []).append(r["id"])
-        task_meta[r["id"]] = (r["test_id"], r["task_number"], correct)
-
-    def norm(seq):
-        return [str(x).strip().lower() for x in (seq or [])]
+        slots_by_test.setdefault(r["test_id"], []).append(_slot(r))
+        task_meta[r["id"]] = (r["test_id"],)
 
     def score_for(test_id: int, answers: dict[int, list]):
-        primary = 0
-        attempted = False
-        for task_id in tasks_by_test.get(test_id, []):
-            _, task_number, correct = task_meta[task_id]
-            user_ans = answers.get(task_id, [])
-            user_ans = user_ans if isinstance(user_ans, list) else []
-            if any(str(x).strip() for x in user_ans):
-                attempted = True
-            max_points = 2 if task_number in TWO_POINT_TASKS else 1
-            correct_norm = norm(correct)
-            if any(c != "" for c in correct_norm):
-                user_norm = norm(user_ans)
-                while len(user_norm) < len(correct_norm):
-                    user_norm.append("")
-                user_norm = user_norm[: len(correct_norm)]
-                if user_norm == correct_norm:
-                    primary += max_points
-        return primary, attempted
+        score = score_slots(slots_by_test.get(test_id, []), answers)
+        return score["primary"], score["answered"] > 0
 
     student_rows = await conn.fetch(
         """

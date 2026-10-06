@@ -5,18 +5,14 @@ import { useRouter } from 'next/navigation';
 import { TestResults, TestResultTask, fetchTestResults } from '@/lib/utils/api';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
-import { CONVERSION_TABLE } from '@/lib/constants';
+import { secondaryForPrimary as toSecondary } from '@/lib/utils/progressCalculator';
+import { useConversion } from '@/lib/stores/useConversion';
+import { formatExamPoints, slotLabels } from '@/lib/utils/examSlots';
 import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 
 const NAVY = '#16345b';
 const TEAL = '#2bb3a0';
 
-function toSecondary(primary: number): number {
-    const entry = CONVERSION_TABLE.find(([p]) => p === primary);
-    if (entry) return entry[1];
-    const last = CONVERSION_TABLE[CONVERSION_TABLE.length - 1];
-    return primary >= last[0] ? last[1] : 0;
-}
 
 function formatAnswer(arr: string[], count: number): string {
     const vals = (arr || []).map((x) => String(x ?? ''));
@@ -29,7 +25,7 @@ function formatAnswer(arr: string[], count: number): string {
     return lines.join('\n');
 }
 
-function ResultsTable({ rows }: { rows: TestResultTask[] }) {
+function ResultsTable({ rows, labels }: { rows: TestResultTask[]; labels: Record<number, string> }) {
     const answerCounts = useAnswerCounts();
     return (
         <table className="border-collapse text-sm">
@@ -43,11 +39,11 @@ function ResultsTable({ rows }: { rows: TestResultTask[] }) {
             </thead>
             <tbody>
                 {rows.map((r) => {
-                    const count = answerCounts[r.taskNumber] || 1;
+                    const count = answerCounts[r.examNumber ?? r.taskNumber] || 1;
                     return (
                         <tr key={r.taskNumber}>
-                            <td className="border border-gray-300 px-2 py-1 text-center font-semibold" style={{ color: NAVY }}>{r.taskNumber}</td>
-                            <td className="border border-gray-300 px-2 py-1 text-center">{r.points}</td>
+                            <td className="border border-gray-300 px-2 py-1 text-center font-semibold" style={{ color: NAVY }}>{labels[r.taskNumber] ?? r.taskNumber}</td>
+                            <td className="border border-gray-300 px-2 py-1 text-center">{formatExamPoints(r.points)}</td>
                             <td className="border border-gray-300 px-2 py-1 text-center whitespace-pre-line">{formatAnswer(r.yourAnswer, count)}</td>
                             <td className="border border-gray-300 px-2 py-1 text-center whitespace-pre-line">{formatAnswer(r.correctAnswer, count)}</td>
                         </tr>
@@ -59,6 +55,7 @@ function ResultsTable({ rows }: { rows: TestResultTask[] }) {
 }
 
 export default function TestResultsPage({ params }: { params: Promise<{ testId: string }> }) {
+    useConversion();
     const { testId } = use(params);
     const id = parseInt(testId);
     const router = useRouter();
@@ -113,11 +110,11 @@ export default function TestResultsPage({ params }: { params: Promise<{ testId: 
                             <div className="text-4xl font-semibold my-1" style={{ color: NAVY }}>
                                 {toSecondary(data.primaryScore)}/100
                             </div>
-                            <div className="text-gray-600">Первичный балл: {data.primaryScore}/{data.maxPrimary}</div>
+                            <div className="text-gray-600">Первичный балл: {formatExamPoints(data.primaryScore)}/{data.maxPrimary}</div>
                         </div>
 
-                        <ResultsTable rows={data.tasks.filter((t) => t.taskNumber <= 18)} />
-                        <ResultsTable rows={data.tasks.filter((t) => t.taskNumber > 18)} />
+                        <ResultsTable rows={data.tasks.filter((t) => (t.examNumber ?? t.taskNumber) <= 18)} labels={slotLabels(data.tasks)} />
+                        <ResultsTable rows={data.tasks.filter((t) => (t.examNumber ?? t.taskNumber) > 18)} labels={slotLabels(data.tasks)} />
                     </div>
 
                     <button

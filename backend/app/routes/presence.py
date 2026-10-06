@@ -6,10 +6,14 @@ import asyncpg
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi_users.jwt import decode_jwt
 
-from ..database import DB_USER, DB_PASSWORD, DB_HOST, DB_NAME, init_jsonb_codec
+from ..database import connection
 from ..auth.manager import SECRET
+from ..security import app_route, origin_allowed
 from .. import notify
 from .lessons import LESSON_AUTO_CLOSE_HOURS, on_lesson_state
+
+MAX_CONNECTIONS_PER_USER = 20
+MESSAGES_PER_SECOND = 50
 
 router = APIRouter(tags=["presence"])
 
@@ -36,12 +40,6 @@ class Client:
 
 _clients: dict[int, list[Client]] = {}
 _follow: dict[int, int] = {}
-
-
-async def _open_conn() -> asyncpg.Connection:
-    conn = await asyncpg.connect(user=DB_USER, password=DB_PASSWORD, database=DB_NAME, host=DB_HOST)
-    await init_jsonb_codec(conn)
-    return conn
 
 
 def _fresh(client: Client) -> bool:
@@ -104,13 +102,14 @@ async def _teacher_entry(conn: asyncpg.Connection) -> dict | None:
     return {"id": chosen["id"], "login": chosen["login"], **_state_of(chosen["id"])}
 
 
-async def _broadcast(conn: asyncpg.Connection) -> None:
+async def _broadcast() -> None:
     if not _clients:
         return
-    active = await _active_students(conn)
-    roster = await _roster(conn, active)
+    async with connection() as conn:
+        active = await _active_students(conn)
+        roster = await _roster(conn, active)
+        teacher = await _teacher_entry(conn)
     public = _public_roster(roster)
-    teacher = await _teacher_entry(conn)
     for user_id, clients in list(_clients.items()):
         for client in list(clients):
             if client.role == "teacher":
@@ -153,6 +152,9 @@ notify.on_invalidate(_on_invalidate)
 
 @router.websocket("/ws/presence")
 async def presence_socket(websocket: WebSocket):
+    if not origin_allowed(websocket.headers.get("origin")):
+        await websocket.close(code=4003)
+        return
     token = websocket.cookies.get("course_auth")
     if not token:
         await websocket.close(code=4001)
@@ -164,38 +166,51 @@ async def presence_socket(websocket: WebSocket):
         await websocket.close(code=4001)
         return
 
-    conn = await _open_conn()
-    try:
-        row = await conn.fetchrow("SELECT id, login, role FROM users WHERE id = $1", user_id)
-        if row is None:
-            await websocket.close(code=4001)
-            return
+    async with connection() as conn:
+        row = await conn.fetchrow("SELECT id, login, role FROM users WHERE id = $1 AND is_active", user_id)
+    if row is None:
+        await websocket.close(code=4001)
+        return
+    if len(_clients.get(user_id, [])) >= MAX_CONNECTIONS_PER_USER:
+        await websocket.close(code=4008)
+        return
 
+    try:
         await websocket.accept()
         client = Client(websocket, row["id"], row["login"], row["role"])
         _clients.setdefault(user_id, []).append(client)
-        await _broadcast(conn)
+        await _broadcast()
 
+        window_start, window_count = time.monotonic(), 0
         while True:
             message = await websocket.receive_json()
+            now = time.monotonic()
+            if now - window_start >= 1:
+                window_start, window_count = now, 0
+            window_count += 1
+            if window_count > MESSAGES_PER_SECOND:
+                await websocket.close(code=4008)
+                break
+            if not isinstance(message, dict):
+                continue
             kind = message.get("type")
-            client.touched = time.monotonic()
+            client.touched = now
 
             if kind == "route":
                 route = message.get("route")
-                if isinstance(route, str) and len(route) <= 512:
+                if app_route(route):
                     client.route = route
                     if isinstance(message.get("focused"), bool):
                         client.focused = message["focused"]
                     partner = _partner(user_id)
                     if partner is not None and not message.get("induced"):
                         await _push_route(partner, route)
-                    await _broadcast(conn)
+                    await _broadcast()
 
             elif kind == "focus":
                 if isinstance(message.get("focused"), bool):
                     client.focused = message["focused"]
-                    await _broadcast(conn)
+                    await _broadcast()
 
             elif kind == "follow_start" and client.role == "teacher":
                 target = message.get("userId")
@@ -207,16 +222,16 @@ async def presence_socket(websocket: WebSocket):
                     _follow[user_id] = target
                     _follow[target] = user_id
                     await _push_route(target, client.route)
-                    await _broadcast(conn)
+                    await _broadcast()
 
             elif kind == "follow_stop":
                 partner = _follow.pop(user_id, None)
                 if partner is not None:
                     _follow.pop(partner, None)
-                await _broadcast(conn)
+                await _broadcast()
 
             elif kind == "refresh":
-                await _broadcast(conn)
+                await _broadcast()
 
             elif kind == "ping":
                 await client.send({"type": "pong"})
@@ -235,20 +250,16 @@ async def presence_socket(websocket: WebSocket):
             if partner is not None:
                 _follow.pop(partner, None)
         try:
-            await _broadcast(conn)
+            await _broadcast()
         except Exception:
             pass
-        await conn.close()
 
 
 async def _on_lesson_state(lesson_id: int, active: bool) -> None:
-    conn = await _open_conn()
     try:
-        await _broadcast(conn)
+        await _broadcast()
     except Exception:
         pass
-    finally:
-        await conn.close()
 
 
 on_lesson_state(_on_lesson_state)

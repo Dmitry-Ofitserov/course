@@ -6,6 +6,7 @@ from fastapi_users.authentication import (
     JWTStrategy,
 )
 
+from ..security import COOKIE_SECURE
 from .manager import SECRET, get_user_manager
 from .models import User
 
@@ -14,7 +15,7 @@ COOKIE_MAX_AGE = 60 * 60 * 24 * 7
 cookie_transport = CookieTransport(
     cookie_name="course_auth",
     cookie_max_age=COOKIE_MAX_AGE,
-    cookie_secure=False,
+    cookie_secure=COOKIE_SECURE,
     cookie_samesite="lax",
 )
 

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { ChevronLeft, ChevronRight, LayoutGrid } from 'lucide-react';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
-import { SlideGroup, TheorySlide, fetchTheory } from '@/lib/utils/api';
+import { BASIC_THEORY_TASK, SlideGroup, TheorySlide, fetchTheory } from '@/lib/utils/api';
 import { FrameGrid, FRAME_STRIPES } from '@/components/FrameViewer';
 import ScaledSlide, { SlidePreview } from '@/components/theory/ScaledSlide';
 import { groupOf, slideOutlineStyle, sortSlides } from '@/lib/utils/slideGroups';
@@ -22,7 +22,7 @@ export default function TheoryWidget({ state, onState }: WidgetProps<'theory'>) 
     useEffect(() => {
         fetchTheory().then((data) => {
             setGroups(data.groups);
-            setSlides(sortSlides(data.slides));
+            setSlides(sortSlides(data.slides.filter((s) => s.task_id !== BASIC_THEORY_TASK)));
         });
     }, []);
 
@@ -39,7 +39,7 @@ export default function TheoryWidget({ state, onState }: WidgetProps<'theory'>) 
 
     const tile = (slide: TheorySlide) => (
         <div
-            key={slide.id}
+            key={`${slide.id}:${slide.task_id}`}
             role="button"
             onClick={() => openSlide(slide.id)}
             className="relative aspect-[4/3] rounded-[10px] border border-gray-200 overflow-hidden cursor-zoom-in"

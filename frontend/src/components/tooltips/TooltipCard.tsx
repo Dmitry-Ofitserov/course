@@ -170,7 +170,7 @@ export default function TooltipCard({
                 isHidden={isHidden}
                 dimmed={isHidden}
                 emptyText={isTeacher ? 'Подсказка ещё не заполнена' : 'Нет описания'}
-                hideEmpty={!isTeacher && notice.length > 0}
+                hideEmpty={!isTeacher && (notice.length > 0 || Boolean(subject.progress))}
                 notice={notice}
                 pin={pin}
                 className={className}

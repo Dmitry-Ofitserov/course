@@ -1,8 +1,8 @@
 import { TASK_GROUPS } from '@/lib/constants';
 import { taskIdOf, taskNumberOf, taskTitleOf, taskTypeOf } from '@/lib/utils/tasks';
 import { useTaskConfigStore } from '@/lib/stores/useTaskConfigStore';
-import { CompletionData, PendingControl } from '@/lib/stores/useProgressStore';
-import { TooltipSubject, TooltipTaskType } from '@/lib/stores/useTooltipStore';
+import { CompletionData, PendingControl, ProgressData } from '@/lib/stores/useProgressStore';
+import { TooltipProgress, TooltipSubject, TooltipTaskType } from '@/lib/stores/useTooltipStore';
 import { TooltipSubjectType } from '@/lib/utils/api';
 import { LetteredVariations, variationLetter } from '@/lib/utils/level';
 
@@ -161,4 +161,61 @@ export function pendingNoticeLine({ level, count }: PendingControl): string {
     const added = pluralRu(count, ['добавлена', 'добавлены', 'добавлено']);
     const noun = pluralRu(count, ['новая контрольная', 'новые контрольные', 'новых контрольных']);
     return `Уровень ${level}: ${added} ${count} ${noun}.`;
+}
+
+export function subjectProgress(
+    subject: TooltipSubject,
+    completionData: CompletionData | null,
+    progressData: ProgressData | null,
+): TooltipProgress | undefined {
+    if (!completionData || !progressData) return undefined;
+
+    if (subject.type === 'task') {
+        const task = progressData.tasksProgress[taskNumberOf(subject.key)];
+        return task ? { kind: 'fraction', value: task.progress } : undefined;
+    }
+
+    if (subject.type === 'variation') {
+        for (const [taskId, task] of Object.entries(completionData.tasks || {})) {
+            for (const [variationOrder, variation] of Object.entries(task.variations || {})) {
+                if (String(variation.id) !== subject.key) continue;
+                const value = progressData.tasksProgress[taskId]?.variationsProgress[variationOrder];
+                if (value == null) return undefined;
+                const medal = parseInt(String(variation.curlvl)) || 0;
+                const solved = (items: { solvedAttempt: number }[]): [number, number] =>
+                    [items.filter((item) => item.solvedAttempt > 0).length, items.length];
+                const levels = [1, 2, 3].map((level) => {
+                    const entry = variation.levels[`lvl${level}`];
+                    return {
+                        level,
+                        passed: medal >= level,
+                        problems: solved(entry?.problems || []),
+                        controls: solved(entry?.controls || []),
+                    };
+                });
+                return { kind: 'fraction', value, medal, levels };
+            }
+        }
+        return undefined;
+    }
+
+    if (subject.type === 'topic') {
+        const solved = new Map<number, boolean>();
+        for (const task of Object.values(completionData.tasks || {})) {
+            for (const variation of Object.values(task.variations || {})) {
+                for (const level of Object.values(variation.levels || {})) {
+                    const topic = Object.values(level.topics || {}).find((item) => String(item.id) === subject.key);
+                    if (!topic) continue;
+                    const members = new Set(topic.problems);
+                    for (const problem of level.problems) {
+                        if (members.has(problem.id) && !problem.is_hidden) solved.set(problem.id, problem.solvedAttempt > 0);
+                    }
+                }
+            }
+        }
+        if (solved.size === 0) return undefined;
+        return { kind: 'count', solved: [...solved.values()].filter(Boolean).length, total: solved.size };
+    }
+
+    return undefined;
 }

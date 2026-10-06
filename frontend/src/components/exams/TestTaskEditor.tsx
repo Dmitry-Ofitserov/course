@@ -1,14 +1,17 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react';
-import { Pencil, Save, X, Plus, ImagePlus, Paperclip } from 'lucide-react';
-import SymbolPanel from '@/components/editor/SymbolPanel';
+import { Pencil, Save, X, Plus, Paperclip } from 'lucide-react';
+import RichPageEditor, { editorHtml } from '@/components/editor/RichPageEditor';
+import { SolutionPagesEditor, pagesForSave, toEditablePages, type EditablePage } from '@/components/theory/SolutionPages';
+import { pagesHtml } from '@/lib/utils/richPage';
 import { conditionFileIcon } from '@/components/ConditionFiles';
 import type { ConditionFile } from '@/lib/utils/level';
-import { getTestTaskContent, saveTestTaskContent, uploadTestTaskFile, uploadTestConditionFile, testFileUrl } from '@/lib/utils/api';
+import { getTestTaskContent, saveTestTaskContent, uploadTestTaskFile, uploadTestConditionFile, testFileUrl, type TestTaskContent } from '@/lib/utils/api';
 import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+const TEST_ANALYTICAL_BASE = `${API_URL}/uploads/test-solutions/analytical`;
 
 function SolutionFilesEditor({
     title, type, files, urlBase, accept, onAdd, onRemove,
@@ -56,28 +59,30 @@ function SolutionFilesEditor({
 export default function TestTaskEditor({
     testId,
     taskNumber,
+    examNumber = taskNumber,
+    label = String(taskNumber),
     onSaved,
     onCancel,
 }: {
     testId: number;
     taskNumber: number;
+    examNumber?: number;
+    label?: string;
     onSaved: () => void;
     onCancel: () => void;
 }) {
     const answerCounts = useAnswerCounts();
     const editorRef = useRef<HTMLDivElement>(null);
-    const imageInputRef = useRef<HTMLInputElement>(null);
     const conditionInputRef = useRef<HTMLInputElement>(null);
     const [loaded, setLoaded] = useState(false);
     const [saving, setSaving] = useState(false);
     const [answer, setAnswer] = useState<string[]>([]);
     const [code, setCode] = useState<string[]>([]);
-    const [analytical, setAnalytical] = useState<string[]>([]);
+    const [analytical, setAnalytical] = useState<EditablePage[]>([]);
     const [spreadsheet, setSpreadsheet] = useState<string[]>([]);
     const [conditionFiles, setConditionFiles] = useState<ConditionFile[]>([]);
     const [initialText, setInitialText] = useState('');
-    const [selectedImage, setSelectedImage] = useState<HTMLImageElement | null>(null);
-    const [imageWidth, setImageWidth] = useState(300);
+    const original = useRef<{ content: TestTaskContent | null; text: string; pages: string[] }>({ content: null, text: '', pages: [] });
 
     useEffect(() => {
         let cancelled = false;
@@ -86,7 +91,9 @@ export default function TestTaskEditor({
             if (cancelled) return;
             setAnswer((c?.answer || []).map((v) => String(v)));
             setCode((c?.solutions?.code as string[]) || []);
-            setAnalytical((c?.solutions?.analytical as string[]) || []);
+            const pages = pagesHtml(c?.solutions?.analytical, TEST_ANALYTICAL_BASE);
+            original.current = { content: c, text: '', pages };
+            setAnalytical(toEditablePages(pages));
             setSpreadsheet((c?.solutions?.spreadsheet as string[]) || []);
             setConditionFiles(c?.files || []);
             setInitialText(c?.text || '');
@@ -96,44 +103,19 @@ export default function TestTaskEditor({
     }, [testId, taskNumber]);
 
     useEffect(() => {
-        if (loaded && editorRef.current) {
-            editorRef.current.innerHTML = initialText;
-        }
-    }, [loaded, initialText]);
+        if (loaded) original.current.text = editorHtml(editorRef.current);
+    }, [loaded]);
 
-    const handleEditorClick = (e: React.MouseEvent) => {
-        const target = e.target as HTMLElement;
-        if (target.tagName === 'IMG') {
-            const img = target as HTMLImageElement;
-            setSelectedImage(img);
-            setImageWidth(parseInt(img.style.width) || img.offsetWidth || 300);
-        } else {
-            setSelectedImage(null);
-        }
+    const uploadImage = async (file: File) => {
+        const filename = await uploadTestTaskFile(testId, taskNumber, 'analytical', file);
+        return filename ? `${TEST_ANALYTICAL_BASE}/${filename}` : null;
     };
 
-    const handleImageWidth = (value: number) => {
-        setImageWidth(value);
-        if (selectedImage) selectedImage.style.width = `${value}px`;
-    };
-
-    const insertImage = async (files: FileList | null) => {
-        if (!files || !files[0]) return;
-        const filename = await uploadTestTaskFile(testId, taskNumber, 'analytical', files[0]);
-        if (!filename) return;
-        const url = `${API_URL}/uploads/test-solutions/analytical/${filename}`;
-        editorRef.current?.focus();
-        document.execCommand('insertHTML', false, `<img src="${url}" style="width:300px; max-width:100%;" />`);
-    };
-
-    const addSolutionFiles = async (type: 'analytical' | 'spreadsheet', files: FileList | null) => {
+    const addSpreadsheetFiles = async (files: FileList | null) => {
         if (!files) return;
         for (const file of Array.from(files)) {
-            const filename = await uploadTestTaskFile(testId, taskNumber, type, file);
-            if (filename) {
-                if (type === 'analytical') setAnalytical((p) => [...p, filename]);
-                else setSpreadsheet((p) => [...p, filename]);
-            }
+            const filename = await uploadTestTaskFile(testId, taskNumber, 'spreadsheet', file);
+            if (filename) setSpreadsheet((p) => [...p, filename]);
         }
     };
 
@@ -146,23 +128,33 @@ export default function TestTaskEditor({
         if (conditionInputRef.current) conditionInputRef.current.value = '';
     };
 
-    const answersCount = answerCounts[taskNumber] || 1;
-    const isTask25 = taskNumber === 25;
+    const answersCount = answerCounts[examNumber] || 1;
+    const isTask25 = examNumber === 25;
     const fieldsToCheck = isTask25 ? Math.min(2, answersCount) : answersCount;
     const answerFieldsFilled = Array.from({ length: fieldsToCheck }).every((_, i) => String(answer[i] ?? '').trim() !== '');
 
     const handleSave = async () => {
         if (!answerFieldsFilled) return;
         setSaving(true);
-        const text = editorRef.current?.innerHTML ?? '';
-        const parsedAnswer = answer.map((a) => {
-            const t = a.trim();
-            return /^-?\d+$/.test(t) ? parseInt(t, 10) : a;
-        });
+        const before = original.current;
+        const stored = before.content;
+        const text = editorHtml(editorRef.current);
+        const answerChanged = answer.join('\u0000') !== (stored?.answer || []).map((v) => String(v)).join('\u0000');
+        const pagesChanged = analytical.map((page) => page.html).join('\u0000') !== before.pages.join('\u0000');
         const ok = await saveTestTaskContent(testId, taskNumber, {
-            text,
-            answer: parsedAnswer,
-            solutions: { analytical, spreadsheet, code },
+            text: text === before.text ? stored?.text ?? '' : text,
+            answer: answerChanged
+                ? answer.map((a) => {
+                    const t = a.trim();
+                    return /^-?\d+$/.test(t) ? parseInt(t, 10) : a;
+                })
+                : stored?.answer || [],
+            solutions: {
+                ...stored?.solutions,
+                analytical: pagesChanged ? pagesForSave(analytical) : stored?.solutions?.analytical || [],
+                spreadsheet,
+                code,
+            },
             files: conditionFiles,
         });
         setSaving(false);
@@ -178,7 +170,7 @@ export default function TestTaskEditor({
     return (
         <div className="p-6 flex flex-col gap-5 overflow-auto h-full">
             <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold">Задание {taskNumber} — редактирование</h2>
+                <h2 className="text-lg font-bold">Задание {label} — редактирование</h2>
                 <div className="flex gap-2">
                     <button onClick={onCancel} className="px-3 py-1 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm font-semibold flex items-center gap-1">
                         <X size={16} /> Отмена
@@ -196,30 +188,7 @@ export default function TestTaskEditor({
 
             <section>
                 <h3 className="font-bold mb-2">Условие</h3>
-                <div className="flex items-center gap-3 mb-2">
-                    <button
-                        onClick={() => imageInputRef.current?.click()}
-                        className="px-2 py-1 rounded-lg border-2 border-gray-200 hover:bg-gray-100 text-sm flex items-center gap-1"
-                    >
-                        <ImagePlus size={16} /> Изображение
-                    </button>
-                    <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => insertImage(e.target.files)} />
-                    {selectedImage && (
-                        <div className="flex items-center gap-2 text-sm">
-                            <span>Ширина:</span>
-                            <input type="range" min={50} max={800} value={imageWidth} onChange={(e) => handleImageWidth(parseInt(e.target.value))} />
-                            <span className="w-12 text-right">{imageWidth}px</span>
-                        </div>
-                    )}
-                </div>
-                <SymbolPanel editorRef={editorRef} />
-                <div
-                    ref={editorRef}
-                    contentEditable
-                    suppressContentEditableWarning
-                    onClick={handleEditorClick}
-                    className="kege-content min-h-[160px] border-2 border-gray-200 rounded p-3 focus:outline-none focus:border-green-400 prose max-w-none"
-                />
+                <RichPageEditor editorRef={editorRef} initialHtml={initialText} uploadImage={uploadImage} minHeight={160} />
             </section>
 
             <section>
@@ -326,14 +295,11 @@ export default function TestTaskEditor({
                 </div>
             </section>
 
-            <SolutionFilesEditor
-                title="Решение — аналитическое (изображения)"
-                type="analytical"
-                files={analytical}
-                urlBase={`${API_URL}/uploads/test-solutions/analytical`}
-                accept="image/*"
-                onAdd={(files) => addSolutionFiles('analytical', files)}
-                onRemove={(name) => setAnalytical((p) => p.filter((f) => f !== name))}
+            <SolutionPagesEditor
+                title="Решение — аналитическое"
+                pages={analytical}
+                onChange={setAnalytical}
+                uploadImage={uploadImage}
             />
 
             <SolutionFilesEditor
@@ -342,7 +308,7 @@ export default function TestTaskEditor({
                 files={spreadsheet}
                 urlBase={`${API_URL}/uploads/test-solutions/spreadsheet`}
                 accept=".xlsx,.xls,.csv,.ods"
-                onAdd={(files) => addSolutionFiles('spreadsheet', files)}
+                onAdd={addSpreadsheetFiles}
                 onRemove={(name) => setSpreadsheet((p) => p.filter((f) => f !== name))}
             />
         </div>

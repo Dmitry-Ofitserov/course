@@ -1,0 +1,43 @@
+name: course-test
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  tests:
+    build:
+      context: ./backend
+      target: test
+      additional_contexts:
+        fixtures: ./tests/fixtures
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_USER: postgres
+      DB_PASSWORD: test
+      DB_NAME: course_test
+      AUTH_SECRET: integration-test-secret-not-for-production-use
+      COURSE_TEST_SANDBOX: "1"
+      TEST_FIXTURES_DIR: /fixtures
+    volumes:
+      - ./backend:/app:ro
+      - ./tests/fixtures:/fixtures:ro
+    tmpfs:
+      - /app/uploads
+      - /app/backups
+    command: ["python", "-m", "pytest", "tests/integration", "-p", "no:cacheprovider"]

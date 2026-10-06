@@ -4,19 +4,22 @@ import { AttemptData, ConditionFile } from "@/lib/utils/level"
 import { taskAnswersCount, taskTypeOf } from "@/lib/utils/tasks";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
 import { useStagingStore } from "@/lib/stores/useStagingStore";
-import { saveVariationContent, uploadContentFile, uploadConditionFile, cleanupContentFiles } from "@/lib/utils/api";
+import { saveVariationContent, uploadContentFile, uploadConditionFile, cleanupContentFiles, type VariationContent } from "@/lib/utils/api";
 import { useEffect, useRef, useState } from "react";
 import dynamic from 'next/dynamic';
-import { Pencil, Save, X, Plus, ImagePlus, Paperclip } from 'lucide-react';
-import FrameViewer, { FrameGrid, FramedImage, VIEWER_IMAGE_STYLE } from '@/components/FrameViewer';
+import { Pencil, Save, X, Plus, Paperclip, BookOpenCheck } from 'lucide-react';
 import MathHtml from '@/components/MathHtml';
-import SymbolPanel from '@/components/editor/SymbolPanel';
+import RichPageEditor, { editorHtml } from '@/components/editor/RichPageEditor';
+import SolutionPages, { SolutionPagesEditor, pagesForSave, toEditablePages, type EditablePage } from '@/components/theory/SolutionPages';
+import { pagesHtml, type AnalyticalPage } from '@/lib/utils/richPage';
 import ConditionFiles, { conditionFileIcon } from '@/components/ConditionFiles';
 import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
+import CopyGuard, { useCopyLocked } from '@/components/CopyGuard';
 
 const CodeEditor = dynamic(() => import('./CodeEditor'), { ssr: false });
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+const DRAFT_FIRST = 'Сначала откройте черновик — иначе правка перезапишет его';
 
 const CONDITION_FILE_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -33,44 +36,11 @@ const DescriptionTab = ({ content }: { content: { text: string; files: Condition
     </>
 );
 
-const analyticalUrl = (filename: string) => `${API_URL}/uploads/correct-solutions/analytical/${filename}`;
+const ANALYTICAL_BASE = `${API_URL}/uploads/correct-solutions/analytical`;
 
-const AnalyticalTab = ({ content }: { content: string[] }) => {
-    const [viewed, setViewed] = useState<number | null>(null);
-    return (
-        <>
-            <FrameGrid>
-                { content.map((filename, idx) => (
-                    <button
-                        key={ idx }
-                        type="button"
-                        onClick={() => setViewed(idx)}
-                        className="relative block aspect-[4/3] border rounded overflow-hidden cursor-zoom-in"
-                    >
-                        <FramedImage src={ analyticalUrl(filename) } alt={ `Решение ${idx+1}` } />
-                    </button>
-                ))}
-            </FrameGrid>
-            {viewed !== null && viewed < content.length && (
-                <FrameViewer
-                    count={content.length}
-                    index={viewed}
-                    onSelect={setViewed}
-                    onClose={() => setViewed(null)}
-                    renderThumb={(idx) => <FramedImage src={analyticalUrl(content[idx])} />}
-                    renderMain={(idx) => (
-                        <img
-                            src={analyticalUrl(content[idx])}
-                            alt={`Решение ${idx + 1}`}
-                            className="block bg-white"
-                            style={VIEWER_IMAGE_STYLE}
-                        />
-                    )}
-                />
-            )}
-        </>
-    );
-}
+const AnalyticalTab = ({ content }: { content: AnalyticalPage[] }) => (
+    <SolutionPages pages={pagesHtml(content, ANALYTICAL_BASE)} />
+);
 
 const SpreadsheetTab = ({ content }: { content: string[] }) => (
     <div className="space-y-2">
@@ -89,16 +59,11 @@ const SpreadsheetTab = ({ content }: { content: string[] }) => (
 );
 
 const CodeTab = ({ content }: { content: string }) => {
-    const isTeacher = useAuthStore((state) => state.user?.role === 'teacher');
+    const locked = useCopyLocked();
     return (
-        <div
-            className={isTeacher ? undefined : 'no-copy'}
-            onCopy={isTeacher ? undefined : (event) => event.preventDefault()}
-            onCut={isTeacher ? undefined : (event) => event.preventDefault()}
-            onContextMenu={isTeacher ? undefined : (event) => event.preventDefault()}
-        >
+        <CopyGuard locked={locked}>
             <CodeEditor value={content} onChange={() => {}} readOnly height="auto" />
-        </div>
+        </CopyGuard>
     );
 };
 
@@ -124,6 +89,21 @@ function getIcon(type: string) {
     }
 }
 
+type EditMode = 'condition' | 'solutions';
+
+interface Baseline {
+    text: string;
+    answer: string[];
+    files: string[];
+    code: string[];
+    analytical: string[];
+    spreadsheet: string[];
+}
+
+function sameList(a: string[], b: string[]): boolean {
+    return a.length === b.length && a.every((value, i) => value === b[i]);
+}
+
 export default function ProblemContent({
     taskId,
     currentAttemptData,
@@ -135,21 +115,19 @@ export default function ProblemContent({
 }) {
     const answerCounts = useAnswerCounts();
     const [ activeIndex, setActiveIndex ] = useState(0);
-    const [ editing, setEditing ] = useState(false);
+    const [ editing, setEditing ] = useState<EditMode | null>(null);
     const [ saving, setSaving ] = useState(false);
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
 
     const editorRef = useRef<HTMLDivElement>(null);
-    const imageInputRef = useRef<HTMLInputElement>(null);
     const conditionInputRef = useRef<HTMLInputElement>(null);
     const sessionUploads = useRef<{ analytical: string[]; spreadsheet: string[]; condition: string[] }>({ analytical: [], spreadsheet: [], condition: [] });
+    const baseline = useRef<Baseline | null>(null);
     const [ answer, setAnswer ] = useState<string[]>([]);
     const [ code, setCode ] = useState<string[]>([]);
-    const [ analytical, setAnalytical ] = useState<string[]>([]);
+    const [ analytical, setAnalytical ] = useState<EditablePage[]>([]);
     const [ spreadsheet, setSpreadsheet ] = useState<string[]>([]);
     const [ conditionFiles, setConditionFiles ] = useState<ConditionFile[]>([]);
-    const [ selectedImage, setSelectedImage ] = useState<HTMLImageElement | null>(null);
-    const [ imageWidth, setImageWidth ] = useState(300);
 
     const taskType = taskTypeOf(taskId);
     const content = currentAttemptData?.content;
@@ -158,92 +136,98 @@ export default function ProblemContent({
 
     useEffect(() => {
         setActiveIndex(0);
-        setEditing(false);
-        setSelectedImage(null);
+        setEditing(null);
     }, [currentAttemptData]);
 
     useEffect(() => {
-        if (editing && editorRef.current) {
-            editorRef.current.innerHTML = content?.text || '';
-        }
+        if (editing === 'condition' && baseline.current) baseline.current.text = editorHtml(editorRef.current);
     }, [editing]);
 
-    const startEditing = () => {
-        setAnswer((content?.correctAnswer || []).map((v: any) => String(v)));
-        setCode((solutionsData['code']?.content as string[]) || []);
-        setAnalytical((solutionsData['analytical']?.content as string[]) || []);
-        setSpreadsheet((solutionsData['spreadsheet']?.content as string[]) || []);
+    const startEditing = (mode: EditMode) => {
+        const initial: Baseline = {
+            text: '',
+            answer: (content?.correctAnswer || []).map((v: any) => String(v)),
+            files: (content?.files || []).map((f: ConditionFile) => f.filename),
+            code: (solutionsData['code']?.content as string[]) || [],
+            analytical: pagesHtml(solutionsData['analytical']?.content as AnalyticalPage[], ANALYTICAL_BASE),
+            spreadsheet: (solutionsData['spreadsheet']?.content as string[]) || [],
+        };
+        baseline.current = initial;
+        setAnswer(initial.answer);
+        setCode(initial.code);
+        setAnalytical(toEditablePages(initial.analytical));
+        setSpreadsheet(initial.spreadsheet);
         setConditionFiles(content?.files || []);
         sessionUploads.current = { analytical: [], spreadsheet: [], condition: [] };
-        setSelectedImage(null);
-        setEditing(true);
+        setEditing(mode);
     };
 
-    const cancelEditing = async () => {
+    const discardUploads = async () => {
         const uploaded = sessionUploads.current;
         sessionUploads.current = { analytical: [], spreadsheet: [], condition: [] };
-        setSelectedImage(null);
-        setEditing(false);
         if (currentAttemptData?.id && (uploaded.analytical.length || uploaded.spreadsheet.length || uploaded.condition.length)) {
             await cleanupContentFiles(currentAttemptData.id, uploaded);
         }
     };
 
+    const cancelEditing = async () => {
+        setEditing(null);
+        await discardUploads();
+    };
+
+    const changes = (): VariationContent => {
+        const base = baseline.current!;
+        const patch: VariationContent = {};
+        if (editing === 'condition') {
+            const text = editorHtml(editorRef.current);
+            if (text !== base.text) patch.text = text;
+            if (!sameList(answer, base.answer)) {
+                patch.answer = answer.map((a) => {
+                    const t = a.trim();
+                    return /^-?\d+$/.test(t) ? parseInt(t, 10) : a;
+                });
+            }
+            const files = conditionFiles.map((f) => f.filename);
+            if (!sameList(files, base.files)) patch.files = files;
+        } else {
+            const pages = analytical.map((page) => page.html);
+            const pagesChanged = !sameList(pages, base.analytical);
+            if (pagesChanged || !sameList(code, base.code) || !sameList(spreadsheet, base.spreadsheet)) {
+                patch.solutions = {
+                    analytical: pagesChanged ? pagesForSave(analytical) : (solutionsData['analytical']?.content as AnalyticalPage[]) || [],
+                    spreadsheet,
+                    code,
+                };
+            }
+        }
+        return patch;
+    };
+
     const handleSave = async () => {
-        if (!currentAttemptData?.id) return;
+        if (!currentAttemptData?.id || !editing) return;
+        if (editing === 'condition' && !answerFieldsFilled) return;
 
-        const answersCount = taskAnswersCount(taskId, answerCounts);
-        const isTask25 = taskId === 25;
-        const fieldsToCheck = isTask25 ? Math.min(2, answersCount) : answersCount;
-        const allFieldsFilled = Array.from({ length: fieldsToCheck }).every((_, i) => String(answer[i] ?? '').trim() !== '');
-
-        if (!allFieldsFilled) return;
-
+        const patch = changes();
+        if (Object.keys(patch).length === 0) {
+            await cancelEditing();
+            return;
+        }
         setSaving(true);
-        const text = editorRef.current?.innerHTML ?? '';
-        const parsedAnswer = answer.map((a) => {
-            const t = a.trim();
-            return /^-?\d+$/.test(t) ? parseInt(t, 10) : a;
-        });
-        const ok = await saveVariationContent(currentAttemptData.id, {
-            text,
-            answer: parsedAnswer,
-            solutions: { analytical, spreadsheet, code },
-            files: conditionFiles.map((f) => f.filename),
-            session_uploads: sessionUploads.current,
-        });
+        const ok = await saveVariationContent(currentAttemptData.id, { ...patch, session_uploads: sessionUploads.current });
         setSaving(false);
         if (ok) {
             sessionUploads.current = { analytical: [], spreadsheet: [], condition: [] };
-            setEditing(false);
+            setEditing(null);
             onReload();
         }
     };
 
-    const handleEditorClick = (e: React.MouseEvent) => {
-        const target = e.target as HTMLElement;
-        if (target.tagName === 'IMG') {
-            const img = target as HTMLImageElement;
-            setSelectedImage(img);
-            setImageWidth(parseInt(img.style.width) || img.offsetWidth || 300);
-        } else {
-            setSelectedImage(null);
-        }
-    };
-
-    const handleImageWidth = (value: number) => {
-        setImageWidth(value);
-        if (selectedImage) selectedImage.style.width = `${value}px`;
-    };
-
-    const insertImage = async (files: FileList | null) => {
-        if (!files || !files[0] || !currentAttemptData?.id) return;
-        const filename = await uploadContentFile(currentAttemptData.id, 'analytical', files[0]);
-        if (!filename) return;
+    const uploadImage = async (file: File) => {
+        if (!currentAttemptData?.id) return null;
+        const filename = await uploadContentFile(currentAttemptData.id, 'analytical', file);
+        if (!filename) return null;
         sessionUploads.current.analytical.push(filename);
-        const url = `${API_URL}/uploads/correct-solutions/analytical/${filename}`;
-        editorRef.current?.focus();
-        document.execCommand('insertHTML', false, `<img src="${url}" style="width:300px; max-width:100%;" />`);
+        return `${ANALYTICAL_BASE}/${filename}`;
     };
 
     const addConditionFiles = async (files: FileList | null) => {
@@ -257,14 +241,13 @@ export default function ProblemContent({
         }
     };
 
-    const addSolutionFiles = async (type: 'analytical' | 'spreadsheet', files: FileList | null) => {
+    const addSpreadsheetFiles = async (files: FileList | null) => {
         if (!files || !currentAttemptData?.id) return;
         for (const file of Array.from(files)) {
-            const filename = await uploadContentFile(currentAttemptData.id, type, file);
+            const filename = await uploadContentFile(currentAttemptData.id, 'spreadsheet', file);
             if (filename) {
-                sessionUploads.current[type].push(filename);
-                if (type === 'analytical') setAnalytical((p) => [...p, filename]);
-                else setSpreadsheet((p) => [...p, filename]);
+                sessionUploads.current.spreadsheet.push(filename);
+                setSpreadsheet((p) => [...p, filename]);
             }
         }
     };
@@ -318,15 +301,37 @@ export default function ProblemContent({
                             <X size={16} /> Отмена
                         </button>
                     )}
-                    <button
-                        onClick={editing ? handleSave : startEditing}
-                        disabled={saving || (editing && !answerFieldsFilled) || hiddenDraft}
-                        title={hiddenDraft ? 'Сначала откройте черновик — иначе правка перезапишет его' : undefined}
-                        className="px-3 py-1 rounded-lg text-white text-sm font-semibold flex items-center gap-1 disabled:opacity-60"
-                        style={{ backgroundColor: editing ? 'var(--success)' : 'var(--type-color-dark)' }}
-                    >
-                        {editing ? <><Save size={16} /> {saving ? 'Сохранение...' : 'Сохранить'}</> : <><Pencil size={16} /> Редактировать</>}
-                    </button>
+                    {editing ? (
+                        <button
+                            onClick={handleSave}
+                            disabled={saving || (editing === 'condition' && !answerFieldsFilled)}
+                            className="px-3 py-1 rounded-lg text-white text-sm font-semibold flex items-center gap-1 disabled:opacity-60"
+                            style={{ backgroundColor: 'var(--success)' }}
+                        >
+                            <Save size={16} /> {saving ? 'Сохранение...' : 'Сохранить'}
+                        </button>
+                    ) : (
+                        <>
+                            <button
+                                onClick={() => startEditing('solutions')}
+                                disabled={hiddenDraft}
+                                title={hiddenDraft ? DRAFT_FIRST : 'Изменить решения: код, страницы аналитического решения и таблицы'}
+                                className="px-3 py-1 rounded-lg text-white text-sm font-semibold flex items-center gap-1 disabled:opacity-60"
+                                style={{ backgroundColor: 'var(--type-color-dark)' }}
+                            >
+                                <BookOpenCheck size={16} /> Решения
+                            </button>
+                            <button
+                                onClick={() => startEditing('condition')}
+                                disabled={hiddenDraft}
+                                title={hiddenDraft ? DRAFT_FIRST : 'Изменить условие, ответ и файлы условия'}
+                                className="px-3 py-1 rounded-lg text-white text-sm font-semibold flex items-center gap-1 disabled:opacity-60"
+                                style={{ backgroundColor: 'var(--type-color-dark)' }}
+                            >
+                                <Pencil size={16} /> Условие
+                            </button>
+                        </>
+                    )}
                 </div>
             )}
 
@@ -359,37 +364,11 @@ export default function ProblemContent({
                         {TabComponent && activeTab && <TabComponent content={activeTab.content as any} />}
                     </div>
                 </>
-            ) : (
+            ) : editing === 'condition' ? (
                 <div className="flex-1 min-h-0 p-[10px] pt-[44px] flex flex-col gap-5 overflow-auto">
                     <section>
                         <h3 className="font-bold mb-2">Условие</h3>
-                        <div className="flex items-center gap-3 mb-2">
-                            <button
-                                onClick={() => imageInputRef.current?.click()}
-                                className="px-2 py-1 rounded-lg border-2 border-gray-200 hover:bg-gray-100 text-sm flex items-center gap-1"
-                            >
-                                <ImagePlus size={16} /> Изображение
-                            </button>
-                            <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => insertImage(e.target.files)} />
-                            {selectedImage && (
-                                <div className="flex items-center gap-2 text-sm">
-                                    <span>Ширина:</span>
-                                    <input
-                                        type="range" min={50} max={800} value={imageWidth}
-                                        onChange={(e) => handleImageWidth(parseInt(e.target.value))}
-                                    />
-                                    <span className="w-12 text-right">{imageWidth}px</span>
-                                </div>
-                            )}
-                        </div>
-                        <SymbolPanel editorRef={editorRef} />
-                        <div
-                            ref={editorRef}
-                            contentEditable
-                            suppressContentEditableWarning
-                            onClick={handleEditorClick}
-                            className="kege-content min-h-[120px] border-2 border-gray-200 rounded p-3 focus:outline-none focus:border-green-400"
-                        />
+                        <RichPageEditor editorRef={editorRef} initialHtml={content?.text || ''} uploadImage={uploadImage} />
                     </section>
 
                     <section>
@@ -506,7 +485,9 @@ export default function ProblemContent({
                             <input ref={conditionInputRef} type="file" multiple className="hidden" onChange={(e) => addConditionFiles(e.target.files)} />
                         </div>
                     </section>
-
+                </div>
+            ) : (
+                <div className="flex-1 min-h-0 p-[10px] pt-[44px] flex flex-col gap-5 overflow-auto">
                     <section>
                         <h3 className="font-bold mb-2">Решение — код</h3>
                         <div className="flex flex-col gap-2">
@@ -529,14 +510,11 @@ export default function ProblemContent({
                         </div>
                     </section>
 
-                    <SolutionFilesEditor
-                        title="Решение — аналитическое (изображения)"
-                        type="analytical"
-                        files={analytical}
-                        urlBase={`${API_URL}/uploads/correct-solutions/analytical`}
-                        accept="image/*"
-                        onAdd={(files) => addSolutionFiles('analytical', files)}
-                        onRemove={(name) => setAnalytical((p) => p.filter((f) => f !== name))}
+                    <SolutionPagesEditor
+                        title="Решение — аналитическое"
+                        pages={analytical}
+                        onChange={setAnalytical}
+                        uploadImage={uploadImage}
                     />
 
                     <SolutionFilesEditor
@@ -545,7 +523,7 @@ export default function ProblemContent({
                         files={spreadsheet}
                         urlBase={`${API_URL}/uploads/correct-solutions/spreadsheet`}
                         accept=".xlsx,.xls,.csv,.ods"
-                        onAdd={(files) => addSolutionFiles('spreadsheet', files)}
+                        onAdd={addSpreadsheetFiles}
                         onRemove={(name) => setSpreadsheet((p) => p.filter((f) => f !== name))}
                     />
                 </div>

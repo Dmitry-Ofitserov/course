@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 import asyncpg
 from pydantic import BaseModel
 
-from ..database import get_db, DB_USER, DB_PASSWORD, DB_HOST, DB_NAME, init_jsonb_codec
+from ..database import connection, get_db
 from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
 from ..scoring import _convert_score
@@ -22,12 +22,6 @@ LESSON_IDLE_TIMEOUT_SECONDS = 300
 
 _board_teachers: dict = {}
 _idle_timers: dict = {}
-
-
-async def _open_conn():
-    conn = await asyncpg.connect(user=DB_USER, password=DB_PASSWORD, database=DB_NAME, host=DB_HOST)
-    await init_jsonb_codec(conn)
-    return conn
 
 
 def _cancel_idle_timer(lesson_id: int):
@@ -71,8 +65,7 @@ async def _close_when_idle(lesson_id: int):
     _idle_timers.pop(lesson_id, None)
     if _board_teachers.get(lesson_id):
         return
-    conn = await _open_conn()
-    try:
+    async with connection() as conn:
         student_id = await conn.fetchval("SELECT student_id FROM lessons WHERE id = $1", lesson_id)
         if student_id is None:
             return
@@ -81,9 +74,7 @@ async def _close_when_idle(lesson_id: int):
             "UPDATE lessons SET ended_at = now() WHERE id = $1 AND started_at IS NOT NULL AND ended_at IS NULL",
             lesson_id,
         )
-        await _notify_lesson_state(lesson_id, False)
-    finally:
-        await conn.close()
+    await _notify_lesson_state(lesson_id, False)
 
 
 def teacher_joined_board(lesson_id: int):
@@ -345,8 +336,8 @@ async def _lesson_activity(conn, student_id: int, lessons: list, tasks_by_lesson
         last_attempts = (row["last_attempts"] or 0) if row else 0
         if solved and attempt_position == solved:
             return "solved", 0, False
-        if solved and attempt_position > solved and attempt_id in correct_attempts:
-            return "solved", 0, True
+        if attempt_id in correct_attempts:
+            return "solved", 0, bool(solved) and attempt_position != solved
         if attempt_position < current:
             return "failed", 0, False
         if last_attempts:
@@ -589,18 +580,37 @@ async def _assert_assignable(conn, student_id: int, task: int, variation: int, l
         raise HTTPException(status_code=400, detail="У задачи не осталось попыток, её нельзя задать на дом")
 
 
-@router.get("/homework")
-async def homework_overview(
+@router.get("/current-target")
+async def current_lesson_target(
     student_id: Optional[int] = None,
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
     target = _resolve_target(user, student_id)
+    lessons, bucket_for = await student_lessons(conn, target)
+    _kind, lesson_id = bucket_for(datetime.now(timezone.utc))
+    if lesson_id is None:
+        return {"target": None}
+    points = await lesson_points(conn, target, lessons, bucket_for, await student_goal(conn, target))
+    current = points[lesson_id]["points"]
+    if current["target"] is None:
+        return {"target": None}
+    return {
+        "target": {
+            "lessonId": lesson_id,
+            "before": current["before"],
+            "end": current["before"] + current["target"],
+            "endSecondary": _convert_score(current["before"]) + current["targetSecondary"],
+        }
+    }
+
+
+async def _homework_tasks(conn, target: int):
     lessons = await conn.fetch(
         "SELECT id FROM lessons WHERE student_id = $1 ORDER BY position, id", target
     )
     if not lessons:
-        return {"lessonId": None, "tasks": []}
+        return None, [], {}
 
     current_id = lessons[-1]["id"]
     previous_id = lessons[-2]["id"] if len(lessons) > 1 else None
@@ -643,7 +653,27 @@ async def homework_overview(
             continue
         tasks.append({"id": r["id"], "task": r["task"], "variation": r["variation"], "level": r["level"],
                       "problem": r["problem"], "solved": is_done(r, current_id), "carried": True})
-    return {"lessonId": current_id, "tasks": tasks}
+    return current_id, tasks, by_coords
+
+
+async def open_homework_problems(conn, student_id: int) -> set:
+    _lesson_id, tasks, by_coords = await _homework_tasks(conn, student_id)
+    return {
+        by_coords[key]
+        for key in ((t["task"], t["variation"], t["level"], t["problem"]) for t in tasks if not t["solved"])
+        if key in by_coords
+    }
+
+
+@router.get("/homework")
+async def homework_overview(
+    student_id: Optional[int] = None,
+    user: User = Depends(current_active_user),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    target = _resolve_target(user, student_id)
+    lesson_id, tasks, _by_coords = await _homework_tasks(conn, target)
+    return {"lessonId": lesson_id, "tasks": tasks}
 
 
 @router.post("/homework")
@@ -686,6 +716,8 @@ async def create_lesson(
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
+    if not await conn.fetchval("SELECT true FROM users WHERE id = $1 AND role = 'student'", payload.student_id):
+        raise HTTPException(status_code=404, detail="Ученик не найден")
     max_pos = await conn.fetchval(
         "SELECT COALESCE(MAX(position), 0) FROM lessons WHERE student_id = $1", payload.student_id
     )

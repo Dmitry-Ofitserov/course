@@ -38,3 +38,11 @@ export function describeRoute(route: string | null | undefined): string {
     }
     return path;
 }
+
+export function isAppRoute(route: unknown): route is string {
+    return typeof route === 'string'
+        && route.startsWith('/')
+        && !route.startsWith('//')
+        && !route.startsWith('/\\')
+        && !/[\u0000-\u001f\u007f]/.test(route);
+}

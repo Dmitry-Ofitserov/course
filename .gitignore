@@ -32,6 +32,8 @@ __pycache__/
 *.pyc
 cookies*.txt
 /backend/backups/
+# uploaded files are data, not code: they travel with deploy/export-data.sh, never through git
+/backend/uploads/
 /backend/.env
 
 # ─── Docker Compose (root) ─────────────────────────────────────────────
@@ -46,3 +48,12 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+
+# ─── Deploy ─────────────────────────────────────────────────────────────
+/deploy/out/
+/deploy/state/
+/deploy/status/*
+!/deploy/status/.gitkeep
+
+# database dumps written by start.sh before each deploy
+/pre-deploy/

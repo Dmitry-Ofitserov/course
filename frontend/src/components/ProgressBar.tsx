@@ -2,8 +2,10 @@
 
 import type { CSSProperties, ReactNode } from 'react';
 import type { ProgressPulse } from '@/lib/utils/progressPulse';
+import { formatPercent } from '@/lib/utils/percent';
 
 const LARGE_HEIGHT = 16;
+const SHINE_MIN_HEIGHT = 8;
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const pct = (value: number) => `${clamp(value) * 100}%`;
 
@@ -11,18 +13,22 @@ export function ProgressBar({
     pulse,
     height = 5,
     label,
+    aim,
+    aimTitle,
     className = '',
     style,
 }: {
     pulse: ProgressPulse;
     height?: number;
     label?: ReactNode;
+    aim?: number | null;
+    aimTitle?: string;
     className?: string;
     style?: CSSProperties;
 }) {
     const width = clamp(pulse.shown);
     const gained = clamp(pulse.value) - clamp(pulse.from);
-    const done = pulse.value >= 1 - 1e-6;
+    const done = pulse.complete;
 
     return (
         <div
@@ -33,6 +39,13 @@ export function ProgressBar({
                 <div className="absolute inset-0 z-[3] flex items-center justify-center pointer-events-none">
                     <span className="progress-label-off">{label}</span>
                 </div>
+            )}
+            {aim != null && clamp(aim) > width && (
+                <div
+                    className="progress-aim absolute inset-y-0 left-0 rounded-full"
+                    title={aimTitle}
+                    style={{ width: pct(aim) }}
+                />
             )}
             {pulse.gaining && gained > 0 && (
                 <div
@@ -45,6 +58,9 @@ export function ProgressBar({
                 className={`progress-fill absolute inset-y-0 left-0 rounded-full ${done ? 'progress-fill-done' : ''} ${width <= 0 ? 'progress-fill-empty' : ''}`}
                 style={{ width: pct(width) }}
             >
+                {height >= SHINE_MIN_HEIGHT && (
+                    <span className="progress-shine" style={{ left: height * 0.45, right: height * 0.45 }} />
+                )}
                 {label != null && (
                     <div
                         className="absolute inset-y-0 left-0 z-[3] flex items-center justify-center"
@@ -83,4 +99,24 @@ export function ProgressDelta({
             +{amount.toFixed(digits)}
         </span>
     );
+}
+
+export function ProgressValue({
+    value,
+    pulse,
+    digits = 0,
+    onDark = false,
+    className = '',
+}: {
+    value?: number;
+    pulse?: ProgressPulse;
+    digits?: number;
+    onDark?: boolean;
+    className?: string;
+}) {
+    const shown = pulse ? pulse.shown : value ?? 0;
+    const done = pulse ? pulse.complete : shown >= 1;
+    const reachesFull = pulse ? pulse.value >= 1 : false;
+    const doneClass = done ? `progress-value-done${onDark ? ' progress-value-done-dark' : ''}` : '';
+    return <span className={`${doneClass} ${className}`}>{formatPercent(shown, digits, reachesFull)}</span>;
 }

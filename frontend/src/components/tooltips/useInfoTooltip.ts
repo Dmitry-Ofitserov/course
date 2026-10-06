@@ -10,7 +10,10 @@ import {
     useTooltipStore,
 } from '@/lib/stores/useTooltipStore';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
-import { tooltipSide, variationPending } from '@/lib/utils/tooltips';
+import { useProgressSource } from '@/components/home-page/ProgressSource';
+import { subjectProgress, tooltipSide, variationPending } from '@/lib/utils/tooltips';
+
+const PROGRESS_SUBJECTS = new Set(['task', 'variation', 'topic']);
 
 interface HoverHandlers {
     onMouseEnter?: (event: MouseEvent) => void;
@@ -26,10 +29,19 @@ export function useInfoTooltip(subject: TooltipSubject | null): HoverHandlers {
         subject?.type === 'variation' ? variationPending(s.completionData, subject.key).length > 0 : false,
     );
 
-    if (!subject || (!hasEntry && !hasNotice && !isTeacher)) return {};
+    const source = useProgressSource();
+
+    if (!subject) return {};
+    const withProgress = PROGRESS_SUBJECTS.has(subject.type);
+    if (!hasEntry && !hasNotice && !isTeacher && !withProgress) return {};
 
     return {
-        onMouseEnter: (event: MouseEvent) => requestTooltip(subject, tooltipSide(event.clientX)),
+        onMouseEnter: (event: MouseEvent) => requestTooltip(
+            withProgress
+                ? { ...subject, progress: subjectProgress(subject, source.completionData, source.progressData) }
+                : subject,
+            tooltipSide(event.clientX),
+        ),
         onMouseLeave: releaseTooltip,
     };
 }

@@ -28,6 +28,8 @@ export interface ProgressPulse {
     from: number;
     delta: number;
     gaining: boolean;
+    holding: boolean;
+    complete: boolean;
     pulseId: number;
 }
 
@@ -35,13 +37,14 @@ interface PulseState {
     shown: number;
     from: number;
     gaining: boolean;
+    holding: boolean;
     intro: boolean;
     pulseId: number;
 }
 
 export function useProgressPulse(value: number, resetKey?: string | number | null): ProgressPulse {
     const [initial] = useState(() => (introActive() ? 0 : value));
-    const [state, setState] = useState<PulseState>({ shown: initial, from: initial, gaining: false, intro: false, pulseId: 0 });
+    const [state, setState] = useState<PulseState>({ shown: initial, from: initial, gaining: false, holding: false, intro: false, pulseId: 0 });
     const shownRef = useRef(initial);
     const targetRef = useRef(initial);
     const keyRef = useRef(resetKey);
@@ -50,7 +53,7 @@ export function useProgressPulse(value: number, resetKey?: string | number | nul
         const snap = () => {
             targetRef.current = value;
             shownRef.current = value;
-            setState((s) => ({ ...s, shown: value, from: value, gaining: false, intro: false }));
+            setState((s) => ({ ...s, shown: value, from: value, gaining: false, holding: false, intro: false }));
         };
 
         const intro = introActive();
@@ -73,17 +76,18 @@ export function useProgressPulse(value: number, resetKey?: string | number | nul
         const duration = intro ? INTRO_MS : COUNT_MS;
         targetRef.current = value;
         setState((s) => intro
-            ? { ...s, shown: from, from: value, gaining: false, intro: true }
-            : { ...s, from, gaining: true, intro: false, pulseId: s.pulseId + 1 });
+            ? { ...s, shown: from, from: value, gaining: false, holding: true, intro: true }
+            : { ...s, from, gaining: true, holding: true, intro: false, pulseId: s.pulseId + 1 });
 
         let frame = 0;
         const start = performance.now();
         const step = (now: number): void => {
             const p = Math.min(1, Math.max(0, (now - start - hold) / duration));
             const next = from + (value - from) * (1 - Math.pow(1 - p, 3));
-            if (next !== shownRef.current) {
+            const holding = now - start < hold;
+            if (next !== shownRef.current || !holding) {
                 shownRef.current = next;
-                setState((s) => ({ ...s, shown: next }));
+                setState((s) => (s.shown === next && s.holding === holding ? s : { ...s, shown: next, holding }));
             }
             if (p < 1) frame = requestAnimationFrame(step);
             else if (intro) setState((s) => ({ ...s, intro: false }));
@@ -103,6 +107,8 @@ export function useProgressPulse(value: number, resetKey?: string | number | nul
         from: state.from,
         delta: state.intro ? 0 : Math.max(0, value - state.shown),
         gaining: state.gaining,
+        holding: state.holding,
+        complete: value >= 1 - EPS && !state.holding,
         pulseId: state.pulseId,
     };
 }

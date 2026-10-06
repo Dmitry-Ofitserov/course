@@ -2,6 +2,7 @@
 
 import { AttemptData, getLevelMedal, variationLetter } from "@/lib/utils/level";
 import TooltipTarget from "@/components/tooltips/TooltipTarget";
+import { useLevelLock } from "@/lib/stores/useLevelLock";
 import { useInfoTooltip } from "@/components/tooltips/useInfoTooltip";
 import { taskSubject, topicSubject, variationSubject } from "@/lib/utils/tooltips";
 import { taskAnswersCount, taskIdOf, taskTypeOf } from "@/lib/utils/tasks";
@@ -11,14 +12,16 @@ import { useCodeStore } from "@/lib/stores/useCodeStore";
 import { setVariationHidden, createAttempt, moveAttempt, deleteAttempt, resetProblemAttempt, submitProblemAnswer } from "@/lib/utils/api";
 import { useViewedUserId } from "@/lib/stores/useViewStore";
 import { useProgressPulse } from "@/lib/utils/progressPulse";
-import { ProgressBar, ProgressDelta } from "@/components/ProgressBar";
-import { Eye, EyeOff, Plus, ChevronsLeft, ChevronsRight, RotateCcw, Trash2 } from "lucide-react";
+import { ProgressBar, ProgressDelta, ProgressValue } from "@/components/ProgressBar";
+import { Eye, EyeOff, Plus, ChevronsLeft, ChevronsRight, RotateCcw, Trash2, Lock, House } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Tooltip } from 'react-tooltip';
 import TopicsSelector from "./TopicsSelector";
 import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
+import { useAnswerCooldown, waitText } from '@/lib/stores/useAnswerCooldown';
+import { useHomeworkFlags, useHomeworkStore } from '@/lib/stores/useHomeworkStore';
 
 interface TopicInfo {
     id: number; 
@@ -58,6 +61,7 @@ export default function ProblemInformation(
     attempt,
     attemptLabel,
     currentLastAttempt,
+    totalAttempts,
     currentAttemptData,
     updateProblemsMap,
     updateAnswer,
@@ -71,6 +75,7 @@ export default function ProblemInformation(
     attempt: number,
     attemptLabel: string,
     currentLastAttempt: number,
+    totalAttempts: number,
     currentAttemptData: AttemptData,
     updateProblemsMap: (problemId: number, attemptPosition: number, updatedAttemptData: AttemptData) => void,
     updateAnswer: (problemId: number, attemptPosition: number, answer: string[]) => void,
@@ -145,6 +150,7 @@ export default function ProblemInformation(
     const answersCount = taskAnswersCount(taskId, answerCounts);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [cooldownSeconds, setCooldownSeconds] = useState(0);
+    const cooldownLimit = useAnswerCooldown();
     const [submitNotice, setSubmitNotice] = useState<string | null>(null);
 
     const isSolved = currentAttemptData?.content?.correctAnswer?.length > 0;
@@ -152,11 +158,18 @@ export default function ProblemInformation(
     const userAnswer = currentAttemptData?.content?.userAnswer || [];
     const submissionTime = currentAttemptData?.content?.submissionTime;
 
-    const isLastAttempt = attempt === currentLastAttempt;
     const studentProgress = currentProblem?.progress ?? 0;
     const canActForStudent = viewOnly && actingFor != null;
-    const canSubmit = canActForStudent ? attempt === studentProgress : !isSolved;
-    const answerEditable = canActForStudent ? canSubmit : (!viewOnly && !isSolved);
+    const levelLock = useLevelLock(taskId, variationOrder, levelNum);
+    const reopened = currentProblem?.reopened ?? [];
+    const answerable = attempt === studentProgress || (reopened.includes(attempt) && attempt < studentProgress);
+    const homework = useHomeworkFlags(viewedUserId).find({ task: taskId, variation: variationOrder, level: levelNum, problem: problemPosition });
+    const homeworkAttempt = homework && !homework.solved && (currentProblem?.solvedAttempt ?? 0) > 0 && studentProgress <= totalAttempts
+        ? studentProgress
+        : null;
+    const waitsForHomework = homeworkAttempt != null && attempt !== homeworkAttempt && !isSolved;
+    const canSubmit = canActForStudent ? answerable && !waitsForHomework : !isSolved && !levelLock.locked && !waitsForHomework;
+    const answerEditable = canActForStudent ? canSubmit : (!viewOnly && !isSolved && !levelLock.locked && !waitsForHomework);
     const canReset = canActForStudent && (!!submissionTime || attempt < studentProgress);
 
     const handleResetAttempt = async () => {
@@ -172,13 +185,13 @@ export default function ProblemInformation(
     };
 
     useEffect(() => {
-        if (!(submissionTime && isLastAttempt && !isSolved)) {
+        if (!(submissionTime && !isSolved) || viewOnly) {
             setCooldownSeconds(0);
             return;
         }
         const remainingSeconds = () => {
             const secondsSinceLast = Math.floor((Date.now() - new Date(submissionTime).getTime()) / 1000);
-            return Math.max(0, 60 - secondsSinceLast);
+            return Math.max(0, cooldownLimit - secondsSinceLast);
         };
         setCooldownSeconds(remainingSeconds());
         const interval = setInterval(() => {
@@ -187,7 +200,7 @@ export default function ProblemInformation(
             if (remaining <= 0) clearInterval(interval);
         }, 1000);
         return () => clearInterval(interval);
-    }, [submissionTime, isLastAttempt, isSolved]);
+    }, [submissionTime, isSolved, viewOnly, cooldownLimit]);
 
     const normalizeArray = (arr: any[]): any[] => arr.map(normalizeValue);
     const isCorrectlySolved = isSolved && 
@@ -231,8 +244,17 @@ export default function ProblemInformation(
                 return;
             }
 
+            if (result.status === 'homework attempt') {
+                setSubmitNotice(`Задача задана на дом: сначала попытка ${result.homeworkAttempt}`);
+                if (viewedUserId != null) {
+                    initializeProgress(viewedUserId);
+                    useHomeworkStore.getState().load(viewedUserId);
+                }
+                return;
+            }
+
             if (result.status === 'timeout') {
-                setSubmitNotice('Отправлять ответ можно раз в минуту');
+                setSubmitNotice(`Отправлять ответ можно ${waitText(result.cooldown ?? cooldownLimit)}`);
                 return;
             }
 
@@ -240,8 +262,8 @@ export default function ProblemInformation(
                 ...currentAttemptData,
                 content: {
                     ...currentAttemptData?.content,
-                    correctAnswer: result.answer,
-                    correctSolutions: result.solutions,
+                    correctAnswer: result.answer ?? [],
+                    correctSolutions: result.solutions ?? currentAttemptData?.content?.correctSolutions,
                     submissionTime: result.submissionTime,
                 }
             }
@@ -258,8 +280,12 @@ export default function ProblemInformation(
                 setTimeout(() => setWrongShake(false), 900);
             }
 
+            if (result.isCorrect === 1 && homeworkAttempt != null && viewedUserId != null) {
+                useHomeworkStore.getState().load(viewedUserId);
+            }
+
             if (result.isCorrect !== -1) {
-                updateProgressAfterSubmit(taskId, variationOrder, `lvl${levelNum}`, problemId, result.isCorrect);
+                updateProgressAfterSubmit(taskId, variationOrder, `lvl${levelNum}`, problemId, result.isCorrect, result);
                 router.replace(
                     `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${problemPosition}&attempt=${attempt}`,
                     { scroll: false },
@@ -439,11 +465,13 @@ export default function ProblemInformation(
 
     const isSubmitDisabled = canActForStudent
         ? (!canSubmit || isSubmitting || !allFieldsFilled)
-        : (isSolved || isSubmitting || cooldownSeconds > 0 || !allFieldsFilled);
+        : (isSolved || levelLock.locked || waitsForHomework || isSubmitting || cooldownSeconds > 0 || !allFieldsFilled);
 
     const getButtonText = () => {
         if (canActForStudent) return isSubmitting ? "Отправляем..." : "Отправить за ученика";
         if (isSolved) return isCorrectlySolved ? "Правильно" : "Неправильно!";
+        if (levelLock.locked) return "Уровень закрыт";
+        if (waitsForHomework) return "Ждёт дз";
         if (cooldownSeconds > 0) return `${cooldownSeconds}с`;
         if (isSubmitting) return "Отправляем...";
         return "Отправить ответ";
@@ -474,7 +502,7 @@ export default function ProblemInformation(
                                 {completionData?.tasks?.[taskId].title}
                             </h1>
                             <div className="relative font-subheading text-[var(--progress-text)] flex items-center justify-end whitespace-nowrap tabular-nums min-w-[6ch]">
-                                <span>{`${(taskPulse.shown * 100).toFixed(1)}%`}</span>
+                                <ProgressValue pulse={taskPulse} digits={1} className="origin-right" />
                                 <ProgressDelta pulse={taskPulse} digits={1} className="absolute left-full ml-1.5 top-1/2 -translate-y-1/2 pointer-events-none text-[12px]" />
                             </div>
                         </div>
@@ -488,7 +516,7 @@ export default function ProblemInformation(
                                 {letter ? `${letter}) ${variationTitle}` : variationTitle}
                             </h2>
                             <div className="relative font-content text-[var(--progress-text)] flex items-center justify-end whitespace-nowrap tabular-nums min-w-[5ch]">
-                                <span>{`${(variationPulse.shown * 100).toFixed(0)}%`}</span>
+                                <ProgressValue pulse={variationPulse} className="origin-right" />
                                 <ProgressDelta pulse={variationPulse} digits={1} className="absolute left-full ml-1.5 top-1/2 -translate-y-1/2 pointer-events-none text-[11px]" />
                             </div>
                         </div>
@@ -665,7 +693,7 @@ export default function ProblemInformation(
                                     (isCorrectlySolved ? "1px solid var(--success-dark)" : "1px solid var(--warning-dark)") :
                                     (isSubmitting ? "1px solid var(--success-dark)" : "1px solid var(--type-color-dark)"),
                                 cursor: isSubmitDisabled ? "default" : "pointer",
-                                opacity: (cooldownSeconds > 0 || !allFieldsFilled) ? 0.5 : 1,
+                                opacity: (cooldownSeconds > 0 || !allFieldsFilled || waitsForHomework || (levelLock.locked && !isSolved)) ? 0.5 : 1,
                             }}
                             disabled={isSubmitDisabled}
                         >
@@ -674,12 +702,42 @@ export default function ProblemInformation(
                         )}
                     </div>
 
+                    {levelLock.locked && !isSolved && (
+                        <div
+                            data-tooltip-id="level-lock-tooltip"
+                            data-tooltip-content={
+                                `Уровень ${levelNum} пока закрыт: задачи можно смотреть, но не решать.\n`
+                                + `Чтобы открыть его, решите все контрольные задания уровня ${levelLock.openLevel}.\n\n`
+                                + `Контрольные уровня ${levelLock.openLevel}: решено ${levelLock.controls.solved} из ${levelLock.controls.total}`
+                            }
+                            className="mb-2 flex items-center gap-[6px] rounded-[8px] border-2 px-2 py-1.5 text-xs font-content cursor-help"
+                            style={{
+                                backgroundColor: 'var(--warning-light)',
+                                borderColor: 'var(--warning)',
+                                color: 'var(--text)',
+                            }}
+                        >
+                            <Lock size={14} className="shrink-0" style={{ color: 'var(--warning)' }} />
+                            <span>Уровень {levelNum} закрыт. Решите контрольные уровня {levelLock.openLevel} ({levelLock.controls.solved}/{levelLock.controls.total})</span>
+                        </div>
+                    )}
+
+                    {waitsForHomework && !levelLock.locked && (
+                        <div
+                            className="mb-2 flex items-center gap-[6px] rounded-[8px] border-2 px-2 py-1.5 text-xs font-content"
+                            style={{ backgroundColor: 'var(--warning-light)', borderColor: 'var(--warning)', color: 'var(--text)' }}
+                        >
+                            <House size={14} className="shrink-0" style={{ color: 'var(--warning)' }} />
+                            <span>Задача задана на дом: пока она не решена, отвечать можно только на попытку {homeworkAttempt}</span>
+                        </div>
+                    )}
+
                     <div className={wrongShake ? 'answer-wrong' : ''}>
-                        {renderAnswerTable(userAnswer, viewOnly && !answerEditable, false)}
+                        {renderAnswerTable(userAnswer, (viewOnly && !answerEditable) || levelLock.locked || waitsForHomework, false)}
                     </div>
 
                     <div className="font-muted flex justify-center items-center">
-                        { submissionTime && isSolved && "Решено по мск:" } { submissionTime && !isSolved && `Последняя попытка №${currentProblem?.lastAttempts}:` } {formatSubmissionTime(submissionTime)}
+                        { submissionTime && isSolved && "Решено по мск:" } { submissionTime && !isSolved && (attempt === totalAttempts ? `Последняя попытка №${currentProblem?.lastAttempts}:` : 'Неверный ответ, отправлен по мск:') } {formatSubmissionTime(submissionTime)}
                     </div>
                 </div>
             </div>
@@ -694,6 +752,24 @@ export default function ProblemInformation(
                         style={{
                             backgroundColor: `var(--${medalType}-light)`,
                             borderColor: `var(--${medalType})`,
+                            color: 'black',
+                        }}
+                    >
+                        {content}
+                    </div>
+                )}
+            />
+
+            <Tooltip
+                id="level-lock-tooltip"
+                place="bottom"
+                className="!p-0 !bg-transparent !border-none !shadow-none"
+                render={({ content, activeAnchor }) => (
+                    <div
+                        className="font-content border-2 rounded-[10px] p-[8px] max-w-[280px] text-center font-content whitespace-pre-line"
+                        style={{
+                            backgroundColor: 'var(--warning-light)',
+                            borderColor: 'var(--warning)',
                             color: 'black',
                         }}
                     >

@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { usePresenceStore } from '@/lib/stores/usePresenceStore';
 import { flushPendingWork } from '@/lib/utils/pendingWork';
+import { isAppRoute } from '@/lib/utils/presence';
 
 const PING_MS = 20_000;
 const RECONNECT_MS = 3_000;
@@ -30,7 +31,7 @@ export default function PresenceSocket() {
 
     useEffect(() => {
         usePresenceStore.getState().setOnFollow(async (target) => {
-            if (target === routeRef.current) return;
+            if (!isAppRoute(target) || target === routeRef.current) return;
             await flushPendingWork();
             if (target === routeRef.current) return;
             inducedRef.current = true;

@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from ..database import get_db
 from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
-from .. import staging
+from .. import staging, scoring
 from ..condition_files import VARIATION_LETTERS
 from .lessons import _tree_index
 from .tasks import _remap_lesson_tasks
@@ -20,10 +20,12 @@ KIND_TITLES = {
     "tree_node": "Узел",
     "problem_attempt": "Попытка",
     "slide": "Слайд",
+    "slide_link": "Порядок слайдов",
     "test": "Вариант",
     "test_task": "Задание варианта",
     "tooltip": "Подсказка",
     "answer_count": "Ответы",
+    "conversion": "Перевод баллов",
 }
 
 OP_TITLES = {"edit": "изменено", "create": "создано", "delete": "удалено"}
@@ -159,10 +161,23 @@ async def _describe(conn: asyncpg.Connection, rows: List[dict]) -> List[dict]:
     slide_info = {}
     if by_kind.get("slide"):
         slide_rows = await conn.fetch(
-            "SELECT id, task_id, position FROM theory_slides WHERE id = ANY($1::int[])",
+            """
+            SELECT DISTINCT ON (s.id) s.id, COALESCE(l.task_id, 0) AS task_id, COALESCE(l.position, 0) AS position
+            FROM theory_slides s LEFT JOIN theory_slide_tasks l ON l.slide_id = s.id
+            WHERE s.id = ANY($1::int[])
+            ORDER BY s.id, l.task_id
+            """,
             by_kind["slide"],
         )
         slide_info = {r["id"]: (r["task_id"], r["position"]) for r in slide_rows}
+
+    link_info = {}
+    if by_kind.get("slide_link"):
+        link_rows = await conn.fetch(
+            "SELECT id, task_id, position FROM theory_slide_tasks WHERE id = ANY($1::int[])",
+            by_kind["slide_link"],
+        )
+        link_info = {r["id"]: (r["task_id"], r["position"]) for r in link_rows}
 
     test_titles = {}
     if by_kind.get("test"):
@@ -175,7 +190,7 @@ async def _describe(conn: asyncpg.Connection, rows: List[dict]) -> List[dict]:
     if by_kind.get("test_task"):
         tt_rows = await conn.fetch(
             """
-            SELECT tt.id, tt.task_number, tt.test_id, t.title
+            SELECT tt.id, tt.task_number, COALESCE(tt.exam_number, tt.task_number) AS exam_number, tt.test_id, t.title
             FROM test_tasks tt JOIN tests t ON t.id = tt.test_id
             WHERE tt.id = ANY($1::int[])
             """,
@@ -252,9 +267,9 @@ async def _describe(conn: asyncpg.Connection, rows: List[dict]) -> List[dict]:
             sort = (0, entity_id, 0, 0, 0)
             target = {"kind": "card", "taskId": info["task_id"]}
 
-        elif kind == "slide" and entity_id in slide_info:
-            task_id, position = slide_info[entity_id]
-            label = f"Теория {task_id}.{position}"
+        elif (kind == "slide" and entity_id in slide_info) or (kind == "slide_link" and entity_id in link_info):
+            task_id, position = (slide_info if kind == "slide" else link_info)[entity_id]
+            label = f"Базовая теория {position}" if task_id == 0 else f"Теория {task_id}.{position}"
             group = "Теория"
             sort = (500, task_id, position, 0, 0)
             target = {"kind": "theory", "task": task_id}
@@ -267,7 +282,7 @@ async def _describe(conn: asyncpg.Connection, rows: List[dict]) -> List[dict]:
 
         elif kind == "test_task" and entity_id in test_task_info:
             info = test_task_info[entity_id]
-            label = f"№{info['task_number']}"
+            label = f"№{info['exam_number']}"
             group = info["title"] or "Варианты"
             sort = (600, info["test_id"], info["task_number"], 0, 0)
             target = {"kind": "test", "testId": info["test_id"], "number": info["task_number"]}
@@ -278,6 +293,13 @@ async def _describe(conn: asyncpg.Connection, rows: List[dict]) -> List[dict]:
             group = "Подсказки"
             sort = (700, entity_id, 0, 0, 0)
             target = {"kind": "tooltip", "subjectType": subject_type, "subjectKey": subject_key}
+
+        elif kind == "conversion":
+            secondary = (row.get("payload") or {}).get("secondary")
+            label = f"{entity_id} п. → {secondary} в."
+            group = "Перевод баллов"
+            sort = (660, entity_id, 0, 0, 0)
+            target = {"kind": "conversion"}
 
         elif kind == "answer_count":
             answers = (row.get("payload") or {}).get("answers")
@@ -404,6 +426,7 @@ async def publish_changes(
         )
         for task, variation in coordinate_pairs:
             await _remap_lesson_tasks(conn, task, variation, before_by_coords)
+    await scoring.load_conversion(conn)
 
     for entity_id, old_content in before.items():
         new_content = await conn.fetchval(
@@ -545,6 +568,7 @@ async def discard_changes(
         "DELETE FROM content_revisions WHERE id = ANY($1::int[]) AND state = 'draft'",
         payload.revision_ids,
     )
+    await staging.refresh_pending_count(conn)
     return {"status": "ok", "version": await staging.current_version(conn)}
 
 
@@ -582,17 +606,17 @@ async def _publish_due(conn: asyncpg.Connection) -> None:
                 "UPDATE content_changesets SET status = 'published', published_at = now() WHERE id = $1",
                 changeset["id"],
             )
+        await scoring.load_conversion(conn)
 
 
 async def scheduler_loop() -> None:
-    from ..database import get_db
+    from ..database import connection
 
     while True:
         try:
             await asyncio.sleep(SCHEDULER_INTERVAL_SECONDS)
-            async for conn in get_db():
+            async with connection() as conn:
                 await _publish_due(conn)
-                break
         except asyncio.CancelledError:
             raise
         except Exception:

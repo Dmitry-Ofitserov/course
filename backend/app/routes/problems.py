@@ -6,23 +6,58 @@ from pydantic import BaseModel
 
 from ..schemas import BatchRequest, SubmitRequest, CodeSaveRequest, SolutionFilesUpdate, HiddenUpdate, ContentUpdate, ContentFilesCleanup, AttemptResetRequest
 from ..database import get_db
-from ..levels import raise_variation_level, set_variation_level, variation_real_level
+from ..levels import raise_variation_level, require_level_open, set_variation_level, variation_real_level
 from ..acting import acting_user
+from ..security import child_dir
 from .. import staging
 from .. import notify
 from ..condition_files import build_index, normalize_requested, suggestions_for
 from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
-from .lessons import _freeze_buckets
+from .lessons import _freeze_buckets, open_homework_problems
+from .answer_cooldown import answer_cooldown
 
+import html
 import json
 import re
+from urllib.parse import unquote
 from math import ceil
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-_ANALYTICAL_IMG_RE = re.compile(r"correct-solutions/analytical/([^\"'\s/?]+)")
+_ANALYTICAL_IMG_RE = re.compile(r"correct-solutions/analytical/([^\"'<>?#/]+)")
+
+
+def _embedded_images(html_text: str) -> set:
+    return {
+        Path(unquote(html.unescape(match)).strip()).name
+        for match in _ANALYTICAL_IMG_RE.findall(html_text)
+    }
+
+
+async def _visible_problem_ids(conn, problem_ids: list[int]) -> list[int]:
+    rows = await conn.fetch(
+        """
+        SELECT p.id FROM task_tree p
+        JOIN task_tree v ON v.id = p.parent_id
+        JOIN task_tree t ON t.id = v.parent_id
+        WHERE p.id = ANY($1::int[]) AND NOT p.is_hidden AND NOT v.is_hidden AND NOT t.is_hidden
+        """,
+        list(problem_ids),
+    )
+    visible = {row["id"] for row in rows}
+    return [problem_id for problem_id in problem_ids if problem_id in visible]
+
+
+async def _require_visible(conn, user: User, problem_id: int) -> None:
+    if user.role != "teacher" and not await _visible_problem_ids(conn, [problem_id]):
+        raise HTTPException(status_code=404, detail="Задача не найдена")
+
+
+def attempt_revealed(progress, position: int, reopened=()) -> bool:
+    progress = round(progress) if progress % 1 >= 0.8 else progress // 1
+    return progress > position and position not in (reopened or ())
 
 
 def _stored_condition_files(content) -> list:
@@ -52,13 +87,14 @@ def _referenced_files(content) -> tuple[set, set]:
         for f in (solutions.get("analytical") or []):
             if isinstance(f, str):
                 analytical.add(Path(f).name)
+            elif isinstance(f, dict) and isinstance(f.get("html"), str):
+                analytical.update(_embedded_images(f["html"]))
         for f in (solutions.get("spreadsheet") or []):
             if isinstance(f, str):
                 spreadsheet.add(Path(f).name)
     text = content.get("text")
     if isinstance(text, str):
-        for m in _ANALYTICAL_IMG_RE.findall(text):
-            analytical.add(Path(m).name)
+        analytical.update(_embedded_images(text))
     return analytical, spreadsheet
 
 
@@ -175,7 +211,7 @@ CORRECT_SOLUTIONS_DIR = Path(__file__).parent.parent.parent / "uploads" / "corre
 CONDITION_FILES_DIR = Path(__file__).parent.parent.parent / "uploads" / "problem-files"
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"}
 SPREADSHEET_EXTENSIONS = {".xlsx", ".xls", ".csv", ".ods"}
-FORBIDDEN_CONDITION_EXTENSIONS = {".exe", ".bat", ".cmd", ".com", ".msi", ".sh", ".ps1", ".scr", ".vbs", ".jar"}
+FORBIDDEN_CONDITION_EXTENSIONS = {".exe", ".bat", ".cmd", ".com", ".msi", ".sh", ".ps1", ".scr", ".vbs", ".jar", ".html", ".htm", ".js"}
 
 router = APIRouter(prefix="/api/problems", tags=["problems"])
 
@@ -254,6 +290,8 @@ async def get_problems_batch(
         problem_ids = await _level_problem_ids(
             conn, request.task, request.variation, request.level, include_hidden, view
         )
+    if not include_hidden:
+        problem_ids = await _visible_problem_ids(conn, problem_ids)
     if not problem_ids:
         return {"problems": {}}
 
@@ -267,13 +305,14 @@ async def get_problems_batch(
     ]
     problem_attempts_ids = [attempt["id"] for attempt in problem_attempts_rows]
     problems_progress = await conn.fetch(
-        "SELECT progress, task_tree_id FROM user_progress WHERE task_tree_id = ANY($1::int[]) AND user_id = $2",
+        "SELECT progress, reopened, task_tree_id FROM user_progress WHERE task_tree_id = ANY($1::int[]) AND user_id = $2",
         problem_ids, target_user_id,
     )
     attempts_solutions = await conn.fetch(
         "SELECT attempt_id, code, analytical, spreadsheet, answer, submission_time, code_updated_at FROM user_solutions WHERE user_id = $1 AND attempt_id = ANY($2::int[])",
         target_user_id, problem_attempts_ids,
     )
+    problems_reopened = { problem["task_tree_id"]: problem["reopened"] for problem in problems_progress }
     problems_progress = { problem["task_tree_id"]: problem["progress"] for problem in problems_progress }
     attempts_solutions = { attempt["attempt_id"]: attempt for attempt in attempts_solutions }
 
@@ -294,9 +333,9 @@ async def get_problems_batch(
         except json.JSONDecodeError:
             parsed_content = {"text": row["content"]}
 
-        problem_progress = problems_progress.get(problem_id, 1)
-        problem_progress = round(problem_progress) if problem_progress%1 >= 0.8 else problem_progress//1
-        attempt_is_solved = include_hidden or problem_progress > position
+        attempt_is_solved = include_hidden or attempt_revealed(
+            problems_progress.get(problem_id, 1), position, problems_reopened.get(problem_id)
+        )
         attempt_solutions = {"analytical": attempts_solutions[attempt_id]["analytical"], "spreadsheet": attempts_solutions[attempt_id]["spreadsheet"], "code": attempts_solutions[attempt_id]["code"], "codeUpdatedAt": attempts_solutions[attempt_id]["code_updated_at"]} if attempt_id in attempts_solutions else {"analytical": [], "spreadsheet": [], "code": "", "codeUpdatedAt": None}
 
         variation = {
@@ -354,6 +393,8 @@ async def submit_problem_answer(
     user: User = Depends(current_active_user),
 ):
     target_id, _ = await acting_user(conn, user, student_id)
+    await _require_visible(conn, user, problem_id)
+    await require_level_open(conn, user, target_id, problem_id)
     on_behalf = target_id != user.id
     if user.role == "teacher" and not on_behalf:
         raise HTTPException(status_code=403, detail="Не указан ученик")
@@ -399,58 +440,72 @@ async def submit_problem_answer(
         "SELECT submission_time FROM user_solutions WHERE user_id = $1 AND attempt_id = $2",
         target_id, attempt_id
     )
-    problem_progress_rows = await conn.fetchrow(
-        "SELECT progress, solved_attempt, last_attempts FROM user_progress WHERE task_tree_id = $1 AND user_id = $2",
+    row = await conn.fetchrow(
+        "SELECT progress, solved_attempt, last_attempts, reopened FROM user_progress WHERE task_tree_id = $1 AND user_id = $2",
         problem_id, target_id
     )
-    if problem_progress_rows is None:
-        problem_progress = 1
-        problem_solved_attempt = 0
-        problem_last_attempts = None
-    else:
-        problem_progress = problem_progress_rows["progress"]
-        problem_solved_attempt = problem_progress_rows["solved_attempt"]
-        problem_last_attempts = problem_progress_rows["last_attempts"]
+    progress = row["progress"] if row else 1
+    solved_attempt = (row["solved_attempt"] if row else 0) or 0
+    last_attempts = row["last_attempts"] if row else None
+    reopened = list(row["reopened"] if row else [])
+    position = request.attempt_position
     correct_answer = content_json.get("answer", [])
     correct_solutions = content_json.get("solutions", {})
-    if request.attempt_position != problem_progress or request.attempt_position > last_attempt_position:
+
+    is_frontier = position == progress
+    is_reopened = position in reopened and position < progress
+    if variation_row is None or not (is_frontier or is_reopened):
         return {
-            "status": "wrong attempt", 
-            "isCorrect": -1, 
+            "status": "wrong attempt",
+            "isCorrect": -1,
             "submissionTime": submission_time,
         }
-    
+    homework_attempt = (
+        solved_attempt > 0
+        and progress <= last_attempt_position
+        and problem_id in await open_homework_problems(conn, target_id)
+    )
+    if homework_attempt and not is_frontier:
+        return {
+            "status": "homework attempt",
+            "isCorrect": -1,
+            "homeworkAttempt": progress,
+            "submissionTime": submission_time,
+        }
+
     if submission_time and not on_behalf:
-        time_since_last = datetime.now(timezone.utc) - submission_time
-        if time_since_last.total_seconds() < 60:
+        cooldown = await answer_cooldown(conn)
+        if (datetime.now(timezone.utc) - submission_time).total_seconds() < cooldown:
             return {
                 "status": "timeout",
                 "isCorrect": -1,
                 "submissionTime": submission_time,
+                "cooldown": cooldown,
             }
-    
-    is_correct = None
+
+    retry = homework_attempt or position == last_attempt_position
     if compare_answers(request.answer, correct_answer):
         is_correct = 1
-    elif request.attempt_position < last_attempt_position:
-        is_correct = 0
-    else:
+    elif retry:
         is_correct = 2
+    else:
+        is_correct = 0
 
-    if is_correct != 2: problem_progress += 1
-    if is_correct == 1 and (problem_solved_attempt == 0 or problem_solved_attempt == None): problem_solved_attempt = problem_progress - 1
-    if is_correct == 2: 
-        if problem_last_attempts != None: 
-            problem_last_attempts += 1
-        else:
-            problem_last_attempts = 1
+    if is_frontier and is_correct != 2:
+        progress += 1
+    if is_reopened and is_correct != 2:
+        reopened.remove(position)
+    if is_correct == 1 and not solved_attempt:
+        solved_attempt = position
+    if is_correct == 2 and position == last_attempt_position:
+        last_attempts = (last_attempts or 0) + 1
 
     await conn.execute("""
-        INSERT INTO user_progress (user_id, task_tree_id, progress, solved_attempt, last_attempts)
-        VALUES ($1, $2, $3, $4, $5)
+        INSERT INTO user_progress (user_id, task_tree_id, progress, solved_attempt, last_attempts, reopened)
+        VALUES ($1, $2, $3, $4, $5, $6)
         ON CONFLICT (user_id, task_tree_id)
-        DO UPDATE SET progress = $3, solved_attempt = $4, last_attempts = $5
-    """, target_id, problem_id, problem_progress, problem_solved_attempt, problem_last_attempts)
+        DO UPDATE SET progress = $3, solved_attempt = $4, last_attempts = $5, reopened = $6
+    """, target_id, problem_id, progress, solved_attempt, last_attempts, reopened)
 
     if is_correct == 1:
         variation_id = await conn.fetchval("SELECT parent_id FROM task_tree WHERE id = $1", problem_id)
@@ -475,28 +530,19 @@ async def submit_problem_answer(
     await _freeze_buckets(conn, target_id)
     await notify.invalidate(target_id, "progress", problemId=problem_id)
 
-    if is_correct == 1:
-        return {
-            "status": "successful",
-            "isCorrect": 1,
-            "answer": correct_answer,
-            "solutions": format_solutions(correct_solutions),
-            "submissionTime": current_time,
-        }
-    elif is_correct == 0:
-        return {
-            "status" : "successful",
-            "isCorrect": 0,
-            "answer": correct_answer,
-            "solutions": format_solutions(correct_solutions),
-            "submissionTime": current_time,
-        }
-    else:
-        return {
-            "status": "successful",
-            "isCorrect": 2,
-            "submissionTime": current_time,
-        }
+    result = {
+        "status": "successful",
+        "isCorrect": is_correct,
+        "submissionTime": current_time,
+        "progress": progress,
+        "solvedAttempt": solved_attempt,
+        "lastAttempts": last_attempts,
+        "reopened": reopened,
+    }
+    if is_correct != 2:
+        result["answer"] = correct_answer
+        result["solutions"] = format_solutions(correct_solutions)
+    return result
 
 
 async def _resolve_attempt_id(conn, problem_id: int, attempt_position: int):
@@ -518,6 +564,8 @@ async def save_solution_code(
     user: User = Depends(current_active_user),
 ):
     target_id, _ = await acting_user(conn, user, student_id)
+    await _require_visible(conn, user, problem_id)
+    await require_level_open(conn, user, target_id, problem_id)
     attempt_id = await _resolve_attempt_id(conn, problem_id, request.attempt_position)
     if attempt_id is None:
         raise HTTPException(status_code=404, detail="Попытка не найдена")
@@ -559,6 +607,8 @@ async def upload_solution_file(
     user: User = Depends(current_active_user),
 ):
     target_id, target_login = await acting_user(conn, user, student_id)
+    await _require_visible(conn, user, problem_id)
+    await require_level_open(conn, user, target_id, problem_id)
     if solution_type not in ("analytical", "spreadsheet"):
         raise HTTPException(status_code=400, detail="Недопустимый тип решения")
 
@@ -571,7 +621,7 @@ async def upload_solution_file(
     if attempt_id is None:
         raise HTTPException(status_code=404, detail="Попытка не найдена")
 
-    user_dir = USER_SOLUTIONS_DIR / target_login
+    user_dir = child_dir(USER_SOLUTIONS_DIR, target_login)
     user_dir.mkdir(parents=True, exist_ok=True)
     base = f"{task}_{variation}_{level}_{position}_{attempt_position}"
     filename = f"{base}{extension}"
@@ -608,6 +658,8 @@ async def update_solution_files(
     user: User = Depends(current_active_user),
 ):
     target_id, target_login = await acting_user(conn, user, student_id)
+    await _require_visible(conn, user, problem_id)
+    await require_level_open(conn, user, target_id, problem_id)
     if payload.solution_type not in ("analytical", "spreadsheet"):
         raise HTTPException(status_code=400, detail="Недопустимый тип решения")
 
@@ -625,7 +677,7 @@ async def update_solution_files(
     new_list = [f for f in payload.files if f in current_set]
     removed = [f for f in current if f not in set(new_list)]
 
-    user_dir = USER_SOLUTIONS_DIR / target_login
+    user_dir = child_dir(USER_SOLUTIONS_DIR, target_login)
     for name in removed:
         if "/" not in name and "\\" not in name and ".." not in name:
             (user_dir / name).unlink(missing_ok=True)
@@ -670,23 +722,34 @@ async def reset_problem_attempt(
         target_id, attempt_id, [],
     )
     last_attempts = await conn.fetchval(
-        "SELECT count(*) FROM submission_log WHERE user_id = $1 AND problem_id = $2 AND is_correct = 2",
+        "SELECT count(*) FROM submission_log WHERE user_id = $1 AND problem_id = $2 AND is_correct = 2 AND attempt_position = $3",
+        target_id, problem_id, len(rows),
+    )
+    row = await conn.fetchrow(
+        "SELECT progress, solved_attempt, reopened FROM user_progress WHERE user_id = $1 AND task_tree_id = $2",
         target_id, problem_id,
     )
-    solved_attempt = await conn.fetchval(
-        "SELECT solved_attempt FROM user_progress WHERE user_id = $1 AND task_tree_id = $2",
-        target_id, problem_id,
-    ) or 0
+    progress = row["progress"] if row else 1
+    solved_attempt = (row["solved_attempt"] if row else 0) or 0
+    reopened = set(row["reopened"] if row else [])
+    if position < progress:
+        reopened.add(position)
     if solved_attempt == position:
-        solved_attempt = 0
+        solved_attempt = await conn.fetchval(
+            """
+            SELECT min(attempt_position) FROM submission_log
+            WHERE user_id = $1 AND problem_id = $2 AND is_correct = 1 AND attempt_position <> ALL($3::int[])
+            """,
+            target_id, problem_id, sorted(reopened),
+        ) or 0
     await conn.execute(
         """
-        INSERT INTO user_progress (user_id, task_tree_id, progress, solved_attempt, last_attempts)
-        VALUES ($1, $2, $3, $4, $5)
+        INSERT INTO user_progress (user_id, task_tree_id, progress, solved_attempt, last_attempts, reopened)
+        VALUES ($1, $2, $3, $4, $5, $6)
         ON CONFLICT (user_id, task_tree_id)
-        DO UPDATE SET progress = $3, solved_attempt = $4, last_attempts = $5
+        DO UPDATE SET progress = $3, solved_attempt = $4, last_attempts = $5, reopened = $6
         """,
-        target_id, problem_id, position, solved_attempt, last_attempts,
+        target_id, problem_id, progress, solved_attempt, last_attempts, sorted(reopened),
     )
 
     variation_id = await conn.fetchval("SELECT parent_id FROM task_tree WHERE id = $1", problem_id)
@@ -695,7 +758,7 @@ async def reset_problem_attempt(
         await set_variation_level(conn, target_id, variation_id, level)
 
     await notify.invalidate(target_id, "progress", problemId=problem_id)
-    return {"status": "ok", "progress": position, "solvedAttempt": solved_attempt}
+    return {"status": "ok", "progress": progress, "solvedAttempt": solved_attempt, "reopened": sorted(reopened)}
 
 
 @router.post("/variations/{variation_id}/hidden")
@@ -812,10 +875,14 @@ async def update_variation_content(
         raise HTTPException(status_code=404, detail="Попытка не найдена")
 
     new_content = dict(current) if isinstance(current, dict) else {}
-    new_content["text"] = payload.text
-    new_content["answer"] = payload.answer
-    new_content["solutions"] = payload.solutions
-    new_content["files"] = [Path(name).name for name in payload.files]
+    if payload.text is not None:
+        new_content["text"] = payload.text
+    if payload.answer is not None:
+        new_content["answer"] = payload.answer
+    if payload.solutions is not None:
+        new_content["solutions"] = payload.solutions
+    if payload.files or (payload.files is not None and "files" in new_content):
+        new_content["files"] = [Path(name).name for name in payload.files]
     new_analytical, new_spreadsheet = _referenced_files(new_content)
     new_condition = _referenced_condition_files(new_content)
 
@@ -828,8 +895,8 @@ async def update_variation_content(
     orphan_spreadsheet = session_spreadsheet - new_spreadsheet
     orphan_condition = session_condition - new_condition
 
-    await staging.stage(
-        conn, "problem_attempt", variation_id, {"content": new_content},
+    staged = await staging.stage_field(
+        conn, "problem_attempt", variation_id, "content", new_content,
         author_id=teacher.id,
     )
 
@@ -843,7 +910,7 @@ async def update_variation_content(
         if not await _is_referenced_anywhere(conn, name, variation_id):
             _delete_solution_file("condition", name)
 
-    return {"status": "ok"}
+    return {"status": "ok", "staged": staged}
 
 
 @router.post("/variations/{variation_id}/content-files/cleanup")

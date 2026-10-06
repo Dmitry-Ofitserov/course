@@ -10,6 +10,7 @@ from ..auth.backend import current_active_user, current_teacher
 from ..auth.manager import get_user_manager, UserManager
 from ..auth.models import User
 from ..acting import acting_user
+from ..security import check_password, child_dir, validate_login
 from ..scoring import compute_scores
 from .. import staging
 import asyncpg
@@ -32,6 +33,11 @@ class StudentOrder(BaseModel):
     ids: list[int]
 
 
+@router.get("/me", response_model=UserRead)
+async def read_me(user: User = Depends(current_active_user)):
+    return user
+
+
 @router.get("/students")
 async def list_students(
     teacher: User = Depends(current_teacher),
@@ -46,11 +52,7 @@ async def list_students(
 async def _rename_student(
     conn: asyncpg.Connection, student_id: int, raw_login: str, actor: str
 ) -> str:
-    login = raw_login.strip()
-    if not login:
-        raise HTTPException(status_code=400, detail="Имя не может быть пустым")
-    if len(login) > 64:
-        raise HTTPException(status_code=400, detail="Имя слишком длинное")
+    login = validate_login(raw_login)
 
     row = await conn.fetchrow(
         "SELECT login FROM users WHERE id = $1 AND role = 'student'", student_id
@@ -70,8 +72,8 @@ async def _rename_student(
     await conn.execute("UPDATE users SET login = $1 WHERE id = $2", login, student_id)
 
     old_dir = USER_SOLUTIONS_DIR / old_login
-    new_dir = USER_SOLUTIONS_DIR / login
-    if old_dir.is_dir() and not new_dir.exists():
+    new_dir = child_dir(USER_SOLUTIONS_DIR, login)
+    if old_dir.resolve().parent == USER_SOLUTIONS_DIR.resolve() and old_dir.is_dir() and not new_dir.exists():
         try:
             shutil.move(str(old_dir), str(new_dir))
         except OSError as error:
@@ -229,6 +231,7 @@ async def create_student(
 ):
     user_create.role = "student"
     user_create.is_superuser = False
+    user_create.login = validate_login(user_create.login)
     try:
         created = await user_manager.create(user_create, safe=True)
     except exceptions.UserAlreadyExists:
@@ -236,6 +239,8 @@ async def create_student(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Пользователь с таким логином уже существует",
         )
+    except exceptions.InvalidPasswordException as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error.reason)
     return created
 
 
@@ -254,6 +259,7 @@ async def change_my_password(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Неверный текущий пароль",
         )
+    check_password(payload.new_password)
     hashed = user_manager.password_helper.hash(payload.new_password)
     await conn.execute("UPDATE users SET password = $1 WHERE id = $2", hashed, user.id)
     return {"status": "ok"}
@@ -270,6 +276,7 @@ async def reset_student_password(
     target = await conn.fetchrow("SELECT role FROM users WHERE id = $1", user_id)
     if target is None or target["role"] != "student":
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ученик не найден")
+    check_password(payload.new_password)
     hashed = user_manager.password_helper.hash(payload.new_password)
     await conn.execute("UPDATE users SET password = $1 WHERE id = $2", hashed, user_id)
     return {"status": "ok"}
@@ -313,7 +320,7 @@ async def _compute_user_progress(
     tree_nodes = dict((node['id'], node) for node in tree_nodes)
 
     progress_rows = await conn.fetch("""
-        SELECT task_tree_id, progress, solved_attempt, last_attempts
+        SELECT task_tree_id, progress, solved_attempt, last_attempts, reopened
         FROM user_progress
         WHERE user_id = $1
     """, user_id)
@@ -389,6 +396,7 @@ async def _compute_user_progress(
                 "progress": progress_rows[problem_node["id"]]["progress"] if problem_node["id"] in progress_rows else 1,
                 "solvedAttempt": progress_rows[problem_node["id"]]["solved_attempt"] if problem_node["id"] in progress_rows and progress_rows[problem_node["id"]]["solved_attempt"] != None else 0,
                 "lastAttempts": progress_rows[problem_node["id"]]["last_attempts"] if problem_node["id"] in progress_rows and progress_rows[problem_node["id"]]["last_attempts"] != None else 0,
+                "reopened": list(progress_rows[problem_node["id"]]["reopened"]) if problem_node["id"] in progress_rows else [],
             }
             if not is_control:
                 problems[current_level-1].append(problem_dict)

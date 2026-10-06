@@ -69,7 +69,7 @@ function describe(result: RunResult): string {
 export default function PythonWidget({ widgetId }: { widgetId: string }) {
     const { channel, connected, lessonActive } = useBoardChannel();
     const isTeacher = useAuthStore((state) => state.user?.role === 'teacher');
-    const blocked = !isTeacher && !lessonActive;
+    const locked = !isTeacher && !lessonActive;
     const [engine, setEngine] = useState<'loading' | 'ready' | 'error'>('loading');
     const [running, setRunning] = useState<{ local: boolean; by?: string } | null>(null);
     const [awaitingInput, setAwaitingInput] = useState(false);
@@ -167,10 +167,6 @@ export default function PythonWidget({ widgetId }: { widgetId: string }) {
 
     const run = useCallback(async () => {
         if (runningRef.current) return;
-        if (blocked) {
-            setStatus('Урок не начат — интерпретатор недоступен');
-            return;
-        }
         const runner = getPythonRunner();
         if (runner.busy) {
             setStatus('Код уже выполняется в другом виджете');
@@ -211,7 +207,7 @@ export default function PythonWidget({ widgetId }: { widgetId: string }) {
                 emit({ kind: 'done', status: text });
             },
         }, mounts.files);
-    }, [blocked, clearTerminal, emit, flushOutbox, print, stopOutbox]);
+    }, [clearTerminal, emit, flushOutbox, print, stopOutbox]);
 
     const stop = () => {
         const current = runningRef.current;
@@ -288,8 +284,8 @@ export default function PythonWidget({ widgetId }: { widgetId: string }) {
         if (el && stickRef.current) el.scrollTop = el.scrollHeight;
     }, [terminal, awaitingInput, remoteAwaiting]);
 
-    const statusText = blocked && !running
-        ? 'Урок не начат — интерпретатор недоступен'
+    const statusText = locked && !running
+        ? 'Урок не идёт: код можно запускать, но не изменять и не копировать'
         : running && !running.local
         ? `Выполняет: ${running.by}`
         : running
@@ -314,8 +310,7 @@ export default function PythonWidget({ widgetId }: { widgetId: string }) {
                 ) : (
                     <button
                         onClick={run}
-                        disabled={blocked}
-                        title={blocked ? 'Урок не начат — интерпретатор недоступен' : 'Запустить (Ctrl+Enter)'}
+                        title="Запустить (Ctrl+Enter)"
                         className="h-7 px-3 shrink-0 rounded-md bg-green-600 hover:bg-green-700 text-white text-sm font-medium flex items-center gap-1.5"
                     >
                         <Play size={13} fill="currentColor" /> Запустить
@@ -346,7 +341,7 @@ export default function PythonWidget({ widgetId }: { widgetId: string }) {
                 </div>
             )}
             <div className="flex-[3] min-h-0 border-b border-gray-200">
-                <CollabCodeEditor widgetId={widgetId} codeRef={codeRef} onRun={run} onDocChange={handleDocChange} />
+                <CollabCodeEditor widgetId={widgetId} codeRef={codeRef} onRun={run} onDocChange={handleDocChange} locked={locked} />
             </div>
             <div
                 ref={terminalRef}

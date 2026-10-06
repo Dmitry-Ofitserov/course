@@ -1,10 +1,13 @@
 'use client';
 import { useState } from 'react';
+import CopyGuard, { useCopyLocked } from '@/components/CopyGuard';
 import dynamic from 'next/dynamic';
 import { taskTypeOf } from '@/lib/utils/tasks';
 import { TestCorrectSolutions, testFileUrl } from '@/lib/utils/api';
 import type { ConditionFile } from '@/lib/utils/level';
 import MathHtml from '@/components/MathHtml';
+import SolutionPages from '@/components/theory/SolutionPages';
+import { pagesHtml, type AnalyticalPage } from '@/lib/utils/richPage';
 import ConditionFiles from '@/components/ConditionFiles';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 
@@ -42,8 +45,8 @@ export default function TestTaskContent({
     fontSize: string;
 }) {
     const [activeIndex, setActiveIndex] = useState(0);
-    const isTeacher = useAuthStore((state) => state.user?.role === 'teacher');
     const taskType = taskTypeOf(taskNumber);
+    const copyLocked = useCopyLocked();
 
     const sols = correctSolutions ?? { analytical: [], spreadsheet: [], code: [] };
     const tabs: Array<{ type: string; content: unknown }> = [{ type: 'description', content: conditionHtml }];
@@ -87,15 +90,8 @@ export default function TestTaskContent({
             )}
 
             {active?.type === 'analytical' && (
-                <div className="space-y-4">
-                    {(active.content as string[]).map((filename, idx) => (
-                        <img
-                            key={idx}
-                            src={`${API_URL}/uploads/test-solutions/analytical/${filename}`}
-                            alt={`Решение ${idx + 1}`}
-                            className="max-w-full h-auto border rounded"
-                        />
-                    ))}
+                <div className="not-prose">
+                    <SolutionPages pages={pagesHtml(active.content as AnalyticalPage[], `${API_URL}/uploads/test-solutions/analytical`)} />
                 </div>
             )}
 
@@ -116,14 +112,9 @@ export default function TestTaskContent({
             )}
 
             {active?.type === 'code' && (
-                <div
-                    className={isTeacher ? 'not-prose' : 'not-prose no-copy'}
-                    onCopy={isTeacher ? undefined : (event) => event.preventDefault()}
-                    onCut={isTeacher ? undefined : (event) => event.preventDefault()}
-                    onContextMenu={isTeacher ? undefined : (event) => event.preventDefault()}
-                >
+                <CopyGuard locked={copyLocked} className="not-prose">
                     <CodeEditor value={active.content as string} onChange={() => {}} readOnly height="auto" />
-                </div>
+                </CopyGuard>
             )}
         </div>
     );

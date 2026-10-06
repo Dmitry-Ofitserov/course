@@ -128,24 +128,20 @@ async def import_variant(
     tasks = kompege.current_tasks(data["tasks"])
     if len(payload.numbers) != len(tasks):
         raise HTTPException(status_code=409, detail="Вариант на kompege.ru изменился — откройте его заново")
-    chosen: dict[int, dict] = {}
-    for number, task in zip(payload.numbers, tasks):
-        if number is None:
-            continue
-        if not 1 <= number <= NUM_TASKS:
+    for number in payload.numbers:
+        if number is not None and not 1 <= number <= NUM_TASKS:
             raise HTTPException(status_code=400, detail=f"Недопустимый номер задания: {number}")
-        if number in chosen:
-            raise HTTPException(status_code=400, detail=f"Номер {number} выбран дважды")
-        chosen[number] = task
-    if not chosen:
+    if all(number is None for number in payload.numbers):
         raise HTTPException(status_code=400, detail="Не выбрано ни одного задания")
+    plan = kompege.slot_plan(payload.numbers)
 
     limit = asyncio.Semaphore(kompege.DOWNLOAD_CONCURRENCY)
+    chosen = [(number, index) for number, index in plan if index is not None]
     built = await asyncio.gather(*(
-        kompege.build_content(task, number, api_base, TEST_FILES_DIR, limit)
-        for number, task in chosen.items()
+        kompege.build_content(tasks[index], number, api_base, TEST_FILES_DIR, limit)
+        for number, index in chosen
     ))
-    contents = {number: content for number, (content, _) in zip(chosen, built)}
+    contents = {index: content for (_, index), (content, _) in zip(chosen, built)}
     warnings = [warning for _, task_warnings in built for warning in task_warnings]
 
     async with conn.transaction():
@@ -166,10 +162,10 @@ async def import_variant(
             "INSERT INTO tests (panel_id, title, position, is_hidden, source) VALUES ($1, $2, $3, true, $4) RETURNING id",
             panel_id, title, max_pos + 1, f"{SOURCE_PREFIX}{payload.kim}",
         )
-        for number in range(1, NUM_TASKS + 1):
+        for slot, (number, index) in enumerate(plan, start=1):
             await conn.execute(
-                "INSERT INTO test_tasks (test_id, task_number, content) VALUES ($1, $2, $3)",
-                test_id, number, contents.get(number) or _default_task_content(),
+                "INSERT INTO test_tasks (test_id, task_number, exam_number, content) VALUES ($1, $2, $3, $4)",
+                test_id, slot, number, contents[index] if index is not None else _default_task_content(),
             )
         await staging.stage(
             conn, "test", test_id, {"hidden": False}, op="create",

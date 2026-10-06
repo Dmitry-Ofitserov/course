@@ -9,7 +9,7 @@ import { useInfoTooltip } from "@/components/tooltips/useInfoTooltip";
 import { taskSubject } from "@/lib/utils/tooltips";
 import { useViewedUserId } from "@/lib/stores/useViewStore";
 import { useProgressPulse } from "@/lib/utils/progressPulse";
-import { ProgressBar, ProgressDelta } from "@/components/ProgressBar";
+import { ProgressBar, ProgressDelta, ProgressValue } from "@/components/ProgressBar";
 import { use, useEffect } from "react";
 
 export default function TaskPage({ params }: { params: Promise<{ id: string }> }) {
@@ -86,7 +86,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
                     >
                         <span className="text-[length:min(15px,calc(33px/(var(--char-count,1)*0.6)))] leading-none">
                             <div className="font-content relative flex justify-center items-center bg-white text-[var(--progress-text)] font-semibold">
-                                {(taskPulse.shown * 100).toFixed(0)}%
+                                <ProgressValue pulse={taskPulse} />
                                 <ProgressDelta pulse={taskPulse} digits={1} className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 pointer-events-none text-[11px]" />
                             </div>
                         </span>

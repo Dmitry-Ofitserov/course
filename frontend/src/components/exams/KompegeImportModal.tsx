@@ -134,7 +134,7 @@ function TaskMapping({
 }: {
     preview: KompegePreview;
     numbers: (number | null)[];
-    duplicates: Set<number>;
+    duplicates: Map<number, number>;
     onChange: (index: number, value: number | null) => void;
 }) {
     const answerCounts = useAnswerCounts();
@@ -160,7 +160,7 @@ function TaskMapping({
                                     value={number ?? ''}
                                     onChange={(e) => onChange(task.index, e.target.value ? Number(e.target.value) : null)}
                                     className={`w-[60px] border rounded px-1 py-0.5 ${
-                                        number != null && duplicates.has(number) ? 'border-red-500 text-red-600' : 'border-gray-300'
+                                        number != null && duplicates.has(number) ? 'border-sky-500 text-sky-700' : 'border-gray-300'
                                     }`}
                                 >
                                     <option value="">—</option>
@@ -265,14 +265,9 @@ export default function KompegeImportModal({
     };
 
     const duplicates = useMemo(() => {
-        const seen = new Set<number>();
-        const repeated = new Set<number>();
-        for (const n of numbers) {
-            if (n == null) continue;
-            if (seen.has(n)) repeated.add(n);
-            seen.add(n);
-        }
-        return repeated;
+        const counts = new Map<number, number>();
+        for (const n of numbers) if (n != null) counts.set(n, (counts.get(n) ?? 0) + 1);
+        return new Map([...counts].filter(([, count]) => count > 1).sort(([a], [b]) => a - b));
     }, [numbers]);
 
     const missing = useMemo(() => {
@@ -286,7 +281,7 @@ export default function KompegeImportModal({
             const n = numbers[task.index];
             if (n == null) return [];
             const capacity = answerCounts[n] || 1;
-            return task.answer.length > capacity ? [{ number: n, count: task.answer.length, capacity }] : [];
+            return task.answer.length > capacity ? [{ index: task.index, number: n, count: task.answer.length, capacity }] : [];
         });
     }, [preview, numbers, answerCounts]);
 
@@ -294,7 +289,7 @@ export default function KompegeImportModal({
     const customPanels = panels.filter((p) => p.zone === 'custom');
     const creatingPanel = target === NEW_PANEL;
     const canImport = !!preview && !preview.imported && !importing && title.trim() !== ''
-        && duplicates.size === 0 && missing.length < NUM_TASKS
+        && missing.length < NUM_TASKS
         && (!creatingPanel || newPanelTitle.trim() !== '');
 
     const runImport = async () => {
@@ -454,13 +449,15 @@ export default function KompegeImportModal({
                                         {(duplicates.size > 0 || missing.length > 0 || overflows.length > 0) && (
                                             <div className="flex flex-col gap-0.5 text-xs">
                                                 {duplicates.size > 0 && (
-                                                    <span className="text-red-600">Номер выбран дважды: {Array.from(duplicates).sort((a, b) => a - b).join(', ')}</span>
+                                                    <span className="text-sky-700">
+                                                        Несколько копий: {[...duplicates].map(([n, count]) => `${n} (×${count})`).join(', ')} — баллы за задание делятся поровну между его копиями
+                                                    </span>
                                                 )}
                                                 {missing.length > 0 && (
                                                     <span className="text-amber-700">Останутся пустыми: {missing.join(', ')}</span>
                                                 )}
                                                 {overflows.map((o) => (
-                                                    <span key={o.number} className="text-amber-700">
+                                                    <span key={o.index} className="text-amber-700">
                                                         Задание {o.number}: в ответе {o.count} знач., а поле вмещает {o.capacity}
                                                     </span>
                                                 ))}

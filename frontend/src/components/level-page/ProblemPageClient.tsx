@@ -214,7 +214,7 @@ export default function ProblemPageClient({
                     </div>
                 </div>
             </div>
-            <ProblemInformation taskId={taskId} variationOrder={variationOrder} levelNum={levelNum} problemPosition={parseInt(problemPosition || "1")} problemId={currentProblem?.id} attempt={attempt+1} attemptLabel={attemptLabels(currentProblemData ?? [])[attempt] ?? `${attempt + 1}`} currentLastAttempt={currentLastAttempt} currentAttemptData={(currentProblemData?.[attempt] || {}) as AttemptData} updateProblemsMap={updateProblemsMap} updateAnswer={updateAnswer} onReloadProblems={reloadProblems} />
+            <ProblemInformation taskId={taskId} variationOrder={variationOrder} levelNum={levelNum} problemPosition={parseInt(problemPosition || "1")} problemId={currentProblem?.id} attempt={attempt+1} attemptLabel={attemptLabels(currentProblemData ?? [])[attempt] ?? `${attempt + 1}`} currentLastAttempt={currentLastAttempt} totalAttempts={totalAttempts} currentAttemptData={(currentProblemData?.[attempt] || {}) as AttemptData} updateProblemsMap={updateProblemsMap} updateAnswer={updateAnswer} onReloadProblems={reloadProblems} />
         </div>
     )
 }

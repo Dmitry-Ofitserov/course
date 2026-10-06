@@ -12,6 +12,8 @@ import TestTaskContent from '@/components/exams/TestTaskContent';
 import { registerPendingWork } from '@/lib/utils/pendingWork';
 import { useSyncStore } from '@/lib/stores/useSyncStore';
 import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
+import PanelSplitter, { CollapsedPanel } from '@/components/level-page/PanelSplitter';
+import { slotLabels } from '@/lib/utils/examSlots';
 
 const EMPTY_SOLUTIONS: TestUserSolutions = { code: '', analytical: [], spreadsheet: [] };
 
@@ -120,6 +122,7 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
     const [draft, setDraft] = useState<string[]>([]);
     const [scaleIdx, setScaleIdx] = useState(1);
     const [editing, setEditing] = useState(false);
+    const [collapsedPanel, setCollapsedPanel] = useState<CollapsedPanel>(null);
     const listRef = useRef<HTMLDivElement>(null);
 
     const load = useCallback(async () => {
@@ -165,7 +168,10 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
     );
 
     const currentTask = data?.tasks.find((t) => t.taskNumber === current);
-    const answersCount = current >= 1 ? (answerCounts[current] || 1) : 0;
+    const labels = useMemo(() => slotLabels(data?.tasks ?? []), [data]);
+    const examNumber = currentTask?.examNumber ?? current;
+    const label = labels[current] ?? String(current);
+    const answersCount = current >= 1 ? (answerCounts[examNumber] || 1) : 0;
     const submitted = !!data?.submitted;
     const reveal = submitted || isTeacher;
     const locked = isTeacher ? !canActForStudent : submitted;
@@ -284,7 +290,7 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
                                                 : { backgroundColor: '#fff', borderColor: '#cbd5e1', color: '#334155' }
                                     }
                                 >
-                                    {n}
+                                    <span className={(labels[n] ?? '').length > 2 ? 'text-xs' : ''}>{labels[n] ?? n}</span>
                                 </button>
                             );
                         })}
@@ -305,12 +311,22 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
                         <TestTaskEditor
                             testId={id}
                             taskNumber={current}
+                            examNumber={examNumber}
+                            label={label}
                             onSaved={() => { setEditing(false); load(); }}
                             onCancel={() => setEditing(false)}
                         />
                     ) : (
                     <>
-                    <div className="flex-1 min-h-0 overflow-auto">
+                    <div
+                        onClick={collapsedPanel === 'top' ? () => setCollapsedPanel(null) : undefined}
+                        title={collapsedPanel === 'top' ? 'Показать условие' : undefined}
+                        className={current >= 1 && collapsedPanel === 'top'
+                            ? 'shrink-0 h-[34px] mx-14 mt-3 flex items-center px-3 rounded-[10px] border border-gray-200 bg-gray-50 cursor-pointer font-bold text-sm'
+                            : 'flex-1 min-h-0 overflow-auto'}
+                        style={current >= 1 && collapsedPanel === 'top' ? { color: NAVY } : undefined}
+                    >
+                        {current >= 1 && collapsedPanel === 'top' ? `Задание ${label} — условие скрыто` : (
                         <div className="flex gap-3 px-14 py-6">
                             <div className="flex flex-col gap-2 shrink-0">
                                 {FONT_SCALES.map((_, i) => (
@@ -334,7 +350,7 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
                                 ) : (
                                     <>
                                         <div className="flex items-center justify-between gap-2 mb-2">
-                                            <div className="font-bold text-lg" style={{ color: NAVY }}>Задание {current}</div>
+                                            <div className="font-bold text-lg" style={{ color: NAVY }}>Задание {label}</div>
                                             {isTeacher && (
                                                 <button
                                                     onClick={() => setEditing(true)}
@@ -347,7 +363,7 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
                                         </div>
                                         <TestTaskContent
                                             key={current}
-                                            taskNumber={current}
+                                            taskNumber={examNumber}
                                             conditionHtml={currentTask?.content.text ?? ''}
                                             files={currentTask?.content.files}
                                             reveal={reveal}
@@ -358,14 +374,26 @@ export default function TestSolvePage({ params }: { params: Promise<{ testId: st
                                 )}
                             </div>
                         </div>
+                        )}
                     </div>
 
                     {current >= 1 && (
-                        <div className="flex-1 min-h-0 px-14 pb-4">
+                        <div className="px-14">
+                            <PanelSplitter collapsed={collapsedPanel} onChange={setCollapsedPanel} />
+                        </div>
+                    )}
+
+                    {current >= 1 && (
+                        <div
+                            onClick={collapsedPanel === 'bottom' ? () => setCollapsedPanel(null) : undefined}
+                            title={collapsedPanel === 'bottom' ? 'Показать решение' : undefined}
+                            className={`min-h-0 px-14 pb-4 ${collapsedPanel === 'bottom' ? 'shrink-0 h-[50px] overflow-hidden cursor-pointer' : 'flex-1'}`}
+                        >
                             <TestSolutionPanel
                                 key={current}
                                 testId={id}
                                 taskNumber={current}
+                                examNumber={examNumber}
                                 solutions={solutions[current] ?? EMPTY_SOLUTIONS}
                                 onChange={(s) => setSolutions((prev) => ({ ...prev, [current]: s }))}
                             />

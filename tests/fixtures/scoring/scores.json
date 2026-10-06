@@ -1,0 +1,41 @@
+[
+  {"name": "пусто", "tasks": {}, "primary": 0, "secondary": 0, "taskProgress": {}},
+  {"name": "задача без вариаций", "tasks": {"3": {}}, "primary": 0, "secondary": 0, "taskProgress": {"3": 0}},
+  {"name": "четверть первого уровня", "tasks": {"1": {"1": {"lvl1": {"problems": [1, 0, 0, 0], "controls": []}}}},
+   "primary": 0.1, "secondary": 0.7, "taskProgress": {"1": 0.1}},
+  {"name": "решены все контрольные — уровень полный", "tasks": {"2": {"1": {"lvl1": {"problems": [0, 0, 0], "controls": [1, 3]}}}},
+   "primary": 0.4, "secondary": 2.8, "taskProgress": {"2": 0.4}},
+  {"name": "одна контрольная не решена — доля", "tasks": {"2": {"1": {"lvl1": {"problems": [1, 1], "controls": [1, 0]}}}},
+   "primary": 0.3, "secondary": 2.1, "taskProgress": {"2": 0.3}},
+  {"name": "пустой уровень — ноль", "tasks": {"4": {"1": {"lvl1": {"problems": [], "controls": []}, "lvl2": {"problems": [1], "controls": []}}}},
+   "primary": 0.35, "secondary": 2.45, "taskProgress": {"4": 0.35}},
+  {"name": "полная вариация", "tasks": {"5": {"1": {
+     "lvl1": {"problems": [1], "controls": [1]}, "lvl2": {"problems": [2], "controls": [1]}, "lvl3": {"problems": [1], "controls": [1]}}}},
+   "primary": 1, "secondary": 7, "taskProgress": {"5": 1}},
+  {"name": "среднее по вариациям", "tasks": {"6": {
+     "1": {"lvl1": {"problems": [1], "controls": []}, "lvl2": {"problems": [1], "controls": []}, "lvl3": {"problems": [1], "controls": []}},
+     "2": {"lvl1": {"problems": [0], "controls": []}},
+     "3": {"lvl1": {"problems": [1, 0], "controls": []}}}},
+   "primary": 0.4, "secondary": 2.8, "taskProgress": {"6": 0.4}},
+  {"name": "задача 19 весит 3", "tasks": {"19": {"1": {"lvl1": {"problems": [1], "controls": []}}}},
+   "primary": 1.2, "secondary": 8.4, "taskProgress": {"19": 0.4}},
+  {"name": "задачи 26 и 27 весят 2", "tasks": {
+     "26": {"1": {"lvl1": {"problems": [1], "controls": []}}},
+     "27": {"1": {"lvl2": {"problems": [1, 0], "controls": []}}}},
+   "primary": 1.15, "secondary": 8.05, "taskProgress": {"26": 0.4, "27": 0.175}},
+  {"name": "интерполяция между точками таблицы", "tasks": {
+     "1": {"1": {"lvl1": {"problems": [1], "controls": []}, "lvl2": {"problems": [1], "controls": []}, "lvl3": {"problems": [1], "controls": []}}},
+     "2": {"1": {"lvl1": {"problems": [1], "controls": []}, "lvl2": {"problems": [1], "controls": []}, "lvl3": {"problems": [1], "controls": []}}},
+     "3": {"1": {"lvl1": {"problems": [1], "controls": []}, "lvl2": {"problems": [1], "controls": []}, "lvl3": {"problems": [1], "controls": []}}},
+     "4": {"1": {"lvl1": {"problems": [1], "controls": []}, "lvl2": {"problems": [1], "controls": []}, "lvl3": {"problems": [1], "controls": []}}},
+     "5": {"1": {"lvl1": {"problems": [1], "controls": []}, "lvl2": {"problems": [1], "controls": []}, "lvl3": {"problems": [1], "controls": []}}},
+     "6": {"1": {"lvl1": {"problems": [1], "controls": []}, "lvl2": {"problems": [1], "controls": []}, "lvl3": {"problems": [1], "controls": []}}},
+     "7": {"1": {"lvl1": {"problems": [1, 0], "controls": []}}}},
+   "primary": 6.2, "secondary": 40.6, "taskProgress": {"1": 1, "2": 1, "3": 1, "4": 1, "5": 1, "6": 1, "7": 0.2}},
+  {"name": "решение с последней попытки считается", "tasks": {"8": {"1": {"lvl1": {"problems": [3, 0], "controls": []}}}},
+   "primary": 0.2, "secondary": 1.4, "taskProgress": {"8": 0.2}},
+  {"name": "контрольные без задач", "tasks": {"9": {"1": {"lvl3": {"problems": [], "controls": [1, 1]}}}},
+   "primary": 0.25, "secondary": 1.75, "taskProgress": {"9": 0.25}},
+  {"name": "задача 20 весит 1", "tasks": {"20": {"1": {"lvl1": {"problems": [1], "controls": []}}}},
+   "primary": 0.4, "secondary": 2.8, "taskProgress": {"20": 0.4}}
+]

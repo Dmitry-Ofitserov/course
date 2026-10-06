@@ -6,8 +6,9 @@ from pathlib import Path
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
-from sqlalchemy import text
+import asyncpg
 
+from app import database, db_upgrades, security
 from app.auth.db import async_session_maker, engine
 from app.auth.manager import UserManager
 from app.auth.models import User
@@ -15,23 +16,40 @@ from app.schemas import UserCreate
 from app.auth.user_db import UserDatabase
 from fastapi_users import exceptions
 
-MIGRATIONS_DIR = BACKEND_DIR / "migrations"
-
 TEACHER_LOGIN = os.getenv("TEACHER_LOGIN", "teacher")
-TEACHER_PASSWORD = os.getenv("TEACHER_PASSWORD", "teacher123")
+DEFAULT_TEACHER_PASSWORD = "teacher123"
+TEACHER_PASSWORD = os.getenv("TEACHER_PASSWORD", DEFAULT_TEACHER_PASSWORD)
 
 
-async def run_migrations():
-    files = sorted(MIGRATIONS_DIR.glob("*.sql"))
-    async with engine.begin() as conn:
-        for f in files:
-            sql = f.read_text(encoding="utf-8")
-            for stmt in [s.strip() for s in sql.split(";") if s.strip()]:
-                await conn.execute(text(stmt))
-    print(f"Migrations applied ({len(files)} files).")
+async def upgrade_schema(dry_run: bool) -> None:
+    conn = await asyncpg.connect(
+        user=database.DB_USER, password=database.DB_PASSWORD, host=database.DB_HOST, database=database.DB_NAME,
+    )
+    try:
+        applied = await db_upgrades.prepare(conn, dry_run=dry_run)
+    except db_upgrades.UpgradeError as error:
+        raise SystemExit(f"Обновление базы остановлено: {error}")
+    finally:
+        await conn.close()
+    if dry_run:
+        print(f"Проверка обновлений базы пройдена, будет применено: {len(applied)}. Ничего не изменено.")
+    else:
+        print(f"База в порядке, применено обновлений: {len(applied)}.")
 
 
 async def create_teacher():
+    conn = await asyncpg.connect(
+        user=database.DB_USER, password=database.DB_PASSWORD, host=database.DB_HOST, database=database.DB_NAME,
+    )
+    try:
+        has_teacher = await conn.fetchval("SELECT true FROM users WHERE role = 'teacher' LIMIT 1")
+    finally:
+        await conn.close()
+    if has_teacher:
+        print("Teacher account exists — skipping.")
+        return
+    if security.COOKIE_SECURE and TEACHER_PASSWORD == DEFAULT_TEACHER_PASSWORD:
+        raise SystemExit("Задайте TEACHER_PASSWORD в .env: пароль по умолчанию на сервере запрещён")
     async with async_session_maker() as session:
         user_db = UserDatabase(session, User)
         manager = UserManager(user_db)
@@ -45,35 +63,16 @@ async def create_teacher():
         )
         try:
             user = await manager.create(user_create, safe=False)
-            print(
-                f"Teacher created: id={user.id} login={user.login!r} "
-                f"password={TEACHER_PASSWORD!r}"
-            )
+            print(f"Teacher created: id={user.id} login={user.login!r}")
         except exceptions.UserAlreadyExists:
             print(f"Teacher login {TEACHER_LOGIN!r} already exists — skipping.")
 
 
-async def hash_demo_student():
-    async with async_session_maker() as session:
-        user_db = UserDatabase(session, User)
-        manager = UserManager(user_db)
-        user = await user_db.get_by_email("test")
-        if user is None:
-            print("Demo student 'test' not found — skipping.")
-            return
-        if user.hashed_password.startswith("$"):
-            print("Demo student 'test' already has a hashed password — skipping.")
-            return
-        await user_db.update(
-            user, {"hashed_password": manager.password_helper.hash("test")}
-        )
-        print("Demo student 'test' password hashed (login: test / password: test).")
-
-
 async def main():
-    await run_migrations()
-    await create_teacher()
-    await hash_demo_student()
+    dry_run = "--dry-run" in sys.argv
+    await upgrade_schema(dry_run)
+    if not dry_run:
+        await create_teacher()
     await engine.dispose()
 
 

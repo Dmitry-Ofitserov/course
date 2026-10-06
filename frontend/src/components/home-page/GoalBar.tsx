@@ -4,6 +4,7 @@ import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Trash2, X } from 'lucide-react';
 import HoverCard from '@/components/HoverCard';
+import { useConversion } from '@/lib/stores/useConversion';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useGoalStore } from '@/lib/stores/useGoalStore';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
@@ -126,6 +127,7 @@ function GoalEditor({ studentId, goal, prefill, anchor, onClose }: {
 }
 
 export default function GoalBar({ children }: { children: ReactNode }) {
+    useConversion();
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const studentId = useViewedUserId();
     const goal = useGoalStore((s) => s.goal);

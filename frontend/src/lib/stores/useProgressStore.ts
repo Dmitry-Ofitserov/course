@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { fetchUserProgress } from '@/lib/utils/api';
+import { fetchUserProgress, SubmitResult } from '@/lib/utils/api';
 import { 
     calculateAllTasksProgress, 
     calculateAllTopicsCompletion, 
@@ -32,8 +32,8 @@ export interface VariationCompletion {
     pendingControls?: PendingControl[];
     levels: {
         [level: string]: {
-            problems: { id: number; progress: number; solvedAttempt: number, lastAttempts: number, is_hidden?: boolean }[];
-            controls: { id: number; progress: number; solvedAttempt: number, lastAttempts: number, is_hidden?: boolean }[];
+            problems: { id: number; progress: number; solvedAttempt: number, lastAttempts: number, reopened?: number[], is_hidden?: boolean }[];
+            controls: { id: number; progress: number; solvedAttempt: number, lastAttempts: number, reopened?: number[], is_hidden?: boolean }[];
             topics: {
                 [topicId: string]: {
                     id: number;
@@ -78,6 +78,7 @@ interface ProgressStore {
         levelKey: string,
         problemId: number,
         isCorrect: number,
+        server?: Pick<SubmitResult, 'progress' | 'solvedAttempt' | 'lastAttempts' | 'reopened'>,
     ) => void;
 }
 
@@ -100,7 +101,7 @@ export const useProgressStore = create<ProgressStore>((set) => ({
         const data = await fetchUserProgress(userId);
         useProgressStore.getState().hydrateProgress(userId, data.userProgress);
     },
-    updateProgressAfterSubmit: (taskId, variationOrder, levelKey, problemId, isCorrect) => {
+    updateProgressAfterSubmit: (taskId, variationOrder, levelKey, problemId, isCorrect, server) => {
         console.log("isCorrect:", isCorrect);
         const state = useProgressStore.getState();
         const { completionData, progressData } = state;
@@ -113,7 +114,12 @@ export const useProgressStore = create<ProgressStore>((set) => ({
 
             const problem = level.problems.find(p => p.id === problemId) || level.controls.find(p => p.id === problemId);
 
-            if (problem) {
+            if (problem && server?.progress != null) {
+                problem.progress = server.progress;
+                problem.solvedAttempt = server.solvedAttempt ?? 0;
+                problem.lastAttempts = server.lastAttempts ?? 0;
+                problem.reopened = server.reopened ?? [];
+            } else if (problem) {
                 if (isCorrect !== 2) problem.progress += 1;
                 if (isCorrect === 1 && problem.solvedAttempt === 0) problem.solvedAttempt = problem.progress - 1;
                 if (isCorrect === 2) problem.lastAttempts += 1;

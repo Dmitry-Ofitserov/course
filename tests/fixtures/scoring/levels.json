@@ -1,0 +1,21 @@
+[
+  {"name": "ничего", "levels": {}, "stored": 0, "realLevel": 0, "curlvl": 0, "pendingControls": []},
+  {"name": "первый уровень пройден", "levels": {"lvl1": {"controls": [1, 2]}, "lvl2": {"controls": [0]}},
+   "stored": 0, "realLevel": 1, "curlvl": 1, "pendingControls": []},
+  {"name": "все три уровня", "levels": {"lvl1": {"controls": [1]}, "lvl2": {"controls": [1]}, "lvl3": {"controls": [3]}},
+   "stored": 0, "realLevel": 3, "curlvl": 3, "pendingControls": []},
+  {"name": "разрыв останавливает счёт", "levels": {"lvl1": {"controls": [1]}, "lvl2": {"controls": [0]}, "lvl3": {"controls": [1]}},
+   "stored": 0, "realLevel": 1, "curlvl": 1, "pendingControls": []},
+  {"name": "уровень без контрольных не засчитывается", "levels": {"lvl1": {"controls": []}, "lvl2": {"controls": [1]}},
+   "stored": 0, "realLevel": 0, "curlvl": 0, "pendingControls": []},
+  {"name": "скрытая нерешённая контрольная не мешает", "levels": {"lvl1": {"controls": [1, 0], "hidden": [1]}},
+   "stored": 0, "realLevel": 1, "curlvl": 1, "pendingControls": []},
+  {"name": "все контрольные скрыты", "levels": {"lvl1": {"controls": [1], "hidden": [0]}},
+   "stored": 0, "realLevel": 0, "curlvl": 0, "pendingControls": []},
+  {"name": "медаль остаётся после добавления контрольных", "levels": {"lvl1": {"controls": [1, 0, 0]}},
+   "stored": 1, "realLevel": 0, "curlvl": 1, "pendingControls": [{"level": 1, "count": 2}]},
+  {"name": "медаль выше реального уровня без контрольных", "levels": {"lvl1": {"controls": [1]}, "lvl2": {"controls": []}},
+   "stored": 2, "realLevel": 1, "curlvl": 2, "pendingControls": [{"level": 2, "count": 0}]},
+  {"name": "сохранённый уровень ниже реального", "levels": {"lvl1": {"controls": [1]}, "lvl2": {"controls": [1]}},
+   "stored": 1, "realLevel": 2, "curlvl": 2, "pendingControls": []}
+]

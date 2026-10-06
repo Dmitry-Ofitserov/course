@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useProgressPulse } from '@/lib/utils/progressPulse';
-import { ProgressBar, ProgressDelta } from '@/components/ProgressBar';
+import { ProgressBar, ProgressDelta, ProgressValue } from '@/components/ProgressBar';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
 import { useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
@@ -51,7 +51,7 @@ function VariationMeter({
                 {children}
                 <div className="flex items-center justify-end gap-1.5 text-white/90 font-semibold whitespace-nowrap tabular-nums min-w-[12ch]">
                     <ProgressDelta pulse={pulse} digits={1} className="progress-delta-on-dark text-[12px]" />
-                    <span>{`${(pulse.shown * 100).toFixed(1)}%`}</span>
+                    <ProgressValue pulse={pulse} digits={1} onDark className="origin-right" />
                 </div>
             </div>
             <div className="flex justify-center">

@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { ChangeSet, EditorState, Prec } from '@codemirror/state';
+import { ChangeSet, Compartment, EditorState, Prec } from '@codemirror/state';
+import CopyGuard from '@/components/CopyGuard';
 import {
     EditorView,
     crosshairCursor,
@@ -56,17 +57,29 @@ export default function CollabCodeEditor({
     codeRef,
     onRun,
     onDocChange,
+    locked = false,
 }: {
     widgetId: string;
     codeRef: MutableRefObject<(() => string) | null>;
     onRun: () => void;
     onDocChange?: (code: string) => void;
+    locked?: boolean;
 }) {
     const { channel, connected } = useBoardChannel();
     const parentRef = useRef<HTMLDivElement>(null);
     const onRunRef = useRef(onRun);
     const onDocChangeRef = useRef(onDocChange);
     const [loaded, setLoaded] = useState(false);
+    const viewRef = useRef<EditorView | null>(null);
+    const lockRef = useRef(locked);
+    const lockCompartment = useRef(new Compartment());
+
+    const lockExtensions = (value: boolean) => [EditorState.readOnly.of(value), EditorView.editable.of(!value)];
+
+    useEffect(() => {
+        lockRef.current = locked;
+        viewRef.current?.dispatch({ effects: lockCompartment.current.reconfigure(lockExtensions(locked)) });
+    }, [locked]);
 
     useEffect(() => {
         onDocChangeRef.current = onDocChange;
@@ -110,6 +123,7 @@ export default function CollabCodeEditor({
                             conditionFileCompletion,
                             python(),
                             editorTheme,
+                            lockCompartment.current.of(lockExtensions(lockRef.current)),
                             collab({ startVersion: message.version, clientID: crypto.randomUUID() }),
                             EditorView.updateListener.of((update) => {
                                 if (!update.docChanged) return;
@@ -119,6 +133,7 @@ export default function CollabCodeEditor({
                         ],
                     }),
                 });
+                viewRef.current = view;
                 codeRef.current = () => view?.state.doc.toString() ?? '';
                 onDocChangeRef.current?.(message.doc);
                 setLoaded(true);
@@ -147,19 +162,20 @@ export default function CollabCodeEditor({
             unsubscribe();
             clearTimeout(retry);
             view?.destroy();
+            viewRef.current = null;
             codeRef.current = null;
             setLoaded(false);
         };
     }, [channel, connected, widgetId, codeRef]);
 
     return (
-        <div className="relative h-full">
+        <CopyGuard locked={locked} className="relative h-full">
             <div ref={parentRef} className="h-full" />
             {!loaded && (
                 <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-400">
                     {connected ? 'Загрузка кода…' : 'Нет связи с доской'}
                 </div>
             )}
-        </div>
+        </CopyGuard>
     );
 }

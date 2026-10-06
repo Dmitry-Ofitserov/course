@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import {
     serverFetchAnswerCounts,
+    serverFetchScoreConversion,
     serverFetchHomework,
     serverFetchMe,
     serverFetchStudents,
@@ -19,6 +20,7 @@ const EMPTY: BootstrapData = {
     tooltips: null,
     taskGroups: null,
     answerCounts: null,
+    conversion: null,
 };
 
 export const loadBootstrap = cache(async (): Promise<BootstrapData> => {
@@ -28,15 +30,16 @@ export const loadBootstrap = cache(async (): Promise<BootstrapData> => {
     const students = user.role === 'teacher' ? await serverFetchStudents() : [];
     const effectiveUserId = user.role === 'teacher' ? students[0]?.id ?? null : user.id;
 
-    const [userProgress, homework, tooltips, taskGroups, answerCounts] = await Promise.all([
+    const [userProgress, homework, tooltips, taskGroups, answerCounts, conversion] = await Promise.all([
         effectiveUserId != null ? serverFetchUserProgress(effectiveUserId) : null,
         effectiveUserId != null ? serverFetchHomework(effectiveUserId) : null,
         serverFetchTooltips(),
         serverFetchTaskGroups(),
         serverFetchAnswerCounts(),
+        serverFetchScoreConversion(),
     ]);
 
-    return { user, students, userProgress, effectiveUserId, homework, tooltips, taskGroups, answerCounts };
+    return { user, students, userProgress, effectiveUserId, homework, tooltips, taskGroups, answerCounts, conversion };
 });
 
 export interface BootstrapTask {

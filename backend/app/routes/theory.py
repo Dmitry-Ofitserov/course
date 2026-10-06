@@ -18,6 +18,10 @@ DEFAULT_GROUP_COLOR = "#6b7280"
 router = APIRouter(prefix="/api/theory", tags=["theory"])
 
 
+BASIC_TASK = 0
+MAX_TASK = 27
+
+
 class SlideContent(BaseModel):
     text: str
 
@@ -30,6 +34,10 @@ class SlideCreate(BaseModel):
 
 class SlideGroupAssign(BaseModel):
     group_id: int | None = None
+
+
+class SlideTasks(BaseModel):
+    task_ids: list[int]
 
 
 class GroupCreate(BaseModel):
@@ -48,11 +56,39 @@ def _check_color(color: str) -> str:
     return color.lower()
 
 
+def _check_task(task_id: int) -> int:
+    if not BASIC_TASK <= task_id <= MAX_TASK:
+        raise HTTPException(status_code=400, detail="Недопустимое задание")
+    return task_id
+
+
 async def _groups(conn: asyncpg.Connection) -> list[dict]:
     rows = await conn.fetch(
         "SELECT id, title, color, position FROM slide_groups ORDER BY position, id"
     )
     return [dict(row) for row in rows]
+
+
+async def _task_links(conn: asyncpg.Connection, task_id: int) -> list[dict]:
+    rows = await staging.overlay(
+        conn, "slide_link",
+        await conn.fetch(
+            "SELECT id, slide_id, position FROM theory_slide_tasks WHERE task_id = $1", task_id
+        ),
+        "draft",
+    )
+    rows.sort(key=lambda row: (row["position"], row["id"]))
+    return rows
+
+
+async def _append_link(conn: asyncpg.Connection, slide_id: int, task_id: int) -> None:
+    position = await conn.fetchval(
+        "SELECT COALESCE(MAX(position), 0) + 1 FROM theory_slide_tasks WHERE task_id = $1", task_id
+    )
+    await conn.execute(
+        "INSERT INTO theory_slide_tasks (slide_id, task_id, position) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+        slide_id, task_id, position,
+    )
 
 
 @router.get("/slides")
@@ -61,14 +97,37 @@ async def list_slides(
     conn: asyncpg.Connection = Depends(get_db),
     view: str = Depends(staging.content_view),
 ):
-    rows = await conn.fetch(
-        "SELECT id, task_id, group_id, position, content, is_hidden FROM theory_slides ORDER BY task_id, position, id"
+    slides = await staging.resolve(
+        conn, "slide",
+        await conn.fetch("SELECT id, group_id, content, is_hidden FROM theory_slides"),
+        view,
     )
-    slides = await staging.resolve(conn, "slide", rows, view)
     if user.role != "teacher":
         slides = [s for s in slides if not s["is_hidden"]]
-    slides.sort(key=lambda slide: (slide["task_id"], slide["position"], slide["id"]))
-    return {"slides": slides, "groups": await _groups(conn)}
+    links = await conn.fetch("SELECT id, slide_id, task_id, position FROM theory_slide_tasks")
+    if view == "draft":
+        links = await staging.overlay(conn, "slide_link", links, view)
+    by_slide: dict[int, list] = {}
+    for link in links:
+        by_slide.setdefault(link["slide_id"], []).append(link)
+
+    placed = []
+    for slide in slides:
+        own = sorted(by_slide.get(slide["id"], []), key=lambda link: link["task_id"])
+        tasks = [link["task_id"] for link in own]
+        if not own:
+            own = [{"id": None, "task_id": BASIC_TASK, "position": 10**6 + slide["id"]}]
+            tasks = [BASIC_TASK]
+        for link in own:
+            placed.append({
+                **slide,
+                "task_id": link["task_id"],
+                "position": link["position"],
+                "link_id": link["id"],
+                "tasks": tasks,
+            })
+    placed.sort(key=lambda slide: (slide["task_id"], slide["position"], slide["id"]))
+    return {"slides": placed, "groups": await _groups(conn)}
 
 
 @router.post("/slides")
@@ -79,37 +138,40 @@ async def create_slide(
 ):
     if payload.side not in ("left", "right"):
         raise HTTPException(status_code=400, detail="Недопустимая сторона")
+    task_id = _check_task(payload.task_id)
 
-    ids = [
-        row["id"]
-        for row in await conn.fetch(
-            "SELECT id FROM theory_slides WHERE task_id = $1 ORDER BY position, id", payload.task_id
-        )
-    ]
+    links = await conn.fetch(
+        "SELECT id, slide_id FROM theory_slide_tasks WHERE task_id = $1 ORDER BY position, id", task_id
+    )
+    slide_ids = [row["slide_id"] for row in links]
     if payload.neighbor_id is None:
-        target = len(ids)
-    elif payload.neighbor_id in ids:
-        index = ids.index(payload.neighbor_id)
+        target = len(links)
+    elif payload.neighbor_id in slide_ids:
+        index = slide_ids.index(payload.neighbor_id)
         target = index if payload.side == "left" else index + 1
     else:
         raise HTTPException(status_code=404, detail="Слайд не найден")
 
     content = {"text": ""}
     new_id = await conn.fetchval(
-        "INSERT INTO theory_slides (task_id, position, content, is_hidden) VALUES ($1, $2, $3, true) RETURNING id",
-        payload.task_id, target + 1, content,
+        "INSERT INTO theory_slides (content, is_hidden) VALUES ($1, true) RETURNING id", content,
     )
-    for position, slide_id in enumerate(ids[:target] + [new_id] + ids[target:], start=1):
+    link_id = await conn.fetchval(
+        "INSERT INTO theory_slide_tasks (slide_id, task_id, position) VALUES ($1, $2, $3) RETURNING id",
+        new_id, task_id, target + 1,
+    )
+    link_ids = [row["id"] for row in links]
+    for position, current in enumerate(link_ids[:target] + [link_id] + link_ids[target:], start=1):
         await conn.execute(
-            "UPDATE theory_slides SET position = $1 WHERE id = $2 AND position <> $1", position, slide_id
+            "UPDATE theory_slide_tasks SET position = $1 WHERE id = $2 AND position <> $1", position, current
         )
     await staging.stage(
         conn, "slide", new_id, {"hidden": False}, op="create",
         author_id=teacher.id, label="Новый слайд",
     )
     return {
-        "id": new_id, "task_id": payload.task_id, "group_id": None,
-        "position": target + 1, "content": content, "is_hidden": True,
+        "id": new_id, "task_id": task_id, "group_id": None, "position": target + 1,
+        "link_id": link_id, "tasks": [task_id], "content": content, "is_hidden": True,
     }
 
 
@@ -123,9 +185,8 @@ async def update_slide(
     exists = await conn.fetchval("SELECT 1 FROM theory_slides WHERE id = $1", slide_id)
     if exists is None:
         raise HTTPException(status_code=404, detail="Слайд не найден")
-    await staging.stage(
-        conn, "slide", slide_id, {"content": {"text": payload.text}},
-        author_id=teacher.id,
+    await staging.stage_field(
+        conn, "slide", slide_id, "content", {"text": payload.text}, author_id=teacher.id,
     )
     return {"status": "ok"}
 
@@ -157,8 +218,12 @@ async def delete_slide(
 
 
 async def _perform_delete_slide(conn, slide_id: int) -> bool:
+    link_ids = [
+        row["id"] for row in await conn.fetch("SELECT id FROM theory_slide_tasks WHERE slide_id = $1", slide_id)
+    ]
     result = await conn.execute("DELETE FROM theory_slides WHERE id = $1", slide_id)
     await staging.forget_entities(conn, "slide", [slide_id])
+    await staging.forget_entities(conn, "slide_link", link_ids)
     return not result.endswith(" 0")
 
 
@@ -187,24 +252,21 @@ async def set_slide_hidden(
 async def move_slide(
     slide_id: int,
     direction: str,
+    task_id: int | None = None,
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
     if direction not in ("up", "down"):
         raise HTTPException(status_code=400, detail="Недопустимое направление")
-    task_id = await conn.fetchval("SELECT task_id FROM theory_slides WHERE id = $1", slide_id)
     if task_id is None:
+        tasks = [row["task_id"] for row in await conn.fetch("SELECT task_id FROM theory_slide_tasks WHERE slide_id = $1", slide_id)]
+        if len(tasks) != 1:
+            raise HTTPException(status_code=400, detail="Укажите задание")
+        task_id = tasks[0]
+    rows = await _task_links(conn, _check_task(task_id))
+    index = next((i for i, row in enumerate(rows) if row["slide_id"] == slide_id), None)
+    if index is None:
         raise HTTPException(status_code=404, detail="Слайд не найден")
-
-    rows = await staging.overlay(
-        conn, "slide",
-        await conn.fetch(
-            "SELECT id, position FROM theory_slides WHERE task_id = $1 ORDER BY position, id", task_id
-        ),
-        "draft",
-    )
-    rows.sort(key=lambda row: (row["position"], row["id"]))
-    index = next(i for i, row in enumerate(rows) if row["id"] == slide_id)
     target = index - 1 if direction == "up" else index + 1
     if not 0 <= target < len(rows):
         return {"status": "ok"}
@@ -217,10 +279,37 @@ async def move_slide(
     ]
     if changed:
         await staging.stage_order(
-            conn, "slide", f"order-slides:{task_id}", changed,
+            conn, "slide_link", f"order-slides:{task_id}", changed,
             author_id=teacher.id, label="Порядок слайдов",
         )
     return {"status": "ok", "staged": True}
+
+
+@router.put("/slides/{slide_id}/tasks")
+async def set_slide_tasks(
+    slide_id: int,
+    payload: SlideTasks,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    exists = await conn.fetchval("SELECT 1 FROM theory_slides WHERE id = $1", slide_id)
+    if exists is None:
+        raise HTTPException(status_code=404, detail="Слайд не найден")
+    wanted = {_check_task(task_id) for task_id in payload.task_ids}
+    if len(wanted) > 1:
+        wanted.discard(BASIC_TASK)
+    if not wanted:
+        wanted = {BASIC_TASK}
+
+    current = await conn.fetch("SELECT id, task_id FROM theory_slide_tasks WHERE slide_id = $1", slide_id)
+    dropped = [row["id"] for row in current if row["task_id"] not in wanted]
+    if dropped:
+        await conn.execute("DELETE FROM theory_slide_tasks WHERE id = ANY($1::int[])", dropped)
+        await staging.forget_entities(conn, "slide_link", dropped)
+    for task_id in sorted(wanted - {row["task_id"] for row in current}):
+        await _append_link(conn, slide_id, task_id)
+    await staging.bump_version(conn)
+    return {"status": "ok", "tasks": sorted(wanted)}
 
 
 @router.post("/slides/{slide_id}/group")
