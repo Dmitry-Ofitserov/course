@@ -20,7 +20,7 @@ Everything lives on **one address**. That is deliberate: the login cookie then b
 ## 1. Rent a server
 
 - **Where:** a Russian provider (Selectel, Timeweb Cloud, Yandex Cloud, REG.RU VPS). Student names are personal data; storing them on a server in Russia avoids the 152-ФЗ question entirely.
-- **Size:** 2 vCPU, 4 GB RAM, 40 GB disk. (2 GB RAM works if you add swap — step 2.)
+- **Size:** at least 1 vCPU, 2 GB RAM (with swap — step 3), 20 GB disk; that runs the site and the nightly unit and integration tests. Browser tests on the server (`UPDATE_BROWSER_TESTS=1`) need about 40 GB disk and 4 GB RAM. 1 GB RAM is not enough: the frontend build alone needs 1–1.5 GB.
 - **System:** Ubuntu 24.04 LTS.
 - Add your SSH public key when creating it (`cat ~/.ssh/id_ed25519.pub` locally; create one with `ssh-keygen -t ed25519` if it doesn't exist).
 
@@ -65,10 +65,10 @@ systemctl enable --now fail2ban
 
 **Before closing this window**, open a second terminal and check `ssh course@<server-ip>` works. From now on use that.
 
-Only with 2 GB RAM — add swap so the frontend build doesn't run out of memory:
+With less than 4 GB RAM — add swap so the frontend build doesn't run out of memory (2 GB of swap; on a 20 GB disk don't make it bigger):
 
 ```bash
-sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
@@ -196,7 +196,7 @@ For a copy off the server (strongly recommended — a lost disk or account takes
 
 New versions install themselves at night. You only decide **which** version: whatever the `release` branch on GitHub points at. Pushing to `master` deploys nothing.
 
-**Releasing** (on your computer, after `./test.sh` passes and everything is pushed):
+**Releasing** (on your computer, after `./test.sh` **and `./e2e.sh`** pass and everything is pushed — the server does not run the browser tests unless `.env` has `UPDATE_BROWSER_TESTS=1`):
 
 ```bash
 git push origin master:release
@@ -205,7 +205,7 @@ git push origin master:release
 **What the server does at 05:00** (`deploy/update.sh`):
 
 1. Asks GitHub whether `release` moved. If not, it stops.
-2. Checks the new version out into a **separate folder** (`deploy/state/course-candidate`) and runs every test there: unit, integration and browser tests (~6 minutes). The running site is not touched; if anything fails, it stays exactly as it was.
+2. Checks there are at least 4 GB free on the disk, then checks the new version out into a **separate folder** (`deploy/state/course-candidate`) and runs the tests there: unit and integration, plus browser tests when `UPDATE_BROWSER_TESTS=1` (~6 minutes on 2 cores, roughly twice that on 1). The running site is not touched; if anything fails, it stays exactly as it was.
 3. Only then switches the real folder to the new version, builds it, tries the database upgrades in a transaction it rolls back, and saves `pre-deploy/<time>.dump`. A failure here also leaves the site as it was.
 4. Starts the new version (a few seconds of downtime) and checks the site answers.
 5. If it does not, it puts everything back by itself: the previous images (kept as `course-backend:previous` / `course-frontend:previous`), the previous code and, when the new version had already changed the database, the database from the dump taken a minute earlier.

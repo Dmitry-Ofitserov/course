@@ -3,6 +3,7 @@ STATE="$REPO/deploy/state"
 STATUS_DIR="$REPO/deploy/status"
 CANDIDATE="$STATE/course-candidate"
 HEALTH_TIMEOUT=${HEALTH_TIMEOUT:-180}
+MIN_FREE_GB=${MIN_FREE_GB:-4}
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
 
 mkdir -p "$STATE/logs" "$STATUS_DIR"

@@ -65,6 +65,10 @@ fi
 log "Новая версия $RELEASE_SHORT: $RELEASE_SUBJECT (сейчас $(git rev-parse --short "$CURRENT"))"
 
 check_server() {
+    local free_kb
+    free_kb=$(df -Pk "$REPO" | awk 'NR == 2 {print $4}')
+    [ "$free_kb" -ge $((MIN_FREE_GB * 1024 * 1024)) ] \
+        || { echo "На диске свободно $((free_kb / 1024 / 1024)) ГБ, нужно хотя бы $MIN_FREE_GB: docker system df покажет, что занимает место"; return 1; }
     [ -z "$(git status --porcelain --untracked-files=no)" ] \
         || { echo "На сервере изменены файлы проекта:"; git status --short --untracked-files=no; return 1; }
     [ -n "$(service_container db)" ] && [ -n "$(service_container backend)" ] && [ -n "$(service_container frontend)" ] \
@@ -81,8 +85,12 @@ prepare_candidate() {
 }
 step "Подготовка отдельной копии" prepare_candidate || fail_untouched "Не удалось подготовить копию для проверки."
 step "Модульные и интеграционные тесты" bash -c "cd '$CANDIDATE' && ./test.sh" || fail_untouched "Тесты не прошли."
-step "Браузерные тесты" bash -c "cd '$CANDIDATE' && ./e2e.sh" \
-    || fail_untouched "Браузерные тесты не прошли. Снимки и отчёт: deploy/state/course-candidate/e2e/results."
+if [ "$(env_value UPDATE_BROWSER_TESTS)" = "1" ]; then
+    step "Браузерные тесты" bash -c "cd '$CANDIDATE' && ./e2e.sh" \
+        || fail_untouched "Браузерные тесты не прошли. Снимки и отчёт: deploy/state/course-candidate/e2e/results."
+else
+    log "Браузерные тесты на сервере выключены (UPDATE_BROWSER_TESTS в .env) — их запускают перед выпуском: ./e2e.sh"
+fi
 
 undo_live() {
     git checkout --quiet -B release "$CURRENT"
