@@ -28,19 +28,22 @@ function Half({ rows, current }: { rows: [number, number][]; current: number }) 
 
 export default function ConversionHover({ primary, children }: { primary: number; children: ReactNode }) {
     const table = useConversion();
-    const [hover, setHover] = useState<DOMRect | null>(null);
+    const [hover, setHover] = useState<{ rect: DOMRect; barBottom: number } | null>(null);
     const middle = Math.ceil(table.length / 2);
     const current = Math.floor(primary + 1e-9);
 
     return (
         <span
-            onMouseEnter={(event) => setHover(event.currentTarget.getBoundingClientRect())}
+            onMouseEnter={(event) => setHover({
+                rect: event.currentTarget.getBoundingClientRect(),
+                barBottom: event.currentTarget.closest('header')?.getBoundingClientRect().bottom ?? 0,
+            })}
             onMouseLeave={() => setHover(null)}
             className="cursor-default"
         >
             {children}
             {hover && typeof document !== 'undefined' && createPortal(
-                <HoverCard anchorRect={hover}>
+                <HoverCard anchorRect={hover.rect} placement="below" minTop={hover.barBottom + 8}>
                     <div className="mb-1 text-center text-[12px] font-semibold text-gray-100">Перевод первичных баллов в тестовые</div>
                     <div className="flex gap-3">
                         <Half rows={table.slice(0, middle)} current={current} />

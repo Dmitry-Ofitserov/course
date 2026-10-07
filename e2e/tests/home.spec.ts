@@ -35,3 +35,15 @@ test('coming back to the home page draws the board at its final size from the fi
     const last = frames[frames.length - 1];
     expect(frames.filter(([w, h]) => w !== last[0] || h !== last[1])).toEqual([]);
 });
+
+test('the score conversion table opens below the top bar', async ({ page }) => {
+    await signIn(page, ANYA);
+    await open(page, '/');
+    await page.getByText('/29').hover();
+    const title = page.getByText('Перевод первичных баллов в тестовые');
+    await expect(title).toBeVisible();
+    const card = (await title.locator('..').boundingBox())!;
+    const bar = (await page.locator('header').first().boundingBox())!;
+    expect(card.y, 'the card starts below the top bar').toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(card.x + card.width).toBeLessThanOrEqual(1600);
+});

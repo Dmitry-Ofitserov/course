@@ -1,13 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Eraser, Pen, Hand, MousePointer2, Image as ImageIcon, LayoutGrid } from 'lucide-react';
+import { Eraser, Pen, Hand, MousePointer2, Image as ImageIcon, LayoutGrid, Slash, MoveUpRight, Square, Circle, Triangle, type LucideIcon } from 'lucide-react';
 import { uploadBoardImage } from '@/lib/utils/api';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
 import BoardWidget from './BoardWidget';
 import { BoardChannel, BoardChannelContext } from './boardChannel';
 import { WIDGET_ICONS, WIDGET_KINDS, WIDGET_LABELS, newWidget, type WidgetKind, type WidgetObj, type WidgetPatch } from './widgetTypes';
 import { newId } from '@/lib/utils/newId';
+import { shapePoints, snapDirection, type Point, type ShapeKind } from './shapes';
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 const WS_URL = API_URL.replace(/^http/, 'ws');
@@ -57,7 +58,18 @@ function canScrollWithin(target: EventTarget | null, container: Element, dx: num
     return false;
 }
 
-type Tool = 'pen' | 'select' | 'pan';
+type Tool = 'pen' | 'select' | 'pan' | ShapeKind;
+
+const SHAPE_TOOLS: { kind: ShapeKind; title: string; icon: LucideIcon }[] = [
+    { kind: 'line', title: 'Линия (с Shift — по горизонтали, вертикали или диагонали)', icon: Slash },
+    { kind: 'arrow', title: 'Стрелка (с Shift — по горизонтали, вертикали или диагонали)', icon: MoveUpRight },
+    { kind: 'rect', title: 'Прямоугольник (с Shift — квадрат)', icon: Square },
+    { kind: 'ellipse', title: 'Эллипс (с Shift — круг)', icon: Circle },
+    { kind: 'triangle', title: 'Треугольник (с Shift — равные ширина и высота)', icon: Triangle },
+];
+
+const isShape = (tool: Tool): tool is ShapeKind => SHAPE_TOOLS.some((shape) => shape.kind === tool);
+const draws = (tool: Tool) => tool === 'pen' || isShape(tool);
 type HistoryEntry =
     | { kind: 'add'; objects: Obj[] }
     | { kind: 'delete'; objects: Obj[] }
@@ -77,6 +89,7 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
     const objectsRef = useRef<Obj[]>([]);
     const viewRef = useRef<View>({ x: 0, y: 0, scale: 1 });
     const drawingRef = useRef<LineObj | null>(null);
+    const strokeRef = useRef<{ tool: 'pen' | ShapeKind; start: Point; last: Point; shift: boolean } | null>(null);
     const dragRef = useRef<{ ids: string[]; lastX: number; lastY: number; originals: Obj[] } | null>(null);
     const panRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
     const marqueeRef = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
@@ -350,6 +363,19 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
         return null;
     };
 
+    const reshape = () => {
+        const line = drawingRef.current;
+        const stroke = strokeRef.current;
+        if (!line || !stroke) return;
+        if (stroke.tool === 'pen') {
+            if (stroke.shift) line.points = [stroke.start, snapDirection(stroke.start, stroke.last)];
+            else line.points.push(stroke.last);
+        } else {
+            line.points = shapePoints(stroke.tool, stroke.start, stroke.last, stroke.shift, line.width);
+        }
+        redraw();
+    };
+
     const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
         canvasRef.current?.setPointerCapture(e.pointerId);
         const isPan = tool === 'pan' || e.button === 1 || e.button === 2;
@@ -359,8 +385,9 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
             return;
         }
         const w = toWorld(e.clientX, e.clientY);
-        if (tool === 'pen') {
+        if (draws(tool)) {
             drawingRef.current = { id: newId(), type: 'line', points: [[w.x, w.y]], color, width: size };
+            strokeRef.current = { tool: tool as 'pen' | ShapeKind, start: [w.x, w.y], last: [w.x, w.y], shift: e.shiftKey };
         } else if (tool === 'select') {
             const gb = selectionBBox();
             if (gb) {
@@ -431,11 +458,10 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
             return;
         }
 
-        if (drawingRef.current) {
-            const points = drawingRef.current.points;
-            if (e.shiftKey) drawingRef.current.points = [points[0], [w.x, w.y]];
-            else points.push([w.x, w.y]);
-            redraw();
+        if (drawingRef.current && strokeRef.current) {
+            strokeRef.current.last = [w.x, w.y];
+            strokeRef.current.shift = e.shiftKey;
+            reshape();
         } else if (dragRef.current) {
             const d = dragRef.current;
             const dx = w.x - d.lastX, dy = w.y - d.lastY;
@@ -457,8 +483,11 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
     const onPointerUp = () => {
         if (drawingRef.current) {
             const line = drawingRef.current;
+            const shape = strokeRef.current?.tool !== 'pen';
             drawingRef.current = null;
-            if (line.points.length > 1) {
+            strokeRef.current = null;
+            const box = bbox(line);
+            if (line.points.length > 1 && (!shape || (box && box.w + box.h > 2))) {
                 objectsRef.current = [...objectsRef.current, line];
                 send({ type: 'add', object: line });
                 record({ kind: 'add', objects: [copy(line)] });
@@ -642,7 +671,14 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
     };
 
     useEffect(() => {
+        const onShift = (e: KeyboardEvent) => {
+            const stroke = strokeRef.current;
+            if (e.key !== 'Shift' || !stroke || stroke.shift === (e.type === 'keydown')) return;
+            stroke.shift = e.type === 'keydown';
+            if (stroke.tool !== 'pen') reshape();
+        };
         const onKey = (e: KeyboardEvent) => {
+            onShift(e);
             if (isEditable(e.target)) return;
             if ((e.key === 'Delete' || e.key === 'Backspace') && selectedRef.current.size) deleteSelected();
             if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -667,8 +703,13 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
             }
         };
         window.addEventListener('keydown', onKey);
+        window.addEventListener('keyup', onShift);
         window.addEventListener('paste', onPaste);
-        return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('paste', onPaste); };
+        return () => {
+            window.removeEventListener('keydown', onKey);
+            window.removeEventListener('keyup', onShift);
+            window.removeEventListener('paste', onPaste);
+        };
     }, [lessonId]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const toolBtn = (active: boolean) => `p-2 rounded-lg ${active ? 'bg-gray-800 text-white' : 'bg-white border border-gray-300 text-gray-600'}`;
@@ -676,16 +717,23 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
     return (
         <div className="h-full flex flex-col">
             <div className="flex items-center gap-3 px-3 py-2 border-b border-gray-200 bg-gray-50">
-                <button onClick={() => setTool('pen')} title="Перо (с Shift — прямая линия; Ctrl+Z — отменить, Ctrl+Shift+Z — вернуть)" className={toolBtn(tool === 'pen')}><Pen size={16} /></button>
+                <button onClick={() => setTool('pen')} title="Перо (с Shift — прямая по горизонтали, вертикали или диагонали; Ctrl+Z — отменить, Ctrl+Shift+Z — вернуть)" className={toolBtn(tool === 'pen')}><Pen size={16} /></button>
+                <div className="flex items-center gap-1">
+                    {SHAPE_TOOLS.map(({ kind, title, icon: Icon }) => (
+                        <button key={kind} onClick={() => setTool(kind)} title={title} aria-label={title} className={toolBtn(tool === kind)}>
+                            <Icon size={16} />
+                        </button>
+                    ))}
+                </div>
                 <button onClick={() => setTool('select')} title="Выбор / перемещение" className={toolBtn(tool === 'select')}><MousePointer2 size={16} /></button>
                 <button onClick={() => setTool('pan')} title="Перемещение холста" className={toolBtn(tool === 'pan')}><Hand size={16} /></button>
 
                 <div className="flex items-center gap-1.5 ml-1">
                     {COLORS.map((c) => (
-                        <button key={c} onClick={() => { setColor(c); setTool('pen'); }} className="w-6 h-6 rounded-full border-2"
+                        <button key={c} onClick={() => { setColor(c); if (!draws(tool)) setTool('pen'); }} className="w-6 h-6 rounded-full border-2"
                             style={{ backgroundColor: c, borderColor: color === c ? '#111827' : 'transparent' }} />
                     ))}
-                    <input type="color" value={color} onChange={(e) => { setColor(e.target.value); setTool('pen'); }}
+                    <input type="color" value={color} onChange={(e) => { setColor(e.target.value); if (!draws(tool)) setTool('pen'); }}
                         className="w-6 h-6 rounded cursor-pointer border border-gray-300 bg-white" title="Свой цвет" />
                 </div>
 
