@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from .routes import users, tasks, problems, uploads, theory, tests, lessons, goals, board, tooltips, task_groups, staging as staging_routes, impersonation, presence, backups as backup_routes, exam_dates, kompege, answer_counts, score_conversion, deploy_status, answer_cooldown
+from .routes import users, tasks, problems, uploads, theory, tests, lessons, goals, board, tooltips, task_groups, staging as staging_routes, impersonation, presence, backups as backup_routes, exam_dates, kompege, answer_counts, score_conversion, deploy_status, answer_cooldown, parent
 from . import staging, backups, scoring
 from .security import ALLOWED_ORIGINS, COOKIE_SECURE, DOCS_ENABLED, IP_THROTTLE, TOO_MANY_ATTEMPTS, origin_allowed
 from .routes.impersonation import IMPERSONATOR_COOKIE
@@ -101,6 +101,8 @@ app.include_router(impersonation.router)
 app.include_router(presence.router)
 app.include_router(deploy_status.router)
 app.include_router(answer_cooldown.router)
+app.include_router(parent.links)
+app.include_router(parent.router)
 
 @app.get("/")
 async def root():

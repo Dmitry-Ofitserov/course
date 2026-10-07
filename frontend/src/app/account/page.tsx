@@ -7,6 +7,7 @@ import PasswordChangeForm from '@/components/account/PasswordChangeForm';
 import NameChangeForm from '@/components/account/NameChangeForm';
 import StudentRegistrationForm from '@/components/account/StudentRegistrationForm';
 import PasswordResetForm from '@/components/account/PasswordResetForm';
+import ParentLinkPanel from '@/components/account/ParentLinkPanel';
 
 export default function AccountPage() {
     const router = useRouter();
@@ -45,11 +46,13 @@ export default function AccountPage() {
                 <div className="flex flex-col gap-6">
                     {teacher ? (
                         <>
+                            <ParentLinkPanel />
                             <StudentRegistrationForm onCreated={() => setLeaderboardKey((k) => k + 1)} />
                             <PasswordResetForm />
                         </>
                     ) : (
                         <>
+                            <ParentLinkPanel />
                             <NameChangeForm />
                             <PasswordChangeForm />
                         </>

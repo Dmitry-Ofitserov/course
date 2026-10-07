@@ -14,6 +14,7 @@ import { useStagingStore } from '@/lib/stores/useStagingStore';
 import { useImpersonationStore } from '@/lib/stores/useImpersonationStore';
 import { useSyncStore } from '@/lib/stores/useSyncStore';
 import InfoTooltipLayer from '@/components/tooltips/InfoTooltipLayer';
+import { isParentPage } from '@/lib/utils/parent';
 
 function DataBootstrap() {
     const pathname = usePathname();
@@ -95,6 +96,7 @@ function DataBootstrap() {
 export default function AppShell({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
 
+    if (isParentPage(pathname)) return <>{children}</>;
     const fullScreen = pathname === '/login' || /^\/exams\/[^/]+/.test(pathname);
     if (fullScreen) {
         return (

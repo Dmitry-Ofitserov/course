@@ -4,22 +4,26 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import PresenceSocket from '@/components/presence/PresenceSocket';
 import SyncRefresher from '@/components/presence/SyncRefresher';
+import { isParentPage } from '@/lib/utils/parent';
 
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
     const status = useAuthStore((s) => s.status);
     const loadMe = useAuthStore((s) => s.loadMe);
     const pathname = usePathname();
     const router = useRouter();
+    const parentPage = isParentPage(pathname);
 
     useEffect(() => {
-        if (useAuthStore.getState().status === 'loading') loadMe();
-    }, [loadMe]);
+        if (!parentPage && useAuthStore.getState().status === 'loading') loadMe();
+    }, [loadMe, parentPage]);
 
     useEffect(() => {
-        if (status === 'unauthenticated' && pathname !== '/login') {
+        if (!parentPage && status === 'unauthenticated' && pathname !== '/login') {
             router.replace('/login');
         }
-    }, [status, pathname, router]);
+    }, [status, pathname, router, parentPage]);
+
+    if (parentPage) return <>{children}</>;
 
     return (
         <>

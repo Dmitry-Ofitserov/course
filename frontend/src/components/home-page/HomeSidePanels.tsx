@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Maximize2, Pencil, Check, Square, Plus, X, Trash2, Play, Pause, Info, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -50,7 +50,7 @@ const GRADE_STOPS: [number, [number, number, number]][] = [
     [1, [22, 163, 74]],
 ];
 
-function gradeColor(grade: string | null | undefined): string {
+export function gradeColor(grade: string | null | undefined): string {
     const value = gradeValue(grade);
     if (value === null) return '#d1d5db';
     const t = Math.min(1, Math.max(0, (value - 1) / 4));
@@ -108,6 +108,8 @@ function formatSendTime(iso: string | null): string {
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}`;
 }
+
+export const LessonLinksContext = createContext(true);
 
 function formatLessonDate(iso: string | null): string {
     if (!iso) return '';
@@ -219,7 +221,7 @@ function SendsCard({ sends, label, anchorRect }: {
 }
 
 function useSendsTooltip(sends: string[], label: string) {
-    const anchor = useRef<HTMLAnchorElement>(null);
+    const anchor = useRef<HTMLAnchorElement & HTMLDivElement>(null);
     const [rect, setRect] = useState<DOMRect | null>(null);
     const enabled = sends.length > 1;
 
@@ -480,6 +482,11 @@ function splitHomework(boxes: ActivityBox[]): { solved: BoxGroup[]; unsolved: Bo
     };
 }
 
+export function homeworkProgress(lesson: Lesson): { solved: number; total: number } {
+    const { solved, unsolved } = splitHomework(lesson.homework);
+    return { solved: solved.length, total: solved.length + unsolved.length };
+}
+
 function byTime(boxes: ActivityBox[]): BoxGroup[] {
     return buildGroups(boxes).sort((a, b) => a.time - b.time);
 }
@@ -492,25 +499,29 @@ function TaskRow({ box, simple, showTime, compact }: {
 }) {
     const { anchor, tooltip, hoverProps } = useSendsTooltip(box.sends, 'Отправки');
     const variations = useProgressStore((s) => s.completionData?.tasks?.[box.task]?.variations);
+    const linked = useContext(LessonLinksContext);
+    const className = `relative flex items-center justify-between gap-1 ${compact ? 'px-1.5 py-0.5 text-[12px]' : 'px-2 py-1 text-[13px]'}`;
+    const content = (
+        <>
+            <span className={`${compact ? 'shrink-0' : 'min-w-0'} flex flex-col`}>
+                <span className={compact ? 'whitespace-nowrap' : 'truncate'}>{boxLabel(box, variations)}</span>
+                {showTime && (
+                    <span className="text-[10px] text-gray-500 leading-tight">
+                        {box.submittedAt ? formatSendTime(box.submittedAt) : '—'}
+                    </span>
+                )}
+            </span>
+            <StateBox box={box} simple={simple} />
+        </>
+    );
 
     return (
         <>
-            <Link
-                ref={anchor}
-                href={boxHref(box)}
-                {...hoverProps}
-                className={`relative flex items-center justify-between gap-1 ${compact ? 'px-1.5 py-0.5 text-[12px]' : 'px-2 py-1 text-[13px]'}`}
-            >
-                <span className={`${compact ? 'shrink-0' : 'min-w-0'} flex flex-col`}>
-                    <span className={compact ? 'whitespace-nowrap' : 'truncate'}>{boxLabel(box, variations)}</span>
-                    {showTime && (
-                        <span className="text-[10px] text-gray-500 leading-tight">
-                            {box.submittedAt ? formatSendTime(box.submittedAt) : '—'}
-                        </span>
-                    )}
-                </span>
-                <StateBox box={box} simple={simple} />
-            </Link>
+            {linked ? (
+                <Link ref={anchor} href={boxHref(box)} {...hoverProps} className={className}>{content}</Link>
+            ) : (
+                <div ref={anchor} {...hoverProps} className={className}>{content}</div>
+            )}
             {tooltip}
         </>
     );
@@ -840,29 +851,33 @@ function InlineText({ value, placeholder, editable, multiline, className, clamp,
 function TestRow({ test, showTime = true, onRemove }: { test: LessonTest; showTime?: boolean; onRemove?: () => void }) {
     const moment = test.finished ? test.finishedAt : test.lastAnswerAt;
     const { anchor, tooltip, hoverProps } = useSendsTooltip(test.sends ?? [], 'Ответы');
+    const linked = useContext(LessonLinksContext);
+    const className = `interactable-element flex items-center justify-between gap-1 rounded-md px-1.5 py-0.5 text-[12px] bg-[#e7edf9] ${test.carried ? 'border border-red-400' : ''}`;
+    const content = (
+        <>
+            <span className="min-w-0 flex flex-col">
+                <span className="truncate">{test.title}</span>
+                {showTime && (
+                    <span className="text-[10px] text-gray-500 leading-tight">
+                        {moment ? formatSendTime(moment) : '—'}
+                    </span>
+                )}
+            </span>
+            <span
+                className={`shrink-0 rounded px-1 text-[11px] font-semibold ${test.finished ? 'bg-green-100 text-green-700' : 'bg-[#cfe0fb] text-[#2c5cc5]'}`}
+            >
+                {test.finished ? test.secondaryScore ?? 0 : `${test.answeredCount}/${test.totalCount}`}
+            </span>
+        </>
+    );
 
     return (
         <div className="relative group">
-            <Link
-                ref={anchor}
-                {...hoverProps}
-                href={`/exams/${test.test_id}`}
-                className={`interactable-element flex items-center justify-between gap-1 rounded-md px-1.5 py-0.5 text-[12px] bg-[#e7edf9] ${test.carried ? 'border border-red-400' : ''}`}
-            >
-                <span className="min-w-0 flex flex-col">
-                    <span className="truncate">{test.title}</span>
-                    {showTime && (
-                        <span className="text-[10px] text-gray-500 leading-tight">
-                            {moment ? formatSendTime(moment) : '—'}
-                        </span>
-                    )}
-                </span>
-                <span
-                    className={`shrink-0 rounded px-1 text-[11px] font-semibold ${test.finished ? 'bg-green-100 text-green-700' : 'bg-[#cfe0fb] text-[#2c5cc5]'}`}
-                >
-                    {test.finished ? test.secondaryScore ?? 0 : `${test.answeredCount}/${test.totalCount}`}
-                </span>
-            </Link>
+            {linked ? (
+                <Link ref={anchor} {...hoverProps} href={`/exams/${test.test_id}`} className={className}>{content}</Link>
+            ) : (
+                <div ref={anchor} {...hoverProps} className={className}>{content}</div>
+            )}
             {tooltip}
             {onRemove && (
                 <button onClick={onRemove} className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-black/50 text-white items-center justify-center hidden group-hover:flex z-10">
@@ -1160,10 +1175,11 @@ function WeekTitle({ lesson, editable, className, onShift }: {
     );
 }
 
-function LessonColumn({ lesson, isTeacher, isLast, dragging, onDragging, onReload }: {
+export function LessonColumn({ lesson, isTeacher, isLast, dragging, fullDescription, onDragging, onReload }: {
     lesson: Lesson;
     isTeacher: boolean;
     isLast: boolean;
+    fullDescription?: boolean;
     dragging: boolean;
     onDragging: (active: boolean) => void;
     onReload: () => void;
@@ -1234,13 +1250,13 @@ function LessonColumn({ lesson, isTeacher, isLast, dragging, onDragging, onReloa
                 <LessonPoints lesson={lesson} closed={!isLast} />
             </div>
 
-            <div className="w-0 min-w-full px-2 py-1 border-b border-gray-200 text-xs text-gray-600 h-[58px] overflow-hidden">
+            <div className={`w-0 min-w-full px-2 py-1 border-b border-gray-200 text-xs text-gray-600 ${fullDescription ? 'whitespace-pre-wrap break-words' : 'h-[58px] overflow-hidden'}`}>
                 <InlineText
                     value={lesson.description}
-                    placeholder="Описание урока…"
+                    placeholder={fullDescription ? 'Без описания' : 'Описание урока…'}
                     editable={isTeacher}
                     multiline
-                    clamp
+                    clamp={!fullDescription}
                     className="text-xs"
                     onChange={(description) => patch({ description })}
                 />

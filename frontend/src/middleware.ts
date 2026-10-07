@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 const AUTH_COOKIE = 'course_auth';
 
 export function middleware(req: NextRequest) {
+    if (req.nextUrl.pathname.startsWith('/p/')) return NextResponse.next();
     const hasToken = req.cookies.has(AUTH_COOKIE);
     const isLoginPage = req.nextUrl.pathname === '/login';
 

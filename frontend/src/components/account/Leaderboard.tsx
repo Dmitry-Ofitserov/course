@@ -8,6 +8,7 @@ import { useImpersonationStore } from '@/lib/stores/useImpersonationStore';
 import { usePresenceStore } from '@/lib/stores/usePresenceStore';
 import StatusDot from '@/components/presence/StatusDot';
 import StudentOverviewModal from './StudentOverviewModal';
+import { formatDay } from '@/lib/utils/parent';
 
 function formatSubmission(value: string | null): string {
     if (!value) return '—';
@@ -125,6 +126,10 @@ export default function Leaderboard({ refreshKey = 0 }: { refreshKey?: number })
                                 <span className="block">Первичный</span>
                                 <span className="block">балл</span>
                             </th>
+                            <th className="py-2 pl-3 text-right leading-tight" title="Дата первого урока">
+                                <span className="block">Занимается</span>
+                                <span className="block">с</span>
+                            </th>
                             <th className="py-2 pl-3 text-right leading-tight">
                                 <span className="block">Последняя</span>
                                 <span className="block">попытка</span>
@@ -184,6 +189,9 @@ export default function Leaderboard({ refreshKey = 0 }: { refreshKey?: number })
                                 </td>
                                 <td className="py-2 pl-3 text-right text-gray-800 whitespace-nowrap">
                                     {entry.primaryScore.toFixed(1)}/29
+                                </td>
+                                <td className="py-2 pl-3 text-right text-gray-500 whitespace-nowrap">
+                                    {entry.startedAt ? formatDay(entry.startedAt) : '—'}
                                 </td>
                                 <td className="py-2 pl-3 text-right text-gray-500 whitespace-nowrap">
                                     {formatSubmission(entry.lastSubmission)}

@@ -86,6 +86,7 @@ export interface LeaderboardEntry {
     primaryScore: number;
     secondaryScore: number;
     lastSubmission: string | null;
+    startedAt: string | null;
 }
 
 export async function fetchLeaderboard(): Promise<LeaderboardEntry[]> {
@@ -1073,6 +1074,9 @@ export interface MockResult {
     primaryScore: number;
     maxPrimary: number;
     answeredCount: number;
+    correctCount: number;
+    taskCount: number;
+    submittedAt: string | null;
 }
 
 export async function fetchMockResults(studentId?: number | null): Promise<MockResult[]> {
@@ -1095,6 +1099,44 @@ export async function fetchStudentOverview(studentId: number): Promise<StudentOv
     const res = await apiFetch(`${API_BASE_URL}/users/students/${studentId}/overview`, { view: 'live' });
     if (!res.ok) throw new Error(`Не удалось загрузить прогресс ученика (${res.status})`);
     return res.json();
+}
+
+export interface ParentView {
+    id: number;
+    login: string;
+    userProgress: CompletionData;
+    lessons: Lesson[];
+    mockResults: MockResult[];
+    leaderboard: LeaderboardEntry[];
+    taskGroups: TaskGroupConfig[];
+    conversion: number[];
+}
+
+export async function fetchParentView(token: string): Promise<ParentView | { error: string }> {
+    try {
+        const res = await fetch(`${API_BASE_URL}/api/parent/${encodeURIComponent(token)}`, {
+            credentials: 'omit',
+            cache: 'no-store',
+        });
+        const data = await res.json().catch(() => null);
+        if (res.status === 404) return { error: 'Ссылка не найдена. Попросите преподавателя прислать новую.' };
+        if (!res.ok || !data) return { error: data?.detail ?? `Не удалось загрузить (${res.status})` };
+        return data;
+    } catch {
+        return { error: 'Нет связи с сервером' };
+    }
+}
+
+export async function fetchParentLink(studentId?: number | null): Promise<string | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/parent-link${asStudent(studentId)}`);
+    if (!res.ok) return null;
+    return (await res.json()).token ?? null;
+}
+
+export async function resetParentLink(studentId: number): Promise<string | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/parent-link/reset${asStudent(studentId)}`, { method: 'POST' });
+    if (!res.ok) return null;
+    return (await res.json()).token ?? null;
 }
 
 export interface TestTaskContent {

@@ -476,7 +476,10 @@ async def list_lessons(
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    target = _resolve_target(user, student_id)
+    return await lessons_payload(conn, _resolve_target(user, student_id))
+
+
+async def lessons_payload(conn, target: int) -> dict:
     lessons = await conn.fetch(
         """
         SELECT id, student_id, grade, grade_lesson, description, lesson_date,

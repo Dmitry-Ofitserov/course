@@ -1,0 +1,106 @@
+import { expect, test, type Page } from '@playwright/test';
+import { ANYA, TEACHER, api, open, signIn } from './helpers';
+
+test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+async function studentId(page: Page, login: string): Promise<number> {
+    const { students } = await api(page, 'GET', '/users/students');
+    return students.find((s: { login: string }) => s.login === login).id;
+}
+
+async function linkOf(page: Page, id: number): Promise<string> {
+    return (await api(page, 'GET', `/api/parent-link?student_id=${id}`)).token;
+}
+
+async function openAsGuest(page: Page, token: string) {
+    await page.context().clearCookies();
+    await open(page, `/p/${token}`);
+}
+
+test('a student copies the link from the account page and a guest opens it', async ({ page }) => {
+    await signIn(page, ANYA);
+    await open(page, '/account');
+    const url = await page.locator('[data-e2e="parent-link"] input').inputValue();
+    expect(url).toMatch(/\/p\/[A-Za-z0-9]{8}$/);
+    await expect(page.locator('[data-e2e="parent-link"] button[title^="Выдать новую"]')).toHaveCount(0);
+
+    await page.context().clearCookies();
+    await open(page, new URL(url).pathname);
+    await expect(page).toHaveURL(/\/p\//);
+    await expect(page.getByRole('heading', { name: 'Аня' })).toBeVisible();
+    await expect(page.locator('[data-e2e="parent-lesson"]')).toHaveCount(1);
+    await expect(page.locator('aside')).toHaveCount(0);
+    await expect(page.locator('a[href]')).toHaveCount(0);
+});
+
+test('the tabs show tasks stacked, tests and the rating, with the total bar always visible', async ({ page }) => {
+    await signIn(page, TEACHER);
+    const token = await linkOf(page, await studentId(page, 'Аня'));
+    await openAsGuest(page, token);
+
+    await page.getByRole('button', { name: 'Задания' }).click();
+    const groups = page.locator('[data-e2e="parent-group"]');
+    expect(await groups.count()).toBeGreaterThan(1);
+    const boxes = await groups.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().toJSON()));
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i].top).toBeGreaterThanOrEqual(boxes[i - 1].bottom);
+    for (const box of boxes) {
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(390);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await expect(page.locator('a[href]')).toHaveCount(0);
+    await expect(page.locator('[data-e2e="parent-total"]')).toBeInViewport();
+    await expect(page).toHaveScreenshot('parent-tasks.png');
+
+    await page.getByRole('button', { name: 'Пробники' }).click();
+    await expect(page.getByText('Пробников пока не было')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Рейтинг' }).click();
+    const ranks = page.locator('[data-e2e="parent-rank"]');
+    await expect(ranks).toHaveCount(3);
+    const rank = (name: string) => ranks.filter({ has: page.getByText(name, { exact: true }) });
+    await expect(rank('Аня')).toHaveClass(/bg-green-50/);
+    await expect(rank('Аня')).toContainText('занимается с');
+    await expect(rank('Борис')).toContainText('занятий ещё не было');
+});
+
+test('a lesson opens as one read-only card with its full description', async ({ page }) => {
+    await signIn(page, TEACHER);
+    const boris = await studentId(page, 'Борис');
+    const description = 'Разобрали графы. Дома — задачи 1.а, к следующему уроку повторить таблицы истинности и пройти пробник.';
+    const lesson = (await api(page, 'POST', '/api/lessons', { student_id: boris })).id;
+    try {
+        await api(page, 'PUT', `/api/lessons/${lesson}`, { description, grade: '5', grade_lesson: '4+' });
+        const token = await linkOf(page, boris);
+        await openAsGuest(page, token);
+
+        const row = page.locator('[data-e2e="parent-lesson"]');
+        await expect(row).toHaveCount(1);
+        await expect(row).toContainText('4+');
+        await row.click();
+        const sheet = page.locator('[data-e2e="parent-lesson-sheet"]');
+        await expect(sheet).toBeVisible();
+        await expect(sheet.getByText(description)).toBeVisible();
+        await expect(sheet.getByText('ещё')).toHaveCount(0);
+        await expect(sheet.locator('a[href], input, textarea')).toHaveCount(0);
+        await expect(sheet.getByRole('button', { name: 'Изменить оценку' })).toHaveCount(0);
+        await sheet.getByRole('button', { name: 'Закрыть' }).click();
+        await expect(sheet).toHaveCount(0);
+    } finally {
+        await page.context().clearCookies();
+        await signIn(page, TEACHER);
+        await api(page, 'DELETE', `/api/lessons/${lesson}`);
+    }
+});
+
+test('a new link from the teacher kills the old one', async ({ page }) => {
+    await signIn(page, TEACHER);
+    const boris = await studentId(page, 'Борис');
+    const old = await linkOf(page, boris);
+    const fresh = (await api(page, 'POST', `/api/parent-link/reset?student_id=${boris}`)).token;
+    expect(fresh).not.toBe(old);
+    await openAsGuest(page, old);
+    await expect(page.getByText('Ссылка не найдена')).toBeVisible();
+    await open(page, `/p/${fresh}`);
+    await expect(page.getByRole('heading', { name: 'Борис' })).toBeVisible();
+});

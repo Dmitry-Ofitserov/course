@@ -12,6 +12,7 @@ from ..auth.models import User
 from ..acting import acting_user
 from ..security import check_password, child_dir, validate_login
 from ..scoring import compute_scores
+from ..study_calendar import moscow_today
 from .. import staging
 import asyncpg
 import shutil
@@ -127,6 +128,10 @@ async def leaderboard(
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
+    return {"leaderboard": await leaderboard_entries(conn, user.id, user.role == "teacher")}
+
+
+async def leaderboard_entries(conn: asyncpg.Connection, viewer_id: int, may_see_all: bool) -> list:
     students = await conn.fetch(
         f"SELECT id, login, is_anonymous FROM users WHERE role = 'student' {STUDENT_ORDER}"
     )
@@ -134,13 +139,17 @@ async def leaderboard(
         "SELECT user_id, MAX(submission_time) AS last_submission FROM user_solutions GROUP BY user_id"
     )
     last_map = {row["user_id"]: row["last_submission"] for row in subs}
-    may_see_all = user.role == "teacher"
+    starts = await conn.fetch(
+        "SELECT student_id, MIN(lesson_date) AS started FROM lessons WHERE lesson_date <= $1 GROUP BY student_id",
+        moscow_today(),
+    )
+    start_map = {row["student_id"]: row["started"] for row in starts}
 
     entries = []
     for student in students:
         progress = await _compute_user_progress(conn, student["id"])
         primary, secondary = compute_scores(progress["userProgress"]["tasks"])
-        redacted = student["is_anonymous"] and not may_see_all and student["id"] != user.id
+        redacted = student["is_anonymous"] and not may_see_all and student["id"] != viewer_id
         entries.append({
             "id": student["id"],
             "login": ANONYMOUS_LOGIN if redacted else student["login"],
@@ -149,10 +158,11 @@ async def leaderboard(
             "primaryScore": primary,
             "secondaryScore": secondary,
             "lastSubmission": last_map.get(student["id"]),
+            "startedAt": start_map.get(student["id"]),
         })
 
     entries.sort(key=lambda e: (e["primaryScore"], e["secondaryScore"]), reverse=True)
-    return {"leaderboard": entries}
+    return entries
 
 
 @router.get("/students/{student_id}/overview")

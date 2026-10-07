@@ -338,11 +338,12 @@ async def my_test_results(
 async def mock_results(conn: asyncpg.Connection, target: int) -> list:
     rows = await conn.fetch(
         """
-        SELECT DISTINCT tt.test_id, t.title, p.title AS panel_title
+        SELECT DISTINCT tt.test_id, t.title, p.title AS panel_title, s.submitted_at
         FROM test_answers ta
         JOIN test_tasks tt ON ta.test_task_id = tt.id
         JOIN tests t ON tt.test_id = t.id
         JOIN test_panels p ON t.panel_id = p.id
+        LEFT JOIN test_submissions s ON s.test_id = tt.test_id AND s.user_id = ta.user_id
         WHERE ta.user_id = $1
         ORDER BY tt.test_id
         """,
@@ -350,14 +351,19 @@ async def mock_results(conn: asyncpg.Connection, target: int) -> list:
     )
     results = []
     for r in rows:
-        primary, max_primary, answered = await _compute_primary(conn, r["test_id"], target)
+        tasks = await _test_slots(conn, r["test_id"])
+        answers = await _user_answers(conn, target, [t["id"] for t in tasks])
+        score = score_slots([_slot(t) for t in tasks], answers)
         results.append({
             "testId": r["test_id"],
             "title": r["title"],
             "panelTitle": r["panel_title"],
-            "primaryScore": primary,
-            "maxPrimary": max_primary,
-            "answeredCount": answered,
+            "primaryScore": score["primary"],
+            "maxPrimary": score["max_primary"],
+            "answeredCount": score["answered"],
+            "correctCount": sum(1 for value in score["points"].values() if value > 0),
+            "taskCount": len(tasks),
+            "submittedAt": r["submitted_at"],
         })
     return results
 
