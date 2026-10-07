@@ -116,7 +116,37 @@ async def test_lesson_label_numbers_weeks_and_splits_shared_weeks(db, teacher, s
     assert listed[first]["weekNumber"] == 1
     assert (listed[first]["weekIndex"], listed[first]["weekCount"]) == (1, 2)
     assert (listed[second]["weekIndex"], listed[second]["weekCount"]) == (2, 2)
-    assert listed[first]["weeksLeft"] == (date(2027, 5, 31) - date(2026, 8, 31)).days // 7
+    assert listed[first]["weekTotal"] == listed[second]["weekTotal"] == (date(2027, 5, 31) - date(2026, 8, 31)).days // 7 + 1
+
+
+async def test_every_lesson_shows_the_same_course_length(db, teacher, student):
+    first = await new_lesson(teacher, student)
+    second = await new_lesson(teacher, student)
+    await db.execute("UPDATE lessons SET lesson_date = '2026-09-02' WHERE id = $1", first)
+    await db.execute("UPDATE lessons SET lesson_date = '2026-09-30' WHERE id = $1", second)
+    await db.execute(
+        "UPDATE course_settings SET value = '[{\"date\": \"2027-06-01\", \"title\": \"\"}, {\"date\": \"2027-07-01\", \"title\": \"резерв\"}]' WHERE key = 'exam_dates'"
+    )
+    listed = {l["id"]: l for l in await lessons_of(teacher, student.id)}
+    assert (listed[first]["weekNumber"], listed[second]["weekNumber"]) == (1, 5)
+    assert listed[first]["weekTotal"] == listed[second]["weekTotal"] == 40
+
+
+async def test_a_lesson_after_the_exam_moves_the_whole_course_to_the_next_date(db, users, teacher, student):
+    first = await new_lesson(teacher, student)
+    late = await new_lesson(teacher, student)
+    await db.execute("UPDATE lessons SET lesson_date = '2026-09-02' WHERE id = $1", first)
+    await db.execute("UPDATE lessons SET lesson_date = '2027-06-09' WHERE id = $1", late)
+    await db.execute(
+        "UPDATE course_settings SET value = '[{\"date\": \"2027-06-01\", \"title\": \"\"}, {\"date\": \"2027-07-01\", \"title\": \"резерв\"}]' WHERE key = 'exam_dates'"
+    )
+    listed = {l["id"]: l for l in await lessons_of(teacher, student.id)}
+    assert listed[first]["weekTotal"] == listed[late]["weekTotal"] == 44
+    assert listed[late]["weekNumber"] == 41
+    other = await users.student("Маша")
+    await new_lesson(teacher, other)
+    await db.execute("UPDATE lessons SET lesson_date = '2026-10-07' WHERE student_id = $1", other.id)
+    assert [l["weekTotal"] for l in await lessons_of(teacher, other.id)] == [40]
 
 
 async def test_work_during_a_lesson_is_frozen_into_it(db, content, teacher, student):

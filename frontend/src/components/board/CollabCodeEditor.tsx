@@ -22,6 +22,7 @@ import { python } from '@codemirror/lang-python';
 import { collab, getSyncedVersion, receiveUpdates, sendableUpdates } from '@codemirror/collab';
 import { useBoardChannel } from './boardChannel';
 import { conditionFileCompletion } from './conditionCompletion';
+import { newId } from '@/lib/utils/newId';
 
 const PUSH_RETRY_MS = 1500;
 
@@ -93,6 +94,7 @@ export default function CollabCodeEditor({
         if (!channel || !connected) return;
         let view: EditorView | null = null;
         let pushing = false;
+        const releaseCode = channel.provideCode(widgetId, () => view?.state.doc.toString() ?? '');
         let retry: ReturnType<typeof setTimeout> | undefined;
 
         const push = () => {
@@ -124,7 +126,7 @@ export default function CollabCodeEditor({
                             python(),
                             editorTheme,
                             lockCompartment.current.of(lockExtensions(lockRef.current)),
-                            collab({ startVersion: message.version, clientID: crypto.randomUUID() }),
+                            collab({ startVersion: message.version, clientID: newId() }),
                             EditorView.updateListener.of((update) => {
                                 if (!update.docChanged) return;
                                 push();
@@ -160,6 +162,7 @@ export default function CollabCodeEditor({
 
         return () => {
             unsubscribe();
+            releaseCode();
             clearTimeout(retry);
             view?.destroy();
             viewRef.current = null;

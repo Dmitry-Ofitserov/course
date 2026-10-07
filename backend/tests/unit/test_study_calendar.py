@@ -4,7 +4,7 @@ import pytest
 
 from app import study_calendar
 from app.study_calendar import (
-    _valid_dates, lesson_week, monday_of, week_number, weeks_left, year_start,
+    _valid_dates, course_weeks, exam_for_weeks, lesson_week, monday_of, week_number, weeks_left, year_start,
 )
 
 
@@ -115,3 +115,20 @@ async def test_exam_date_empty_list_does_not_fall_back_to_legacy(today):
 async def test_exam_date_default_is_next_15_june(today, now, expected):
     today(now)
     assert await study_calendar.exam_date(FakeConn({})) == expected
+
+
+def test_the_course_runs_to_the_first_exam_not_before_the_last_lesson():
+    waves = [date(2027, 7, 1), date(2027, 6, 1)]
+    assert exam_for_weeks(waves, date(2026, 9, 28)) == date(2027, 6, 1)
+    assert exam_for_weeks(waves, date(2027, 5, 31)) == date(2027, 6, 1)
+    assert exam_for_weeks(waves, date(2027, 6, 7)) == date(2027, 7, 1)
+
+
+def test_past_every_wave_the_course_runs_to_next_june():
+    assert exam_for_weeks([date(2027, 6, 1)], date(2027, 9, 6)) == date(2028, 6, 15)
+    assert exam_for_weeks([], date(2026, 9, 7)) == date(2027, 6, 15)
+
+
+def test_course_weeks_counts_the_exam_week():
+    assert course_weeks(date(2027, 6, 1)) == 40
+    assert course_weeks(date(2027, 7, 1)) == 44

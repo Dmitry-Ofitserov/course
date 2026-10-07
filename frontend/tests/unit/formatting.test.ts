@@ -5,11 +5,11 @@ import { describeRoute, isAppRoute } from '@/lib/utils/presence';
 
 describe('lessonLabel', () => {
     it('shows the week and weeks left', () => {
-        expect(lessonLabel({ weekNumber: 11, weekIndex: 1, weekCount: 1, weeksLeft: 25 })).toBe('Неделя 11 / 25');
+        expect(lessonLabel({ weekNumber: 11, weekIndex: 1, weekCount: 1, weekTotal: 25 })).toBe('Неделя 11 / 25');
     });
 
     it('adds the index when a week holds several lessons', () => {
-        expect(lessonLabel({ weekNumber: 11, weekIndex: 2, weekCount: 3, weeksLeft: 25 })).toBe('Неделя 11.2 / 25');
+        expect(lessonLabel({ weekNumber: 11, weekIndex: 2, weekCount: 3, weekTotal: 25 })).toBe('Неделя 11.2 / 25');
     });
 });
 

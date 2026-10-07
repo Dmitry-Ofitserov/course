@@ -1,6 +1,7 @@
 import { BookOpen, ClipboardList, ListChecks, SquareTerminal, type LucideIcon } from 'lucide-react';
 import type { CompletionData } from '@/lib/stores/useProgressStore';
 import { medalTarget } from '@/lib/utils/level';
+import { newId } from '@/lib/utils/newId';
 
 export type WidgetKind = 'problem' | 'theory' | 'test' | 'python';
 
@@ -94,7 +95,7 @@ export function problemStart(completion: CompletionData | null, task?: number): 
 
 export function newWidget(kind: WidgetKind, cx: number, cy: number, completion: CompletionData | null): WidgetObj {
     const { w, h } = WIDGET_SIZES[kind];
-    const base = { id: crypto.randomUUID(), type: 'widget' as const, x: cx - w / 2, y: cy - h / 2, w, h };
+    const base = { id: newId(), type: 'widget' as const, x: cx - w / 2, y: cy - h / 2, w, h };
     if (kind === 'theory') return { ...base, kind, state: { taskId: null, slide: null } };
     if (kind === 'test') return { ...base, kind, state: { testId: null, task: 1 } };
     if (kind === 'python') return { ...base, kind, state: {}, code: '' };

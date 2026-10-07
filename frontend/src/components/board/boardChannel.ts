@@ -10,6 +10,7 @@ type Listener = (message: BoardMessage) => void;
 
 export class BoardChannel {
     private listeners = new Map<string, Set<Listener>>();
+    private code = new Map<string, () => string>();
 
     constructor(private readonly sendMessage: (message: unknown) => void) {}
 
@@ -25,6 +26,17 @@ export class BoardChannel {
             set.delete(listener);
             if (!set.size) this.listeners.delete(id);
         };
+    }
+
+    provideCode(id: string, read: () => string): () => void {
+        this.code.set(id, read);
+        return () => {
+            if (this.code.get(id) === read) this.code.delete(id);
+        };
+    }
+
+    codeOf(id: string): string | undefined {
+        return this.code.get(id)?.();
     }
 
     dispatch(message: BoardMessage) {

@@ -10,7 +10,7 @@ from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
 from ..scoring import _convert_score
 from ..lesson_points import student_goal, weeks_until
-from ..study_calendar import exam_date, monday_of, moscow_today, week_number
+from ..study_calendar import monday_of, moscow_today, student_exam_date, week_number
 
 router = APIRouter(prefix="/api/goals", tags=["goals"])
 
@@ -40,7 +40,7 @@ async def read_goal(
         "targetSecondary": _convert_score(goal["target_primary"]),
         "deadline": deadline,
         "deadlineEnd": deadline + timedelta(days=6),
-        "weekNumber": week_number(deadline, await exam_date(conn)),
+        "weekNumber": week_number(deadline, await student_exam_date(conn, target)),
         "weeksLeft": max(0, weeks_until(deadline, monday_of(moscow_today()))),
     }}
 

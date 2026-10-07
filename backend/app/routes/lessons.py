@@ -12,7 +12,7 @@ from ..auth.models import User
 from ..scoring import _convert_score
 from .. import notify
 from ..lesson_points import lesson_points, settle_points, student_goal
-from ..study_calendar import exam_date, week_number, weeks_left
+from ..study_calendar import course_weeks, student_exam_date, week_number
 from .tests import _compute_primary
 
 router = APIRouter(prefix="/api/lessons", tags=["lessons"])
@@ -515,7 +515,8 @@ async def list_lessons(
 
     goal = await student_goal(conn, target)
     points = await lesson_points(conn, target, list(lessons), _make_bucket_for(list(lessons)), goal)
-    exam = await exam_date(conn)
+    exam = await student_exam_date(conn, target)
+    total = course_weeks(exam)
 
     result = []
     for index, l in enumerate(lessons):
@@ -540,7 +541,7 @@ async def list_lessons(
             "weekNumber": week_number(placement["week"], exam),
             "weekIndex": placement["weekIndex"],
             "weekCount": placement["weekCount"],
-            "weeksLeft": weeks_left(placement["week"], exam),
+            "weekTotal": total,
             "points": placement["points"],
             "tasks": tasks_by_lesson.get(l["id"], []),
             "tests": own + carried_tests,

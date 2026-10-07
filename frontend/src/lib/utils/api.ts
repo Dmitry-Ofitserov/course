@@ -857,7 +857,7 @@ export interface Lesson {
     weekNumber: number;
     weekIndex: number;
     weekCount: number;
-    weeksLeft: number;
+    weekTotal: number;
     points: LessonPoints;
     tasks: LessonTask[];
     tests: LessonTest[];

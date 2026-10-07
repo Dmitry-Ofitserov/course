@@ -1,8 +1,8 @@
 import type { Lesson } from '@/lib/utils/api';
 
-export function lessonLabel(lesson: Pick<Lesson, 'weekNumber' | 'weekIndex' | 'weekCount' | 'weeksLeft'>): string {
+export function lessonLabel(lesson: Pick<Lesson, 'weekNumber' | 'weekIndex' | 'weekCount' | 'weekTotal'>): string {
     const index = lesson.weekCount > 1 ? `.${lesson.weekIndex}` : '';
-    return `Неделя ${lesson.weekNumber}${index} / ${lesson.weeksLeft}`;
+    return `Неделя ${lesson.weekNumber}${index} / ${lesson.weekTotal}`;
 }
 
 export function formatPoints(value: number, digits: number): string {

@@ -7,6 +7,7 @@ import { useProgressStore } from '@/lib/stores/useProgressStore';
 import BoardWidget from './BoardWidget';
 import { BoardChannel, BoardChannelContext } from './boardChannel';
 import { WIDGET_ICONS, WIDGET_KINDS, WIDGET_LABELS, newWidget, type WidgetKind, type WidgetObj, type WidgetPatch } from './widgetTypes';
+import { newId } from '@/lib/utils/newId';
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 const WS_URL = API_URL.replace(/^http/, 'ws');
@@ -57,6 +58,13 @@ function canScrollWithin(target: EventTarget | null, container: Element, dx: num
 }
 
 type Tool = 'pen' | 'select' | 'pan';
+type HistoryEntry =
+    | { kind: 'add'; objects: Obj[] }
+    | { kind: 'delete'; objects: Obj[] }
+    | { kind: 'update'; before: Obj[]; after: Obj[] };
+
+const HISTORY_LIMIT = 100;
+const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 type View = { x: number; y: number; scale: number };
 type Cursor = { x: number; y: number; name: string; color: string };
 
@@ -69,13 +77,15 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
     const objectsRef = useRef<Obj[]>([]);
     const viewRef = useRef<View>({ x: 0, y: 0, scale: 1 });
     const drawingRef = useRef<LineObj | null>(null);
-    const dragRef = useRef<{ ids: string[]; lastX: number; lastY: number } | null>(null);
+    const dragRef = useRef<{ ids: string[]; lastX: number; lastY: number; originals: Obj[] } | null>(null);
     const panRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
     const marqueeRef = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
     const selectedRef = useRef<Set<string>>(new Set());
     const resizeRef = useRef<{ ax: number; ay: number; bw: number; bh: number; originals: Record<string, Obj> } | null>(null);
     const imgCache = useRef<Map<string, HTMLImageElement>>(new Map());
     const lastCursor = useRef(0);
+    const undoRef = useRef<HistoryEntry[]>([]);
+    const redoRef = useRef<HistoryEntry[]>([]);
 
     const [view, setViewState] = useState<View>({ x: 0, y: 0, scale: 1 });
     const [tool, setTool] = useState<Tool>('pen');
@@ -111,11 +121,24 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
         if (publish) send({ type: 'patch', id, fields });
     }, [send, syncWidgets]);
 
+    const record = useCallback((entry: HistoryEntry) => {
+        undoRef.current = [...undoRef.current.slice(1 - HISTORY_LIMIT), entry];
+        redoRef.current = [];
+    }, []);
+
+    const snapshot = useCallback((o: Obj): Obj => {
+        if (o.type !== 'widget') return copy(o);
+        const code = channel.codeOf(o.id);
+        return copy(code === undefined ? o : { ...o, code } as Obj);
+    }, [channel]);
+
     const deleteWidget = useCallback((id: string) => {
+        const widget = objectsRef.current.find((o) => o.id === id);
+        if (widget) record({ kind: 'delete', objects: [snapshot(widget)] });
         objectsRef.current = objectsRef.current.filter((o) => o.id !== id);
         syncWidgets();
         send({ type: 'delete', id });
-    }, [send, syncWidgets]);
+    }, [send, syncWidgets, record, snapshot]);
 
     const getImg = (src: string): HTMLImageElement | null => {
         const cached = imgCache.current.get(src);
@@ -241,7 +264,6 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
     useEffect(() => {
         const ws = new WebSocket(`${WS_URL}/ws/board/${lessonId}`);
         wsRef.current = ws;
-        ws.onopen = () => setConnected(true);
         ws.onclose = () => setConnected(false);
         ws.onmessage = (e) => {
             const m = JSON.parse(e.data);
@@ -249,6 +271,7 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
                 case 'state':
                     objectsRef.current = m.objects ?? [];
                     setLessonActive(!!m.lessonActive);
+                    setConnected(true);
                     break;
                 case 'add':
                     objectsRef.current = [...objectsRef.current, m.object];
@@ -337,7 +360,7 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
         }
         const w = toWorld(e.clientX, e.clientY);
         if (tool === 'pen') {
-            drawingRef.current = { id: crypto.randomUUID(), type: 'line', points: [[w.x, w.y]], color, width: size };
+            drawingRef.current = { id: newId(), type: 'line', points: [[w.x, w.y]], color, width: size };
         } else if (tool === 'select') {
             const gb = selectionBBox();
             if (gb) {
@@ -354,7 +377,13 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
             const hit = hitObject(w.x, w.y);
             if (hit) {
                 if (!selectedRef.current.has(hit.id)) setSel(new Set([hit.id]));
-                dragRef.current = { ids: [...selectedRef.current], lastX: w.x, lastY: w.y };
+                const ids = [...selectedRef.current];
+                dragRef.current = {
+                    ids,
+                    lastX: w.x,
+                    lastY: w.y,
+                    originals: objectsRef.current.filter((o) => ids.includes(o.id)).map(copy),
+                };
             } else {
                 setSel(new Set());
                 marqueeRef.current = { x0: w.x, y0: w.y, x1: w.x, y1: w.y };
@@ -403,7 +432,9 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
         }
 
         if (drawingRef.current) {
-            drawingRef.current.points.push([w.x, w.y]);
+            const points = drawingRef.current.points;
+            if (e.shiftKey) drawingRef.current.points = [points[0], [w.x, w.y]];
+            else points.push([w.x, w.y]);
             redraw();
         } else if (dragRef.current) {
             const d = dragRef.current;
@@ -430,21 +461,28 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
             if (line.points.length > 1) {
                 objectsRef.current = [...objectsRef.current, line];
                 send({ type: 'add', object: line });
+                record({ kind: 'add', objects: [copy(line)] });
             }
             redraw();
         }
         if (resizeRef.current) {
+            const before = Object.values(resizeRef.current.originals);
+            const after: Obj[] = [];
             for (const id of Object.keys(resizeRef.current.originals)) {
                 const obj = objectsRef.current.find((o) => o.id === id);
-                if (obj) send({ type: 'update', object: obj });
+                if (obj) { send({ type: 'update', object: obj }); after.push(copy(obj)); }
             }
+            if (JSON.stringify(before) !== JSON.stringify(after)) record({ kind: 'update', before, after });
             resizeRef.current = null;
         }
         if (dragRef.current) {
+            const after: Obj[] = [];
             for (const id of dragRef.current.ids) {
                 const obj = objectsRef.current.find((o) => o.id === id);
-                if (obj) send({ type: 'update', object: obj });
+                if (obj) { send({ type: 'update', object: obj }); after.push(copy(obj)); }
             }
+            const before = dragRef.current.originals;
+            if (JSON.stringify(before) !== JSON.stringify(after)) record({ kind: 'update', before, after });
             dragRef.current = null;
         }
         if (marqueeRef.current) {
@@ -509,10 +547,11 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
             const v = viewRef.current;
             const cx = (canvas.width / 2 - v.x) / v.scale;
             const cy = (canvas.height / 2 - v.y) / v.scale;
-            const obj: ImageObj = { id: crypto.randomUUID(), type: 'image', src, x: cx - w / 2, y: cy - h / 2, w, h };
+            const obj: ImageObj = { id: newId(), type: 'image', src, x: cx - w / 2, y: cy - h / 2, w, h };
             imgCache.current.set(src, img);
             objectsRef.current = [...objectsRef.current, obj];
             send({ type: 'add', object: obj });
+            record({ kind: 'add', objects: [copy(obj)] });
             redraw();
         };
         img.src = src;
@@ -532,14 +571,73 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
         objectsRef.current = [...objectsRef.current, widget];
         syncWidgets();
         send({ type: 'add', object: widget });
+        record({ kind: 'add', objects: [copy(widget)] });
     };
 
     const deleteSelected = () => {
         const ids = [...selectedRef.current];
         if (!ids.length) return;
+        record({ kind: 'delete', objects: objectsRef.current.filter((o) => selectedRef.current.has(o.id)).map(snapshot) });
         objectsRef.current = objectsRef.current.filter((o) => !selectedRef.current.has(o.id));
         ids.forEach((id) => send({ type: 'delete', id }));
         setSel(new Set());
+        redraw();
+    };
+
+    const restore = (objects: Obj[]) => {
+        const present = new Set(objectsRef.current.map((o) => o.id));
+        for (const o of objects) {
+            if (present.has(o.id)) continue;
+            const fresh = copy(o);
+            objectsRef.current = [...objectsRef.current, fresh];
+            send({ type: 'add', object: fresh });
+        }
+    };
+
+    const remove = (objects: Obj[]) => {
+        const ids = new Set(objects.map((o) => o.id));
+        const present = objectsRef.current.filter((o) => ids.has(o.id));
+        objectsRef.current = objectsRef.current.filter((o) => !ids.has(o.id));
+        present.forEach((o) => send({ type: 'delete', id: o.id }));
+        if ([...selectedRef.current].some((id) => ids.has(id))) {
+            setSel(new Set([...selectedRef.current].filter((id) => !ids.has(id))));
+        }
+    };
+
+    const replace = (objects: Obj[]) => {
+        for (const o of objects) {
+            if (!objectsRef.current.some((current) => current.id === o.id)) continue;
+            const fresh = copy(o);
+            objectsRef.current = objectsRef.current.map((current) => (current.id === o.id ? fresh : current));
+            send({ type: 'update', object: fresh });
+        }
+    };
+
+    const travel = (direction: 'undo' | 'redo') => {
+        if (drawingRef.current || dragRef.current || resizeRef.current) return;
+        const from = direction === 'undo' ? undoRef : redoRef;
+        const to = direction === 'undo' ? redoRef : undoRef;
+        const entry = from.current[from.current.length - 1];
+        if (!entry) return;
+        from.current = from.current.slice(0, -1);
+        if (entry.kind === 'add') {
+            if (direction === 'undo') {
+                const current = objectsRef.current.filter((o) => entry.objects.some((e) => e.id === o.id)).map(snapshot);
+                remove(entry.objects);
+                to.current = [...to.current, { kind: 'add', objects: current.length ? current : entry.objects }];
+            } else {
+                restore(entry.objects);
+                to.current = [...to.current, entry];
+            }
+        } else if (entry.kind === 'delete') {
+            if (direction === 'undo') restore(entry.objects);
+            else remove(entry.objects);
+            to.current = [...to.current, entry];
+        } else {
+            replace(direction === 'undo' ? entry.before : entry.after);
+            to.current = [...to.current, entry];
+        }
+        syncWidgets();
         redraw();
     };
 
@@ -547,6 +645,14 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
         const onKey = (e: KeyboardEvent) => {
             if (isEditable(e.target)) return;
             if ((e.key === 'Delete' || e.key === 'Backspace') && selectedRef.current.size) deleteSelected();
+            if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+            if (e.code === 'KeyZ') {
+                e.preventDefault();
+                travel(e.shiftKey ? 'redo' : 'undo');
+            } else if (e.code === 'KeyY') {
+                e.preventDefault();
+                travel('redo');
+            }
         };
         const onPaste = (e: ClipboardEvent) => {
             if (isEditable(e.target)) return;
@@ -570,7 +676,7 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
     return (
         <div className="h-full flex flex-col">
             <div className="flex items-center gap-3 px-3 py-2 border-b border-gray-200 bg-gray-50">
-                <button onClick={() => setTool('pen')} title="Перо" className={toolBtn(tool === 'pen')}><Pen size={16} /></button>
+                <button onClick={() => setTool('pen')} title="Перо (с Shift — прямая линия; Ctrl+Z — отменить, Ctrl+Shift+Z — вернуть)" className={toolBtn(tool === 'pen')}><Pen size={16} /></button>
                 <button onClick={() => setTool('select')} title="Выбор / перемещение" className={toolBtn(tool === 'select')}><MousePointer2 size={16} /></button>
                 <button onClick={() => setTool('pan')} title="Перемещение холста" className={toolBtn(tool === 'pan')}><Hand size={16} /></button>
 

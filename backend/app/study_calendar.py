@@ -62,3 +62,27 @@ def week_number(week: date, exam: date) -> int:
 
 def weeks_left(week: date, exam: date) -> int:
     return (monday_of(exam) - week).days // 7
+
+
+def exam_for_weeks(dates: list[date], last_week: date) -> date:
+    for day in sorted(dates):
+        if monday_of(day) >= last_week:
+            return day
+    candidate = date(last_week.year, 6, 15)
+    while monday_of(candidate) < last_week:
+        candidate = date(candidate.year + 1, 6, 15)
+    return candidate
+
+
+def course_weeks(exam: date) -> int:
+    return week_number(monday_of(exam), exam)
+
+
+async def student_exam_date(conn, student_id: int) -> date:
+    rows = await conn.fetch(
+        "SELECT lesson_date, created_at, week_offset FROM lessons WHERE student_id = $1", student_id
+    )
+    if not rows:
+        return await exam_date(conn)
+    dates = [date.fromisoformat(entry["date"]) for entry in await exam_dates(conn)]
+    return exam_for_weeks(dates, max(lesson_week(row) for row in rows))
