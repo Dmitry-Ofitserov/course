@@ -168,12 +168,17 @@ test('tapping a task, a medal or a group opens its tooltip as a window', async (
     await expect(tooltip).toBeVisible();
     await expect(tooltip).toContainText('Дороги');
     await expect(tooltip).toContainText('%');
+    const top = (await tooltip.boundingBox())!.y;
+    const close = (await tooltip.getByRole('button', { name: 'Закрыть' }).boundingBox())!;
+    const label = (await tooltip.getByText('Задание', { exact: true }).boundingBox())!;
+    expect(Math.abs(close.y + close.height / 2 - (label.y + label.height / 2))).toBeLessThan(6);
     await tooltip.getByRole('button', { name: 'Закрыть' }).click();
     await expect(tooltip).toHaveCount(0);
 
     await firstGroup.locator('img[src^="/medals/"]').first().click();
     await expect(tooltip).toBeVisible();
     await expect(tooltip.locator('img[src^="/medals/"]')).not.toHaveCount(0);
+    expect((await tooltip.boundingBox())!.y).toBe(top);
     await page.mouse.click(195, 30);
     await expect(tooltip).toHaveCount(0);
     await expect(page.locator('a[href]')).toHaveCount(0);

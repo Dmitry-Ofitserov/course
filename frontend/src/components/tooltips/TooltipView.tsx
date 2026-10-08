@@ -98,6 +98,7 @@ export default function TooltipView({
     hideEmpty = false,
     notice = [],
     pin,
+    corner,
     children,
     className = '',
 }: {
@@ -109,6 +110,7 @@ export default function TooltipView({
     hideEmpty?: boolean;
     notice?: PendingControl[];
     pin?: PinState;
+    corner?: ReactNode;
     children?: ReactNode;
     className?: string;
 }) {
@@ -119,6 +121,7 @@ export default function TooltipView({
         >
             <div className="relative flex flex-col items-center">
                 {pin && <PinIndicator state={pin} />}
+                {corner && <div className="absolute top-0 right-0">{corner}</div>}
                 <span
                     className="px-[24px] pt-[5px] pb-[4px] rounded-t-[12px] font-content text-[var(--text)]"
                     style={{ backgroundColor: 'var(--type-color-dark)' }}

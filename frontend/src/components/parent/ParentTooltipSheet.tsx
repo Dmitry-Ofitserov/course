@@ -18,22 +18,25 @@ export default function ParentTooltipSheet() {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={closeTooltipNow}>
             <div
                 data-e2e="parent-tooltip"
-                className="relative w-full max-w-[560px] max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-gray-100 p-2 pt-11"
-                style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}
+                className="w-full max-w-[560px] h-[88dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-white"
+                style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
                 onClick={(event) => event.stopPropagation()}
             >
-                <button
-                    onClick={closeTooltipNow}
-                    aria-label="Закрыть"
-                    className="absolute top-1.5 right-2 p-1.5 rounded-lg text-gray-500 active:bg-gray-200"
-                >
-                    <X size={20} />
-                </button>
                 <TooltipView
                     subject={active}
                     blocks={entry?.blocks ?? []}
                     hideEmpty={notice.length > 0 || Boolean(active.progress)}
                     notice={notice}
+                    className="border-0! shadow-none! rounded-none!"
+                    corner={
+                        <button
+                            onClick={closeTooltipNow}
+                            aria-label="Закрыть"
+                            className="-mt-1 -mr-1 p-1 rounded-lg text-gray-500 active:bg-gray-100"
+                        >
+                            <X size={20} />
+                        </button>
+                    }
                 />
             </div>
         </div>,
