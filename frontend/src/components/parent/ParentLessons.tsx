@@ -6,6 +6,8 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { Lesson } from '@/lib/utils/api';
 import { formatPoints, lessonLabel } from '@/lib/utils/lessons';
 import { formatLongDay, goalHue } from '@/lib/utils/parent';
+import { staticPulse } from '@/lib/utils/progressPulse';
+import { ProgressBar } from '@/components/ProgressBar';
 import { useConversion } from '@/lib/stores/useConversion';
 import { LessonColumn, LessonLinksContext, activityCounts, gradeColor } from '@/components/home-page/HomeSidePanels';
 
@@ -14,7 +16,7 @@ const RECENT = 8;
 
 function StatBox({ className, children }: { className: string; children: React.ReactNode }) {
     return (
-        <div className={`min-w-0 h-[54px] flex flex-col items-center justify-center gap-1.5 rounded-lg bg-gray-100 px-1 ${className}`}>
+        <div className={`min-w-0 h-[46px] flex flex-col items-center justify-center gap-1 rounded-lg bg-gray-100 px-1 ${className}`}>
             {children}
         </div>
     );
@@ -38,23 +40,21 @@ function GoalBox({ lesson }: { lesson: Lesson }) {
     const { gainedSecondary: gained, targetSecondary: target } = lesson.points;
     const ratio = target ? gained / target : 0;
     const reached = target !== null && gained >= target - 0.05;
-    const fill = reached ? 'var(--gold-dark)' : `hsl(${goalHue(ratio)} 78% 48%)`;
+    const fill = `hsl(${goalHue(ratio)} 78% 48%)`;
     return (
-        <StatBox className="flex-[1.15] px-2">
-            <span className="text-[15px] leading-none font-semibold tabular-nums whitespace-nowrap text-gray-800">
+        <StatBox className="flex-[1.3] px-1.5">
+            <span className="text-[14px] leading-none font-semibold tabular-nums whitespace-nowrap text-gray-800">
                 +{formatPoints(gained, 1)}
                 {target !== null && <span className="font-normal text-gray-400">/{formatPoints(target, 1)}</span>}
             </span>
             {target === null ? (
                 <span className="text-[11px] leading-none text-gray-400">без цели</span>
             ) : (
-                <span
-                    data-e2e="parent-goal-bar"
-                    className="block w-full h-[8px] rounded-full overflow-hidden bg-[var(--progress-track)] shadow-[inset_0_1px_1px_rgba(0,0,0,0.12)]"
-                >
-                    <span
-                        className="block h-full rounded-full"
-                        style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%`, backgroundColor: fill }}
+                <span data-e2e="parent-goal-bar" className="block w-full">
+                    <ProgressBar
+                        pulse={staticPulse(reached ? 1 : Math.min(1, Math.max(0, ratio)))}
+                        fill={fill}
+                        height={10}
                     />
                 </span>
             )}
@@ -88,9 +88,9 @@ function Description({ text }: { text: string | null }) {
             {clipped && (
                 <span
                     data-e2e="parent-lesson-more"
-                    className="pointer-events-none absolute bottom-0 right-0 pl-10 bg-gradient-to-r from-transparent via-white via-35% to-white text-[13px] leading-snug font-semibold text-blue-600"
+                    className="pointer-events-none absolute bottom-0 right-0 pl-6 bg-gradient-to-r from-transparent via-white via-45% to-white text-[13px] leading-snug font-bold text-blue-600"
                 >
-                    …&nbsp;читать дальше&nbsp;›
+                    …&nbsp;›
                 </span>
             )}
         </div>
@@ -104,22 +104,22 @@ function LessonRow({ lesson, onOpen }: { lesson: Lesson; onOpen: () => void }) {
         <button
             onClick={onOpen}
             data-e2e="parent-lesson"
-            className={`w-full flex flex-col sm:flex-row gap-2 p-2 bg-white rounded-xl shadow-sm text-left ${running ? 'ring-2 ring-green-400' : ''}`}
+            className={`w-full flex flex-col sm:flex-row gap-1.5 p-1.5 bg-white rounded-xl shadow-sm text-left ${running ? 'ring-2 ring-green-400' : ''}`}
         >
             <div data-e2e="parent-lesson-stats" className="w-full sm:w-[420px] sm:shrink-0 flex gap-1.5">
-                <StatBox className="flex-[1.55]">
+                <StatBox className="flex-[1.45]">
                     <span className="text-[15px] leading-none font-semibold text-gray-800 whitespace-nowrap">
                         {formatLongDay(lesson.lesson_date) || 'без даты'}
                     </span>
                     <span className="text-[12px] leading-none text-gray-500 whitespace-nowrap">{lessonLabel(lesson)}</span>
                 </StatBox>
-                <StatBox className="flex-1">
+                <StatBox className="flex-[0.9]">
                     <Grade label="дз" value={lesson.grade} />
                     <span className="text-[15px] leading-none font-semibold tabular-nums text-gray-700">
                         {counts.homeworkSolved}/{counts.homeworkTotal}
                     </span>
                 </StatBox>
-                <StatBox className="flex-1">
+                <StatBox className="flex-[0.95]">
                     <Grade label="урок" value={lesson.grade_lesson} />
                     <span className="text-[15px] leading-none font-semibold tabular-nums text-gray-700">{counts.lessonSolved}</span>
                 </StatBox>

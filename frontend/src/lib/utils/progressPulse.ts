@@ -112,3 +112,7 @@ export function useProgressPulse(value: number, resetKey?: string | number | nul
         pulseId: state.pulseId,
     };
 }
+
+export function staticPulse(value: number): ProgressPulse {
+    return { value, shown: value, from: value, delta: 0, gaining: false, holding: false, complete: value >= 1, pulseId: 0 };
+}

@@ -8,11 +8,8 @@ import Medal from '@/components/Medal';
 import { PendingControl } from '@/lib/stores/useProgressStore';
 import { pendingNoticeLine, pluralRu } from '@/lib/utils/tooltips';
 import { ProgressBar, ProgressValue } from '@/components/ProgressBar';
-import type { ProgressPulse } from '@/lib/utils/progressPulse';
+import { staticPulse } from '@/lib/utils/progressPulse';
 
-function staticPulse(value: number): ProgressPulse {
-    return { value, shown: value, from: value, delta: 0, gaining: false, holding: false, complete: value >= 1, pulseId: 0 };
-}
 
 function ProgressRow({ progress }: { progress: TooltipProgress }) {
     const value = progress.kind === 'fraction'

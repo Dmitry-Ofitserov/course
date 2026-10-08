@@ -15,10 +15,12 @@ export function ProgressBar({
     label,
     aim,
     aimTitle,
+    fill,
     className = '',
     style,
 }: {
     pulse: ProgressPulse;
+    fill?: string;
     height?: number;
     label?: ReactNode;
     aim?: number | null;
@@ -56,7 +58,7 @@ export function ProgressBar({
             )}
             <div
                 className={`progress-fill absolute inset-y-0 left-0 rounded-full ${done ? 'progress-fill-done' : ''} ${width <= 0 ? 'progress-fill-empty' : ''}`}
-                style={{ width: pct(width) }}
+                style={{ width: pct(width), ...(fill && !done ? { backgroundColor: fill } : {}) }}
             >
                 {height >= SHINE_MIN_HEIGHT && (
                     <span className="progress-shine" style={{ left: height * 0.45, right: height * 0.45 }} />

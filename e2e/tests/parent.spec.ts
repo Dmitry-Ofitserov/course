@@ -32,8 +32,17 @@ test('a student copies the link from the account page and a guest opens it', asy
     await expect(row).toHaveCount(1);
     await expect(row).toContainText(/Неделя \d+ \/ \d+/);
     await expect(row).toContainText('2/2');
-    const fill = await row.locator('[data-e2e="parent-goal-bar"] > span').evaluate((el) => getComputedStyle(el).backgroundColor);
+    const fill = await row.locator('[data-e2e="parent-goal-bar"] .progress-fill').evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(fill).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
     expect(fill).not.toBe('rgb(245, 191, 3)');
+    await expect(row.locator('[data-e2e="parent-goal-bar"] .progress-shine')).toHaveCount(1);
+    for (const width of [390, 360]) {
+        await page.setViewportSize({ width, height: 800 });
+        const clipped = await row.locator('[data-e2e="parent-lesson-stats"] > div').evaluateAll((boxes) =>
+            boxes.filter((box) => [...box.children].some((child) => child.scrollWidth > box.clientWidth)).length,
+        );
+        expect(clipped, `ширина ${width}`).toBe(0);
+    }
     await expect(page.locator('aside')).toHaveCount(0);
     await expect(page.locator('a[href]')).toHaveCount(0);
 });
