@@ -69,24 +69,26 @@ async def list_tooltips(
     conn: asyncpg.Connection = Depends(get_db),
     view: str = Depends(staging.content_view),
 ):
+    return {"tooltips": await tooltip_records(conn, view, include_hidden=user.role == "teacher")}
+
+
+async def tooltip_records(conn, view: str, include_hidden: bool) -> list:
     rows = await conn.fetch(
         "SELECT id, subject_type, subject_key, content, is_hidden FROM info_tooltips ORDER BY subject_type, id"
     )
     rows = await staging.resolve(conn, "tooltip", rows, view)
-    if user.role != "teacher":
+    if not include_hidden:
         rows = [row for row in rows if not row["is_hidden"]]
-    return {
-        "tooltips": [
-            {
-                "subject_type": row["subject_type"],
-                "subject_key": row["subject_key"],
-                "blocks": _blocks_of(row["content"]),
-                "is_hidden": row["is_hidden"],
-                "hasDraft": bool(row.get("hasDraft")),
-            }
-            for row in rows
-        ]
-    }
+    return [
+        {
+            "subject_type": row["subject_type"],
+            "subject_key": row["subject_key"],
+            "blocks": _blocks_of(row["content"]),
+            "is_hidden": row["is_hidden"],
+            "hasDraft": bool(row.get("hasDraft")),
+        }
+        for row in rows
+    ]
 
 
 @router.put("")

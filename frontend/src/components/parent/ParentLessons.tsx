@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { Lesson } from '@/lib/utils/api';
 import { formatPoints, lessonLabel } from '@/lib/utils/lessons';
-import { formatDay, goalHue } from '@/lib/utils/parent';
+import { formatLongDay, goalHue } from '@/lib/utils/parent';
 import { useConversion } from '@/lib/stores/useConversion';
 import { LessonColumn, LessonLinksContext, activityCounts, gradeColor } from '@/components/home-page/HomeSidePanels';
 
@@ -14,7 +14,7 @@ const RECENT = 8;
 
 function StatBox({ className, children }: { className: string; children: React.ReactNode }) {
     return (
-        <div className={`flex-1 h-[46px] flex flex-col items-center justify-center gap-1 rounded-lg bg-gray-100 px-1.5 ${className}`}>
+        <div className={`min-w-0 h-[54px] flex flex-col items-center justify-center gap-1.5 rounded-lg bg-gray-100 px-1 ${className}`}>
             {children}
         </div>
     );
@@ -22,10 +22,10 @@ function StatBox({ className, children }: { className: string; children: React.R
 
 function Grade({ label, value }: { label: string; value: string | null }) {
     return (
-        <span className="flex items-center gap-1 text-[12px] leading-none text-gray-600">
+        <span className="flex items-center gap-1 text-[13px] leading-none text-gray-600">
             {label}
             <span
-                className="min-w-[20px] rounded text-center text-white text-[11px] font-bold px-1 py-0.5 leading-none"
+                className="min-w-[22px] rounded text-center text-white text-[12px] font-bold px-1 py-0.5 leading-none"
                 style={{ backgroundColor: gradeColor(value) }}
             >
                 {value || '—'}
@@ -40,17 +40,17 @@ function GoalBox({ lesson }: { lesson: Lesson }) {
     const reached = target !== null && gained >= target - 0.05;
     const fill = reached ? 'var(--gold-dark)' : `hsl(${goalHue(ratio)} 78% 48%)`;
     return (
-        <StatBox className="min-w-[72px]">
-            <span className="text-[13px] leading-none font-semibold tabular-nums whitespace-nowrap text-gray-800">
+        <StatBox className="flex-[1.15] px-2">
+            <span className="text-[15px] leading-none font-semibold tabular-nums whitespace-nowrap text-gray-800">
                 +{formatPoints(gained, 1)}
                 {target !== null && <span className="font-normal text-gray-400">/{formatPoints(target, 1)}</span>}
             </span>
             {target === null ? (
-                <span className="text-[10px] leading-none text-gray-400">без цели</span>
+                <span className="text-[11px] leading-none text-gray-400">без цели</span>
             ) : (
                 <span
                     data-e2e="parent-goal-bar"
-                    className="block w-full h-[7px] rounded-full overflow-hidden bg-[var(--progress-track)] shadow-[inset_0_1px_1px_rgba(0,0,0,0.12)]"
+                    className="block w-full h-[8px] rounded-full overflow-hidden bg-[var(--progress-track)] shadow-[inset_0_1px_1px_rgba(0,0,0,0.12)]"
                 >
                     <span
                         className="block h-full rounded-full"
@@ -62,6 +62,41 @@ function GoalBox({ lesson }: { lesson: Lesson }) {
     );
 }
 
+function Description({ text }: { text: string | null }) {
+    const ref = useRef<HTMLParagraphElement>(null);
+    const [clipped, setClipped] = useState(false);
+
+    useLayoutEffect(() => {
+        const node = ref.current;
+        if (!node) return;
+        const check = () => setClipped(node.scrollHeight > node.clientHeight + 1);
+        check();
+        const observer = new ResizeObserver(check);
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, [text]);
+
+    return (
+        <div className="relative min-w-0 flex-1 sm:self-center">
+            <p
+                ref={ref}
+                data-e2e="parent-lesson-description"
+                className={`line-clamp-2 text-[13px] leading-snug text-justify hyphens-auto ${text ? 'text-gray-600' : 'text-gray-300 italic'}`}
+            >
+                {text || 'Без описания'}
+            </p>
+            {clipped && (
+                <span
+                    data-e2e="parent-lesson-more"
+                    className="pointer-events-none absolute bottom-0 right-0 pl-10 bg-gradient-to-r from-transparent via-white via-35% to-white text-[13px] leading-snug font-semibold text-blue-600"
+                >
+                    …&nbsp;читать дальше&nbsp;›
+                </span>
+            )}
+        </div>
+    );
+}
+
 function LessonRow({ lesson, onOpen }: { lesson: Lesson; onOpen: () => void }) {
     const running = !!lesson.started_at && !lesson.ended_at;
     const counts = activityCounts(lesson);
@@ -69,33 +104,28 @@ function LessonRow({ lesson, onOpen }: { lesson: Lesson; onOpen: () => void }) {
         <button
             onClick={onOpen}
             data-e2e="parent-lesson"
-            className={`w-full flex flex-wrap items-center gap-x-2.5 gap-y-1.5 p-2 bg-white rounded-xl shadow-sm text-left active:bg-gray-50 ${running ? 'ring-2 ring-green-400' : ''}`}
+            className={`w-full flex flex-col sm:flex-row gap-2 p-2 bg-white rounded-xl shadow-sm text-left ${running ? 'ring-2 ring-green-400' : ''}`}
         >
-            <div className="flex gap-1.5 grow basis-[290px] max-w-[340px]">
-                <StatBox className="min-w-[96px]">
-                    <span className="text-[12px] leading-none font-semibold text-gray-800 whitespace-nowrap">{lessonLabel(lesson)}</span>
-                    <span className="text-[11px] leading-none text-gray-500 whitespace-nowrap">
-                        {formatDay(lesson.lesson_date) || 'без даты'}
+            <div data-e2e="parent-lesson-stats" className="w-full sm:w-[420px] sm:shrink-0 flex gap-1.5">
+                <StatBox className="flex-[1.55]">
+                    <span className="text-[15px] leading-none font-semibold text-gray-800 whitespace-nowrap">
+                        {formatLongDay(lesson.lesson_date) || 'без даты'}
                     </span>
+                    <span className="text-[12px] leading-none text-gray-500 whitespace-nowrap">{lessonLabel(lesson)}</span>
                 </StatBox>
-                <StatBox className="min-w-[56px]">
+                <StatBox className="flex-1">
                     <Grade label="дз" value={lesson.grade} />
-                    <span className="text-[12px] leading-none tabular-nums text-gray-700">
+                    <span className="text-[15px] leading-none font-semibold tabular-nums text-gray-700">
                         {counts.homeworkSolved}/{counts.homeworkTotal}
                     </span>
                 </StatBox>
-                <StatBox className="min-w-[60px]">
+                <StatBox className="flex-1">
                     <Grade label="урок" value={lesson.grade_lesson} />
-                    <span className="text-[12px] leading-none tabular-nums text-gray-700">{counts.lessonSolved}</span>
+                    <span className="text-[15px] leading-none font-semibold tabular-nums text-gray-700">{counts.lessonSolved}</span>
                 </StatBox>
                 <GoalBox lesson={lesson} />
             </div>
-            <p
-                data-e2e="parent-lesson-description"
-                className={`flex-1 min-w-[160px] line-clamp-2 text-[12px] leading-snug ${lesson.description ? 'text-gray-600' : 'text-gray-300 italic'}`}
-            >
-                {lesson.description || 'Без описания'}
-            </p>
+            <Description text={lesson.description} />
         </button>
     );
 }
@@ -122,7 +152,7 @@ function LessonSheet({ lessons, index, onIndex, onClose }: {
         >
             <div
                 data-e2e="parent-lesson-sheet"
-                className="w-full max-w-[560px] max-h-[92dvh] flex flex-col rounded-t-2xl bg-white"
+                className="w-full max-w-[560px] h-[88dvh] flex flex-col rounded-t-2xl bg-white"
                 style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
                 onClick={(event) => event.stopPropagation()}
             >
@@ -140,7 +170,7 @@ function LessonSheet({ lessons, index, onIndex, onClose }: {
                         <X size={20} />
                     </button>
                 </div>
-                <div className="flex-1 min-h-0 overflow-auto p-3">
+                <div key={lesson.id} className="flex-1 min-h-0 overflow-auto p-3">
                     <div className="w-max min-w-full [&>div]:min-w-full">
                         <LessonLinksContext.Provider value={false}>
                             <LessonColumn

@@ -1110,6 +1110,7 @@ export interface ParentView {
     leaderboard: LeaderboardEntry[];
     taskGroups: TaskGroupConfig[];
     conversion: number[];
+    tooltips: TooltipRecord[];
 }
 
 export async function fetchParentView(token: string): Promise<ParentView | { error: string }> {

@@ -72,7 +72,7 @@ test('the tabs show tasks stacked, tests and the rating, with the total bar alwa
 test('a lesson opens as one read-only card with its full description', async ({ page }) => {
     await signIn(page, TEACHER);
     const boris = await studentId(page, 'Борис');
-    const description = 'Разобрали графы. Дома — задачи 1.а, к следующему уроку повторить таблицы истинности и пройти пробник.';
+    const description = 'Разобрали графы и перебор путей, научились строить таблицу смежности по рисунку. Дома — задачи 1.а, к следующему уроку повторить таблицы истинности, решить две задачи на дороги и пройти пробник до пятницы.';
     const lesson = (await api(page, 'POST', '/api/lessons', { student_id: boris })).id;
     try {
         await api(page, 'PUT', `/api/lessons/${lesson}`, { description, grade: '5', grade_lesson: '4+' });
@@ -83,6 +83,8 @@ test('a lesson opens as one read-only card with its full description', async ({ 
         await expect(row).toHaveCount(1);
         await expect(row).toContainText('4+');
         await expect(row.locator('[data-e2e="parent-lesson-description"]')).toHaveText(description);
+        await expect(row.locator('[data-e2e="parent-lesson-more"]')).toBeVisible();
+        await expect(row.locator('[data-e2e="parent-lesson-description"]')).toHaveCSS('text-align', 'justify');
         await row.click();
         const sheet = page.locator('[data-e2e="parent-lesson-sheet"]');
         await expect(sheet).toBeVisible();
@@ -128,9 +130,42 @@ test('only the last eight lessons are listed until the parent asks for more', as
         await page.getByRole('button', { name: 'Показать более ранние уроки (1)' }).click();
         await expect(rows).toHaveCount(9);
         await expect(rows.last()).toContainText('Урок номер 1');
+        await expect(rows.first().locator('[data-e2e="parent-lesson-more"]')).toHaveCount(0);
+
+        await rows.first().click();
+        const sheet = page.locator('[data-e2e="parent-lesson-sheet"]');
+        const heights: number[] = [];
+        for (let i = 0; i < 3; i++) {
+            heights.push((await sheet.boundingBox())!.height);
+            await sheet.getByRole('button', { name: 'Предыдущий урок' }).click();
+        }
+        expect(new Set(heights).size).toBe(1);
     } finally {
         await page.context().clearCookies();
         await signIn(page, TEACHER);
         for (const id of lessons) await api(page, 'DELETE', `/api/lessons/${id}`);
     }
+});
+
+test('tapping a task, a medal or a group opens its tooltip as a window', async ({ page }) => {
+    await signIn(page, TEACHER);
+    const token = await linkOf(page, await studentId(page, 'Аня'));
+    await openAsGuest(page, token);
+    await page.getByRole('button', { name: 'Задания' }).click();
+
+    const tooltip = page.locator('[data-e2e="parent-tooltip"]');
+    const firstGroup = page.locator('[data-e2e="parent-group"]').first();
+    await firstGroup.getByText('Дороги', { exact: true }).click();
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toContainText('Дороги');
+    await expect(tooltip).toContainText('%');
+    await tooltip.getByRole('button', { name: 'Закрыть' }).click();
+    await expect(tooltip).toHaveCount(0);
+
+    await firstGroup.locator('img[src^="/medals/"]').first().click();
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip.locator('img[src^="/medals/"]')).not.toHaveCount(0);
+    await page.mouse.click(195, 30);
+    await expect(tooltip).toHaveCount(0);
+    await expect(page.locator('a[href]')).toHaveCount(0);
 });

@@ -1262,7 +1262,7 @@ export function LessonColumn({ lesson, isTeacher, isLast, dragging, fullDescript
                     editable={isTeacher}
                     multiline
                     clamp={!fullDescription}
-                    className="text-xs"
+                    className="text-xs text-justify hyphens-auto"
                     onChange={(description) => patch({ description })}
                 />
             </div>
@@ -1496,7 +1496,7 @@ export default function HomeSidePanels() {
                                     editable={isTeacher}
                                     multiline
                                     clamp
-                                    className="text-xs"
+                                    className="text-xs text-justify hyphens-auto"
                                     onChange={(description) => patchCurrent({ description })}
                                 />
                             </div>

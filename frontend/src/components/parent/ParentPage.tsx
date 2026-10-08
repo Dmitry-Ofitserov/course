@@ -7,6 +7,9 @@ import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useConversionStore } from '@/lib/stores/useConversionStore';
 import { useTaskConfigStore } from '@/lib/stores/useTaskConfigStore';
 import { useStagingStore } from '@/lib/stores/useStagingStore';
+import { closeTooltipNow, useTooltipStore } from '@/lib/stores/useTooltipStore';
+import { TooltipTapContext } from '@/components/tooltips/useInfoTooltip';
+import ParentTooltipSheet from './ParentTooltipSheet';
 import { useProgressPulse } from '@/lib/utils/progressPulse';
 import { ProgressBar } from '@/components/ProgressBar';
 import { ProgressSourceProvider } from '@/components/home-page/ProgressSource';
@@ -29,6 +32,7 @@ function hydrate(view: ParentView) {
     const { view: contentView, version } = useStagingStore.getState();
     useConversionStore.setState({ key: `${contentView}:${version}` });
     useTaskConfigStore.getState().hydrate(view.taskGroups);
+    useTooltipStore.getState().hydrate(view.tooltips);
     useProgressStore.getState().hydrateProgress(view.id, view.userProgress);
 }
 
@@ -91,6 +95,8 @@ export default function ParentPage({ token }: { token: string }) {
 
     return (
         <ProgressSourceProvider value={source}>
+            <TooltipTapContext.Provider value>
+            <ParentTooltipSheet />
             <div className="fixed inset-0 flex flex-col bg-gray-100">
                 <div className="shrink-0 flex items-baseline gap-2 px-4 py-2.5 bg-white border-b border-gray-200">
                     <h1 className="text-base font-bold text-gray-800 truncate">{view.login}</h1>
@@ -113,7 +119,7 @@ export default function ParentPage({ token }: { token: string }) {
                         {TABS.map(({ key, title, icon: Icon }) => (
                             <button
                                 key={key}
-                                onClick={() => setTab(key)}
+                                onClick={() => { closeTooltipNow(); setTab(key); }}
                                 aria-current={tab === key ? 'page' : undefined}
                                 className={`flex flex-col items-center gap-0.5 pt-1.5 pb-2 text-[11px] font-medium ${
                                     tab === key ? 'text-green-700' : 'text-gray-400'
@@ -126,6 +132,7 @@ export default function ParentPage({ token }: { token: string }) {
                     </div>
                 </nav>
             </div>
+            </TooltipTapContext.Provider>
         </ProgressSourceProvider>
     );
 }

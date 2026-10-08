@@ -1,6 +1,6 @@
 'use client';
 
-import { MouseEvent } from 'react';
+import { MouseEvent, createContext, useContext } from 'react';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import {
     TooltipSubject,
@@ -18,10 +18,14 @@ const PROGRESS_SUBJECTS = new Set(['task', 'variation', 'topic']);
 interface HoverHandlers {
     onMouseEnter?: (event: MouseEvent) => void;
     onMouseLeave?: () => void;
+    onClick?: (event: MouseEvent) => void;
 }
 
+export const TooltipTapContext = createContext(false);
+
 export function useInfoTooltip(subject: TooltipSubject | null): HoverHandlers {
-    const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
+    const tapMode = useContext(TooltipTapContext);
+    const isTeacher = useAuthStore((s) => s.user?.role === 'teacher') && !tapMode;
     const hasEntry = useTooltipStore((s) =>
         subject ? Boolean(s.entries[entryKey(subject.type, subject.key)]) : false,
     );
@@ -34,14 +38,22 @@ export function useInfoTooltip(subject: TooltipSubject | null): HoverHandlers {
     if (!subject) return {};
     const withProgress = PROGRESS_SUBJECTS.has(subject.type);
     if (!hasEntry && !hasNotice && !isTeacher && !withProgress) return {};
+    const withData = () => withProgress
+        ? { ...subject, progress: subjectProgress(subject, source.completionData, source.progressData) }
+        : subject;
+
+    if (tapMode) {
+        return {
+            onClick: (event: MouseEvent) => {
+                event.preventDefault();
+                event.stopPropagation();
+                useTooltipStore.setState({ active: withData(), editing: false, pinned: true });
+            },
+        };
+    }
 
     return {
-        onMouseEnter: (event: MouseEvent) => requestTooltip(
-            withProgress
-                ? { ...subject, progress: subjectProgress(subject, source.completionData, source.progressData) }
-                : subject,
-            tooltipSide(event.clientX),
-        ),
+        onMouseEnter: (event: MouseEvent) => requestTooltip(withData(), tooltipSide(event.clientX)),
         onMouseLeave: releaseTooltip,
     };
 }

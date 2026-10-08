@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDay, formatMoment, goalHue, isParentPage } from '@/lib/utils/parent';
+import { formatDay, formatLongDay, formatMoment, goalHue, isParentPage } from '@/lib/utils/parent';
 
 const TODAY = new Date(2026, 9, 7);
 
@@ -16,6 +16,13 @@ describe('parent page helpers', () => {
         expect(formatDay('2025-05-12', TODAY)).toBe('12 мая 2025');
         expect(formatDay(null, TODAY)).toBe('');
         expect(formatDay('вчера', TODAY)).toBe('');
+    });
+
+    it('writes a lesson date in full, with the year only when it is not this one', () => {
+        expect(formatLongDay('2026-10-05', TODAY)).toBe('5 октября');
+        expect(formatLongDay('2026-05-12', TODAY)).toBe('12 мая');
+        expect(formatLongDay('2025-09-01', TODAY)).toBe('1 сентября 2025');
+        expect(formatLongDay(null, TODAY)).toBe('');
     });
 
     it('reads a lesson date as a calendar day, never shifting it by time zone', () => {

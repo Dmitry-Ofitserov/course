@@ -135,3 +135,15 @@ async def test_hidden_content_never_reaches_parents(db, anonymous, content, stud
     tree = (await anonymous.ok("GET", f"/api/parent/{await link_of(student)}"))["userProgress"]["tasks"]
     ids = [p["id"] for p in tree["17"]["variations"][str(variation.position)]["levels"]["lvl1"]["problems"]]
     assert variation.problem(1, 2).id not in ids
+
+
+async def test_parents_get_visible_tooltips_only(db, anonymous, student):
+    await db.execute(
+        "INSERT INTO info_tooltips (subject_type, subject_key, content, is_hidden) VALUES "
+        "('task', '1', $1, false), ('task', '2', $2, true)",
+        {"blocks": [{"title": "Видно", "body": "<p>текст</p>", "format": "html"}]},
+        {"blocks": [{"title": "Скрыто", "body": "<p>тайна</p>", "format": "html"}]},
+    )
+    tooltips = (await anonymous.ok("GET", f"/api/parent/{await link_of(student)}"))["tooltips"]
+    tasks = [(t["subject_key"], t["blocks"][0]["title"]) for t in tooltips if t["subject_type"] == "task"]
+    assert tasks == [("1", "Видно")]

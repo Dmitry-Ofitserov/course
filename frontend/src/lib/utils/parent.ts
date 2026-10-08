@@ -1,5 +1,7 @@
 const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 
+const MONTHS_FULL = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+
 export function isParentPage(pathname: string | null): boolean {
     return !!pathname && pathname.startsWith('/p/');
 }
@@ -14,6 +16,14 @@ export function formatDay(iso: string | null, today: Date = new Date()): string 
     if (!parts) return '';
     const [, year, month, day] = parts;
     const base = `${parseInt(day)} ${MONTHS_SHORT[parseInt(month) - 1]}`;
+    return parseInt(year) === today.getFullYear() ? base : `${base} ${year}`;
+}
+
+export function formatLongDay(iso: string | null, today: Date = new Date()): string {
+    const parts = iso ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
+    if (!parts) return '';
+    const [, year, month, day] = parts;
+    const base = `${parseInt(day)} ${MONTHS_FULL[parseInt(month) - 1]}`;
     return parseInt(year) === today.getFullYear() ? base : `${base} ${year}`;
 }
 
