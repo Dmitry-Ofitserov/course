@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, FileCheck2, LayoutGrid, Loader2, Trophy } from 'lucide-react';
-import { ParentView, fetchParentView } from '@/lib/utils/api';
+import { ParentView, StudentGoal, fetchParentView } from '@/lib/utils/api';
+import { formatPoints } from '@/lib/utils/lessons';
+import { formatLongDay } from '@/lib/utils/parent';
+import { pluralRu } from '@/lib/utils/tooltips';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useConversionStore } from '@/lib/stores/useConversionStore';
 import { useTaskConfigStore } from '@/lib/stores/useTaskConfigStore';
@@ -36,26 +39,67 @@ function hydrate(view: ParentView) {
     useProgressStore.getState().hydrateProgress(view.id, view.userProgress);
 }
 
-function TotalBar({ studentId }: { studentId: number }) {
+function GoalLine({ goal, reached }: { goal: StudentGoal; reached: boolean }) {
+    const value = goal.targetSecondary;
+    const unit = Number.isInteger(Number(formatPoints(value, 1)))
+        ? pluralRu(Number(formatPoints(value, 1)), ['балл', 'балла', 'баллов'])
+        : 'балла';
+    const left = goal.weeksLeft > 0
+        ? `ещё ${goal.weeksLeft} ${pluralRu(goal.weeksLeft, ['неделя', 'недели', 'недель'])}`
+        : 'срок прошёл';
+    return (
+        <div data-e2e="parent-goal" className="flex items-baseline justify-between gap-2 px-4 pt-2 text-[13px]">
+            <span className={`whitespace-nowrap ${reached ? 'text-green-700' : 'text-gray-700'}`}>
+                Цель: <b className="tabular-nums">{formatPoints(value, 1)}</b> {unit}
+                {reached && ' — достигнута'}
+            </span>
+            <span className="text-gray-400 whitespace-nowrap truncate">
+                к {formatLongDay(goal.deadlineEnd)} · {left}
+            </span>
+        </div>
+    );
+}
+
+function TotalBar({ studentId, goal }: { studentId: number; goal: StudentGoal | null }) {
     const progressData = useProgressStore((s) => s.progressData);
     const secondary = useProgressPulse((progressData?.secondaryScore ?? 0) / 100, studentId);
     const primary = useProgressPulse((progressData?.primaryScore ?? 0) / 29, studentId);
+    const reached = !!goal && (progressData?.secondaryScore ?? 0) >= goal.targetSecondary;
     return (
-        <div data-e2e="parent-total" className="flex items-center gap-3 px-4 pt-2">
-            <ProgressBar
-                pulse={secondary}
-                height={24}
-                className="flex-1"
-                label={
-                    <span className="font-bold text-[20px] leading-none tabular-nums inline-block min-w-[5ch] text-center">
-                        {(secondary.shown * 100).toFixed(1)}
-                    </span>
-                }
-            />
-            <span className="shrink-0 text-brown-800 font-semibold text-sm tabular-nums whitespace-nowrap">
-                {(primary.shown * 29).toFixed(1)}/29
-            </span>
-        </div>
+        <>
+            {goal && <GoalLine goal={goal} reached={reached} />}
+            <div data-e2e="parent-total" className={`flex items-center gap-3 px-4 ${goal ? 'pt-2.5' : 'pt-2'}`}>
+                <div className="relative flex-1">
+                    <ProgressBar
+                        pulse={secondary}
+                        height={24}
+                        label={
+                            <span className="font-bold text-[20px] leading-none tabular-nums inline-block min-w-[5ch] text-center">
+                                {(secondary.shown * 100).toFixed(1)}
+                            </span>
+                        }
+                    />
+                    {goal && (
+                        <span
+                            data-e2e="parent-goal-mark"
+                            className="pointer-events-none absolute -top-[6px] -bottom-[6px] -translate-x-1/2 flex flex-col justify-between"
+                            style={{ left: `${Math.min(1, goal.targetSecondary / 100) * 100}%` }}
+                        >
+                            {[0, 1].map((i) => (
+                                <span
+                                    key={i}
+                                    className={`h-[9px] w-[3px] rounded-full ${reached ? 'bg-green-600' : 'bg-gray-800'}`}
+                                    style={{ boxShadow: '0 0 0 1.5px white' }}
+                                />
+                            ))}
+                        </span>
+                    )}
+                </div>
+                <span className="shrink-0 text-brown-800 font-semibold text-sm tabular-nums whitespace-nowrap">
+                    {(primary.shown * 29).toFixed(1)}/29
+                </span>
+            </div>
+        </>
     );
 }
 
@@ -114,7 +158,7 @@ export default function ParentPage({ token }: { token: string }) {
                     className="shrink-0 bg-white border-t border-gray-200 shadow-[0_-2px_8px_rgba(0,0,0,0.04)]"
                     style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
                 >
-                    <TotalBar studentId={view.id} />
+                    <TotalBar studentId={view.id} goal={view.goal} />
                     <div className="grid grid-cols-4">
                         {TABS.map(({ key, title, icon: Icon }) => (
                             <button

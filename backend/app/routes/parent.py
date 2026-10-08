@@ -10,6 +10,7 @@ from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
 from ..database import get_db
 from ..security import IP_FAILURE_LIMIT, Throttle
+from .goals import goal_payload
 from .lessons import lessons_payload
 from .score_conversion import _table as conversion_table
 from .task_groups import list_task_groups
@@ -109,4 +110,5 @@ async def parent_view(
         "taskGroups": (await list_task_groups(None, conn, "public"))["groups"],
         "conversion": (await conversion_table(conn, "public"))["values"],
         "tooltips": await tooltip_records(conn, "public", include_hidden=False),
+        "goal": await goal_payload(conn, student["id"]),
     }

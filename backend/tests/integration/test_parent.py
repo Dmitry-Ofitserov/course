@@ -147,3 +147,13 @@ async def test_parents_get_visible_tooltips_only(db, anonymous, student):
     tooltips = (await anonymous.ok("GET", f"/api/parent/{await link_of(student)}"))["tooltips"]
     tasks = [(t["subject_key"], t["blocks"][0]["title"]) for t in tooltips if t["subject_type"] == "task"]
     assert tasks == [("1", "Видно")]
+
+
+async def test_parents_see_the_current_goal(anonymous, teacher, student):
+    token = await link_of(student)
+    assert (await anonymous.ok("GET", f"/api/parent/{token}"))["goal"] is None
+    deadline = (date.today() + timedelta(weeks=10)).isoformat()
+    await teacher.ok("PUT", "/api/goals", json={"student_id": student.id, "target_primary": 20, "deadline": deadline})
+    goal = (await anonymous.ok("GET", f"/api/parent/{token}"))["goal"]
+    assert goal == (await teacher.ok("GET", "/api/goals", params={"student_id": student.id}))["goal"]
+    assert goal["targetPrimary"] == 20 and goal["weeksLeft"] >= 10

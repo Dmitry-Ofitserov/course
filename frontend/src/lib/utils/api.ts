@@ -1111,6 +1111,7 @@ export interface ParentView {
     taskGroups: TaskGroupConfig[];
     conversion: number[];
     tooltips: TooltipRecord[];
+    goal: StudentGoal | null;
 }
 
 export async function fetchParentView(token: string): Promise<ParentView | { error: string }> {

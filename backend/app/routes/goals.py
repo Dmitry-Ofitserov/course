@@ -31,18 +31,22 @@ async def read_goal(
     conn: asyncpg.Connection = Depends(get_db),
 ):
     target = student_id if user.role == "teacher" and student_id is not None else user.id
+    return {"goal": await goal_payload(conn, target)}
+
+
+async def goal_payload(conn, target: int) -> dict | None:
     goal = await student_goal(conn, target)
     if goal is None:
-        return {"goal": None}
+        return None
     deadline = monday_of(goal["deadline"])
-    return {"goal": {
+    return {
         "targetPrimary": goal["target_primary"],
         "targetSecondary": _convert_score(goal["target_primary"]),
         "deadline": deadline,
         "deadlineEnd": deadline + timedelta(days=6),
         "weekNumber": week_number(deadline, await student_exam_date(conn, target)),
         "weeksLeft": max(0, weeks_until(deadline, monday_of(moscow_today()))),
-    }}
+    }
 
 
 @router.put("")

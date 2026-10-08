@@ -64,6 +64,9 @@ test('the tabs show tasks stacked, tests and the rating, with the total bar alwa
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await expect(page.locator('a[href]')).toHaveCount(0);
     await expect(page.locator('[data-e2e="parent-total"]')).toBeInViewport();
+    await expect(page.locator('[data-e2e="parent-goal"]')).toContainText(/Цель: [\d.]+ балл/);
+    await expect(page.locator('[data-e2e="parent-goal"]')).toContainText(/ещё \d+ недел/);
+    await expect(page.locator('[data-e2e="parent-goal-mark"]')).toHaveCount(1);
     await expect(page).toHaveScreenshot('parent-tasks.png');
 
     await page.getByRole('button', { name: 'Пробники' }).click();
@@ -120,6 +123,7 @@ test('a new link from the teacher kills the old one', async ({ page }) => {
     await expect(page.getByText('Ссылка не найдена')).toBeVisible();
     await open(page, `/p/${fresh}`);
     await expect(page.getByRole('heading', { name: 'Борис' })).toBeVisible();
+    await expect(page.locator('[data-e2e="parent-goal"]')).toHaveCount(0);
 });
 
 test('only the last eight lessons are listed until the parent asks for more', async ({ page }) => {
