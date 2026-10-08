@@ -24,3 +24,15 @@ export function formatMoment(iso: string | null, today: Date = new Date()): stri
     const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
     return `${formatDay(day, today)}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
+
+const GOAL_HUES: [number, number][] = [[0, 2], [0.45, 8], [0.75, 48], [1, 146]];
+
+export function goalHue(ratio: number): number {
+    const t = Math.min(1, Math.max(0, ratio));
+    for (let i = 1; i < GOAL_HUES.length; i++) {
+        const [x0, h0] = GOAL_HUES[i - 1];
+        const [x1, h1] = GOAL_HUES[i];
+        if (t <= x1) return h0 + ((t - x0) / (x1 - x0)) * (h1 - h0);
+    }
+    return GOAL_HUES[GOAL_HUES.length - 1][1];
+}

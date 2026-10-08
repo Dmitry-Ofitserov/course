@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDay, formatMoment, isParentPage } from '@/lib/utils/parent';
+import { formatDay, formatMoment, goalHue, isParentPage } from '@/lib/utils/parent';
 
 const TODAY = new Date(2026, 9, 7);
 
@@ -25,5 +25,16 @@ describe('parent page helpers', () => {
     it('shows a moment in local time', () => {
         const local = new Date(2026, 9, 5, 18, 7);
         expect(formatMoment(local.toISOString(), TODAY)).toBe('5 окт, 18:07');
+    });
+
+    it('colours the goal bar red below 45 %, yellow at 75 % and green at the goal, changing gradually', () => {
+        expect(goalHue(0)).toBe(2);
+        expect(goalHue(0.45)).toBe(8);
+        expect(goalHue(0.6)).toBeCloseTo(28);
+        expect(goalHue(0.75)).toBe(48);
+        expect(goalHue(1)).toBe(146);
+        expect(goalHue(-1)).toBe(2);
+        expect(goalHue(3)).toBe(146);
+        for (let r = 0; r < 1; r += 0.05) expect(goalHue(r + 0.05)).toBeGreaterThanOrEqual(goalHue(r));
     });
 });

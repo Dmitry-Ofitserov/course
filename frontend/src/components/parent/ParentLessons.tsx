@@ -4,24 +4,28 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { Lesson } from '@/lib/utils/api';
-import { formatPoints } from '@/lib/utils/lessons';
-import { formatDay } from '@/lib/utils/parent';
+import { formatPoints, lessonLabel } from '@/lib/utils/lessons';
+import { formatDay, goalHue } from '@/lib/utils/parent';
 import { useConversion } from '@/lib/stores/useConversion';
-import { LessonColumn, LessonLinksContext, gradeColor, homeworkProgress } from '@/components/home-page/HomeSidePanels';
+import { LessonColumn, LessonLinksContext, activityCounts, gradeColor } from '@/components/home-page/HomeSidePanels';
 
 const noop = () => {};
+const RECENT = 8;
 
-function weekLabel(lesson: Lesson): string {
-    const index = lesson.weekCount > 1 ? `.${lesson.weekIndex}` : '';
-    return `Неделя ${lesson.weekNumber}${index}`;
+function StatBox({ className, children }: { className: string; children: React.ReactNode }) {
+    return (
+        <div className={`flex-1 h-[46px] flex flex-col items-center justify-center gap-1 rounded-lg bg-gray-100 px-1.5 ${className}`}>
+            {children}
+        </div>
+    );
 }
 
 function Grade({ label, value }: { label: string; value: string | null }) {
     return (
-        <span className="inline-flex items-center gap-0.5">
-            <span className="text-[10px] text-gray-400">{label}</span>
+        <span className="flex items-center gap-1 text-[12px] leading-none text-gray-600">
+            {label}
             <span
-                className="min-w-[20px] rounded text-center text-white text-[11px] font-bold px-1 py-px"
+                className="min-w-[20px] rounded text-center text-white text-[11px] font-bold px-1 py-0.5 leading-none"
                 style={{ backgroundColor: gradeColor(value) }}
             >
                 {value || '—'}
@@ -30,50 +34,68 @@ function Grade({ label, value }: { label: string; value: string | null }) {
     );
 }
 
-function Gain({ lesson, closed }: { lesson: Lesson; closed: boolean }) {
-    const { gainedSecondary, targetSecondary } = lesson.points;
-    const met = targetSecondary !== null && gainedSecondary >= targetSecondary - 0.05;
-    const tone = targetSecondary === null ? 'text-gray-700' : met ? 'text-green-600' : closed ? 'text-red-500' : 'text-gray-700';
+function GoalBox({ lesson }: { lesson: Lesson }) {
+    const { gainedSecondary: gained, targetSecondary: target } = lesson.points;
+    const ratio = target ? gained / target : 0;
+    const reached = target !== null && gained >= target - 0.05;
+    const fill = reached ? 'var(--gold-dark)' : `hsl(${goalHue(ratio)} 78% 48%)`;
     return (
-        <span className="tabular-nums whitespace-nowrap">
-            <span className={`font-semibold ${tone}`}>+{formatPoints(gainedSecondary, 1)}</span>
-            {targetSecondary !== null && <span className="text-gray-400">/{formatPoints(targetSecondary, 1)}</span>}
-            <span className="text-gray-400"> б.</span>
-        </span>
+        <StatBox className="min-w-[72px]">
+            <span className="text-[13px] leading-none font-semibold tabular-nums whitespace-nowrap text-gray-800">
+                +{formatPoints(gained, 1)}
+                {target !== null && <span className="font-normal text-gray-400">/{formatPoints(target, 1)}</span>}
+            </span>
+            {target === null ? (
+                <span className="text-[10px] leading-none text-gray-400">без цели</span>
+            ) : (
+                <span
+                    data-e2e="parent-goal-bar"
+                    className="block w-full h-[7px] rounded-full overflow-hidden bg-[var(--progress-track)] shadow-[inset_0_1px_1px_rgba(0,0,0,0.12)]"
+                >
+                    <span
+                        className="block h-full rounded-full"
+                        style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%`, backgroundColor: fill }}
+                    />
+                </span>
+            )}
+        </StatBox>
     );
 }
 
-function LessonRow({ lesson, closed, onOpen }: { lesson: Lesson; closed: boolean; onOpen: () => void }) {
+function LessonRow({ lesson, onOpen }: { lesson: Lesson; onOpen: () => void }) {
     const running = !!lesson.started_at && !lesson.ended_at;
-    const homework = homeworkProgress(lesson);
-    const homeworkTone = homework.total === 0 || !closed
-        ? 'text-gray-600'
-        : homework.solved >= homework.total ? 'text-green-600' : 'text-red-500';
+    const counts = activityCounts(lesson);
     return (
         <button
             onClick={onOpen}
             data-e2e="parent-lesson"
-            className="w-full flex items-center gap-2 px-3 py-1.5 bg-white rounded-xl shadow-sm text-left active:bg-gray-50"
+            className={`w-full flex flex-wrap items-center gap-x-2.5 gap-y-1.5 p-2 bg-white rounded-xl shadow-sm text-left active:bg-gray-50 ${running ? 'ring-2 ring-green-400' : ''}`}
         >
-            <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                <div className="flex items-center gap-2 text-[13px]">
-                    <span className="font-semibold text-gray-800 whitespace-nowrap">{weekLabel(lesson)}</span>
-                    <span className="text-gray-400 text-xs whitespace-nowrap">{formatDay(lesson.lesson_date)}</span>
-                    {running && <span className="rounded-full bg-green-100 text-green-700 text-[10px] font-semibold px-1.5">идёт</span>}
-                    <span className="ml-auto flex items-center gap-1.5 shrink-0">
-                        <Grade label="дз" value={lesson.grade} />
-                        <Grade label="урок" value={lesson.grade_lesson} />
+            <div className="flex gap-1.5 grow basis-[290px] max-w-[340px]">
+                <StatBox className="min-w-[96px]">
+                    <span className="text-[12px] leading-none font-semibold text-gray-800 whitespace-nowrap">{lessonLabel(lesson)}</span>
+                    <span className="text-[11px] leading-none text-gray-500 whitespace-nowrap">
+                        {formatDay(lesson.lesson_date) || 'без даты'}
                     </span>
-                </div>
-                <div className="flex items-center gap-2 text-xs min-w-0">
-                    {homework.total > 0 && (
-                        <span className={`whitespace-nowrap tabular-nums ${homeworkTone}`}>дз {homework.solved}/{homework.total}</span>
-                    )}
-                    <Gain lesson={lesson} closed={closed} />
-                    <span className="truncate text-gray-400">{lesson.description}</span>
-                </div>
+                </StatBox>
+                <StatBox className="min-w-[56px]">
+                    <Grade label="дз" value={lesson.grade} />
+                    <span className="text-[12px] leading-none tabular-nums text-gray-700">
+                        {counts.homeworkSolved}/{counts.homeworkTotal}
+                    </span>
+                </StatBox>
+                <StatBox className="min-w-[60px]">
+                    <Grade label="урок" value={lesson.grade_lesson} />
+                    <span className="text-[12px] leading-none tabular-nums text-gray-700">{counts.lessonSolved}</span>
+                </StatBox>
+                <GoalBox lesson={lesson} />
             </div>
-            <ChevronRight size={16} className="shrink-0 text-gray-300" />
+            <p
+                data-e2e="parent-lesson-description"
+                className={`flex-1 min-w-[160px] line-clamp-2 text-[12px] leading-snug ${lesson.description ? 'text-gray-600' : 'text-gray-300 italic'}`}
+            >
+                {lesson.description || 'Без описания'}
+            </p>
         </button>
     );
 }
@@ -143,22 +165,24 @@ function LessonSheet({ lessons, index, onIndex, onClose }: {
 export default function ParentLessons({ lessons }: { lessons: Lesson[] }) {
     useConversion();
     const [open, setOpen] = useState<number | null>(null);
+    const [all, setAll] = useState(false);
     const newestFirst = lessons.map((lesson, index) => ({ lesson, index })).reverse();
+    const shown = all ? newestFirst : newestFirst.slice(0, RECENT);
 
     if (lessons.length === 0) {
         return <div className="p-8 text-center text-sm text-gray-400">Уроков пока не было</div>;
     }
 
     return (
-        <div className="flex flex-col gap-1.5 p-2">
-            {newestFirst.map(({ lesson, index }) => (
-                <LessonRow
-                    key={lesson.id}
-                    lesson={lesson}
-                    closed={index < lessons.length - 1}
-                    onOpen={() => setOpen(index)}
-                />
+        <div className="flex flex-col gap-2 p-2">
+            {shown.map(({ lesson, index }) => (
+                <LessonRow key={lesson.id} lesson={lesson} onOpen={() => setOpen(index)} />
             ))}
+            {!all && lessons.length > RECENT && (
+                <button onClick={() => setAll(true)} className="py-2 text-sm text-gray-500 active:text-gray-800">
+                    Показать более ранние уроки ({lessons.length - RECENT})
+                </button>
+            )}
             {open !== null && (
                 <LessonSheet lessons={lessons} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />
             )}

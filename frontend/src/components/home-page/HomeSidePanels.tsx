@@ -482,9 +482,14 @@ function splitHomework(boxes: ActivityBox[]): { solved: BoxGroup[]; unsolved: Bo
     };
 }
 
-export function homeworkProgress(lesson: Lesson): { solved: number; total: number } {
-    const { solved, unsolved } = splitHomework(lesson.homework);
-    return { solved: solved.length, total: solved.length + unsolved.length };
+export function activityCounts(lesson: Lesson): { homeworkSolved: number; homeworkTotal: number; lessonSolved: number } {
+    const given = splitHomework(lesson.homework);
+    const own = splitHomework(lesson.homeworkExtra);
+    return {
+        homeworkSolved: given.solved.length + own.solved.length,
+        homeworkTotal: given.solved.length + given.unsolved.length + own.solved.length + own.unsolved.length,
+        lessonSolved: buildGroups(lesson.lesson).filter((g) => g.solved).length,
+    };
 }
 
 function byTime(boxes: ActivityBox[]): BoxGroup[] {

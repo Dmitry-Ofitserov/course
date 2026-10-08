@@ -28,7 +28,12 @@ test('a student copies the link from the account page and a guest opens it', asy
     await open(page, new URL(url).pathname);
     await expect(page).toHaveURL(/\/p\//);
     await expect(page.getByRole('heading', { name: 'Аня' })).toBeVisible();
-    await expect(page.locator('[data-e2e="parent-lesson"]')).toHaveCount(1);
+    const row = page.locator('[data-e2e="parent-lesson"]');
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText(/Неделя \d+ \/ \d+/);
+    await expect(row).toContainText('2/2');
+    const fill = await row.locator('[data-e2e="parent-goal-bar"] > span').evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(fill).not.toBe('rgb(245, 191, 3)');
     await expect(page.locator('aside')).toHaveCount(0);
     await expect(page.locator('a[href]')).toHaveCount(0);
 });
@@ -77,6 +82,7 @@ test('a lesson opens as one read-only card with its full description', async ({ 
         const row = page.locator('[data-e2e="parent-lesson"]');
         await expect(row).toHaveCount(1);
         await expect(row).toContainText('4+');
+        await expect(row.locator('[data-e2e="parent-lesson-description"]')).toHaveText(description);
         await row.click();
         const sheet = page.locator('[data-e2e="parent-lesson-sheet"]');
         await expect(sheet).toBeVisible();
@@ -103,4 +109,28 @@ test('a new link from the teacher kills the old one', async ({ page }) => {
     await expect(page.getByText('Ссылка не найдена')).toBeVisible();
     await open(page, `/p/${fresh}`);
     await expect(page.getByRole('heading', { name: 'Борис' })).toBeVisible();
+});
+
+test('only the last eight lessons are listed until the parent asks for more', async ({ page }) => {
+    await signIn(page, TEACHER);
+    const boris = await studentId(page, 'Борис');
+    const lessons: number[] = [];
+    try {
+        for (let i = 0; i < 9; i++) {
+            const id = (await api(page, 'POST', '/api/lessons', { student_id: boris })).id;
+            await api(page, 'PUT', `/api/lessons/${id}`, { description: `Урок номер ${i + 1}` });
+            lessons.push(id);
+        }
+        await openAsGuest(page, await linkOf(page, boris));
+        const rows = page.locator('[data-e2e="parent-lesson"]');
+        await expect(rows).toHaveCount(8);
+        await expect(rows.first()).toContainText('Урок номер 9');
+        await page.getByRole('button', { name: 'Показать более ранние уроки (1)' }).click();
+        await expect(rows).toHaveCount(9);
+        await expect(rows.last()).toContainText('Урок номер 1');
+    } finally {
+        await page.context().clearCookies();
+        await signIn(page, TEACHER);
+        for (const id of lessons) await api(page, 'DELETE', `/api/lessons/${id}`);
+    }
 });
