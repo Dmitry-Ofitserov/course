@@ -15,11 +15,10 @@ export default function ParentTooltipSheet() {
     const notice = active.type === 'variation' ? variationPending(completionData, active.key) : [];
 
     return createPortal(
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={closeTooltipNow}>
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[12dvh]" onClick={closeTooltipNow}>
             <div
                 data-e2e="parent-tooltip"
-                className="w-full max-w-[560px] h-[88dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-white"
-                style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+                className="w-full max-w-[560px] max-h-[88dvh] overflow-y-auto overscroll-contain rounded-2xl bg-white"
                 onClick={(event) => event.stopPropagation()}
             >
                 <TooltipView

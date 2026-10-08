@@ -178,7 +178,11 @@ test('tapping a task, a medal or a group opens its tooltip as a window', async (
     await firstGroup.locator('img[src^="/medals/"]').first().click();
     await expect(tooltip).toBeVisible();
     await expect(tooltip.locator('img[src^="/medals/"]')).not.toHaveCount(0);
-    expect((await tooltip.boundingBox())!.y).toBe(top);
+    const medalBox = (await tooltip.boundingBox())!;
+    expect(medalBox.y).toBe(top);
+    const content = await tooltip.evaluate((el) => (el.firstElementChild as HTMLElement).offsetHeight);
+    expect(medalBox.height).toBeLessThanOrEqual(content + 1);
+    expect(medalBox.height).toBeLessThan(400);
     await page.mouse.click(195, 30);
     await expect(tooltip).toHaveCount(0);
     await expect(page.locator('a[href]')).toHaveCount(0);
