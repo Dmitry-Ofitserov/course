@@ -144,6 +144,7 @@ test('only the last eight lessons are listed until the parent asks for more', as
         await expect(rows).toHaveCount(9);
         await expect(rows.last()).toContainText('Урок номер 1');
         await expect(rows.first().locator('[data-e2e="parent-lesson-more"]')).toHaveCount(0);
+        await expect(rows.first().locator('[data-e2e="parent-lesson-description"]')).not.toHaveCSS('text-align', 'justify');
 
         await rows.first().click();
         const sheet = page.locator('[data-e2e="parent-lesson-sheet"]');

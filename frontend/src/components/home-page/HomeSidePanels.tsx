@@ -15,6 +15,7 @@ import { taskIdOf, taskTypeOf } from '@/lib/utils/tasks';
 import { LetteredVariations, variationLetter } from '@/lib/utils/level';
 import { formatWeekRange, lessonLabel } from '@/lib/utils/lessons';
 import { formatLongDay } from '@/lib/utils/parent';
+import { useJustify } from '@/lib/utils/useJustify';
 import { useConversion } from '@/lib/stores/useConversion';
 import HoverCard from '@/components/HoverCard';
 import MockResultsPanel from './MockResultsPanel';
@@ -771,13 +772,14 @@ function LessonDateField({ value, editable, onChange }: {
     );
 }
 
-function InlineText({ value, placeholder, editable, multiline, className, clamp, onChange }: {
+function InlineText({ value, placeholder, editable, multiline, className, clamp, justifyLong, onChange }: {
     value: string | null;
     placeholder: string;
     editable: boolean;
     multiline?: boolean;
     className?: string;
     clamp?: boolean;
+    justifyLong?: boolean;
     onChange: (next: string) => void;
 }) {
     const [editing, setEditing] = useState(false);
@@ -785,6 +787,7 @@ function InlineText({ value, placeholder, editable, multiline, className, clamp,
     const [hoverRect, setHoverRect] = useState<DOMRect | null>(null);
     const [truncated, setTruncated] = useState(false);
     const textRef = useRef<HTMLDivElement>(null);
+    const justify = useJustify(textRef, [value, editing]);
     useEffect(() => setDraft(value ?? ''), [value]);
 
     useLayoutEffect(() => {
@@ -834,7 +837,7 @@ function InlineText({ value, placeholder, editable, multiline, className, clamp,
             >
                 <div
                     ref={textRef}
-                    className={`${className ?? ''} ${clamp ? 'line-clamp-3' : ''} ${!value ? 'text-gray-400 italic' : ''}`}
+                    className={`${className ?? ''} ${clamp ? 'line-clamp-3' : ''} ${justifyLong && justify ? 'text-justify hyphens-auto' : ''} ${!value ? 'text-gray-400 italic' : ''}`}
                 >
                     {value || placeholder}
                 </div>
@@ -1153,7 +1156,7 @@ function WeekShift({ lesson, onShift }: { lesson: Lesson; onShift: (weekOffset: 
             <button onClick={() => onShift(lesson.week_offset - 1)} title="Отнести к предыдущей неделе" className={arrow}>
                 <ChevronLeft size={14} />
             </button>
-            неделя
+            {lessonLabel(lesson)}
             <button onClick={() => onShift(lesson.week_offset + 1)} title="Отнести к следующей неделе" className={arrow}>
                 <ChevronRight size={14} />
             </button>
@@ -1228,7 +1231,8 @@ export function LessonColumn({ lesson, isTeacher, isLast, dragging, fullDescript
                     editable={isTeacher}
                     multiline
                     clamp={!fullDescription}
-                    className="text-xs text-justify hyphens-auto"
+                    className="text-xs"
+                    justifyLong
                     onChange={(description) => patch({ description })}
                 />
             </div>
@@ -1446,7 +1450,8 @@ export default function HomeSidePanels() {
                                     editable={isTeacher}
                                     multiline
                                     clamp
-                                    className="text-xs text-justify hyphens-auto"
+                                    className="text-xs"
+                                    justifyLong
                                     onChange={(description) => patchCurrent({ description })}
                                 />
                             </div>
