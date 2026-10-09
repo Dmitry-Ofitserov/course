@@ -868,6 +868,21 @@ export interface Lesson {
     lesson: ActivityBox[];
 }
 
+export interface NextHomeworkForecast {
+    lessonId: number;
+    count: number;
+    carried: number;
+    solved: number;
+    gainSecondary: number;
+    targetSecondary: number | null;
+}
+
+export async function fetchNextHomework(studentId: number): Promise<NextHomeworkForecast | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/next-homework?student_id=${studentId}`);
+    if (!res.ok) return null;
+    return (await res.json()).forecast ?? null;
+}
+
 export interface LessonTarget {
     lessonId: number;
     before: number;

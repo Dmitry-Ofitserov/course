@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { TEACHER, api, discardAllDrafts, open, signIn } from './helpers';
+import { ANYA, TEACHER, api, discardAllDrafts, open, signIn } from './helpers';
 
 test.beforeEach(async ({ page }) => {
     await signIn(page, TEACHER);
@@ -112,4 +112,22 @@ test('a teacher shifts the week from the lesson-number row', async ({ page }) =>
     await expect(column.locator('[data-e2e="lesson-number"]')).toHaveText('урок 1');
     await expect(column.getByRole('button', { name: 'Отнести к предыдущей неделе' })).toBeVisible();
     await expect(column.getByRole('button', { name: 'Отнести к следующей неделе' })).toBeVisible();
+});
+
+test('the sidebar forecasts what the next lesson homework would bring, for the teacher only', async ({ page }) => {
+    await open(page, '/');
+    const box = page.locator('aside [data-e2e="next-homework"]');
+    await expect(box).toContainText('след. дз');
+    await expect(box).toContainText(/^след\. дз\d+\+[\d.]+(\/[\d.]+|без цели)$/);
+    await box.hover();
+    await expect(page.getByText(/^К следующему уроку \d+ задач/)).toBeVisible();
+    await expect(page.getByText(/^Если решить все: \+/)).toBeVisible();
+
+    await page.context().clearCookies();
+    await signIn(page, ANYA);
+    await open(page, '/');
+    await expect(page.locator('aside')).toBeVisible();
+    await expect(page.locator('[data-e2e="next-homework"]')).toHaveCount(0);
+    await page.context().clearCookies();
+    await signIn(page, TEACHER);
 });

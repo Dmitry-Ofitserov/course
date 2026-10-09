@@ -11,7 +11,7 @@ from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
 from ..scoring import _convert_score
 from .. import notify
-from ..lesson_points import lesson_points, settle_points, student_goal
+from ..lesson_points import extra_gain, lesson_points, settle_points, solved_problems, student_goal
 from ..study_calendar import MOSCOW, course_weeks, moscow_today, student_exam_date, week_number
 from .tests import _compute_primary
 
@@ -655,6 +655,40 @@ async def current_lesson_target(
             "targetSecondary": current["targetSecondary"],
             "end": current["before"] + current["target"] if has_goal else None,
             "endSecondary": _convert_score(current["before"]) + current["targetSecondary"] if has_goal else None,
+        }
+    }
+
+
+@router.get("/next-homework")
+async def next_homework_forecast(
+    student_id: int,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    from .users import _compute_user_progress
+
+    lessons = (await lessons_payload(conn, student_id))["lessons"]
+    if not lessons or not lessons[-1]["undated"]:
+        return {"forecast": None}
+    upcoming = lessons[-1]
+    problems: dict = {}
+    for box in upcoming["homework"]:
+        key = (box["task"], box["variation"], box["level"], box["problem"])
+        entry = problems.setdefault(key, {"id": box["problemId"], "solved": False, "carried": box["carried"]})
+        entry["solved"] = entry["solved"] or box["state"] == "solved"
+    tasks = (await _compute_user_progress(conn, student_id))["userProgress"]["tasks"]
+    solved = solved_problems(tasks)
+    pending = {entry["id"] for entry in problems.values() if not entry["solved"] and entry["id"] is not None}
+    points = upcoming["points"]
+    reachable = points["after"] + extra_gain(tasks, solved, pending)
+    return {
+        "forecast": {
+            "lessonId": upcoming["id"],
+            "count": len(problems),
+            "carried": sum(1 for entry in problems.values() if entry["carried"]),
+            "solved": sum(1 for entry in problems.values() if entry["solved"]),
+            "gainSecondary": _convert_score(reachable) - _convert_score(points["before"]),
+            "targetSecondary": points["targetSecondary"],
         }
     }
 

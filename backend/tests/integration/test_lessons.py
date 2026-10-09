@@ -694,3 +694,46 @@ class TestCarryChain:
         await teacher.ok("POST", f"/api/lessons/{second}/finish")
         listed = await lessons_of(teacher, student.id)
         assert [[t["carried"] for t in l["tests"]] for l in listed] == [[False], [True], [True]]
+
+
+class TestNextHomeworkForecast:
+    async def forecast(self, teacher, student):
+        return (await teacher.ok("GET", "/api/lessons/next-homework", params={"student_id": student.id}))["forecast"]
+
+    async def test_it_counts_the_next_lessons_problems_and_what_they_would_bring(self, content, teacher, student):
+        variation = await content.variation()
+        assert await self.forecast(teacher, student) is None
+        running = await new_lesson(teacher, student)
+        await teacher.ok("POST", f"/api/lessons/{running}/start")
+        assert await self.forecast(teacher, student) is None
+        await assign(teacher, student, variation, 1, 1)
+        first = await self.forecast(teacher, student)
+        assert (first["count"], first["solved"], first["carried"]) == (1, 0, 0)
+        assert first["gainSecondary"] > 0
+        await assign(teacher, student, variation, 1, 2)
+        second = await self.forecast(teacher, student)
+        assert second["count"] == 2 and second["gainSecondary"] > first["gainSecondary"]
+
+    async def test_solving_the_levels_control_in_the_lesson_leaves_nothing_to_gain(self, content, teacher, student):
+        variation = await content.variation()
+        running = await new_lesson(teacher, student)
+        await teacher.ok("POST", f"/api/lessons/{running}/start")
+        await assign(teacher, student, variation, 1, 2)
+        assert (await self.forecast(teacher, student))["gainSecondary"] > 0
+        await submit(student, variation.problem(1, 3))
+        assert (await self.forecast(teacher, student))["gainSecondary"] == pytest.approx(0)
+
+    async def test_solving_during_the_lesson_lowers_the_next_target(self, content, teacher, student):
+        variation = await content.variation()
+        monday = date.today() - timedelta(days=date.today().weekday())
+        await teacher.ok("PUT", "/api/goals", json={"student_id": student.id, "target_primary": 20,
+                                                     "deadline": str(monday + timedelta(weeks=9))})
+        running = await new_lesson(teacher, student)
+        await teacher.ok("POST", f"/api/lessons/{running}/start")
+        await assign(teacher, student, variation, 2, 1)
+        before = (await self.forecast(teacher, student))["targetSecondary"]
+        await submit(student, variation.problem(1, 1))
+        assert (await self.forecast(teacher, student))["targetSecondary"] < before
+
+    async def test_students_cannot_ask_for_it(self, student):
+        assert (await student.get("/api/lessons/next-homework", params={"student_id": student.id})).status_code == 403

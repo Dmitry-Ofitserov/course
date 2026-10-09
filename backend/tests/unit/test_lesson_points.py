@@ -125,3 +125,22 @@ def test_week_target_splits_remaining_points_over_weeks_left():
     goal = {"target_primary": 20, "deadline": date(2026, 10, 12)}
     assert close(week_target(goal, date(2026, 9, 21), 12), 2)
     assert week_target(goal, date(2026, 9, 21), 25) == 0
+
+
+def test_the_forecast_adds_what_solving_the_homework_would_bring():
+    from app.lesson_points import extra_gain
+
+    tasks, a1, a2, b1, _earned = base()
+    solved = {ids(a1)[0]}
+    assert close(extra_gain(tasks, solved, {ids(a1)[1], ids(a2)[0]}), 0.4 * (1 / 4) / 2 + 0.35 * (1 / 2) / 2)
+    assert close(extra_gain(tasks, solved, {ids(a1)[0]}), 0)
+    assert close(extra_gain(tasks, solved, set()), 0)
+
+
+def test_the_forecast_counts_a_finished_level_in_full():
+    from app.lesson_points import extra_gain
+
+    lvl = level(2, 1)
+    tasks = tree({90: {1: {"lvl1": lvl}}})
+    gain = extra_gain(tasks, set(), {ids(lvl, "controls")[0]})
+    assert close(gain, 0.4)

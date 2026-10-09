@@ -8,6 +8,7 @@ import UpcomingPublishBadge from '@/components/staging/UpcomingPublishBadge';
 import ExamCountdownBadge from '@/components/exams/ExamCountdownBadge';
 import ImpersonationExit from '@/components/impersonation/ImpersonationExit';
 import DeployAlert from '@/components/staging/DeployAlert';
+import NextHomeworkBox from '@/components/lessons/NextHomeworkBox';
 import { useStagingStore } from '@/lib/stores/useStagingStore';
 
 function StagingControls() {
@@ -112,6 +113,7 @@ export default function Sidebar({ className }: SidebarProps) {
         );
       })}
       <div className="mt-auto flex flex-col items-center gap-2">
+        {user?.role === 'teacher' && <NextHomeworkBox />}
         {user?.role === 'teacher' && <StagingControls />}
         <ExamCountdownBadge />
         <UpcomingPublishBadge />

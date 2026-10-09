@@ -63,6 +63,19 @@ def lesson_gains(tasks: dict, baseline: set, earned: dict, lesson_ids: list, var
     return result, counts
 
 
+def extra_gain(tasks: dict, solved: set, extra: set) -> float:
+    counts = {str(task_key): len(task["variations"]) for task_key, task in tasks.items()}
+    after = solved | extra
+    gain = 0.0
+    for task_key, _variation_key, level_key, level in _levels(tasks):
+        ids = {p["id"] for p in level["problems"] + level["controls"]}
+        if not ids & (extra - solved):
+            continue
+        delta = _level_score(task_key, level_key, level, after) - _level_score(task_key, level_key, level, solved)
+        gain += delta / counts[task_key]
+    return gain
+
+
 async def _live_gains(conn, student_id: int, lessons: list, bucket_for):
     from .routes.users import _compute_user_progress
 

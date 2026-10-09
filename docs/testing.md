@@ -14,10 +14,10 @@ Numbers in brackets are the test files: `[S]` `test_submissions.py`, `[ST]` `tes
 
 | Layer | Where | Count | When it runs | What it touches |
 |---|---|---|---|---|
-| Backend unit | `backend/tests/unit/` | 272 | Inside `docker compose build backend` — a failure fails the build | Pure functions, no database, no files |
-| Frontend unit | `frontend/tests/unit/` | 198 | Inside `docker compose build frontend` | Pure functions, `richText` in a fake browser (jsdom) |
-| Integration | `backend/tests/integration/` | 638 (637 pass + 1 known bug) | `./test.sh` | The real FastAPI app in-process, against a throwaway Postgres |
-| Browser | `e2e/tests/` | 33 | `./e2e.sh` | The real site (frontend, backend, Caddy) in Chromium, against a seeded throwaway database |
+| Backend unit | `backend/tests/unit/` | 274 | Inside `docker compose build backend` — a failure fails the build | Pure functions, no database, no files |
+| Frontend unit | `frontend/tests/unit/` | 200 | Inside `docker compose build frontend` | Pure functions, `richText` in a fake browser (jsdom) |
+| Integration | `backend/tests/integration/` | 641 (640 pass + 1 known bug) | `./test.sh` | The real FastAPI app in-process, against a throwaway Postgres |
+| Browser | `e2e/tests/` | 34 | `./e2e.sh` | The real site (frontend, backend, Caddy) in Chromium, against a seeded throwaway database |
 
 - `./start.sh` runs `./test.sh` first. If anything fails, nothing is deployed and the old containers keep running. `./start.sh --skip-tests` bypasses this for emergencies.
 - Integration tests run in a separate compose project (`course-test`). Its database lives in RAM, the source code is mounted read-only, and `uploads/` and `backups/` are RAM folders. `conftest.py` refuses to start unless `COURSE_TEST_SANDBOX=1` is set and the database name ends in `_test`. It also refuses if `uploads/` or `backups/` is not empty, so it cannot touch real data.
