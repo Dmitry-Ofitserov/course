@@ -854,6 +854,7 @@ export interface Lesson {
     ended_at: string | null;
     position: number;
     week_offset: number;
+    undated: boolean;
     week: string;
     weekNumber: number;
     weekIndex: number;
@@ -884,12 +885,17 @@ export async function fetchLessonTarget(studentId?: number | null): Promise<Less
     return data.target ?? null;
 }
 
-export async function fetchLessons(studentId?: number | null): Promise<Lesson[]> {
+export interface LessonList {
+    lessons: Lesson[];
+    currentId: number | null;
+}
+
+export async function fetchLessons(studentId?: number | null): Promise<LessonList> {
     const q = studentId != null ? `?student_id=${studentId}` : '';
     const res = await apiFetch(`${API_BASE_URL}/api/lessons${q}`, { credentials: 'include' });
-    if (!res.ok) return [];
+    if (!res.ok) return { lessons: [], currentId: null };
     const data = await res.json();
-    return data.lessons ?? [];
+    return { lessons: data.lessons ?? [], currentId: data.currentId ?? null };
 }
 
 export async function createLesson(studentId: number): Promise<boolean> {
@@ -1042,7 +1048,9 @@ export interface HomeworkItem {
     level: number;
     problem: number;
     solved: boolean;
+    closed: boolean;
     carried: boolean;
+    next: boolean;
 }
 
 export async function fetchHomework(studentId?: number): Promise<{ lessonId: number | null; tasks: HomeworkItem[] }> {

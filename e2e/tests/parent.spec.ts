@@ -32,9 +32,12 @@ test('a student copies the link from the account page and a guest opens it', asy
     await open(page, new URL(url).pathname);
     await expect(page).toHaveURL(/\/p\//);
     await expect(page.getByRole('heading', { name: 'Аня' })).toBeVisible();
-    const row = page.locator('[data-e2e="parent-lesson"]');
-    await expect(row).toHaveCount(1);
-    await expect(row).toContainText(/Неделя \d+ \/ \d+/);
+    const rows = page.locator('[data-e2e="parent-lesson"]');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText('без даты');
+    await expect(rows.first()).toContainText('следующий урок');
+    await expect(rows.nth(1)).toContainText(/Неделя \d+ \/ \d+/);
+    const row = rows.first();
     await expect(row).toContainText('2/2');
     const fill = await row.locator('[data-e2e="goal-progress-bar"] .progress-fill').evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(fill).toMatch(/^rgb\(\d+, \d+, \d+\)$/);

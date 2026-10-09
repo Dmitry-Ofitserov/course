@@ -1,5 +1,5 @@
 from .scoring import LEVELS_WEIGHT, _convert_score, level_progress, task_weight
-from .study_calendar import lesson_week, monday_of
+from .study_calendar import lesson_weeks, monday_of
 
 EPS = 1e-9
 
@@ -143,7 +143,7 @@ def week_target(goal, week, score_at_week_start: float) -> float:
 async def lesson_points(conn, student_id: int, lessons: list, bucket_for, goal) -> dict:
     scores = await settle_points(conn, student_id, lessons, bucket_for)
 
-    weeks = {lesson["id"]: lesson_week(lesson) for lesson in lessons}
+    weeks = lesson_weeks(lessons)
     per_week: dict = {}
     for lesson in lessons:
         per_week.setdefault(weeks[lesson["id"]], []).append(lesson)

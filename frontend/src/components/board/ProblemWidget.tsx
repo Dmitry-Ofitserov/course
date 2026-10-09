@@ -143,7 +143,7 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
     const required = task === 25 ? Math.min(2, answersCount) : answersCount;
     const filled = Array.from({ length: required }, (_, i) => answer[i] ?? '').every((v) => v.trim() !== '');
     const homework = homeworkFlags.find({ task, variation, level, problem });
-    const homeworkAttempt = homework && !homework.solved && (current?.solvedAttempt ?? 0) > 0 && studentProgress <= attempts.length
+    const homeworkAttempt = homework && !homework.closed && (current?.solvedAttempt ?? 0) > 0 && studentProgress <= attempts.length
         ? studentProgress
         : null;
     const waitsForHomework = homeworkAttempt != null && attemptPosition !== homeworkAttempt && !revealed;

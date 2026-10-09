@@ -164,7 +164,7 @@ export default function ProblemInformation(
     const reopened = currentProblem?.reopened ?? [];
     const answerable = attempt === studentProgress || (reopened.includes(attempt) && attempt < studentProgress);
     const homework = useHomeworkFlags(viewedUserId).find({ task: taskId, variation: variationOrder, level: levelNum, problem: problemPosition });
-    const homeworkAttempt = homework && !homework.solved && (currentProblem?.solvedAttempt ?? 0) > 0 && studentProgress <= totalAttempts
+    const homeworkAttempt = homework && !homework.closed && (currentProblem?.solvedAttempt ?? 0) > 0 && studentProgress <= totalAttempts
         ? studentProgress
         : null;
     const waitsForHomework = homeworkAttempt != null && attempt !== homeworkAttempt && !isSolved;

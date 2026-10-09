@@ -21,8 +21,9 @@ function CurrentLessonBox() {
   useConversion();
   const viewedUserId = useViewedUserId();
   const target = useLessonTarget();
-  const { tasks } = useHomeworkFlags(viewedUserId);
+  const { tasks: all } = useHomeworkFlags(viewedUserId);
   if (viewedUserId == null) return null;
+  const tasks = all.filter((task) => !task.next);
   const solved = tasks.filter((task) => task.solved).length;
   return (
     <div data-e2e="current-lesson" className="flex items-stretch gap-1.5">

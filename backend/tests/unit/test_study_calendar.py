@@ -132,3 +132,18 @@ def test_past_every_wave_the_course_runs_to_next_june():
 def test_course_weeks_counts_the_exam_week():
     assert course_weeks(date(2027, 6, 1)) == 40
     assert course_weeks(date(2027, 7, 1)) == 44
+
+
+def test_an_undated_lesson_is_planned_for_the_week_after_the_last_dated_one(monkeypatch):
+    monkeypatch.setattr(study_calendar, "moscow_today", lambda: date(2026, 10, 7))
+    lessons = [
+        {"id": 1, "lesson_date": date(2026, 10, 6), "created_at": None, "week_offset": 0},
+        {"id": 2, "lesson_date": None, "created_at": None, "week_offset": 0},
+    ]
+    assert study_calendar.lesson_weeks(lessons) == {1: date(2026, 10, 5), 2: date(2026, 10, 12)}
+
+
+def test_an_undated_lesson_is_never_planned_in_the_past(monkeypatch):
+    monkeypatch.setattr(study_calendar, "moscow_today", lambda: date(2026, 10, 21))
+    assert study_calendar.next_lesson_week(date(2026, 10, 5)) == date(2026, 10, 19)
+    assert study_calendar.next_lesson_week(None) == date(2026, 10, 19)

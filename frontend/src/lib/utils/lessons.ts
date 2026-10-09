@@ -1,6 +1,7 @@
 import type { Lesson } from '@/lib/utils/api';
 
-export function lessonLabel(lesson: Pick<Lesson, 'weekNumber' | 'weekIndex' | 'weekCount' | 'weekTotal'>): string {
+export function lessonLabel(lesson: Pick<Lesson, 'weekNumber' | 'weekIndex' | 'weekCount' | 'weekTotal'> & { undated?: boolean }): string {
+    if (lesson.undated) return 'следующий урок';
     const index = lesson.weekCount > 1 ? `.${lesson.weekIndex}` : '';
     return `Неделя ${lesson.weekNumber}${index} / ${lesson.weekTotal}`;
 }

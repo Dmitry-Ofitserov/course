@@ -14,8 +14,8 @@ export default function BoardPage() {
 
     useEffect(() => {
         if (studentId == null) { setHasLesson(false); return; }
-        fetchLessons(studentId).then((ls) => {
-            const lesson = ls[ls.length - 1] ?? null;
+        fetchLessons(studentId).then(({ lessons: ls, currentId }) => {
+            const lesson = ls.find((l) => l.id === currentId) ?? ls[ls.length - 1] ?? null;
             setTitle(lesson ? lessonLabel(lesson) : null);
             setLessonId(lesson?.id ?? null);
             setHasLesson(!!lesson);

@@ -207,7 +207,7 @@ async def test_assigned_homework_counts_only_work_done_after_it_was_given(db, co
     assert boxes(listed["homework"]) == [(1, 2, "solved")]
 
 
-async def test_homework_solved_during_a_lesson_stays_in_the_homework_column(db, content, teacher, student):
+async def test_homework_solved_during_a_lesson_counts_as_lesson_work(db, content, teacher, student):
     variation = await content.variation()
     lesson_id = await new_lesson(teacher, student)
     (await assign(teacher, student, variation, 1, 1)).raise_for_status()
@@ -215,8 +215,14 @@ async def test_homework_solved_during_a_lesson_stays_in_the_homework_column(db, 
     await submit(student, variation.problem(1, 1))
     await submit(student, variation.problem(1, 2))
     listed = await lesson(teacher, lesson_id, student.id)
-    assert boxes(listed["homework"]) == [(1, 1, "solved")]
-    assert boxes(listed["lesson"]) == [(2, 1, "solved")]
+    assert [(b["problem"], b["state"], b["extra"]) for b in listed["homework"]] == [(1, "unsolved", False)]
+    assert boxes(listed["lesson"]) == [(1, 1, "solved"), (2, 1, "solved")]
+    overview = (await homework(student))["tasks"]
+    assert [(t["problem"], t["solved"], t["closed"]) for t in overview] == [(1, False, True)]
+
+    await teacher.ok("POST", f"/api/lessons/{lesson_id}/finish")
+    following = (await lessons_of(student))[-1]
+    assert following["undated"] and following["homework"] == []
 
 
 async def test_assigning_twice_returns_the_existing_slot(teacher, student, content):
@@ -514,25 +520,27 @@ class TestGoals:
                                                          "deadline": self.monday(-2)})
         assert response.status_code == 400
 
-    async def test_the_current_lesson_is_always_the_last_one_by_date(self, content, teacher, student):
+    async def test_the_current_lesson_is_the_running_one_else_the_last(self, content, teacher, student):
         variation = await content.variation()
         assert (await student.ok("GET", "/api/lessons/current-target"))["target"] is None
         await teacher.ok("PUT", "/api/goals", json={"student_id": student.id, "target_primary": 20, "deadline": self.monday(9)})
-        finished = await new_lesson(teacher, student)
-        await teacher.ok("POST", f"/api/lessons/{finished}/start")
-        await teacher.ok("POST", f"/api/lessons/{finished}/finish")
-        current = (await student.ok("GET", "/api/lessons/current-target"))["target"]
-        points = next(l for l in (await student.ok("GET", "/api/lessons"))["lessons"] if l["id"] == finished)["points"]
-        assert current["lessonId"] == finished
-        assert current["end"] == pytest.approx(points["before"] + points["target"])
+        held = await new_lesson(teacher, student)
+        await teacher.ok("POST", f"/api/lessons/{held}/start")
+        assert (await student.ok("GET", "/api/lessons/current-target"))["target"]["lessonId"] == held
+        await teacher.ok("POST", f"/api/lessons/{held}/finish")
 
-        upcoming = await new_lesson(teacher, student)
-        assert (await student.ok("GET", "/api/lessons/current-target"))["target"]["lessonId"] == upcoming
+        following = (await lessons_of(student))[-1]
+        assert following["id"] != held and following["undated"]
+        current = (await student.ok("GET", "/api/lessons/current-target"))["target"]
+        assert current["lessonId"] == following["id"] and current["gainedSecondary"] == 0
+        assert current["targetSecondary"] is not None
+
         for number in (1, 2):
             await submit(student, variation.problem(1, number))
         after = (await student.ok("GET", "/api/lessons/current-target"))["target"]
-        assert after["lessonId"] == upcoming and after["gainedSecondary"] == 0
+        assert after["lessonId"] == following["id"] and after["gainedSecondary"] > 0
         assert (await teacher.ok("GET", "/api/lessons/current-target", params={"student_id": student.id}))["target"] == after
+        assert boxes((await lesson(student, following["id"]))["homeworkExtra"]) == [(1, 1, "solved"), (2, 1, "solved")]
 
     async def test_lessons_are_ordered_by_date_whatever_order_they_were_made_or_run(self, db, teacher, student):
         first, second, third = [await new_lesson(teacher, student) for _ in range(3)]
@@ -560,3 +568,66 @@ class TestGoals:
         current = (await student.ok("GET", "/api/lessons/current-target"))["target"]
         assert current["lessonId"] == lesson and current["gainedSecondary"] > 0
         assert (current["targetSecondary"], current["end"], current["endSecondary"]) == (None, None, None)
+
+
+class TestNextLesson:
+    async def test_finishing_a_lesson_opens_one_undated_next_lesson(self, teacher, student):
+        first = await new_lesson(teacher, student)
+        await teacher.ok("POST", f"/api/lessons/{first}/start")
+        await teacher.ok("POST", f"/api/lessons/{first}/finish")
+        await teacher.ok("POST", f"/api/lessons/{first}/start")
+        await teacher.ok("POST", f"/api/lessons/{first}/finish")
+        listed = await lessons_of(student)
+        assert [l["undated"] for l in listed] == [False, True]
+        assert listed[0]["lesson_date"] is not None and listed[1]["lesson_date"] is None
+
+    async def test_starting_the_undated_lesson_gives_it_today(self, teacher, student):
+        first = await new_lesson(teacher, student)
+        await teacher.ok("POST", f"/api/lessons/{first}/start")
+        await teacher.ok("POST", f"/api/lessons/{first}/finish")
+        following = (await lessons_of(student))[-1]["id"]
+        await teacher.ok("POST", f"/api/lessons/{following}/start")
+        started = next(l for l in await lessons_of(student) if l["id"] == following)
+        assert not started["undated"] and started["lesson_date"] is not None
+        assert [l["id"] for l in await lessons_of(student)][-1] == following
+
+    async def test_homework_given_during_a_lesson_goes_to_the_next_one(self, content, teacher, student):
+        variation = await content.variation()
+        running = await new_lesson(teacher, student)
+        await teacher.ok("POST", f"/api/lessons/{running}/start")
+        given = (await assign(teacher, student, variation, 1, 1)).json()
+        listed = await lessons_of(student)
+        assert [l["id"] for l in listed][0] == running and listed[-1]["undated"]
+        assert given["lessonId"] == listed[-1]["id"]
+        overview = await homework(teacher, student.id)
+        assert overview["lessonId"] == running
+        assert [(t["problem"], t["next"]) for t in overview["tasks"]] == [(1, True)]
+
+        await teacher.ok("POST", f"/api/lessons/{running}/finish")
+        assert len(await lessons_of(student)) == 2
+        overview = await homework(teacher, student.id)
+        assert overview["lessonId"] == listed[-1]["id"]
+        assert [(t["problem"], t["next"]) for t in overview["tasks"]] == [(1, False)]
+
+    async def test_next_lesson_homework_solved_during_the_lesson_moves_into_the_lesson(self, content, teacher, student):
+        variation = await content.variation()
+        running = await new_lesson(teacher, student)
+        await teacher.ok("POST", f"/api/lessons/{running}/start")
+        await assign(teacher, student, variation, 1, 1)
+        await submit(student, variation.problem(1, 1))
+        listed = await lessons_of(student)
+        assert listed[-1]["undated"] and listed[-1]["homework"] == []
+        assert boxes(listed[0]["lesson"]) == [(1, 1, "solved")]
+
+    async def test_work_before_a_lesson_existed_is_not_counted_in_it(self, content, teacher, student):
+        variation = await content.variation()
+        await submit(student, variation.problem(1, 1))
+        first = await new_lesson(teacher, student)
+        listed = await lesson(student, first)
+        assert listed["homeworkExtra"] == [] and listed["points"]["gained"] == 0
+
+    async def test_a_new_lesson_dates_the_waiting_one_and_takes_its_place(self, teacher, student):
+        first = await new_lesson(teacher, student)
+        second = await new_lesson(teacher, student)
+        listed = await lessons_of(student)
+        assert [(l["id"], l["undated"]) for l in listed] == [(first, False), (second, True)]

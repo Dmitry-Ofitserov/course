@@ -52,6 +52,26 @@ def lesson_week(lesson) -> date:
     return monday_of(base) + timedelta(weeks=lesson["week_offset"] or 0)
 
 
+def next_lesson_week(last_dated_week: date | None) -> date:
+    this_week = monday_of(moscow_today())
+    if last_dated_week is None:
+        return this_week
+    return max(this_week, last_dated_week + timedelta(weeks=1))
+
+
+def lesson_weeks(lessons) -> dict:
+    weeks = {}
+    last_dated = None
+    for lesson in lessons:
+        if lesson["lesson_date"] is None:
+            weeks[lesson["id"]] = next_lesson_week(last_dated)
+            continue
+        week = lesson_week(lesson)
+        weeks[lesson["id"]] = week
+        last_dated = week if last_dated is None else max(last_dated, week)
+    return weeks
+
+
 def year_start(exam: date) -> date:
     return monday_of(date(exam.year - 1, 9, 1))
 
@@ -84,5 +104,6 @@ async def student_exam_date(conn, student_id: int) -> date:
     )
     if not rows:
         return await exam_date(conn)
+    dated = [row for row in rows if row["lesson_date"] is not None] or rows
     dates = [date.fromisoformat(entry["date"]) for entry in await exam_dates(conn)]
-    return exam_for_weeks(dates, max(lesson_week(row) for row in rows))
+    return exam_for_weeks(dates, max(lesson_week(row) for row in dated))

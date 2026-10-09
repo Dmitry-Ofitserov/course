@@ -12,7 +12,7 @@ from ..auth.models import User
 from ..scoring import _convert_score
 from .. import notify
 from ..lesson_points import lesson_points, settle_points, student_goal
-from ..study_calendar import course_weeks, student_exam_date, week_number
+from ..study_calendar import MOSCOW, course_weeks, moscow_today, student_exam_date, week_number
 from .tests import _compute_primary
 
 router = APIRouter(prefix="/api/lessons", tags=["lessons"])
@@ -74,6 +74,7 @@ async def _close_when_idle(lesson_id: int):
             "UPDATE lessons SET ended_at = now() WHERE id = $1 AND started_at IS NOT NULL AND ended_at IS NULL",
             lesson_id,
         )
+        await ensure_next_lesson(conn, student_id)
     await _notify_lesson_state(lesson_id, False)
 
 
@@ -236,10 +237,20 @@ async def _test_activity(conn, student_id: int, test_ids: list):
 def _make_bucket_for(lessons):
     windows = [(lesson, *_lesson_window(lesson)) for lesson in lessons]
 
+    def held(lesson, started, moment) -> bool:
+        if started is not None and started <= moment:
+            return True
+        day = lesson["lesson_date"]
+        return day is not None and day < moment.astimezone(MOSCOW).date()
+
     def bucket_for(moment):
         for lesson, started, ended in windows:
             if started is not None and started <= moment <= ended:
                 return "lesson", lesson["id"]
+        for lesson, started, _ended in windows:
+            created = lesson["created_at"]
+            if (created is None or created <= moment) and not held(lesson, started, moment):
+                return "homework", lesson["id"]
         best = None
         for lesson, _started, ended in windows:
             if ended is not None and ended < moment and (best is None or ended > best[1]):
@@ -251,7 +262,7 @@ def _make_bucket_for(lessons):
 
 async def _freeze_buckets(conn, student_id: int):
     lessons = await conn.fetch(
-        "SELECT id, started_at, ended_at FROM lessons WHERE student_id = $1 ORDER BY position, id",
+        "SELECT id, started_at, ended_at, lesson_date, created_at FROM lessons WHERE student_id = $1 ORDER BY position, id",
         student_id,
     )
     pending = await conn.fetch(
@@ -265,6 +276,7 @@ async def _freeze_buckets(conn, student_id: int):
     if not pending:
         return
     bucket_for = _make_bucket_for(list(lessons))
+    in_lesson = []
     for row in pending:
         kind, lesson_id = bucket_for(row["last_send"])
         if lesson_id is None:
@@ -273,6 +285,40 @@ async def _freeze_buckets(conn, student_id: int):
             "UPDATE submission_log SET bucket = $1, bucket_lesson_id = $2 WHERE user_id = $3 AND attempt_id = $4 AND bucket IS NULL",
             kind, lesson_id, student_id, row["attempt_id"],
         )
+        if kind == "lesson":
+            in_lesson.append(row["attempt_id"])
+    if in_lesson:
+        await _drop_next_homework_solved_in_lesson(conn, student_id, in_lesson)
+
+
+async def _drop_next_homework_solved_in_lesson(conn, student_id: int, attempt_ids: list):
+    solved = await conn.fetch(
+        """
+        SELECT problem_id, min(submitted_at) AS at FROM submission_log
+        WHERE user_id = $1 AND attempt_id = ANY($2::int[]) AND is_correct = 1 AND attempt_position > 0
+        GROUP BY problem_id
+        """,
+        student_id, attempt_ids,
+    )
+    if not solved:
+        return
+    coords, _by_coords = await _tree_index(conn)
+    dropped = 0
+    for row in solved:
+        key = coords.get(row["problem_id"])
+        if key is None:
+            continue
+        result = await conn.execute(
+            """
+            DELETE FROM lesson_tasks
+            WHERE lesson_id IN (SELECT id FROM lessons WHERE student_id = $1 AND lesson_date IS NULL)
+              AND task = $2 AND variation = $3 AND level = $4 AND problem = $5 AND created_at <= $6
+            """,
+            student_id, *key, row["at"],
+        )
+        dropped += int(result.split()[-1])
+    if dropped:
+        await notify.invalidate(student_id, "homework")
 
 
 def _lesson_window(lesson):
@@ -398,17 +444,15 @@ async def _lesson_activity(conn, student_id: int, lessons: list, tasks_by_lesson
                     continue
                 carried.append(lesson_task)
 
-        given_keys = assigned_keys | {assigned_key(t) for t in carried}
         by_problem: dict = {}
         for box in buckets.get(("homework", lesson_id), []):
             by_problem.setdefault((box["task"], box["variation"], box["level"], box["problem"]), []).append(box)
-        stayed_in_lesson = []
+        stayed_in_lesson = list(lesson_boxes)
+        solved_in_lesson: dict = {}
         for box in lesson_boxes:
-            key = (box["task"], box["variation"], box["level"], box["problem"])
-            if key in given_keys:
-                by_problem.setdefault(key, []).append(box)
-            else:
-                stayed_in_lesson.append(box)
+            if box["state"] == "solved":
+                key = (box["task"], box["variation"], box["level"], box["problem"])
+                solved_in_lesson[key] = min(solved_in_lesson.get(key, box["submittedAt"]), box["submittedAt"])
         for group in by_problem.values():
             group.sort(key=lambda b: (b["attempt"] or 0))
 
@@ -429,6 +473,9 @@ async def _lesson_activity(conn, student_id: int, lessons: list, tasks_by_lesson
                 problem_id = by_coords.get(key)
                 row = progress.get(problem_id) if problem_id else None
                 solved_before = (row["solved_attempt"] or 0) if row else 0
+                in_lesson_at = solved_in_lesson.get(key)
+                if in_lesson_at is not None and (since is None or in_lesson_at >= since):
+                    solved_before = 0
                 given.append({
                     "problemId": problem_id,
                     "attemptId": None,
@@ -450,7 +497,7 @@ async def _lesson_activity(conn, student_id: int, lessons: list, tasks_by_lesson
         done_by_lesson[lesson_id] = {
             (b["task"], b["variation"], b["level"], b["problem"])
             for b in given if b["state"] == "solved"
-        }
+        } | set(solved_in_lesson)
 
         extra = []
         for boxes in by_problem.values():
@@ -540,6 +587,7 @@ async def lessons_payload(conn, target: int) -> dict:
             row.pop(hidden)
         result.append({
             **row,
+            "undated": l["lesson_date"] is None,
             "week": placement["week"],
             "weekNumber": week_number(placement["week"], exam),
             "weekIndex": placement["weekIndex"],
@@ -550,7 +598,7 @@ async def lessons_payload(conn, target: int) -> dict:
             "tests": own + carried_tests,
             **activity.get(l["id"], {"homework": [], "homeworkExtra": [], "lesson": []}),
         })
-    return {"lessons": result, "examDate": exam}
+    return {"lessons": result, "examDate": exam, "currentId": await current_lesson(conn, target)}
 
 
 async def _owned_lesson(conn, lesson_id: int) -> int:
@@ -592,9 +640,9 @@ async def current_lesson_target(
 ):
     target = _resolve_target(user, student_id)
     lessons, bucket_for = await student_lessons(conn, target)
-    if not lessons:
+    lesson_id = await current_lesson(conn, target)
+    if lesson_id is None:
         return {"target": None}
-    lesson_id = lessons[-1]["id"]
     points = await lesson_points(conn, target, lessons, bucket_for, await student_goal(conn, target))
     current = points[lesson_id]["points"]
     has_goal = current["target"] is not None
@@ -612,14 +660,17 @@ async def current_lesson_target(
 
 async def _homework_tasks(conn, target: int):
     lessons = await conn.fetch(
-        "SELECT id FROM lessons WHERE student_id = $1 ORDER BY position, id", target
+        "SELECT id, lesson_date FROM lessons WHERE student_id = $1 ORDER BY position, id", target
     )
     if not lessons:
         return None, [], {}
 
-    current_id = lessons[-1]["id"]
-    previous_id = lessons[-2]["id"] if len(lessons) > 1 else None
-    scope = [current_id] + ([previous_id] if previous_id else [])
+    order = [row["id"] for row in lessons]
+    current_id = await current_lesson(conn, target)
+    index = order.index(current_id)
+    previous_id = order[index - 1] if index > 0 else None
+    next_id = order[-1] if index < len(order) - 1 and lessons[-1]["lesson_date"] is None else None
+    scope = [lesson_id for lesson_id in (current_id, previous_id, next_id) if lesson_id is not None]
     rows = await conn.fetch(
         "SELECT id, lesson_id, task, variation, level, problem, created_at, no_carry FROM lesson_tasks WHERE lesson_id = ANY($1::int[]) ORDER BY position, id",
         scope,
@@ -627,37 +678,41 @@ async def _homework_tasks(conn, target: int):
     _coords, by_coords = await _tree_index(conn)
     done_rows = await conn.fetch(
         """
-        SELECT bucket_lesson_id, problem_id, submitted_at FROM submission_log
+        SELECT bucket, bucket_lesson_id, problem_id, submitted_at FROM submission_log
         WHERE user_id = $1 AND is_correct = 1 AND attempt_position > 0 AND bucket_lesson_id = ANY($2::int[])
           AND bucket IS DISTINCT FROM 'removed'
         """,
         target, scope,
     )
 
-    def is_done(row, lesson_id):
+    def done(row, lesson_id, at_home_only):
         problem_id = by_coords.get((row["task"], row["variation"], row["level"], row["problem"]))
         if problem_id is None:
             return False
         return any(
             r["problem_id"] == problem_id and r["bucket_lesson_id"] == lesson_id
+            and (not at_home_only or r["bucket"] == "homework")
             and (row["created_at"] is None or r["submitted_at"] >= row["created_at"])
             for r in done_rows
         )
 
+    def item(r, lesson_id, carried=False, upcoming=False):
+        return {
+            "id": r["id"], "task": r["task"], "variation": r["variation"], "level": r["level"],
+            "problem": r["problem"], "solved": done(r, lesson_id, True), "closed": done(r, lesson_id, False),
+            "carried": carried, "next": upcoming,
+        }
+
     assigned = [r for r in rows if r["lesson_id"] == current_id]
     assigned_keys = {(r["task"], r["variation"], r["level"], r["problem"]) for r in assigned}
-    tasks = [
-        {"id": r["id"], "task": r["task"], "variation": r["variation"], "level": r["level"],
-         "problem": r["problem"], "solved": is_done(r, current_id), "carried": False}
-        for r in assigned
-    ]
+    tasks = [item(r, current_id) for r in assigned]
     for r in rows:
-        if r["lesson_id"] == current_id or r["no_carry"]:
+        if r["lesson_id"] != previous_id or r["no_carry"]:
             continue
-        if (r["task"], r["variation"], r["level"], r["problem"]) in assigned_keys or is_done(r, previous_id):
+        if (r["task"], r["variation"], r["level"], r["problem"]) in assigned_keys or done(r, previous_id, False):
             continue
-        tasks.append({"id": r["id"], "task": r["task"], "variation": r["variation"], "level": r["level"],
-                      "problem": r["problem"], "solved": is_done(r, current_id), "carried": True})
+        tasks.append(item(r, current_id, carried=True))
+    tasks += [item(r, next_id, upcoming=True) for r in rows if r["lesson_id"] == next_id]
     return current_id, tasks, by_coords
 
 
@@ -665,7 +720,7 @@ async def open_homework_problems(conn, student_id: int) -> set:
     _lesson_id, tasks, by_coords = await _homework_tasks(conn, student_id)
     return {
         by_coords[key]
-        for key in ((t["task"], t["variation"], t["level"], t["problem"]) for t in tasks if not t["solved"])
+        for key in ((t["task"], t["variation"], t["level"], t["problem"]) for t in tasks if not t["closed"])
         if key in by_coords
     }
 
@@ -687,10 +742,13 @@ async def add_homework_problem(
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    lesson_id = await conn.fetchval(
-        "SELECT id FROM lessons WHERE student_id = $1 ORDER BY position DESC, id DESC LIMIT 1",
-        payload.student_id,
-    )
+    if await running_lesson(conn, payload.student_id) is not None:
+        lesson_id = await ensure_next_lesson(conn, payload.student_id)
+    else:
+        lesson_id = await conn.fetchval(
+            "SELECT id FROM lessons WHERE student_id = $1 ORDER BY position DESC, id DESC LIMIT 1",
+            payload.student_id,
+        )
     if lesson_id is None:
         raise HTTPException(status_code=404, detail="У ученика нет уроков")
     await _assert_assignable(conn, payload.student_id, payload.task, payload.variation, payload.level, payload.problem)
@@ -723,6 +781,13 @@ async def create_lesson(
 ):
     if not await conn.fetchval("SELECT true FROM users WHERE id = $1 AND role = 'student'", payload.student_id):
         raise HTTPException(status_code=404, detail="Ученик не найден")
+    await conn.execute(
+        """
+        UPDATE lessons SET lesson_date = (created_at AT TIME ZONE 'Europe/Moscow')::date
+        WHERE student_id = $1 AND lesson_date IS NULL
+        """,
+        payload.student_id,
+    )
     max_pos = await conn.fetchval(
         "SELECT COALESCE(MAX(position), 0) FROM lessons WHERE student_id = $1", payload.student_id
     )
@@ -771,7 +836,7 @@ async def update_lesson(
     return {"status": "ok"}
 
 
-LESSON_ORDER = "COALESCE(lesson_date, (created_at AT TIME ZONE 'Europe/Moscow')::date), created_at, id"
+LESSON_ORDER = "lesson_date NULLS LAST, created_at, id"
 
 
 async def order_lessons(conn, student_id: int) -> None:
@@ -792,6 +857,45 @@ async def order_lessons(conn, student_id: int) -> None:
         WHERE l.id = r.id AND (l.position <> r.now OR r.was <> r.now)
         """,
         student_id,
+    )
+
+
+async def ensure_next_lesson(conn, student_id: int) -> int:
+    existing = await conn.fetchval(
+        "SELECT id FROM lessons WHERE student_id = $1 AND lesson_date IS NULL ORDER BY position, id LIMIT 1", student_id
+    )
+    if existing is not None:
+        return existing
+    new_id = await conn.fetchval(
+        """
+        INSERT INTO lessons (student_id, position)
+        VALUES ($1, (SELECT COALESCE(MAX(position), 0) + 1 FROM lessons WHERE student_id = $1))
+        RETURNING id
+        """,
+        student_id,
+    )
+    await order_lessons(conn, student_id)
+    return new_id
+
+
+async def running_lesson(conn, student_id: int) -> int | None:
+    return await conn.fetchval(
+        """
+        SELECT id FROM lessons
+        WHERE student_id = $1 AND started_at IS NOT NULL AND ended_at IS NULL
+          AND started_at > now() - make_interval(hours => $2)
+        ORDER BY started_at DESC LIMIT 1
+        """,
+        student_id, LESSON_AUTO_CLOSE_HOURS,
+    )
+
+
+async def current_lesson(conn, student_id: int) -> int | None:
+    running = await running_lesson(conn, student_id)
+    if running is not None:
+        return running
+    return await conn.fetchval(
+        "SELECT id FROM lessons WHERE student_id = $1 ORDER BY position DESC, id DESC LIMIT 1", student_id
     )
 
 
@@ -827,7 +931,7 @@ async def _do_start(conn, lesson_id: int) -> datetime:
             lesson_date = COALESCE(lesson_date, $2)
         WHERE id = $3
         """,
-        now, now.date(), lesson_id,
+        now, moscow_today(), lesson_id,
     )
     await order_lessons(conn, student_id)
     await _notify_lesson_state(lesson_id, True)
@@ -837,12 +941,14 @@ async def _do_start(conn, lesson_id: int) -> datetime:
 
 
 async def _do_finish(conn, lesson_id: int) -> datetime:
-    await _freeze_buckets(conn, await _lesson_student(conn, lesson_id))
+    student_id = await _lesson_student(conn, lesson_id)
+    await _freeze_buckets(conn, student_id)
     now = datetime.now(timezone.utc)
     await conn.execute(
         "UPDATE lessons SET ended_at = $1 WHERE id = $2 AND started_at IS NOT NULL",
         now, lesson_id,
     )
+    await ensure_next_lesson(conn, student_id)
     await _notify_lesson_state(lesson_id, False)
     _cancel_idle_timer(lesson_id)
     return now

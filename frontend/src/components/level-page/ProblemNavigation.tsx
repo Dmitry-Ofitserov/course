@@ -81,8 +81,8 @@ export default function ProblemNavigation({
         if (!item) return null;
         return (
             <span
-                title={item.solved ? 'Домашнее задание выполнено' : 'Входит в домашнее задание'}
-                className={`absolute -bottom-1.5 left-1 right-1 h-[3px] rounded-full ${item.solved ? 'bg-green-500' : 'bg-red-500'}`}
+                title={item.solved ? 'Домашнее задание выполнено' : item.closed ? 'Решена на уроке, а не дома' : item.next ? 'Задана к следующему уроку' : 'Входит в домашнее задание'}
+                className={`absolute -bottom-1.5 left-1 right-1 h-[3px] rounded-full ${item.solved ? 'bg-green-500' : item.closed ? 'bg-gray-400' : 'bg-red-500'}`}
             />
         );
     };

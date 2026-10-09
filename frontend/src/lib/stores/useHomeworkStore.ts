@@ -42,7 +42,7 @@ function matches(item: HomeworkItem, coords: Coords): boolean {
 export function useHomeworkFlags(studentId: number | null) {
     const tasks = useHomeworkStore((s) => s.tasks);
     const loaded = useHomeworkStore((s) => s.studentId) === studentId;
-    const active = loaded ? tasks.filter((t) => !t.solved) : [];
+    const active = loaded ? tasks.filter((t) => !t.closed) : [];
 
     return {
         tasks: loaded ? tasks : [],

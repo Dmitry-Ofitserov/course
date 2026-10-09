@@ -1127,7 +1127,7 @@ function LessonStatRow({ lesson, editable, onPatch }: {
                 </span>
                 <span
                     title={`${formatWeekRange(lesson.week)}${shifted ? ' · неделя изменена вручную' : ''}`}
-                    className={`text-[11px] leading-none whitespace-nowrap ${shifted ? 'text-purple-700' : 'text-gray-500'}`}
+                    className={`${lesson.undated ? 'text-[10px]' : 'text-[11px]'} leading-none whitespace-nowrap ${shifted ? 'text-purple-700' : 'text-gray-500'}`}
                 >
                     {lessonLabel(lesson)}
                 </span>
@@ -1220,7 +1220,7 @@ export function LessonColumn({ lesson, number, isTeacher, isLast, dragging, full
                     <LessonNumber
                         lesson={lesson}
                         number={number}
-                        onShift={isTeacher ? (week_offset) => patch({ week_offset }) : undefined}
+                        onShift={isTeacher && !lesson.undated ? (week_offset) => patch({ week_offset }) : undefined}
                     />
                 </span>
                 {isTeacher && (
@@ -1366,6 +1366,7 @@ export default function HomeSidePanels() {
     const completionData = useProgressStore((s) => s.completionData);
 
     const [lessons, setLessons] = useState<Lesson[]>([]);
+    const [currentId, setCurrentId] = useState<number | null>(null);
     const [mockResults, setMockResults] = useState<MockResult[]>([]);
     const [allTests, setAllTests] = useState<{ id: number; title: string }[]>([]);
     const [modal, setModal] = useState<null | 'task' | 'test' | 'all'>(null);
@@ -1373,7 +1374,8 @@ export default function HomeSidePanels() {
     const reload = useCallback(async () => {
         if (studentId == null) return;
         const [ls, mr] = await Promise.all([fetchLessons(studentId), fetchMockResults(studentId)]);
-        setLessons(ls);
+        setLessons(ls.lessons);
+        setCurrentId(ls.currentId);
         setMockResults(mr);
     }, [studentId]);
 
@@ -1390,7 +1392,7 @@ export default function HomeSidePanels() {
         });
     }, [isTeacher]);
 
-    const current = lessons[lessons.length - 1] ?? null;
+    const current = lessons.find((l) => l.id === currentId) ?? lessons[lessons.length - 1] ?? null;
 
     const sortTests = <T extends { test_id: number }>(arr: T[]) => [...arr].sort((a, b) => a.test_id - b.test_id);
 

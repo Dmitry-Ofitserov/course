@@ -58,13 +58,14 @@ test('the top bar shows the current lesson as boxes and no target band on the ma
     await expect(page.locator('header .progress-aim')).toHaveCount(0);
 });
 
-test('the lesson panel shows the date, the grades and the goal as boxes', async ({ page }) => {
+test('the lesson panel shows the next lesson, opened when the last one finished, as boxes', async ({ page }) => {
     await open(page, '/');
     const stats = page.locator('[data-e2e="lessons-panel"] [data-e2e="lesson-stats"]');
     await expect(stats).toHaveCount(1);
     const boxes = stats.locator('> div');
     await expect(boxes).toHaveCount(3);
-    await expect(boxes.nth(0)).toContainText(/Неделя \d+ \/ \d+/);
+    await expect(boxes.nth(0)).toContainText('без даты');
+    await expect(boxes.nth(0)).toContainText('следующий урок');
     await expect(boxes.nth(1)).toContainText('дз');
     await expect(boxes.nth(1)).toContainText('урок');
     await expect(boxes.nth(2).locator('[data-e2e="goal-progress-text"]')).toBeVisible();
