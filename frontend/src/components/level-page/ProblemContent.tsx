@@ -146,7 +146,10 @@ export default function ProblemContent({
         if (attemptId) setSavedSolutions({ id: attemptId, solutions: next });
     });
 
+    const shownAttempt = useRef(attemptId);
     useEffect(() => {
+        if (attemptId === undefined || attemptId === shownAttempt.current) return;
+        shownAttempt.current = attemptId;
         setActiveTab('description');
         setEditing(false);
     }, [attemptId]);
@@ -333,8 +336,7 @@ export default function ProblemContent({
         }
         if (!canEdit) return <SpreadsheetTab content={solutions.spreadsheet} />;
         return (
-            <div className="not-prose flex flex-col gap-2">
-                <p className="text-xs text-gray-500">Новые файлы скрыты от учеников, пока вы их не покажете.</p>
+            <div className="not-prose">
                 <FileTiles
                     type="spreadsheet"
                     files={solutionEditing.spreadsheetNames}
@@ -388,7 +390,7 @@ export default function ProblemContent({
                                 onClick={addCodeTab}
                                 disabled={solutionEditing.busy}
                                 aria-label="Добавить решение кодом"
-                                title="Добавить решение кодом — ученикам оно видно, только когда в нём что-то написано"
+                                title="Добавить решение кодом"
                                 className="px-[8px] flex items-center text-gray-700 hover:bg-[var(--type-color)] transition-colors disabled:opacity-50"
                             >
                                 <Plus size={16} />

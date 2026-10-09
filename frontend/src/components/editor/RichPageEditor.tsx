@@ -24,6 +24,7 @@ export default function RichPageEditor({
     maxImageWidth = 800,
     minHeight = 120,
     onChange,
+    hints = true,
 }: {
     editorRef?: RefObject<HTMLDivElement | null>;
     initialHtml: string;
@@ -32,6 +33,7 @@ export default function RichPageEditor({
     maxImageWidth?: number;
     minHeight?: number;
     onChange?: (html: string) => void;
+    hints?: boolean;
 }) {
     const ownRef = useRef<HTMLDivElement>(null);
     const ref = editorRef ?? ownRef;
@@ -110,7 +112,7 @@ export default function RichPageEditor({
                         />
                         <span className="w-12 text-right">{imageWidth}px</span>
                     </div>
-                ) : pageWidth ? (
+                ) : pageWidth && hints ? (
                     <span className="text-xs text-gray-500">
                         Два изображения подряд встают рядом, если вместе с отступом 12px они не шире {maxImageWidth}px
                     </span>

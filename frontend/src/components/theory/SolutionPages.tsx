@@ -93,10 +93,11 @@ export function SolutionPagesEditor({
     return (
         <section>
             {title && <h3 className="font-bold mb-1">{title}</h3>}
-            <p className="text-xs text-gray-500 mb-2">
-                Каждая страница — как слайд теории: текст, формулы и изображения. Страница из одной картинки показывается в её собственном размере.
-                {hideable && ' Новая страница скрыта от учеников, пока вы её не покажете.'}
-            </p>
+            {!hideable && (
+                <p className="text-xs text-gray-500 mb-2">
+                    Каждая страница — как слайд теории: текст, формулы и изображения. Страница из одной картинки показывается в её собственном размере.
+                </p>
+            )}
             <div className="flex flex-col gap-4">
                 {pages.map((page, index) => (
                     <div key={page.key} className={`rounded-lg border p-3 ${page.hidden ? 'border-dashed border-gray-400 bg-gray-100' : 'border-gray-200 bg-gray-50'}`}>
@@ -132,6 +133,7 @@ export function SolutionPagesEditor({
                             </button>
                         </div>
                         <RichPageEditor
+                            hints={!hideable}
                             initialHtml={page.html}
                             uploadImage={uploadImage}
                             pageWidth={SLIDE_WIDTH}

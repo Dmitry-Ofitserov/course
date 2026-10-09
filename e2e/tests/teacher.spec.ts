@@ -115,6 +115,29 @@ test('a new code tab and a new spreadsheet stay hidden from students until the t
     }
 });
 
+test('coming back to the tab after a while keeps the condition editor and its edits', async ({ page }) => {
+    await page.clock.install();
+    await open(page, '/tasks/1/variations/1/levels/1?problem=1');
+    await panel(page).getByRole('button', { name: 'Условие', exact: true }).click();
+    const editor = panel(page).locator('[contenteditable="true"]').first();
+    await editor.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' (не потерять)');
+    const refetch = page.waitForResponse((response) => response.url().includes('/api/problems/batch'));
+    const visibility = (state: string) => page.evaluate((value) => {
+        Object.defineProperty(document, 'visibilityState', { value, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+    await visibility('hidden');
+    await page.clock.fastForward(60_000);
+    await visibility('visible');
+    await refetch;
+    await page.waitForLoadState('networkidle');
+    await expect(editor).toContainText('(не потерять)');
+    await expect(panel(page).getByRole('button', { name: 'Отмена' })).toBeVisible();
+    await panel(page).getByRole('button', { name: 'Отмена' }).click();
+});
+
 test('an edit is staged and switches the teacher to draft view', async ({ page }) => {
     await open(page, '/tasks/1/variations/1/levels/1?problem=1');
     await expect(page.getByRole('button', { name: 'Как ученик' })).toBeVisible();
