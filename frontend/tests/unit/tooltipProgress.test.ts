@@ -50,8 +50,8 @@ describe('subjectProgress', () => {
             value: 0.61,
             medal: 0,
             levels: [
-                { level: 1, passed: false, problems: [2, 3], controls: [1, 1] },
-                { level: 2, passed: false, problems: [1, 1], controls: [0, 0] },
+                { level: 1, passed: true, problems: [2, 3], controls: [1, 1] },
+                { level: 2, passed: true, problems: [1, 1], controls: [0, 0] },
                 { level: 3, passed: false, problems: [0, 0], controls: [0, 0] },
             ],
         });

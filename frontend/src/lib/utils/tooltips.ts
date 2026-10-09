@@ -1,3 +1,4 @@
+import { levelComplete } from '@/lib/utils/progressCalculator';
 import { TASK_GROUPS } from '@/lib/constants';
 import { taskIdOf, taskNumberOf, taskTitleOf, taskTypeOf } from '@/lib/utils/tasks';
 import { useTaskConfigStore } from '@/lib/stores/useTaskConfigStore';
@@ -188,7 +189,7 @@ export function subjectProgress(
                     const entry = variation.levels[`lvl${level}`];
                     return {
                         level,
-                        passed: medal >= level,
+                        passed: levelComplete(entry),
                         problems: solved(entry?.problems || []),
                         controls: solved(entry?.controls || []),
                     };

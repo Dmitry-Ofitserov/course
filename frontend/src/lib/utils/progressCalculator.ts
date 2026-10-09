@@ -63,28 +63,25 @@ export function checkTopicCompletion(
     return 1;
 }
 
+type LevelItems = { problems: { solvedAttempt: number }[]; controls: { solvedAttempt: number }[] };
+
+export function levelProgress(level: LevelItems | undefined): number {
+    if (!level) return 0;
+    if (level.controls.length > 0 && level.controls.every((control) => control.solvedAttempt > 0)) return 1;
+    const all = [...level.problems, ...level.controls];
+    if (all.length === 0) return 0;
+    return all.filter((item) => item.solvedAttempt > 0).length / all.length;
+}
+
+export function levelComplete(level: LevelItems | undefined): boolean {
+    return levelProgress(level) >= 1;
+}
+
 export function calculateVariationProgress(variation: VariationCompletion): number {
     let variationProgress = 0;
     for (const [levelKey, level] of Object.entries(variation.levels)) {
-        let levelProgress = 0;
-        const allControlsSolved = level.controls.length > 0 && 
-            level.controls.every(control => control.solvedAttempt > 0);
-        
-        if (allControlsSolved) {
-            levelProgress = 1;
-        } else {
-            const allProblems = [
-                ...(level.problems.map(problem => problem.solvedAttempt > 0) || []),
-                ...(level.controls.map(control => control.solvedAttempt > 0) || []),
-            ];
-            if (allProblems.length > 0) {
-                const solvedCount = allProblems.reduce((acc, problem) => acc + (problem ? 1 : 0), 0);
-                levelProgress = solvedCount / allProblems.length;
-            }        
-        }
-        variationProgress += LEVELS_WEIGHT[levelKey as keyof typeof LEVELS_WEIGHT] * levelProgress;
+        variationProgress += LEVELS_WEIGHT[levelKey as keyof typeof LEVELS_WEIGHT] * levelProgress(level);
     }
-
     return variationProgress;
 }
 

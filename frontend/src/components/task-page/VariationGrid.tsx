@@ -8,6 +8,7 @@ import { useViewedUserId } from '@/lib/stores/useViewStore';
 import { useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
 import { setNodeHidden, createVariation, deleteVariation } from '@/lib/utils/api';
 import Medal from '@/components/Medal';
+import { levelComplete } from '@/lib/utils/progressCalculator';
 import { firstUnsolvedPosition as getFirstUnsolvedPosition, variationLetter } from '@/lib/utils/level';
 import TooltipTarget from '@/components/tooltips/TooltipTarget';
 import { topicSubject, variationSubject } from '@/lib/utils/tooltips';
@@ -117,7 +118,6 @@ export default function VariationGrid({
             {variationKeys.map((variationKey, colIndex) => {
                 const variation = variations[variationKey];
                 const levels = variation?.levels || {};
-                const currentLevel = parseInt(variation?.curlvl || "-1");
                 const letter = variationLetter(variations, variationKey);
                 const variationTitle = variation?.title || `Вариация ${variationKey}`;
                 
@@ -182,7 +182,7 @@ export default function VariationGrid({
                         {[1, 2, 3].map((levelNum) => {
                             const levelKey = `lvl${levelNum}`;
                             const level = levels[levelKey];
-                            const isLevelSolved = currentLevel >= levelNum;
+                            const isLevelSolved = levelComplete(level);
                             const firstUnsolvedPosition = getFirstUnsolvedPosition(level);
                             const variationOrder = variationKey;
                             const levelPending = variation?.pendingControls?.find((pending) => pending.level === levelNum);

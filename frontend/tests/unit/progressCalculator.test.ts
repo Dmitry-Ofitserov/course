@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
     calculateAllTasksProgress, calculateOverallProgress, calculateVariationProgress, checkTopicCompletion,
-    computeLevelState, convertScore, openLevel, primaryForSecondary, secondaryForPrimary,
+    computeLevelState, convertScore, levelComplete, levelProgress, openLevel, primaryForSecondary, secondaryForPrimary,
 } from '@/lib/utils/progressCalculator';
 import { useConversionStore } from '@/lib/stores/useConversionStore';
 import { CONVERSION_TABLE, LEVELS_WEIGHT } from '@/lib/constants';
@@ -177,5 +177,26 @@ describe('editable conversion table', () => {
     it('ignores a table of the wrong length', () => {
         useConversionStore.getState().hydrate([0, 1, 2]);
         expect(useConversionStore.getState().table).toEqual(CONVERSION_TABLE);
+    });
+});
+
+describe('levelComplete', () => {
+    const items = (solved: number[]) => solved.map((s) => ({ solvedAttempt: s }));
+
+    it('marks a level complete once all its controls are solved, whatever the levels before it', () => {
+        expect(levelComplete({ problems: items([0]), controls: items([1]) })).toBe(true);
+        expect(levelComplete({ problems: items([1, 1]), controls: items([1, 0]) })).toBe(false);
+    });
+
+    it('needs every problem of a level without controls', () => {
+        expect(levelComplete({ problems: items([1, 1]), controls: [] })).toBe(true);
+        expect(levelComplete({ problems: items([1, 0]), controls: [] })).toBe(false);
+        expect(levelComplete({ problems: [], controls: [] })).toBe(false);
+        expect(levelComplete(undefined)).toBe(false);
+    });
+
+    it('agrees with the level progress the score uses', () => {
+        expect(levelProgress({ problems: items([0]), controls: items([1]) })).toBe(1);
+        expect(levelProgress({ problems: items([1, 1]), controls: items([1, 0]) })).toBe(0.75);
     });
 });
