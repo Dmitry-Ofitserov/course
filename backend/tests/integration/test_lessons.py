@@ -312,7 +312,7 @@ async def test_removing_a_carried_slot_keeps_the_previous_lessons_record(db, con
     slot = (await assign(teacher, student, variation, 1, 1)).json()["id"]
     second = await new_lesson(teacher, student)
     await teacher.ok("POST", f"/api/lessons/{second}/activity/remove", json={"attempt_ids": [], "lesson_task_id": slot})
-    assert await db.fetchrow("SELECT lesson_id, no_carry FROM lesson_tasks WHERE id = $1", slot) == (first, True)
+    assert await db.fetchrow("SELECT lesson_id, carry_stop FROM lesson_tasks WHERE id = $1", slot) == (first, second)
     assert (await homework(student))["tasks"] == []
 
 
@@ -631,3 +631,66 @@ class TestNextLesson:
         second = await new_lesson(teacher, student)
         listed = await lessons_of(student)
         assert [(l["id"], l["undated"]) for l in listed] == [(first, False), (second, True)]
+
+
+class TestCarryChain:
+    async def test_unsolved_homework_keeps_moving_to_the_newest_lesson(self, content, teacher, student):
+        variation = await content.variation()
+        first = await new_lesson(teacher, student)
+        await assign(teacher, student, variation, 1, 1)
+        await teacher.ok("POST", f"/api/lessons/{first}/start")
+        await teacher.ok("POST", f"/api/lessons/{first}/finish")
+        second = (await lessons_of(student))[-1]["id"]
+        await assign(teacher, student, variation, 1, 2)
+        await teacher.ok("POST", f"/api/lessons/{second}/start")
+        await assign(teacher, student, variation, 2, 1)
+        third = (await lessons_of(student))[-1]
+        assert third["undated"]
+        carried = [(b["level"], b["problem"]) for b in third["homework"] if b["carried"]]
+        assert sorted(carried) == [(1, 1), (1, 2)]
+        assert [(b["level"], b["problem"]) for b in third["homework"] if not b["carried"]] == [(2, 1)]
+        overview = (await homework(teacher, student.id))["tasks"]
+        assert sorted((t["level"], t["problem"], t["carried"], t["next"]) for t in overview) == [
+            (1, 1, True, False), (1, 2, False, False), (2, 1, False, True),
+        ]
+
+    async def test_homework_solved_on_the_way_stops_moving(self, content, teacher, student):
+        variation = await content.variation()
+        first = await new_lesson(teacher, student)
+        await assign(teacher, student, variation, 1, 1)
+        await teacher.ok("POST", f"/api/lessons/{first}/start")
+        await teacher.ok("POST", f"/api/lessons/{first}/finish")
+        await submit(student, variation.problem(1, 1))
+        second = (await lessons_of(student))[-1]["id"]
+        await teacher.ok("POST", f"/api/lessons/{second}/start")
+        await teacher.ok("POST", f"/api/lessons/{second}/finish")
+        listed = await lessons_of(student)
+        assert [(b["problem"], b["state"], b["carried"]) for b in listed[1]["homework"]] == [(1, "solved", True)]
+        assert listed[2]["homework"] == []
+
+    async def test_removing_a_carried_slot_later_keeps_the_lessons_in_between(self, content, teacher, student):
+        variation = await content.variation()
+        first = await new_lesson(teacher, student)
+        slot = (await assign(teacher, student, variation, 1, 1)).json()["id"]
+        await teacher.ok("POST", f"/api/lessons/{first}/start")
+        await teacher.ok("POST", f"/api/lessons/{first}/finish")
+        second = (await lessons_of(student))[-1]["id"]
+        await teacher.ok("POST", f"/api/lessons/{second}/start")
+        await teacher.ok("POST", f"/api/lessons/{second}/finish")
+        third = (await lessons_of(student))[-1]["id"]
+        await teacher.ok("POST", f"/api/lessons/{third}/activity/remove", json={"attempt_ids": [], "lesson_task_id": slot})
+        listed = {l["id"]: l for l in await lessons_of(student)}
+        assert [b["carried"] for b in listed[second]["homework"]] == [True]
+        assert listed[third]["homework"] == []
+
+    async def test_an_unfinished_test_keeps_moving_too(self, db, teacher, student):
+        test_id = (await teacher.ok("POST", "/api/tests/panels/1/tests", json={"title": "Пробник"}))["id"]
+        first = await new_lesson(teacher, student)
+        await teacher.ok("POST", f"/api/lessons/{first}/tests", json={"test_id": test_id})
+        await teacher.ok("POST", f"/api/lessons/{first}/start")
+        await teacher.ok("POST", f"/api/lessons/{first}/finish")
+        second = (await lessons_of(student))[-1]["id"]
+        await teacher.ok("POST", f"/api/lessons/{second}/start")
+        await teacher.ok("POST", f"/api/lessons/{second}/finish")
+        listed = await lessons_of(teacher, student.id)
+        assert [[t["carried"] for t in l["tests"]] for l in listed] == [[False], [True], [True]]

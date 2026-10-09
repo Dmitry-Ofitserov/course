@@ -428,21 +428,17 @@ async def _lesson_activity(conn, student_id: int, lessons: list, tasks_by_lesson
 
     activity = {}
     done_by_lesson: dict = {}
-    for index, lesson in enumerate(lessons):
+    still_due: list = []
+    for lesson in lessons:
         lesson_id = lesson["id"]
         assigned = tasks_by_lesson.get(lesson_id, [])
         assigned_keys = {assigned_key(t) for t in assigned}
         lesson_boxes = buckets.get(("lesson", lesson_id), [])
 
-        previous = lessons[index - 1] if index > 0 else None
-        carried = []
-        if previous is not None:
-            previous_done = done_by_lesson.get(previous["id"], set())
-            for lesson_task in tasks_by_lesson.get(previous["id"], []):
-                key = assigned_key(lesson_task)
-                if lesson_task["no_carry"] or key in assigned_keys or key in previous_done:
-                    continue
-                carried.append(lesson_task)
+        carried = [
+            lesson_task for lesson_task in still_due
+            if lesson_task["carry_stop"] != lesson["id"] and assigned_key(lesson_task) not in assigned_keys
+        ]
 
         by_problem: dict = {}
         for box in buckets.get(("homework", lesson_id), []):
@@ -498,6 +494,7 @@ async def _lesson_activity(conn, student_id: int, lessons: list, tasks_by_lesson
             (b["task"], b["variation"], b["level"], b["problem"])
             for b in given if b["state"] == "solved"
         } | set(solved_in_lesson)
+        still_due = [t for t in list(assigned) + carried if assigned_key(t) not in done_by_lesson[lesson_id]]
 
         extra = []
         for boxes in by_problem.values():
@@ -541,7 +538,7 @@ async def lessons_payload(conn, target: int) -> dict:
     tests_by_lesson: dict[int, list] = {}
     if lesson_ids:
         task_rows = await conn.fetch(
-            "SELECT id, lesson_id, task, variation, level, problem, position, created_at, no_carry FROM lesson_tasks WHERE lesson_id = ANY($1::int[]) ORDER BY position, id",
+            "SELECT id, lesson_id, task, variation, level, problem, position, created_at, carry_stop FROM lesson_tasks WHERE lesson_id = ANY($1::int[]) ORDER BY position, id",
             lesson_ids,
         )
         for r in task_rows:
@@ -569,17 +566,21 @@ async def lessons_payload(conn, target: int) -> dict:
     total = course_weeks(exam)
 
     result = []
-    for index, l in enumerate(lessons):
+    unfinished_tests: list = []
+    for l in lessons:
         own = [{**t, **test_info.get(t["test_id"], {}), "carried": False} for t in tests_by_lesson.get(l["id"], [])]
         own_ids = {t["test_id"] for t in own}
 
         carried_tests = []
-        if index > 0:
-            for t in tests_by_lesson.get(lessons[index - 1]["id"], []):
-                info = test_info.get(t["test_id"], {})
-                if t["test_id"] in own_ids or info.get("finished"):
-                    continue
-                carried_tests.append({**t, **info, "carried": True})
+        for t in unfinished_tests:
+            info = test_info.get(t["test_id"], {})
+            if t["test_id"] in own_ids or info.get("finished"):
+                continue
+            carried_tests.append({**t, **info, "carried": True})
+        unfinished_tests = [
+            t for t in tests_by_lesson.get(l["id"], []) + [c for c in unfinished_tests if c["test_id"] not in own_ids]
+            if not test_info.get(t["test_id"], {}).get("finished")
+        ]
 
         placement = points[l["id"]]
         row = dict(l)
@@ -668,11 +669,10 @@ async def _homework_tasks(conn, target: int):
     order = [row["id"] for row in lessons]
     current_id = await current_lesson(conn, target)
     index = order.index(current_id)
-    previous_id = order[index - 1] if index > 0 else None
     next_id = order[-1] if index < len(order) - 1 and lessons[-1]["lesson_date"] is None else None
-    scope = [lesson_id for lesson_id in (current_id, previous_id, next_id) if lesson_id is not None]
+    scope = order[: index + 1] + ([next_id] if next_id is not None else [])
     rows = await conn.fetch(
-        "SELECT id, lesson_id, task, variation, level, problem, created_at, no_carry FROM lesson_tasks WHERE lesson_id = ANY($1::int[]) ORDER BY position, id",
+        "SELECT id, lesson_id, task, variation, level, problem, created_at, carry_stop FROM lesson_tasks WHERE lesson_id = ANY($1::int[]) ORDER BY position, id",
         scope,
     )
     _coords, by_coords = await _tree_index(conn)
@@ -685,8 +685,11 @@ async def _homework_tasks(conn, target: int):
         target, scope,
     )
 
+    def key_of(row):
+        return (row["task"], row["variation"], row["level"], row["problem"])
+
     def done(row, lesson_id, at_home_only):
-        problem_id = by_coords.get((row["task"], row["variation"], row["level"], row["problem"]))
+        problem_id = by_coords.get(key_of(row))
         if problem_id is None:
             return False
         return any(
@@ -703,15 +706,15 @@ async def _homework_tasks(conn, target: int):
             "carried": carried, "next": upcoming,
         }
 
-    assigned = [r for r in rows if r["lesson_id"] == current_id]
-    assigned_keys = {(r["task"], r["variation"], r["level"], r["problem"]) for r in assigned}
-    tasks = [item(r, current_id) for r in assigned]
-    for r in rows:
-        if r["lesson_id"] != previous_id or r["no_carry"]:
-            continue
-        if (r["task"], r["variation"], r["level"], r["problem"]) in assigned_keys or done(r, previous_id, False):
-            continue
-        tasks.append(item(r, current_id, carried=True))
+    tasks = []
+    still_due: list = []
+    for lesson_id in order[: index + 1]:
+        assigned = [r for r in rows if r["lesson_id"] == lesson_id]
+        assigned_keys = {key_of(r) for r in assigned}
+        carried = [r for r in still_due if r["carry_stop"] != lesson_id and key_of(r) not in assigned_keys]
+        if lesson_id == current_id:
+            tasks = [item(r, lesson_id) for r in assigned] + [item(r, lesson_id, carried=True) for r in carried]
+        still_due = [r for r in assigned + carried if not done(r, lesson_id, False)]
     tasks += [item(r, next_id, upcoming=True) for r in rows if r["lesson_id"] == next_id]
     return current_id, tasks, by_coords
 
@@ -1070,7 +1073,7 @@ async def _drop_slot(conn, slot, lesson_id: int):
     if slot["lesson_id"] == lesson_id:
         await conn.execute("DELETE FROM lesson_tasks WHERE id = $1", slot["id"])
     else:
-        await conn.execute("UPDATE lesson_tasks SET no_carry = true WHERE id = $1", slot["id"])
+        await conn.execute("UPDATE lesson_tasks SET carry_stop = $1 WHERE id = $2", lesson_id, slot["id"])
 
 
 async def _rebucket(conn, student_id: int, attempt_ids: list, kind: str, lesson_id: int):
@@ -1148,7 +1151,7 @@ async def move_activity(
                 await conn.execute(
                     """
                     UPDATE lesson_tasks
-                    SET lesson_id = $1, position = $2, no_carry = false,
+                    SET lesson_id = $1, position = $2, carry_stop = NULL,
                         created_at = LEAST(created_at, COALESCE($3, created_at))
                     WHERE id = $4
                     """,

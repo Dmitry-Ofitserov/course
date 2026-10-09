@@ -167,7 +167,7 @@ CREATE TABLE lesson_tasks (
     problem integer NOT NULL,
     position integer NOT NULL,
     created_at timestamp with time zone NOT NULL DEFAULT now(),
-    no_carry boolean NOT NULL DEFAULT false
+    carry_stop integer REFERENCES lessons(id) ON DELETE SET NULL
 );
 
 CREATE TABLE lesson_tests (
