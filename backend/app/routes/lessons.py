@@ -592,9 +592,9 @@ async def current_lesson_target(
 ):
     target = _resolve_target(user, student_id)
     lessons, bucket_for = await student_lessons(conn, target)
-    _kind, lesson_id = bucket_for(datetime.now(timezone.utc))
-    if lesson_id is None:
+    if not lessons:
         return {"target": None}
+    lesson_id = lessons[-1]["id"]
     points = await lesson_points(conn, target, lessons, bucket_for, await student_goal(conn, target))
     current = points[lesson_id]["points"]
     has_goal = current["target"] is not None
@@ -730,9 +730,10 @@ async def create_lesson(
         "INSERT INTO lessons (student_id, position) VALUES ($1, $2) RETURNING id",
         payload.student_id, max_pos + 1,
     )
+    await order_lessons(conn, payload.student_id)
     await _freeze_buckets(conn, payload.student_id)
     await settle_points(conn, payload.student_id, *await student_lessons(conn, payload.student_id))
-    return {"id": new_id, "position": max_pos + 1}
+    return {"id": new_id, "position": await conn.fetchval("SELECT position FROM lessons WHERE id = $1", new_id)}
 
 
 @router.put("/{lesson_id}")
@@ -765,7 +766,33 @@ async def update_lesson(
         return {"status": "ok"}
     values.append(lesson_id)
     await conn.execute(f"UPDATE lessons SET {', '.join(fields)} WHERE id = ${idx}", *values)
+    if payload.lesson_date is not None:
+        await order_lessons(conn, await _lesson_student(conn, lesson_id))
     return {"status": "ok"}
+
+
+LESSON_ORDER = "COALESCE(lesson_date, (created_at AT TIME ZONE 'Europe/Moscow')::date), created_at, id"
+
+
+async def order_lessons(conn, student_id: int) -> None:
+    await conn.execute(
+        f"""
+        WITH ranked AS (
+            SELECT id,
+                   row_number() OVER (ORDER BY position, id) AS was,
+                   row_number() OVER (ORDER BY {LESSON_ORDER}) AS now
+            FROM lessons WHERE student_id = $1
+        )
+        UPDATE lessons l
+        SET position = r.now,
+            score_before = CASE WHEN r.was = r.now THEN l.score_before END,
+            score_after = CASE WHEN r.was = r.now THEN l.score_after END,
+            variation_counts = CASE WHEN r.was = r.now THEN l.variation_counts END
+        FROM ranked r
+        WHERE l.id = r.id AND (l.position <> r.now OR r.was <> r.now)
+        """,
+        student_id,
+    )
 
 
 async def student_lessons(conn, student_id: int):
@@ -802,6 +829,7 @@ async def _do_start(conn, lesson_id: int) -> datetime:
         """,
         now, now.date(), lesson_id,
     )
+    await order_lessons(conn, student_id)
     await _notify_lesson_state(lesson_id, True)
     if not _board_teachers.get(lesson_id):
         _arm_idle_timer(lesson_id)

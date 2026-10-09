@@ -514,31 +514,43 @@ class TestGoals:
                                                          "deadline": self.monday(-2)})
         assert response.status_code == 400
 
-    async def test_the_lesson_target_follows_where_work_counts_and_stays_put(self, content, teacher, student):
+    async def test_the_current_lesson_is_always_the_last_one_by_date(self, content, teacher, student):
         variation = await content.variation()
         assert (await student.ok("GET", "/api/lessons/current-target"))["target"] is None
         await teacher.ok("PUT", "/api/goals", json={"student_id": student.id, "target_primary": 20, "deadline": self.monday(9)})
         finished = await new_lesson(teacher, student)
-        assert (await student.ok("GET", "/api/lessons/current-target"))["target"] is None
         await teacher.ok("POST", f"/api/lessons/{finished}/start")
         await teacher.ok("POST", f"/api/lessons/{finished}/finish")
-        upcoming = await new_lesson(teacher, student)
-
-        before = (await student.ok("GET", "/api/lessons/current-target"))["target"]
-        assert before["lessonId"] == finished
+        current = (await student.ok("GET", "/api/lessons/current-target"))["target"]
         points = next(l for l in (await student.ok("GET", "/api/lessons"))["lessons"] if l["id"] == finished)["points"]
-        assert before["end"] == pytest.approx(points["before"] + points["target"])
+        assert current["lessonId"] == finished
+        assert current["end"] == pytest.approx(points["before"] + points["target"])
 
+        upcoming = await new_lesson(teacher, student)
+        assert (await student.ok("GET", "/api/lessons/current-target"))["target"]["lessonId"] == upcoming
         for number in (1, 2):
             await submit(student, variation.problem(1, number))
         after = (await student.ok("GET", "/api/lessons/current-target"))["target"]
-        fixed = ("lessonId", "before", "end", "endSecondary", "targetSecondary")
-        assert {k: after[k] for k in fixed} == {k: before[k] for k in fixed}
-        assert after["gainedSecondary"] > before["gainedSecondary"]
+        assert after["lessonId"] == upcoming and after["gainedSecondary"] == 0
         assert (await teacher.ok("GET", "/api/lessons/current-target", params={"student_id": student.id}))["target"] == after
 
-        await teacher.ok("POST", f"/api/lessons/{upcoming}/start")
-        assert (await student.ok("GET", "/api/lessons/current-target"))["target"]["lessonId"] == upcoming
+    async def test_lessons_are_ordered_by_date_whatever_order_they_were_made_or_run(self, db, teacher, student):
+        first, second, third = [await new_lesson(teacher, student) for _ in range(3)]
+        await teacher.ok("PUT", f"/api/lessons/{first}", json={"lesson_date": str(date.today() + timedelta(days=14))})
+        await teacher.ok("PUT", f"/api/lessons/{third}", json={"lesson_date": str(date.today() - timedelta(days=7))})
+        assert [l["id"] for l in await lessons_of(student)] == [third, second, first]
+        assert [r["position"] for r in await db.fetch("SELECT position FROM lessons ORDER BY position")] == [1, 2, 3]
+        assert (await student.ok("GET", "/api/lessons/current-target"))["target"]["lessonId"] == first
+        await teacher.ok("POST", f"/api/lessons/{second}/start")
+        assert [l["id"] for l in await lessons_of(student)] == [third, second, first]
+
+    async def test_a_lesson_that_changes_place_recomputes_its_points(self, db, teacher, student):
+        first, second = [await new_lesson(teacher, student) for _ in range(2)]
+        await db.execute("UPDATE lessons SET score_before = 1, score_after = 2")
+        await teacher.ok("PUT", f"/api/lessons/{second}", json={"lesson_date": str(date.today() - timedelta(days=30))})
+        rows = await db.fetch("SELECT id, score_before FROM lessons ORDER BY position")
+        assert [r["id"] for r in rows] == [second, first]
+        assert [r["score_before"] for r in rows] != [1, 1]
 
     async def test_the_current_lesson_reports_its_gain_without_a_goal(self, content, teacher, student):
         variation = await content.variation()

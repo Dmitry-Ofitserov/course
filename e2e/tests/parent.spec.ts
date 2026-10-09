@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ANYA, TEACHER, api, open, signIn } from './helpers';
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -10,6 +10,10 @@ async function studentId(page: Page, login: string): Promise<number> {
 
 async function linkOf(page: Page, id: number): Promise<string> {
     return (await api(page, 'GET', `/api/parent-link?student_id=${id}`)).token;
+}
+
+async function plainText(locator: Locator): Promise<string> {
+    return locator.evaluate((el) => el.textContent!.replaceAll('\u00AD', ''));
 }
 
 async function openAsGuest(page: Page, token: string) {
@@ -94,13 +98,16 @@ test('a lesson opens as one read-only card with its full description', async ({ 
         const row = page.locator('[data-e2e="parent-lesson"]');
         await expect(row).toHaveCount(1);
         await expect(row).toContainText('4+');
-        await expect(row.locator('[data-e2e="parent-lesson-description"]')).toHaveText(description);
+        const shown = row.locator('[data-e2e="parent-lesson-description"]');
+        expect(await shown.evaluate((el) => el.textContent!.replaceAll('\u00AD', ''))).toBe(description);
+        expect(await shown.textContent()).toContain('\u00AD');
         await expect(row.locator('[data-e2e="parent-lesson-more"]')).toBeVisible();
         await expect(row.locator('[data-e2e="parent-lesson-description"]')).toHaveCSS('text-align', 'justify');
         await row.click();
         const sheet = page.locator('[data-e2e="parent-lesson-sheet"]');
         await expect(sheet).toBeVisible();
-        await expect(sheet.getByText(description)).toBeVisible();
+        expect(await sheet.evaluate((el) => el.textContent!.replaceAll('\u00AD', ''))).toContain(description);
+        await expect(sheet.locator('[data-e2e="lesson-number"]')).toHaveText('урок 1');
         await expect(sheet.getByText('ещё')).toHaveCount(0);
         await expect(sheet.locator('a[href], input, textarea')).toHaveCount(0);
         await expect(sheet.getByRole('button', { name: 'Изменить оценку' })).toHaveCount(0);
@@ -139,12 +146,12 @@ test('only the last eight lessons are listed until the parent asks for more', as
         await openAsGuest(page, await linkOf(page, boris));
         const rows = page.locator('[data-e2e="parent-lesson"]');
         await expect(rows).toHaveCount(8);
-        await expect(rows.first()).toContainText('Урок номер 9');
+        expect(await plainText(rows.first())).toContain('Урок номер 9');
         await page.getByRole('button', { name: 'Показать более ранние уроки (1)' }).click();
         await expect(rows).toHaveCount(9);
-        await expect(rows.last()).toContainText('Урок номер 1');
+        expect(await plainText(rows.last())).toContain('Урок номер 1');
         await expect(rows.first().locator('[data-e2e="parent-lesson-more"]')).toHaveCount(0);
-        await expect(rows.first().locator('[data-e2e="parent-lesson-description"]')).not.toHaveCSS('text-align', 'justify');
+        await expect(rows.first().locator('[data-e2e="parent-lesson-description"]')).toHaveCSS('text-align', 'justify');
 
         await rows.first().click();
         const sheet = page.locator('[data-e2e="parent-lesson-sheet"]');

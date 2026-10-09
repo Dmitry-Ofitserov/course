@@ -104,3 +104,12 @@ test('the draft toggle and the draft count live in the sidebar, the toggle as an
     await expect(controls.getByRole('button', { name: 'Черновик' })).toHaveAttribute('aria-pressed', 'true');
     await controls.getByRole('button', { name: 'Черновик' }).click();
 });
+
+test('a teacher shifts the week from the lesson-number row', async ({ page }) => {
+    await open(page, '/');
+    await page.getByTitle('Все уроки').click();
+    const column = page.locator('[data-e2e="lesson-column"]').first();
+    await expect(column.locator('[data-e2e="lesson-number"]')).toHaveText('урок 1');
+    await expect(column.getByRole('button', { name: 'Отнести к предыдущей неделе' })).toBeVisible();
+    await expect(column.getByRole('button', { name: 'Отнести к следующей неделе' })).toBeVisible();
+});

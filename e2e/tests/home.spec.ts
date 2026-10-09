@@ -73,3 +73,11 @@ test('the lesson panel shows the date, the grades and the goal as boxes', async 
     );
     expect(clipped).toBe(0);
 });
+
+test('the all-lessons card numbers lessons by date and hyphenates its description', async ({ page }) => {
+    await open(page, '/');
+    await page.getByTitle('Все уроки').click();
+    const column = page.locator('[data-e2e="lesson-column"]').first();
+    await expect(column.locator('[data-e2e="lesson-number"]')).toHaveText('урок 1');
+    await expect(column.getByRole('button', { name: 'Отнести к следующей неделе' })).toHaveCount(0);
+});

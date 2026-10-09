@@ -15,7 +15,7 @@ import { taskIdOf, taskTypeOf } from '@/lib/utils/tasks';
 import { LetteredVariations, variationLetter } from '@/lib/utils/level';
 import { formatWeekRange, lessonLabel } from '@/lib/utils/lessons';
 import { formatLongDay } from '@/lib/utils/parent';
-import { useJustify } from '@/lib/utils/useJustify';
+import { hyphenate } from '@/lib/utils/hyphenate';
 import { useConversion } from '@/lib/stores/useConversion';
 import HoverCard from '@/components/HoverCard';
 import MockResultsPanel from './MockResultsPanel';
@@ -772,14 +772,14 @@ function LessonDateField({ value, editable, onChange }: {
     );
 }
 
-function InlineText({ value, placeholder, editable, multiline, className, clamp, justifyLong, onChange }: {
+function InlineText({ value, placeholder, editable, multiline, className, clamp, justify, onChange }: {
     value: string | null;
     placeholder: string;
     editable: boolean;
     multiline?: boolean;
     className?: string;
     clamp?: boolean;
-    justifyLong?: boolean;
+    justify?: boolean;
     onChange: (next: string) => void;
 }) {
     const [editing, setEditing] = useState(false);
@@ -787,7 +787,6 @@ function InlineText({ value, placeholder, editable, multiline, className, clamp,
     const [hoverRect, setHoverRect] = useState<DOMRect | null>(null);
     const [truncated, setTruncated] = useState(false);
     const textRef = useRef<HTMLDivElement>(null);
-    const justify = useJustify(textRef, [value, editing]);
     useEffect(() => setDraft(value ?? ''), [value]);
 
     useLayoutEffect(() => {
@@ -837,9 +836,9 @@ function InlineText({ value, placeholder, editable, multiline, className, clamp,
             >
                 <div
                     ref={textRef}
-                    className={`${className ?? ''} ${clamp ? 'line-clamp-3' : ''} ${justifyLong && justify ? 'text-justify hyphens-auto' : ''} ${!value ? 'text-gray-400 italic' : ''}`}
+                    className={`${className ?? ''} ${clamp ? 'line-clamp-3' : ''} ${justify ? 'text-justify' : ''} ${!value ? 'text-gray-400 italic' : ''}`}
                 >
-                    {value || placeholder}
+                    {value ? (justify ? hyphenate(value) : value) : placeholder}
                 </div>
                 {truncated && (
                     <span className="pointer-events-none absolute bottom-0 right-0 pl-6 bg-gradient-to-r from-transparent via-white via-50% to-white text-[10px] leading-[1.4] font-medium text-blue-500">
@@ -1149,23 +1148,32 @@ function LessonStatRow({ lesson, editable, onPatch }: {
     );
 }
 
-function WeekShift({ lesson, onShift }: { lesson: Lesson; onShift: (weekOffset: number) => void }) {
+function LessonNumber({ lesson, number, onShift }: {
+    lesson: Lesson;
+    number: number;
+    onShift?: (weekOffset: number) => void;
+}) {
     const arrow = 'shrink-0 p-0.5 rounded text-gray-400 hover:bg-gray-100 hover:text-gray-700';
     return (
-        <span className="flex items-center gap-0.5 text-[11px] text-gray-500">
-            <button onClick={() => onShift(lesson.week_offset - 1)} title="Отнести к предыдущей неделе" className={arrow}>
-                <ChevronLeft size={14} />
-            </button>
-            {lessonLabel(lesson)}
-            <button onClick={() => onShift(lesson.week_offset + 1)} title="Отнести к следующей неделе" className={arrow}>
-                <ChevronRight size={14} />
-            </button>
+        <span className="flex items-center gap-0.5 text-[12px] font-semibold text-gray-600">
+            {onShift && (
+                <button onClick={() => onShift(lesson.week_offset - 1)} title="Отнести к предыдущей неделе" className={arrow}>
+                    <ChevronLeft size={14} />
+                </button>
+            )}
+            <span data-e2e="lesson-number" className="px-0.5">урок {number}</span>
+            {onShift && (
+                <button onClick={() => onShift(lesson.week_offset + 1)} title="Отнести к следующей неделе" className={arrow}>
+                    <ChevronRight size={14} />
+                </button>
+            )}
         </span>
     );
 }
 
-export function LessonColumn({ lesson, isTeacher, isLast, dragging, fullDescription, onDragging, onReload }: {
+export function LessonColumn({ lesson, number, isTeacher, isLast, dragging, fullDescription, onDragging, onReload }: {
     lesson: Lesson;
+    number: number;
     isTeacher: boolean;
     isLast: boolean;
     fullDescription?: boolean;
@@ -1194,8 +1202,8 @@ export function LessonColumn({ lesson, isTeacher, isLast, dragging, fullDescript
 
     return (
         <div data-e2e="lesson-column" className="shrink-0 w-max min-w-[240px] flex flex-col rounded-lg border border-gray-200">
-            {isTeacher && (
-                <div className="flex items-center gap-1 px-1.5 py-0.5 border-b border-gray-200">
+            <div className="flex items-center gap-1 px-1.5 py-0.5 min-h-[29px] border-b border-gray-200">
+                {isTeacher && (
                     <button
                         onClick={async () => {
                             if (running) await finishLesson(lesson.id);
@@ -1207,18 +1215,24 @@ export function LessonColumn({ lesson, isTeacher, isLast, dragging, fullDescript
                     >
                         {running ? <Pause size={14} /> : <Play size={14} />}
                     </button>
-                    <span className="flex-1 flex justify-center">
-                        <WeekShift lesson={lesson} onShift={(week_offset) => patch({ week_offset })} />
-                    </span>
+                )}
+                <span className="flex-1 flex justify-center">
+                    <LessonNumber
+                        lesson={lesson}
+                        number={number}
+                        onShift={isTeacher ? (week_offset) => patch({ week_offset }) : undefined}
+                    />
+                </span>
+                {isTeacher && (
                     <button
-                        onClick={async () => { if (confirm(`Удалить «${lessonLabel(lesson)}»?`)) { await deleteLesson(lesson.id); onReload(); } }}
+                        onClick={async () => { if (confirm(`Удалить урок ${number} (${lessonLabel(lesson)})?`)) { await deleteLesson(lesson.id); onReload(); } }}
                         title="Удалить урок"
                         className="shrink-0 p-1 rounded text-red-500 hover:bg-red-50"
                     >
                         <Trash2 size={13} />
                     </button>
-                </div>
-            )}
+                )}
+            </div>
 
             <div className="w-0 min-w-full p-1.5 border-b border-gray-200">
                 <LessonStatRow lesson={lesson} editable={isTeacher} onPatch={patch} />
@@ -1232,7 +1246,7 @@ export function LessonColumn({ lesson, isTeacher, isLast, dragging, fullDescript
                     multiline
                     clamp={!fullDescription}
                     className="text-xs"
-                    justifyLong
+                    justify
                     onChange={(description) => patch({ description })}
                 />
             </div>
@@ -1332,6 +1346,7 @@ function AllLessonsModal({ lessons, isTeacher, studentId, onClose, onReload }: {
                         <LessonColumn
                             key={l.id}
                             lesson={l}
+                            number={i + 1}
                             isTeacher={isTeacher}
                             isLast={i === lessons.length - 1}
                             dragging={dragging}
@@ -1451,7 +1466,7 @@ export default function HomeSidePanels() {
                                     multiline
                                     clamp
                                     className="text-xs"
-                                    justifyLong
+                                    justify
                                     onChange={(description) => patchCurrent({ description })}
                                 />
                             </div>

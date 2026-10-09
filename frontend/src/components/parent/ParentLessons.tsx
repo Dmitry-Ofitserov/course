@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { Lesson } from '@/lib/utils/api';
 import { lessonLabel } from '@/lib/utils/lessons';
 import { formatLongDay } from '@/lib/utils/parent';
-import { useJustify } from '@/lib/utils/useJustify';
+import { hyphenate } from '@/lib/utils/hyphenate';
 import { GoalBox, StatBox } from '@/components/lessons/LessonStats';
 import { useConversion } from '@/lib/stores/useConversion';
 import { LessonColumn, LessonLinksContext, activityCounts, gradeColor } from '@/components/home-page/HomeSidePanels';
@@ -31,7 +31,6 @@ function Grade({ label, value }: { label: string; value: string | null }) {
 function Description({ text }: { text: string | null }) {
     const ref = useRef<HTMLParagraphElement>(null);
     const [clipped, setClipped] = useState(false);
-    const justify = useJustify(ref, [text]);
 
     useLayoutEffect(() => {
         const node = ref.current;
@@ -48,9 +47,9 @@ function Description({ text }: { text: string | null }) {
             <p
                 ref={ref}
                 data-e2e="parent-lesson-description"
-                className={`line-clamp-2 text-[13px] leading-snug ${justify ? 'text-justify hyphens-auto' : ''} ${text ? 'text-gray-600' : 'text-gray-300 italic'}`}
+                className={`line-clamp-2 text-[13px] leading-snug text-justify ${text ? 'text-gray-600' : 'text-gray-300 italic'}`}
             >
-                {text || 'Без описания'}
+                {text ? hyphenate(text) : 'Без описания'}
             </p>
             {clipped && (
                 <span
@@ -143,6 +142,7 @@ function LessonSheet({ lessons, index, onIndex, onClose }: {
                             <LessonColumn
                                 key={lesson.id}
                                 lesson={lesson}
+                                number={index + 1}
                                 isTeacher={false}
                                 isLast={index === lessons.length - 1}
                                 dragging={false}
