@@ -106,13 +106,13 @@ async def test_a_partial_save_keeps_the_fields_it_does_not_send(db, content, tea
     problem = (await content.variation()).problem(1, 1)
     url = f"/api/problems/variations/{problem.attempts[0]}/content"
     await teacher.ok("PUT", url, json={"text": "Новое условие"})
-    await teacher.ok("PUT", url, json={"solutions": {"analytical": [{"html": "<p>Разбор</p>"}], "spreadsheet": [], "code": ["print(1)"]}})
+    await teacher.ok("PUT", url, json={"answer": ["99"]})
     drafts = await content.drafts()
     assert len(drafts) == 1
     staged = drafts[0]["payload"]["content"]
     assert staged["text"] == "Новое условие"
-    assert staged["answer"] == problem.answers[0]
-    assert staged["solutions"]["code"] == ["print(1)"]
+    assert staged["answer"] == ["99"]
+    assert staged["solutions"]["code"] == ["print(42)"]
 
 
 async def test_saving_an_unchanged_exam_task_creates_no_draft(db, content, teacher):
@@ -578,7 +578,7 @@ async def test_only_a_request_that_stages_a_draft_says_so(content, teacher):
     assert revealed.headers.get("X-Draft-Staged") == "1"
 
 
-async def test_publishing_solution_pages_keeps_images_whose_names_have_spaces(db, content, teacher):
+async def test_saving_solution_pages_keeps_images_whose_names_have_spaces(db, content, teacher):
     from urllib.parse import quote
 
     from .conftest import UPLOADS_DIR
@@ -601,8 +601,6 @@ async def test_publishing_solution_pages_keeps_images_whose_names_have_spaces(db
         {"html": f'<img src="{base}{kept[1]}">'},
         {"html": f'<img src="{base}{quote(kept[2])}">'},
     ]
-    await teacher.ok("PUT", f"/api/problems/variations/{problem.attempts[0]}/content",
-                     json={"solutions": {"analytical": pages, "spreadsheet": [], "code": []}})
-    await publish_all(teacher, db)
+    await teacher.ok("PUT", f"/api/problems/variations/{problem.attempts[0]}/solutions", json={"analytical": pages})
     assert [name for name in kept if not (folder / name).exists()] == []
     assert not (folder / "dropped.png").exists()

@@ -120,7 +120,6 @@ class HiddenUpdate(BaseModel):
 class ContentUpdate(BaseModel):
     text: Optional[str] = None
     answer: Optional[List[Any]] = None
-    solutions: Optional[Dict[str, List[Any]]] = None
     files: Optional[List[str]] = None
     session_uploads: Optional[Dict[str, List[str]]] = None
 

@@ -41,3 +41,25 @@ def test_image_names_with_spaces_brackets_and_escapes_are_read_whole():
         "два слова.png",
         "a&b.png",
     }
+
+
+def test_spreadsheet_entries_may_carry_a_hidden_flag():
+    content = {"solutions": {"spreadsheet": ["a.xlsx", {"name": "b.xlsx", "hidden": True}, {"name": "../c.xlsx"}, {"x": 1}]}}
+    _analytical, spreadsheet = _referenced_files(content)
+    assert spreadsheet == {"a.xlsx", "b.xlsx", "c.xlsx"}
+
+
+def test_students_see_written_code_and_unhidden_files_only():
+    from app.solutions import public_solutions
+
+    solutions = {
+        "code": ["print(1)", " \n", "", None],
+        "analytical": ["old.png", {"html": "<p>да</p>"}, {"html": "<p>нет</p>", "hidden": True}],
+        "spreadsheet": [{"name": "a.xlsx", "hidden": True}, "b.xlsx"],
+    }
+    assert public_solutions(solutions) == {
+        "code": ["print(1)"],
+        "analytical": ["old.png", {"html": "<p>да</p>"}],
+        "spreadsheet": ["b.xlsx"],
+    }
+    assert public_solutions(None) == {"code": [], "analytical": [], "spreadsheet": []}

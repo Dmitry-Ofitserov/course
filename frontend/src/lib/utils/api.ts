@@ -353,9 +353,30 @@ export async function updateSolutionFiles(
 export interface VariationContent {
     text?: string;
     answer?: (string | number)[];
-    solutions?: { analytical: AnalyticalPage[]; spreadsheet: string[]; code: string[] };
     files?: string[];
     session_uploads?: { analytical: string[]; spreadsheet: string[]; condition: string[] };
+}
+
+export type SpreadsheetEntry = string | { name: string; hidden?: boolean };
+
+export interface CorrectSolutions {
+    code: string[];
+    analytical: AnalyticalPage[];
+    spreadsheet: SpreadsheetEntry[];
+}
+
+export async function saveSolutions(
+    variationId: number,
+    patch: Partial<CorrectSolutions> & { session_uploads?: { analytical?: string[]; spreadsheet?: string[] } },
+): Promise<CorrectSolutions | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/problems/variations/${variationId}/solutions`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+    });
+    if (!res.ok) return null;
+    return (await res.json()).solutions ?? null;
 }
 
 export async function saveVariationContent(
@@ -442,13 +463,6 @@ export async function resolveConditionFiles(
     });
     if (!res.ok) return { files: [], missing: [] };
     return res.json();
-}
-
-export async function fetchConditionFileNames(): Promise<string[]> {
-    const res = await apiFetch(`${API_BASE_URL}/api/problems/condition-files`, { credentials: 'include' });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.names ?? [];
 }
 
 export function conditionFileUrl(file: { filename: string; name: string }): string {

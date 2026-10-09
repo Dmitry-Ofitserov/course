@@ -31,7 +31,7 @@ export default function CodeEditor({
             editable={!readOnly}
             readOnly={readOnly}
             onChange={onChange}
-            basicSetup={{ highlightActiveLine: !readOnly, highlightActiveLineGutter: !readOnly }}
+            basicSetup={{ highlightActiveLine: !readOnly, highlightActiveLineGutter: !readOnly, autocompletion: false }}
             style={{ height: height === 'auto' ? undefined : height, fontSize: '14px' }}
         />
     );

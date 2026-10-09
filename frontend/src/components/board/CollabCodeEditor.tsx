@@ -21,7 +21,6 @@ import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import { python } from '@codemirror/lang-python';
 import { collab, getSyncedVersion, receiveUpdates, sendableUpdates } from '@codemirror/collab';
 import { useBoardChannel } from './boardChannel';
-import { conditionFileCompletion } from './conditionCompletion';
 import { newId } from '@/lib/utils/newId';
 
 const PUSH_RETRY_MS = 1500;
@@ -122,7 +121,6 @@ export default function CollabCodeEditor({
                         extensions: [
                             Prec.highest(keymap.of([{ key: 'Mod-Enter', run: () => { onRunRef.current(); return true; } }])),
                             editorSetup,
-                            conditionFileCompletion,
                             python(),
                             editorTheme,
                             lockCompartment.current.of(lockExtensions(lockRef.current)),

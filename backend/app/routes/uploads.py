@@ -9,6 +9,7 @@ from pathlib import Path
 from ..auth.backend import current_active_user
 from ..auth.models import User
 from ..database import get_db
+from ..solutions import file_name, is_hidden
 from .problems import attempt_revealed
 
 
@@ -47,7 +48,9 @@ def _lists(content: dict, folder: str, kind: str, filename: str) -> bool:
     if not isinstance(items, list):
         return False
     for item in items:
-        if isinstance(item, str) and Path(item).name == filename:
+        if is_hidden(item):
+            continue
+        if file_name(item) == filename:
             return True
         page = item.get("html") if isinstance(item, dict) else None
         if isinstance(page, str) and any(f"{folder}/{kind}/{n}" in page for n in _needles(filename)):

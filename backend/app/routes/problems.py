@@ -1,4 +1,4 @@
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 import asyncpg
@@ -11,6 +11,7 @@ from ..acting import acting_user
 from ..security import child_dir
 from .. import staging
 from .. import notify
+from ..solutions import all_solutions, file_name, public_solutions
 from ..condition_files import build_index, normalize_requested, suggestions_for
 from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
@@ -90,8 +91,9 @@ def _referenced_files(content) -> tuple[set, set]:
             elif isinstance(f, dict) and isinstance(f.get("html"), str):
                 analytical.update(_embedded_images(f["html"]))
         for f in (solutions.get("spreadsheet") or []):
-            if isinstance(f, str):
-                spreadsheet.add(Path(f).name)
+            name = file_name(f)
+            if name:
+                spreadsheet.add(name)
     text = content.get("text")
     if isinstance(text, str):
         analytical.update(_embedded_images(text))
@@ -338,6 +340,9 @@ async def get_problems_batch(
         )
         attempt_solutions = {"analytical": attempts_solutions[attempt_id]["analytical"], "spreadsheet": attempts_solutions[attempt_id]["spreadsheet"], "code": attempts_solutions[attempt_id]["code"], "codeUpdatedAt": attempts_solutions[attempt_id]["code_updated_at"]} if attempt_id in attempts_solutions else {"analytical": [], "spreadsheet": [], "code": "", "codeUpdatedAt": None}
 
+        raw_solutions = parsed_content.get("solutions")
+        shown_solutions = all_solutions(raw_solutions) if include_hidden else public_solutions(raw_solutions)
+
         variation = {
             "id": row["id"],
             "is_hidden": row["is_hidden"],
@@ -345,31 +350,8 @@ async def get_problems_batch(
             "content": {
                 "text": parsed_content["text"],
                 "correctSolutions": {
-                    "analytical": {
-                        "len": len(parsed_content["solutions"].get("analytical", [])),
-                        "content": parsed_content["solutions"].get("analytical", []) if attempt_is_solved else []
-                    },
-                    "spreadsheet": {
-                        "len": len(parsed_content["solutions"].get("spreadsheet", [])),
-                        "content": parsed_content["solutions"].get("spreadsheet", []) if attempt_is_solved else []
-                    },
-                    "code": {
-                        "len": len(parsed_content["solutions"].get("code", [])),
-                        "content": parsed_content["solutions"].get("code", []) if attempt_is_solved else []
-                    },
-                } if "solutions" in parsed_content  else {
-                    "analytical": {
-                        "len": 0,
-                        "content": [],
-                    },
-                    "spreadsheet": {
-                        "len": 0,
-                        "content": [],
-                    },
-                    "code": {
-                        "len": 0,
-                        "content": [],
-                    },
+                    kind: {"len": len(items), "content": items if attempt_is_solved else []}
+                    for kind, items in shown_solutions.items()
                 },
                 "userSolutions": attempt_solutions,
                 "correctAnswer": parsed_content["answer"] if attempt_is_solved else [],
@@ -541,7 +523,8 @@ async def submit_problem_answer(
     }
     if is_correct != 2:
         result["answer"] = correct_answer
-        result["solutions"] = format_solutions(correct_solutions)
+        shown = all_solutions(correct_solutions) if user.role == "teacher" else public_solutions(correct_solutions)
+        result["solutions"] = format_solutions(shown)
     return result
 
 
@@ -873,14 +856,14 @@ async def update_variation_content(
     current = await _editable_content(conn, variation_id)
     if current is None:
         raise HTTPException(status_code=404, detail="Попытка не найдена")
+    live = await conn.fetchval("SELECT content FROM problem_variations WHERE id = $1", variation_id)
 
     new_content = dict(current) if isinstance(current, dict) else {}
+    new_content["solutions"] = all_solutions((live or {}).get("solutions") if isinstance(live, dict) else None)
     if payload.text is not None:
         new_content["text"] = payload.text
     if payload.answer is not None:
         new_content["answer"] = payload.answer
-    if payload.solutions is not None:
-        new_content["solutions"] = payload.solutions
     if payload.files or (payload.files is not None and "files" in new_content):
         new_content["files"] = [Path(name).name for name in payload.files]
     new_analytical, new_spreadsheet = _referenced_files(new_content)
@@ -911,6 +894,97 @@ async def update_variation_content(
             _delete_solution_file("condition", name)
 
     return {"status": "ok", "staged": staged}
+
+
+class AnalyticalPageItem(BaseModel):
+    html: str
+    hidden: bool = False
+
+
+class SpreadsheetItem(BaseModel):
+    name: str
+    hidden: bool = False
+
+
+class SolutionsUpdate(BaseModel):
+    code: Optional[List[str]] = None
+    analytical: Optional[List[Union[str, AnalyticalPageItem]]] = None
+    spreadsheet: Optional[List[Union[str, SpreadsheetItem]]] = None
+    session_uploads: Optional[Dict[str, List[str]]] = None
+
+
+def _item(value):
+    return value.model_dump() if isinstance(value, BaseModel) else value
+
+
+async def _used_by_attempt_drafts(conn, variation_id: int, filename: str) -> bool:
+    return await conn.fetchval(
+        """
+        SELECT 1 FROM content_revisions
+        WHERE entity_kind = 'problem_attempt' AND entity_id = $1 AND state IN ('draft', 'scheduled')
+          AND payload::text LIKE '%' || $2 || '%'
+        LIMIT 1
+        """,
+        variation_id, filename,
+    ) is not None
+
+
+@router.put("/variations/{variation_id}/solutions")
+async def update_variation_solutions(
+    variation_id: int,
+    payload: SolutionsUpdate,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    """Эталонные решения пишутся сразу, без черновика: что видно ученику, решают пустой код и скрытые файлы."""
+    spreadsheet = None
+    if payload.spreadsheet is not None:
+        spreadsheet = []
+        for value in payload.spreadsheet:
+            item = _item(value)
+            name = file_name(item)
+            if not name:
+                raise HTTPException(status_code=400, detail="Пустое имя файла")
+            spreadsheet.append({**item, "name": name} if isinstance(item, dict) else name)
+
+    async with conn.transaction():
+        live = await conn.fetchval(
+            "SELECT content FROM problem_variations WHERE id = $1 FOR UPDATE", variation_id
+        )
+        if live is None:
+            raise HTTPException(status_code=404, detail="Попытка не найдена")
+        content = dict(live) if isinstance(live, dict) else {}
+        old = all_solutions(content.get("solutions"))
+        new = dict(old)
+        if payload.code is not None:
+            new["code"] = payload.code
+        if payload.analytical is not None:
+            new["analytical"] = [_item(page) for page in payload.analytical]
+        if spreadsheet is not None:
+            new["spreadsheet"] = spreadsheet
+        content["solutions"] = new
+        if new != old:
+            await conn.execute(
+                "UPDATE problem_variations SET content = $2 WHERE id = $1", variation_id, content
+            )
+            await staging.set_pending_subkey(conn, "problem_attempt", variation_id, "content", "solutions", new)
+            await staging.bump_version(conn)
+
+    old_analytical, old_spreadsheet = _referenced_files({"solutions": old})
+    new_analytical, new_spreadsheet = _referenced_files(content)
+    session = payload.session_uploads or {}
+    for solution_type, before, after in (
+        ("analytical", old_analytical, new_analytical),
+        ("spreadsheet", old_spreadsheet, new_spreadsheet),
+    ):
+        uploaded = {Path(f).name for f in (session.get(solution_type) or []) if isinstance(f, str)}
+        for name in (before | uploaded) - after:
+            if await _used_by_attempt_drafts(conn, variation_id, name):
+                continue
+            if not await _is_referenced_anywhere(conn, name, variation_id):
+                _delete_solution_file(solution_type, name)
+
+    return {"solutions": new}
 
 
 @router.post("/variations/{variation_id}/content-files/cleanup")
@@ -977,7 +1051,7 @@ async def list_condition_files(
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    """Все координатные имена файлов условия — для подсказок в интерпретаторе."""
+    """Все координатные имена файлов условия."""
     files_by_attempt, _bases, _by_name, _by_base = await build_index(conn)
     names = {entry["name"] for entries in files_by_attempt.values() for entry in entries}
 

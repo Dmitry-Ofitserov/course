@@ -4,21 +4,23 @@ import { AttemptData, ConditionFile } from "@/lib/utils/level"
 import { taskAnswersCount, taskTypeOf } from "@/lib/utils/tasks";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
 import { useStagingStore } from "@/lib/stores/useStagingStore";
-import { saveVariationContent, uploadContentFile, uploadConditionFile, cleanupContentFiles, type VariationContent } from "@/lib/utils/api";
-import { useEffect, useRef, useState } from "react";
+import { saveVariationContent, uploadContentFile, uploadConditionFile, cleanupContentFiles, type CorrectSolutions, type SpreadsheetEntry, type VariationContent } from "@/lib/utils/api";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from 'next/dynamic';
-import { Pencil, Save, X, Plus, Paperclip, BookOpenCheck } from 'lucide-react';
+import { Pencil, Save, X, Plus, Paperclip, RotateCcw, Trash2 } from 'lucide-react';
 import MathHtml from '@/components/MathHtml';
 import RichPageEditor, { editorHtml } from '@/components/editor/RichPageEditor';
-import SolutionPages, { SolutionPagesEditor, pagesForSave, toEditablePages, type EditablePage } from '@/components/theory/SolutionPages';
+import SolutionPages, { SolutionPagesEditor } from '@/components/theory/SolutionPages';
 import { pagesHtml, type AnalyticalPage } from '@/lib/utils/richPage';
 import ConditionFiles, { conditionFileIcon } from '@/components/ConditionFiles';
 import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 import CopyGuard, { useCopyLocked } from '@/components/CopyGuard';
+import { FileTiles } from './SolutionPanel';
+import { ANALYTICAL_BASE, SPREADSHEET_BASE, useSolutionEditing } from './useSolutionEditing';
+import { codeTabCount, spreadsheetName, visibleToStudents } from '@/lib/utils/solutions';
 
 const CodeEditor = dynamic(() => import('./CodeEditor'), { ssr: false });
 
-const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 const DRAFT_FIRST = 'Сначала откройте черновик — иначе правка перезапишет его';
 
 const CONDITION_FILE_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -36,18 +38,16 @@ const DescriptionTab = ({ content }: { content: { text: string; files: Condition
     </>
 );
 
-const ANALYTICAL_BASE = `${API_URL}/uploads/correct-solutions/analytical`;
-
 const AnalyticalTab = ({ content }: { content: AnalyticalPage[] }) => (
     <SolutionPages pages={pagesHtml(content, ANALYTICAL_BASE)} />
 );
 
-const SpreadsheetTab = ({ content }: { content: string[] }) => (
+const SpreadsheetTab = ({ content }: { content: SpreadsheetEntry[] }) => (
     <div className="space-y-2">
-        {content.map((filename, idx) => (
+        {content.map(spreadsheetName).map((filename, idx) => (
             <a
                 key={idx}
-                href={`${API_URL}/uploads/correct-solutions/spreadsheet/${filename}`}
+                href={`${SPREADSHEET_BASE}/${filename}`}
                 download
                 className="flex items-center gap-2 p-3 bg-gray-100 rounded hover:bg-gray-200 transition-colors"
             >
@@ -67,13 +67,6 @@ const CodeTab = ({ content }: { content: string }) => {
     );
 };
 
-const tabComponents = {
-    description: DescriptionTab,
-    code: CodeTab,
-    analytical: AnalyticalTab,
-    spreadsheet: SpreadsheetTab,
-}
-
 function getIcon(type: string) {
     switch (type) {
         case 'description':
@@ -89,15 +82,23 @@ function getIcon(type: string) {
     }
 }
 
-type EditMode = 'condition' | 'solutions';
+type TabKey = 'description' | 'analytical' | 'spreadsheet' | `code:${number}`;
+
+const TAB_LABELS: Record<string, string> = {
+    description: 'Описание',
+    analytical: 'Аналитическое решение',
+    spreadsheet: 'Решение в электронных таблицах',
+};
+
+function tabLabel(tab: TabKey, codeCount: number): string {
+    if (!tab.startsWith('code:')) return TAB_LABELS[tab];
+    return codeCount > 1 ? `Решение кодом ${Number(tab.slice(5)) + 1}` : 'Решение кодом';
+}
 
 interface Baseline {
     text: string;
     answer: string[];
     files: string[];
-    code: string[];
-    analytical: string[];
-    spreadsheet: string[];
 }
 
 function sameList(a: string[], b: string[]): boolean {
@@ -114,9 +115,10 @@ export default function ProblemContent({
     onReload: () => void,
 }) {
     const answerCounts = useAnswerCounts();
-    const [ activeIndex, setActiveIndex ] = useState(0);
-    const [ editing, setEditing ] = useState<EditMode | null>(null);
+    const [ activeTab, setActiveTab ] = useState<TabKey>('description');
+    const [ editing, setEditing ] = useState(false);
     const [ saving, setSaving ] = useState(false);
+    const [ savedSolutions, setSavedSolutions ] = useState<{ id: number; solutions: CorrectSolutions } | null>(null);
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
 
     const editorRef = useRef<HTMLDivElement>(null);
@@ -124,116 +126,109 @@ export default function ProblemContent({
     const sessionUploads = useRef<{ analytical: string[]; spreadsheet: string[]; condition: string[] }>({ analytical: [], spreadsheet: [], condition: [] });
     const baseline = useRef<Baseline | null>(null);
     const [ answer, setAnswer ] = useState<string[]>([]);
-    const [ code, setCode ] = useState<string[]>([]);
-    const [ analytical, setAnalytical ] = useState<EditablePage[]>([]);
-    const [ spreadsheet, setSpreadsheet ] = useState<string[]>([]);
     const [ conditionFiles, setConditionFiles ] = useState<ConditionFile[]>([]);
 
     const taskType = taskTypeOf(taskId);
     const content = currentAttemptData?.content;
-    const solutionsData = content?.correctSolutions || {};
+    const attemptId = currentAttemptData?.id;
     const isSolved = isTeacher || (content?.correctAnswer?.length ?? 0) > 0;
 
+    const correctSolutions = content?.correctSolutions;
+    const solutions = useMemo<CorrectSolutions>(() => {
+        if (savedSolutions && savedSolutions.id === attemptId) return savedSolutions.solutions;
+        return {
+            code: (correctSolutions?.code?.content as string[]) ?? [],
+            analytical: (correctSolutions?.analytical?.content as AnalyticalPage[]) ?? [],
+            spreadsheet: (correctSolutions?.spreadsheet?.content as SpreadsheetEntry[]) ?? [],
+        };
+    }, [savedSolutions, attemptId, correctSolutions]);
+    const solutionEditing = useSolutionEditing(attemptId, solutions, (next) => {
+        if (attemptId) setSavedSolutions({ id: attemptId, solutions: next });
+    });
+
     useEffect(() => {
-        setActiveIndex(0);
-        setEditing(null);
+        setActiveTab('description');
+        setEditing(false);
+    }, [attemptId]);
+
+    useEffect(() => {
+        setSavedSolutions(null);
     }, [currentAttemptData]);
 
     useEffect(() => {
-        if (editing === 'condition' && baseline.current) baseline.current.text = editorHtml(editorRef.current);
+        if (editing && baseline.current) baseline.current.text = editorHtml(editorRef.current);
     }, [editing]);
 
-    const startEditing = (mode: EditMode) => {
-        const initial: Baseline = {
+    const startEditing = () => {
+        baseline.current = {
             text: '',
             answer: (content?.correctAnswer || []).map((v: any) => String(v)),
             files: (content?.files || []).map((f: ConditionFile) => f.filename),
-            code: (solutionsData['code']?.content as string[]) || [],
-            analytical: pagesHtml(solutionsData['analytical']?.content as AnalyticalPage[], ANALYTICAL_BASE),
-            spreadsheet: (solutionsData['spreadsheet']?.content as string[]) || [],
         };
-        baseline.current = initial;
-        setAnswer(initial.answer);
-        setCode(initial.code);
-        setAnalytical(toEditablePages(initial.analytical));
-        setSpreadsheet(initial.spreadsheet);
+        setAnswer(baseline.current.answer);
         setConditionFiles(content?.files || []);
         sessionUploads.current = { analytical: [], spreadsheet: [], condition: [] };
-        setEditing(mode);
+        setEditing(true);
     };
 
     const discardUploads = async () => {
         const uploaded = sessionUploads.current;
         sessionUploads.current = { analytical: [], spreadsheet: [], condition: [] };
-        if (currentAttemptData?.id && (uploaded.analytical.length || uploaded.spreadsheet.length || uploaded.condition.length)) {
-            await cleanupContentFiles(currentAttemptData.id, uploaded);
+        if (attemptId && (uploaded.analytical.length || uploaded.condition.length)) {
+            await cleanupContentFiles(attemptId, uploaded);
         }
     };
 
     const cancelEditing = async () => {
-        setEditing(null);
+        setEditing(false);
         await discardUploads();
     };
 
     const changes = (): VariationContent => {
         const base = baseline.current!;
         const patch: VariationContent = {};
-        if (editing === 'condition') {
-            const text = editorHtml(editorRef.current);
-            if (text !== base.text) patch.text = text;
-            if (!sameList(answer, base.answer)) {
-                patch.answer = answer.map((a) => {
-                    const t = a.trim();
-                    return /^-?\d+$/.test(t) ? parseInt(t, 10) : a;
-                });
-            }
-            const files = conditionFiles.map((f) => f.filename);
-            if (!sameList(files, base.files)) patch.files = files;
-        } else {
-            const pages = analytical.map((page) => page.html);
-            const pagesChanged = !sameList(pages, base.analytical);
-            if (pagesChanged || !sameList(code, base.code) || !sameList(spreadsheet, base.spreadsheet)) {
-                patch.solutions = {
-                    analytical: pagesChanged ? pagesForSave(analytical) : (solutionsData['analytical']?.content as AnalyticalPage[]) || [],
-                    spreadsheet,
-                    code,
-                };
-            }
+        const text = editorHtml(editorRef.current);
+        if (text !== base.text) patch.text = text;
+        if (!sameList(answer, base.answer)) {
+            patch.answer = answer.map((a) => {
+                const t = a.trim();
+                return /^-?\d+$/.test(t) ? parseInt(t, 10) : a;
+            });
         }
+        const files = conditionFiles.map((f) => f.filename);
+        if (!sameList(files, base.files)) patch.files = files;
         return patch;
     };
 
     const handleSave = async () => {
-        if (!currentAttemptData?.id || !editing) return;
-        if (editing === 'condition' && !answerFieldsFilled) return;
-
+        if (!attemptId || !editing || !answerFieldsFilled) return;
         const patch = changes();
         if (Object.keys(patch).length === 0) {
             await cancelEditing();
             return;
         }
         setSaving(true);
-        const ok = await saveVariationContent(currentAttemptData.id, { ...patch, session_uploads: sessionUploads.current });
+        const ok = await saveVariationContent(attemptId, { ...patch, session_uploads: sessionUploads.current });
         setSaving(false);
         if (ok) {
             sessionUploads.current = { analytical: [], spreadsheet: [], condition: [] };
-            setEditing(null);
+            setEditing(false);
             onReload();
         }
     };
 
     const uploadImage = async (file: File) => {
-        if (!currentAttemptData?.id) return null;
-        const filename = await uploadContentFile(currentAttemptData.id, 'analytical', file);
+        if (!attemptId) return null;
+        const filename = await uploadContentFile(attemptId, 'analytical', file);
         if (!filename) return null;
         sessionUploads.current.analytical.push(filename);
         return `${ANALYTICAL_BASE}/${filename}`;
     };
 
     const addConditionFiles = async (files: FileList | null) => {
-        if (!files || !currentAttemptData?.id) return;
+        if (!files || !attemptId) return;
         for (const file of Array.from(files)) {
-            const uploaded = await uploadConditionFile(currentAttemptData.id, file);
+            const uploaded = await uploadConditionFile(attemptId, file);
             if (uploaded) {
                 sessionUploads.current.condition.push(uploaded.filename);
                 setConditionFiles((p) => [...p, uploaded]);
@@ -241,36 +236,38 @@ export default function ProblemContent({
         }
     };
 
-    const addSpreadsheetFiles = async (files: FileList | null) => {
-        if (!files || !currentAttemptData?.id) return;
-        for (const file of Array.from(files)) {
-            const filename = await uploadContentFile(currentAttemptData.id, 'spreadsheet', file);
-            if (filename) {
-                sessionUploads.current.spreadsheet.push(filename);
-                setSpreadsheet((p) => [...p, filename]);
-            }
-        }
+    const canEdit = isTeacher && !!attemptId;
+    const codeCount = canEdit ? codeTabCount(solutions.code) : solutions.code.length;
+    const tabs: TabKey[] = ['description'];
+    if (isSolved) {
+        for (let i = 0; i < codeCount; i++) tabs.push(`code:${i}`);
+        if (canEdit || solutions.analytical.length > 0) tabs.push('analytical');
+        if (canEdit || solutions.spreadsheet.length > 0) tabs.push('spreadsheet');
+    }
+    const tab: TabKey = tabs.includes(activeTab) ? activeTab : 'description';
+    const codeIndex = tab.startsWith('code:') ? Number(tab.slice(5)) : -1;
+    const visible = visibleToStudents(solutions);
+    const tabVisible = (key: TabKey) =>
+        key === 'description' ? true
+            : key === 'analytical' ? visible.analytical
+            : key === 'spreadsheet' ? visible.spreadsheet
+            : visible.code[Number(key.slice(5))] ?? false;
+    const tabDirty = (key: TabKey) =>
+        key === 'analytical' ? solutionEditing.pagesDirty
+            : key.startsWith('code:') ? solutionEditing.codeDirty(Number(key.slice(5)))
+            : false;
+
+    const addCodeTab = async () => {
+        const index = await solutionEditing.addCode();
+        if (index !== null) setActiveTab(`code:${index}`);
     };
 
-    const tabsArray: Array<{ type: string; content: any }> = [
-        { type: "description", content: { text: content?.text || "", files: content?.files || [] } },
-    ];
-    if (isSolved && solutionsData['analytical']?.content?.length > 0) {
-        tabsArray.push({ type: "analytical", content: solutionsData['analytical'].content });
-    }
-    if (isSolved && solutionsData['spreadsheet']?.content?.length > 0) {
-        tabsArray.push({ type: "spreadsheet", content: solutionsData['spreadsheet'].content });
-    }
-    if (isSolved && solutionsData['code']?.content) {
-        solutionsData['code'].content.forEach((code: string) => {
-            tabsArray.push({ type: "code", content: code });
-        });
-    }
-    const safeIndex = activeIndex >= tabsArray.length ? 0 : activeIndex;
-    const activeTab = tabsArray[safeIndex];
-    const TabComponent = activeTab ? tabComponents[activeTab.type as keyof typeof tabComponents] : null;
+    const removeCodeTab = async (index: number) => {
+        const written = solutionEditing.codeOf(index).trim() !== '';
+        if (written && !window.confirm('Удалить это решение кодом?')) return;
+        if (await solutionEditing.removeCode(index)) setActiveTab(`code:${Math.max(0, index - 1)}`);
+    };
 
-    const canEdit = isTeacher && !!currentAttemptData?.id;
     const setContentView = useStagingStore((s) => s.setView);
     const contentViewMode = useStagingStore((s) => s.view);
     const hiddenDraft = !!currentAttemptData?.hasDraft && contentViewMode === 'live' && !editing;
@@ -280,92 +277,198 @@ export default function ProblemContent({
     const fieldsToCheck = isTask25 ? Math.min(2, answersCount) : answersCount;
     const answerFieldsFilled = Array.from({ length: fieldsToCheck }).every((_, i) => String(answer[i] ?? '').trim() !== '');
 
-    return (
-        <div className={`type-${taskType} common-container text-[#000] bg-[var(--bg-light)] rounded-[10px] prose max-w-none min-h-[30px] max-h-full flex flex-col overflow-hidden relative`}>
-            {canEdit && (
-                <div className="absolute top-2 right-2 z-20 flex gap-2">
-                    {currentAttemptData?.hasDraft && !editing && (
-                        <button
-                            onClick={() => setContentView('draft')}
-                            title="У этой задачи есть неопубликованные изменения — показать их"
-                            className="px-3 py-1 rounded-lg bg-amber-100 border-2 border-amber-300 text-amber-900 text-sm font-semibold"
-                        >
-                            Есть черновик
-                        </button>
-                    )}
-                    {editing && (
-                        <button
-                            onClick={cancelEditing}
-                            className="px-3 py-1 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm font-semibold flex items-center gap-1"
-                        >
-                            <X size={16} /> Отмена
-                        </button>
-                    )}
-                    {editing ? (
-                        <button
-                            onClick={handleSave}
-                            disabled={saving || (editing === 'condition' && !answerFieldsFilled)}
-                            className="px-3 py-1 rounded-lg text-white text-sm font-semibold flex items-center gap-1 disabled:opacity-60"
-                            style={{ backgroundColor: 'var(--success)' }}
-                        >
-                            <Save size={16} /> {saving ? 'Сохранение...' : 'Сохранить'}
-                        </button>
-                    ) : (
-                        <>
-                            <button
-                                onClick={() => startEditing('solutions')}
-                                disabled={hiddenDraft}
-                                title={hiddenDraft ? DRAFT_FIRST : 'Изменить решения: код, страницы аналитического решения и таблицы'}
-                                className="px-3 py-1 rounded-lg text-white text-sm font-semibold flex items-center gap-1 disabled:opacity-60"
-                                style={{ backgroundColor: 'var(--type-color-dark)' }}
-                            >
-                                <BookOpenCheck size={16} /> Решения
-                            </button>
-                            <button
-                                onClick={() => startEditing('condition')}
-                                disabled={hiddenDraft}
-                                title={hiddenDraft ? DRAFT_FIRST : 'Изменить условие, ответ и файлы условия'}
-                                className="px-3 py-1 rounded-lg text-white text-sm font-semibold flex items-center gap-1 disabled:opacity-60"
-                                style={{ backgroundColor: 'var(--type-color-dark)' }}
-                            >
-                                <Pencil size={16} /> Условие
-                            </button>
-                        </>
-                    )}
-                </div>
+    const actionButton = 'h-6 px-2 rounded-md text-sm font-semibold flex items-center gap-1 disabled:opacity-60 whitespace-nowrap';
+    const saveButton = (dirty: boolean, onSave: () => void, onRevert: () => void) => (
+        <>
+            {dirty && (
+                <button
+                    onClick={onRevert}
+                    disabled={solutionEditing.busy}
+                    title="Вернуть последнюю сохранённую версию"
+                    className={`${actionButton} bg-gray-200 hover:bg-gray-300 text-gray-800`}
+                >
+                    <RotateCcw size={14} /> Вернуть
+                </button>
             )}
+            <button
+                onClick={onSave}
+                disabled={!dirty || solutionEditing.busy}
+                className={`${actionButton} text-white`}
+                style={{ backgroundColor: 'var(--success)' }}
+            >
+                <Save size={14} /> {solutionEditing.busy ? 'Сохранение...' : dirty ? 'Сохранить' : 'Сохранено'}
+            </button>
+        </>
+    );
 
-            {!editing ? (
-                <>
+    const renderTab = () => {
+        if (tab === 'description') {
+            return <DescriptionTab content={{ text: content?.text || '', files: content?.files || [] }} />;
+        }
+        if (codeIndex >= 0) {
+            if (!canEdit) return <CodeTab content={solutions.code[codeIndex] ?? ''} />;
+            return (
+                <div className="h-full flex flex-col">
+                    <div className="flex-1 min-h-0">
+                        <CodeEditor
+                            value={solutionEditing.codeOf(codeIndex)}
+                            onChange={(value) => solutionEditing.editCode(codeIndex, value)}
+                            readOnly={false}
+                        />
+                    </div>
+                </div>
+            );
+        }
+        if (tab === 'analytical') {
+            if (!canEdit) return <AnalyticalTab content={solutions.analytical} />;
+            return (
+                <SolutionPagesEditor
+                    key={solutionEditing.epoch}
+                    pages={solutionEditing.pages}
+                    onChange={solutionEditing.editPages}
+                    uploadImage={solutionEditing.uploadImage}
+                    hideable
+                />
+            );
+        }
+        if (!canEdit) return <SpreadsheetTab content={solutions.spreadsheet} />;
+        return (
+            <div className="not-prose flex flex-col gap-2">
+                <p className="text-xs text-gray-500">Новые файлы скрыты от учеников, пока вы их не покажете.</p>
+                <FileTiles
+                    type="spreadsheet"
+                    files={solutionEditing.spreadsheetNames}
+                    viewOnly={solutionEditing.busy}
+                    accept=".xlsx,.xls,.csv,.ods"
+                    fileUrl={(name) => `${SPREADSHEET_BASE}/${name}`}
+                    onUpload={solutionEditing.uploadSpreadsheets}
+                    onDelete={solutionEditing.deleteSpreadsheet}
+                    onReorder={solutionEditing.reorderSpreadsheet}
+                    isHidden={solutionEditing.spreadsheetHidden}
+                    onToggleHidden={solutionEditing.toggleSpreadsheet}
+                />
+            </div>
+        );
+    };
+
+    return (
+        <div data-e2e="problem-content" className={`type-${taskType} common-container text-[#000] bg-[var(--bg-light)] rounded-[10px] prose max-w-none min-h-[30px] max-h-full ${canEdit && codeIndex >= 0 && !editing ? 'h-full' : ''} flex flex-col overflow-hidden relative`}>
+            <div className="shrink-0 flex items-center gap-2 h-[30px] not-prose">
+                {!editing && (
                     <div
-                        className={`type-${taskType} shrink-0 flex h-[30px] w-fit rounded-br-[20px] overflow-hidden`}
+                        className={`type-${taskType} self-start flex h-[30px] w-fit rounded-br-[20px] overflow-hidden`}
                         style={{ backgroundColor: isSolved ? "var(--type-color-light)" : "transparent" }}
                     >
-                        {tabsArray.map((tab, index) => {
-                            const isLocked = !isSolved && index !== 0;
+                        {tabs.map((key) => {
+                            const label = tabLabel(key, codeCount);
+                            const hiddenFromStudents = canEdit && !tabVisible(key);
                             return (
                                 <button
-                                    key={index}
-                                    onClick={() => !isLocked && setActiveIndex(index)}
-                                    className="px-[10px] font-medium transition-colors whitespace-nowrap"
-                                    style={{
-                                        backgroundColor: safeIndex === index ? "var(--type-color)" : "",
-                                        cursor: isLocked ? "default" : "pointer",
-                                        opacity: isLocked ? 0.5 : 1,
-                                    }}
-                                    disabled={isLocked}
+                                    key={key}
+                                    onClick={() => setActiveTab(key)}
+                                    aria-label={label}
+                                    title={hiddenFromStudents ? `${label} — не видно ученикам` : label}
+                                    className="relative px-[10px] font-medium transition-colors whitespace-nowrap flex items-center"
+                                    style={{ backgroundColor: tab === key ? "var(--type-color)" : "" }}
                                 >
-                                    {getIcon(tab?.type)}
+                                    <span className={`flex items-center ${hiddenFromStudents ? 'opacity-35' : ''}`}>
+                                        {getIcon(key.startsWith('code:') ? 'code' : key)}
+                                        {key.startsWith('code:') && codeCount > 1 && (
+                                            <span className="ml-0.5 text-[11px] font-bold">{Number(key.slice(5)) + 1}</span>
+                                        )}
+                                    </span>
+                                    {tabDirty(key) && (
+                                        <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden />
+                                    )}
                                 </button>
                             );
                         })}
+                        {canEdit && (
+                            <button
+                                onClick={addCodeTab}
+                                disabled={solutionEditing.busy}
+                                aria-label="Добавить решение кодом"
+                                title="Добавить решение кодом — ученикам оно видно, только когда в нём что-то написано"
+                                className="px-[8px] flex items-center text-gray-700 hover:bg-[var(--type-color)] transition-colors disabled:opacity-50"
+                            >
+                                <Plus size={16} />
+                            </button>
+                        )}
                     </div>
-                    <div className={`flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable] ${activeTab?.type === 'code' ? '' : 'p-[10px]'}`}>
-                        {TabComponent && activeTab && <TabComponent content={activeTab.content as any} />}
+                )}
+
+                {canEdit && (
+                    <div className="ml-auto mr-2 flex items-center gap-2">
+                        {solutionEditing.error && !editing && tab !== 'description' && (
+                            <span className="text-xs text-red-600">{solutionEditing.error}</span>
+                        )}
+                        {editing ? (
+                            <>
+                                <button onClick={cancelEditing} className={`${actionButton} bg-gray-200 hover:bg-gray-300 text-gray-800`}>
+                                    <X size={14} /> Отмена
+                                </button>
+                                <button
+                                    onClick={handleSave}
+                                    disabled={saving || !answerFieldsFilled}
+                                    className={`${actionButton} text-white`}
+                                    style={{ backgroundColor: 'var(--success)' }}
+                                >
+                                    <Save size={14} /> {saving ? 'Сохранение...' : 'Сохранить'}
+                                </button>
+                            </>
+                        ) : tab === 'description' ? (
+                            <>
+                                {currentAttemptData?.hasDraft && contentViewMode === 'live' && (
+                                    <button
+                                        onClick={() => setContentView('draft')}
+                                        title="У этой задачи есть неопубликованные изменения — показать их"
+                                        className={`${actionButton} bg-amber-100 border-2 border-amber-300 text-amber-900`}
+                                    >
+                                        Есть черновик
+                                    </button>
+                                )}
+                                <button
+                                    onClick={startEditing}
+                                    disabled={hiddenDraft}
+                                    title={hiddenDraft ? DRAFT_FIRST : 'Изменить условие, ответ и файлы условия'}
+                                    className={`${actionButton} text-white`}
+                                    style={{ backgroundColor: 'var(--type-color-dark)' }}
+                                >
+                                    <Pencil size={14} /> Условие
+                                </button>
+                            </>
+                        ) : codeIndex >= 0 ? (
+                            <>
+                                {(codeCount > 1 || solutions.code.length > 0) && (
+                                    <button
+                                        onClick={() => removeCodeTab(codeIndex)}
+                                        disabled={solutionEditing.busy}
+                                        aria-label="Удалить решение кодом"
+                                        title="Удалить решение кодом"
+                                        className={`${actionButton} text-gray-500 hover:text-red-600`}
+                                    >
+                                        <Trash2 size={14} />
+                                    </button>
+                                )}
+                                {saveButton(
+                                    solutionEditing.codeDirty(codeIndex),
+                                    () => solutionEditing.saveCode(codeIndex),
+                                    () => solutionEditing.revertCode(codeIndex),
+                                )}
+                            </>
+                        ) : tab === 'analytical' ? (
+                            saveButton(solutionEditing.pagesDirty, solutionEditing.savePages, solutionEditing.revertPages)
+                        ) : null}
                     </div>
-                </>
-            ) : editing === 'condition' ? (
-                <div className="flex-1 min-h-0 p-[10px] pt-[44px] flex flex-col gap-5 overflow-auto">
+                )}
+            </div>
+
+            {!editing ? (
+                <div className={`flex-1 min-h-0 ${codeIndex >= 0 && canEdit ? 'overflow-hidden' : 'overflow-auto [scrollbar-gutter:stable]'} ${codeIndex >= 0 ? '' : 'p-[10px]'}`}>
+                    {renderTab()}
+                </div>
+            ) : (
+                <div className="flex-1 min-h-0 p-[10px] flex flex-col gap-5 overflow-auto">
                     <section>
                         <h3 className="font-bold mb-2">Условие</h3>
                         <RichPageEditor editorRef={editorRef} initialHtml={content?.text || ''} uploadImage={uploadImage} />
@@ -486,91 +589,7 @@ export default function ProblemContent({
                         </div>
                     </section>
                 </div>
-            ) : (
-                <div className="flex-1 min-h-0 p-[10px] pt-[44px] flex flex-col gap-5 overflow-auto">
-                    <section>
-                        <h3 className="font-bold mb-2">Решение — код</h3>
-                        <div className="flex flex-col gap-2">
-                            {code.map((c, i) => (
-                                <div key={i} className="flex gap-2 items-start">
-                                    <textarea
-                                        value={c}
-                                        onChange={(e) => setCode((p) => p.map((v, j) => j === i ? e.target.value : v))}
-                                        rows={4}
-                                        className="flex-1 border-2 border-gray-200 rounded p-2 font-mono text-sm"
-                                    />
-                                    <button onClick={() => setCode((p) => p.filter((_, j) => j !== i))} className="text-gray-400 hover:text-red-500">
-                                        <X size={16} />
-                                    </button>
-                                </div>
-                            ))}
-                            <button onClick={() => setCode((p) => [...p, ''])} className="self-start px-2 py-1 rounded border-2 border-dashed border-gray-300 text-gray-500 hover:border-green-400 text-sm flex items-center gap-1">
-                                <Plus size={14} /> Решение
-                            </button>
-                        </div>
-                    </section>
-
-                    <SolutionPagesEditor
-                        title="Решение — аналитическое"
-                        pages={analytical}
-                        onChange={setAnalytical}
-                        uploadImage={uploadImage}
-                    />
-
-                    <SolutionFilesEditor
-                        title="Решение — электронные таблицы"
-                        type="spreadsheet"
-                        files={spreadsheet}
-                        urlBase={`${API_URL}/uploads/correct-solutions/spreadsheet`}
-                        accept=".xlsx,.xls,.csv,.ods"
-                        onAdd={addSpreadsheetFiles}
-                        onRemove={(name) => setSpreadsheet((p) => p.filter((f) => f !== name))}
-                    />
-                </div>
             )}
         </div>
-    );
-}
-
-function SolutionFilesEditor({
-    title, type, files, urlBase, accept, onAdd, onRemove,
-}: {
-    title: string;
-    type: 'analytical' | 'spreadsheet';
-    files: string[];
-    urlBase: string;
-    accept: string;
-    onAdd: (files: FileList | null) => void;
-    onRemove: (name: string) => void;
-}) {
-    const inputRef = useRef<HTMLInputElement>(null);
-    return (
-        <section>
-            <h3 className="font-bold mb-2">{title}</h3>
-            <div className="flex flex-wrap gap-3">
-                {files.map((name) => (
-                    <div key={name} className="relative w-24 h-24 rounded-lg border border-gray-300 bg-white overflow-hidden group">
-                        {type === 'analytical' ? (
-                            <img src={`${urlBase}/${name}`} alt={name} className="w-full h-full object-cover" />
-                        ) : (
-                            <div className="w-full h-full flex flex-col items-center justify-center p-1 text-center">
-                                <span className="text-2xl">📊</span>
-                                <span className="mt-1 text-[10px] text-gray-600 truncate w-full">{name}</span>
-                            </div>
-                        )}
-                        <button onClick={() => onRemove(name)} className="absolute top-0.5 right-0.5 w-5 h-5 flex items-center justify-center rounded-full bg-black/50 text-white opacity-0 group-hover:opacity-100">
-                            <X size={12} />
-                        </button>
-                    </div>
-                ))}
-                <div
-                    onClick={() => inputRef.current?.click()}
-                    className="w-24 h-24 rounded-lg border-2 border-dashed border-gray-400 flex items-center justify-center text-gray-400 cursor-pointer hover:border-green-500 hover:text-green-500"
-                >
-                    <Plus size={24} />
-                    <input ref={inputRef} type="file" accept={accept} multiple className="hidden" onChange={(e) => onAdd(e.target.files)} />
-                </div>
-            </div>
-        </section>
     );
 }

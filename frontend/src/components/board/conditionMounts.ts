@@ -1,31 +1,10 @@
-import { conditionFileUrl, fetchConditionFileNames, resolveConditionFiles } from '@/lib/utils/api';
+import { conditionFileUrl, resolveConditionFiles } from '@/lib/utils/api';
 import type { MountedFile } from './pythonRunner';
 
 const DOTTED_TOKEN = /[0-9A-Za-zА-Яа-яЁё]+(?:\.[0-9A-Za-zА-Яа-яЁё]+)+/g;
 const COORDINATE_NAME = /^\d{1,2}\.[а-яёa-z]\.\d\.\d{1,2}\.\d{1,2}(\.\d{1,2})?(\.[a-z])?(\.[a-z0-9]{1,6})?$/i;
 
-const CATALOG_TTL_MS = 20_000;
-
 const cache = new Map<string, ArrayBuffer>();
-
-let catalog: string[] = [];
-let catalogAt = 0;
-let catalogRequest: Promise<string[]> | null = null;
-
-export async function conditionCatalog(): Promise<string[]> {
-    if (Date.now() - catalogAt < CATALOG_TTL_MS) return catalog;
-    if (!catalogRequest) {
-        catalogRequest = fetchConditionFileNames()
-            .then((names) => {
-                catalog = names;
-                catalogAt = Date.now();
-                return names;
-            })
-            .catch(() => catalog)
-            .finally(() => { catalogRequest = null; });
-    }
-    return catalogRequest;
-}
 
 export interface ConditionCheck {
     requested: string;

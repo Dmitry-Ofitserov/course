@@ -174,6 +174,28 @@ async def stage_field(
     return True
 
 
+async def set_pending_subkey(
+    conn: asyncpg.Connection, kind: str, entity_id: int, key: str, subkey: str, value: Any
+) -> None:
+    """Правка, которая идёт мимо черновиков, переписывается и в них — иначе публикация вернула бы старое."""
+    rows = await conn.fetch(
+        """
+        SELECT id, payload FROM content_revisions
+        WHERE entity_kind = $1 AND entity_id = $2 AND state IN ('draft', 'scheduled')
+        """,
+        kind, entity_id,
+    )
+    for row in rows:
+        payload = row["payload"] or {}
+        nested = payload.get(key)
+        if not isinstance(nested, dict):
+            continue
+        await conn.execute(
+            "UPDATE content_revisions SET payload = $2 WHERE id = $1",
+            row["id"], {**payload, key: {**nested, subkey: value}},
+        )
+
+
 async def drop_keys(conn: asyncpg.Connection, kind: str, entity_id: int, keys: list[str]) -> None:
     row = await conn.fetchrow(
         "SELECT id, op, payload FROM content_revisions WHERE entity_kind = $1 AND entity_id = $2 AND state = 'draft'",

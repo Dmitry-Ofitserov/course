@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { BookOpen, Code2, Image as ImageIcon, Table2, Plus, X } from 'lucide-react';
+import { BookOpen, Code2, Eye, EyeOff, Image as ImageIcon, Table2, Plus, X } from 'lucide-react';
 import { useCodeStore } from '@/lib/stores/useCodeStore';
 import { registerPendingWork } from '@/lib/utils/pendingWork';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
@@ -33,6 +33,8 @@ export function FileTiles({
     onUpload,
     onDelete,
     onReorder,
+    isHidden,
+    onToggleHidden,
 }: {
     type: 'analytical' | 'spreadsheet';
     files: string[];
@@ -42,6 +44,8 @@ export function FileTiles({
     onUpload: (files: FileList | null) => void;
     onDelete: (name: string) => void;
     onReorder: (from: number, to: number) => void;
+    isHidden?: (name: string) => boolean;
+    onToggleHidden?: (name: string) => void;
 }) {
     const dragIndex = useRef<number | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -61,8 +65,8 @@ export function FileTiles({
                         }
                         dragIndex.current = null;
                     }}
-                    title={name}
-                    className="relative w-24 h-24 rounded-lg border border-gray-300 bg-white overflow-hidden group"
+                    title={isHidden?.(name) ? `${name} — скрыт от учеников` : name}
+                    className={`relative w-24 h-24 rounded-lg border bg-white overflow-hidden group ${isHidden?.(name) ? 'border-dashed border-gray-400 opacity-60' : 'border-gray-300'}`}
                 >
                     {type === 'analytical' ? (
                         <a href={fileUrl(name)} target="_blank" rel="noreferrer">
@@ -77,6 +81,16 @@ export function FileTiles({
                             <Table2 size={28} className="text-gray-500" />
                             <span className="mt-1 text-[10px] text-gray-600 truncate w-full">{name}</span>
                         </a>
+                    )}
+                    {!viewOnly && onToggleHidden && (
+                        <button
+                            onClick={() => onToggleHidden(name)}
+                            aria-label={isHidden?.(name) ? 'Показать ученикам' : 'Скрыть от учеников'}
+                            title={isHidden?.(name) ? 'Показать ученикам' : 'Скрыть от учеников'}
+                            className="absolute top-0.5 left-0.5 w-5 h-5 flex items-center justify-center rounded-full bg-black/50 text-white"
+                        >
+                            {isHidden?.(name) ? <EyeOff size={12} /> : <Eye size={12} />}
+                        </button>
                     )}
                     {!viewOnly && (
                         <button

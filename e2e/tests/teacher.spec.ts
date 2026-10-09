@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { ANYA, TEACHER, api, discardAllDrafts, open, signIn } from './helpers';
 
 test.beforeEach(async ({ page }) => {
@@ -9,30 +9,110 @@ test.afterEach(async ({ page }) => {
     await discardAllDrafts(page);
 });
 
+const SEEDED_SOLUTIONS = { code: ['print(2 ** 3 - 1)'], analytical: [], spreadsheet: [] };
+
+async function attemptId(page: Page, problem: number): Promise<number> {
+    const { problems } = await api(page, 'POST', '/api/problems/batch', { task: 1, variation: 1, level: 1 });
+    return (Object.values(problems) as { id: number }[][])[problem - 1][0].id;
+}
+
+async function storedCode(page: Page, problem: number): Promise<string[]> {
+    const { problems } = await api(page, 'POST', '/api/problems/batch', { task: 1, variation: 1, level: 1 });
+    return (Object.values(problems) as { content: { correctSolutions: { code: { content: string[] } } } }[][])[problem - 1][0]
+        .content.correctSolutions.code.content;
+}
+
+async function restoreSolutions(page: Page, problem: number) {
+    await api(page, 'PUT', `/api/problems/variations/${await attemptId(page, problem)}/solutions`, SEEDED_SOLUTIONS);
+}
+
+const panel = (page: Page) => page.locator('[data-e2e="problem-content"]');
+const codeEditor = (page: Page) => panel(page).locator('.cm-content');
+
 test('saving a problem without changes sends nothing and creates no draft', async ({ page }) => {
     await open(page, '/tasks/1/variations/1/levels/1?problem=1');
     const saves: string[] = [];
     page.on('request', (request) => {
-        if (request.method() === 'PUT' && request.url().includes('/content')) saves.push(request.url());
+        if (request.method() === 'PUT') saves.push(request.url());
     });
-    await page.getByRole('button', { name: 'Условие', exact: true }).click();
-    await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
-    await page.getByRole('button', { name: 'Решения', exact: true }).click();
-    await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Условие', exact: true })).toBeVisible();
+    await panel(page).getByRole('button', { name: 'Условие', exact: true }).click();
+    await panel(page).getByRole('button', { name: 'Сохранить', exact: true }).click();
+    await expect(panel(page).getByRole('button', { name: 'Условие', exact: true })).toBeVisible();
+    await panel(page).getByRole('button', { name: 'Решение кодом', exact: true }).click();
+    await expect(panel(page).getByRole('button', { name: 'Сохранено' })).toBeDisabled();
     expect(saves).toEqual([]);
     expect((await api(page, 'GET', '/api/staging/pending')).count).toBe(0);
 });
 
-test('the condition and the solutions are edited separately', async ({ page }) => {
+test('every solution tab is there for the tutor, and there is no solutions mode any more', async ({ page }) => {
     await open(page, '/tasks/1/variations/1/levels/1?problem=1');
-    await page.getByRole('button', { name: 'Решения', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Решение — код' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Ответ', exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Отмена' }).click();
-    await page.getByRole('button', { name: 'Условие', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Ответ', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Решение — код' })).toHaveCount(0);
+    for (const name of ['Описание', 'Решение кодом', 'Аналитическое решение', 'Решение в электронных таблицах']) {
+        await expect(panel(page).getByRole('button', { name, exact: true })).toBeVisible();
+    }
+    await expect(panel(page).getByRole('button', { name: 'Решения', exact: true })).toHaveCount(0);
+    await expect(panel(page).getByRole('button', { name: 'Аналитическое решение', exact: true })).toHaveAttribute('title', /не видно ученикам/);
+});
+
+test('a code solution is edited in place, saved live with the button and can be reverted', async ({ page }) => {
+    await open(page, '/tasks/1/variations/1/levels/1?problem=2');
+    try {
+        await panel(page).getByRole('button', { name: 'Решение кодом', exact: true }).click();
+        await expect(codeEditor(page)).toContainText('print(2 ** 3 - 1)');
+        await codeEditor(page).click();
+        await page.keyboard.press('Control+End');
+        await page.keyboard.type('\npri');
+        await expect(page.locator('.cm-tooltip-autocomplete')).toHaveCount(0);
+        await page.keyboard.type('nt("правка")');
+        await page.waitForTimeout(11_000);
+        expect(await storedCode(page, 2)).toEqual(SEEDED_SOLUTIONS.code);
+
+        await panel(page).getByRole('button', { name: 'Вернуть' }).click();
+        await expect(codeEditor(page)).not.toContainText('правка');
+        await expect(panel(page).getByRole('button', { name: 'Сохранено' })).toBeDisabled();
+
+        await codeEditor(page).click();
+        await page.keyboard.press('Control+End');
+        await page.keyboard.type('\nprint("правка")');
+        await panel(page).getByRole('button', { name: 'Сохранить', exact: true }).click();
+        await expect(panel(page).getByRole('button', { name: 'Сохранено' })).toBeDisabled();
+        expect((await api(page, 'GET', '/api/staging/pending')).count).toBe(0);
+        await page.reload();
+        await panel(page).getByRole('button', { name: 'Решение кодом', exact: true }).click();
+        await expect(codeEditor(page)).toContainText('print("правка")');
+    } finally {
+        await restoreSolutions(page, 2);
+    }
+});
+
+test('a new code tab and a new spreadsheet stay hidden from students until the tutor fills or shows them', async ({ page }) => {
+    await open(page, '/tasks/1/variations/1/levels/1?problem=2');
+    try {
+        await panel(page).getByRole('button', { name: 'Добавить решение кодом' }).click();
+        const second = panel(page).getByRole('button', { name: 'Решение кодом 2', exact: true });
+        await expect(second).toHaveAttribute('title', /не видно ученикам/);
+        await codeEditor(page).click();
+        await page.keyboard.type('print(7)');
+        await panel(page).getByRole('button', { name: 'Сохранить', exact: true }).click();
+        await expect(second).not.toHaveAttribute('title', /не видно ученикам/);
+        page.once('dialog', (dialog) => dialog.accept());
+        await panel(page).getByRole('button', { name: 'Удалить решение кодом' }).click();
+        await expect(second).toHaveCount(0);
+
+        await panel(page).getByRole('button', { name: 'Решение в электронных таблицах', exact: true }).click();
+        await panel(page).locator('input[type="file"]').setInputFiles({
+            name: 'разбор.csv', mimeType: 'text/csv', buffer: Buffer.from('a;b\n1;2\n'),
+        });
+        const tile = panel(page).getByTitle('разбор.csv — скрыт от учеников');
+        await expect(tile).toBeVisible();
+        const tab = panel(page).getByRole('button', { name: 'Решение в электронных таблицах', exact: true });
+        await expect(tab).toHaveAttribute('title', /не видно ученикам/);
+        await tile.hover();
+        await tile.getByRole('button', { name: 'Показать ученикам' }).click();
+        await expect(panel(page).getByTitle('разбор.csv', { exact: true })).toBeVisible();
+        await expect(tab).not.toHaveAttribute('title', /не видно ученикам/);
+    } finally {
+        await restoreSolutions(page, 2);
+    }
 });
 
 test('an edit is staged and switches the teacher to draft view', async ({ page }) => {
