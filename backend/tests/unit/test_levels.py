@@ -91,3 +91,14 @@ def test_open_level(controls, stored, touched, expected):
 def test_row_levels_follow_the_markers():
     sequence = [row("lvl1"), row(""), row("control"), row("lvl2"), row(None), row("lvl3")]
     assert row_levels(sequence) == [1, 1, 1, 2, 2, 3]
+
+
+def test_a_completed_upper_level_earns_the_medal_over_an_unpassed_lower_one():
+    from app.levels import earned_level, medal_level
+
+    assert earned_level([[1], [1, 0], [2]]) == 3
+    assert earned_level([[1], [0], []]) == 1
+    assert earned_level([[1], [], [1]]) == 1
+    assert earned_level([[], [1], [1]]) == 0
+    assert medal_level([[1], [0], [1]], 0) == 3
+    assert pending_controls([[1], [1, 0], [1]], medal_level([[1], [1, 0], [1]], 1)) == [{"level": 2, "count": 1}]

@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from ..schemas import BatchRequest, SubmitRequest, CodeSaveRequest, SolutionFilesUpdate, HiddenUpdate, ContentUpdate, ContentFilesCleanup, AttemptResetRequest
 from ..database import get_db
-from ..levels import raise_variation_level, require_level_open, set_variation_level, variation_real_level
+from ..levels import raise_variation_level, require_level_open, set_variation_level, variation_earned_level
 from ..acting import acting_user
 from ..security import child_dir
 from .. import staging
@@ -510,7 +510,7 @@ async def submit_problem_answer(
     if is_correct == 1:
         variation_id = await conn.fetchval("SELECT parent_id FROM task_tree WHERE id = $1", problem_id)
         if variation_id is not None:
-            level = await variation_real_level(conn, target_id, variation_id)
+            level = await variation_earned_level(conn, target_id, variation_id)
             if level > 0:
                 await raise_variation_level(conn, target_id, variation_id, level)
 
@@ -754,7 +754,7 @@ async def reset_problem_attempt(
 
     variation_id = await conn.fetchval("SELECT parent_id FROM task_tree WHERE id = $1", problem_id)
     if variation_id is not None:
-        level = await variation_real_level(conn, target_id, variation_id)
+        level = await variation_earned_level(conn, target_id, variation_id)
         await set_variation_level(conn, target_id, variation_id, level)
 
     await notify.invalidate(target_id, "progress", problemId=problem_id)

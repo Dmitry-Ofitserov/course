@@ -30,6 +30,20 @@ def real_level(controls: list[list[int]]) -> int:
     return level
 
 
+def earned_level(controls: list[list[int]]) -> int:
+    earned = 0
+    for index, solved in enumerate(controls):
+        if not solved:
+            break
+        if all(attempt > 0 for attempt in solved):
+            earned = index + 1
+    return earned
+
+
+def medal_level(controls: list[list[int]], stored: int) -> int:
+    return max(stored, earned_level(controls))
+
+
 def pending_controls(controls: list[list[int]], curlvl: int) -> list[dict]:
     pending = []
     for index, solved in enumerate(controls[:curlvl]):
@@ -39,7 +53,7 @@ def pending_controls(controls: list[list[int]], curlvl: int) -> list[dict]:
     return pending
 
 
-async def variation_real_level(conn: asyncpg.Connection, user_id: int, variation_id: int) -> int:
+async def variation_earned_level(conn: asyncpg.Connection, user_id: int, variation_id: int) -> int:
     rows = await conn.fetch(
         """
         SELECT t.title, t.is_hidden, up.solved_attempt
@@ -50,7 +64,7 @@ async def variation_real_level(conn: asyncpg.Connection, user_id: int, variation
         """,
         variation_id, user_id,
     )
-    return real_level(walk_controls(rows))
+    return earned_level(walk_controls(rows))
 
 
 async def raise_variation_level(conn: asyncpg.Connection, user_id: int, variation_id: int, level: int):

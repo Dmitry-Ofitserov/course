@@ -5,7 +5,7 @@ from ..schemas import (
     PasswordChange, PasswordReset, PrivacyUpdate,
 )
 from ..database import get_db
-from ..levels import pending_controls, raise_variation_level, real_level
+from ..levels import earned_level, medal_level, pending_controls, raise_variation_level, real_level
 from ..auth.backend import current_active_user, current_teacher
 from ..auth.manager import get_user_manager, UserManager
 from ..auth.models import User
@@ -444,9 +444,9 @@ async def _compute_user_progress(
             for level_controls in controls
         ]
         actual_level = real_level(visible_controls)
-        current_level = max(stored_level, actual_level)
-        if actual_level > stored_level and view != "draft":
-            await raise_variation_level(conn, user_id, variation_node["id"], actual_level)
+        current_level = medal_level(visible_controls, stored_level)
+        if current_level > stored_level and view != "draft":
+            await raise_variation_level(conn, user_id, variation_node["id"], earned_level(visible_controls))
         progress_dict[task_key]["variations"][variation_key] = {
             "id": variation_node["id"],
             "is_hidden": variation_node["is_hidden"],

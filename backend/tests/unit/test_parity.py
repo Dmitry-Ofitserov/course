@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from app.levels import pending_controls, real_level, walk_controls
+from app.levels import medal_level, pending_controls, real_level, walk_controls
 from app.scoring import compute_scores
 from tests.conftest import FIXTURES_DIR
 
@@ -58,7 +58,7 @@ def test_scores(case):
 def test_levels(case):
     controls = walk_controls(as_rows(case["levels"]))
     real = real_level(controls)
-    curlvl = max(case["stored"], real)
+    curlvl = medal_level(controls, case["stored"])
     assert real == case["realLevel"]
     assert curlvl == case["curlvl"]
     assert pending_controls(controls, curlvl) == case["pendingControls"]

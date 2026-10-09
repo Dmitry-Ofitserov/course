@@ -737,3 +737,15 @@ class TestNextHomeworkForecast:
 
     async def test_students_cannot_ask_for_it(self, student):
         assert (await student.get("/api/lessons/next-homework", params={"student_id": student.id})).status_code == 403
+
+
+async def test_a_passed_upper_level_marks_the_unpassed_lower_one_as_updated(content, teacher, student):
+    variation = await content.variation(levels=((1, 1), (1, 2), (1, 1)))
+    await submit(student, variation.problem(1, 2))
+    await submit(student, variation.problem(2, 2))
+    await submit(teacher, variation.problem(3, 2), student_id=student.id)
+    tree = (await student.ok("GET", "/users/me/progress"))["userProgress"]["tasks"]
+    state = tree["17"]["variations"][str(variation.position)]
+    assert state["curlvl"] == 3
+    assert state["realLevel"] == 1
+    assert state["pendingControls"] == [{"level": 2, "count": 1}]

@@ -110,9 +110,9 @@ describe('checkTopicCompletion', () => {
 });
 
 describe('computeLevelState', () => {
-    it('counts consecutive levels whose visible controls are all solved', () => {
+    it('counts consecutive levels live, and lets a passed upper level carry the medal over a lower one', () => {
         const v = variation({ lvl1: [[0], [1]], lvl2: [[1], [1, 0]], lvl3: [[1], [1]] });
-        expect(computeLevelState(v, 0)).toEqual({ realLevel: 1, curlvl: 1, pendingControls: [] });
+        expect(computeLevelState(v, 0)).toEqual({ realLevel: 1, curlvl: 3, pendingControls: [{ level: 2, count: 1 }] });
     });
 
     it('never counts a level without visible controls', () => {

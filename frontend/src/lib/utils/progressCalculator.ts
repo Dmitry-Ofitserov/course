@@ -142,7 +142,12 @@ export function computeLevelState(variation: VariationCompletion, storedLevel: n
         if (solved.length === 0 || solved.some((attempt) => !(attempt > 0))) break;
         realLevel += 1;
     }
-    const curlvl = Math.max(storedLevel, realLevel);
+    let earned = 0;
+    for (const [index, solved] of controls.entries()) {
+        if (solved.length === 0) break;
+        if (solved.every((attempt) => attempt > 0)) earned = index + 1;
+    }
+    const curlvl = Math.max(storedLevel, earned);
     const pendingControls = controls.slice(0, curlvl).flatMap((solved, index) => {
         const unsolved = solved.filter((attempt) => !(attempt > 0)).length;
         return unsolved > 0 || solved.length === 0 ? [{ level: index + 1, count: unsolved }] : [];
