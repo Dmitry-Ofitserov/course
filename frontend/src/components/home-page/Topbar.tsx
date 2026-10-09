@@ -4,71 +4,54 @@ import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
 import { useProgressPulse } from '@/lib/utils/progressPulse';
 import { ProgressBar, ProgressDelta } from '@/components/ProgressBar';
-import { useAuthStore } from '@/lib/stores/useAuthStore';
 import SessionBox from '@/components/home-page/SessionBox';
 import GoalBar from '@/components/home-page/GoalBar';
 import ConversionHover from '@/components/home-page/ConversionHover';
-import { useStagingStore } from '@/lib/stores/useStagingStore';
+import { useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
+import { GoalProgress, StatBox } from '@/components/lessons/LessonStats';
 import { useLessonTarget } from '@/lib/stores/useLessonTarget';
 import { useConversion } from '@/lib/stores/useConversion';
-import DeployAlert from '@/components/staging/DeployAlert';
-import Link from 'next/link';
-import { Eye, PencilLine } from 'lucide-react';
 
 interface TopbarProps {
   children?: ReactNode;
   className?: string;
 }
 
-function StagingControls() {
-  const view = useStagingStore((s) => s.view);
-  const count = useStagingStore((s) => s.count);
-  const setView = useStagingStore((s) => s.setView);
-  const draft = view === 'draft';
-
+function CurrentLessonBox() {
+  useConversion();
+  const viewedUserId = useViewedUserId();
+  const target = useLessonTarget();
+  const { tasks } = useHomeworkFlags(viewedUserId);
+  if (viewedUserId == null) return null;
+  const solved = tasks.filter((task) => task.solved).length;
   return (
-    <div className="flex items-stretch gap-2">
-      <button
-        onClick={() => setView(draft ? 'live' : 'draft')}
-        title={
-          draft
-            ? 'Сейчас видны неопубликованные изменения. Нажмите, чтобы смотреть как ученик'
-            : 'Сейчас видно то же, что и ученику. Нажмите, чтобы увидеть черновики'
-        }
-        className={`w-[124px] shrink-0 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border-2 text-sm font-semibold ${
-          draft
-            ? 'border-amber-400 bg-amber-400 text-amber-950'
-            : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-        }`}
-      >
-        {draft ? <PencilLine size={16} /> : <Eye size={16} />}
-        <span className="whitespace-nowrap">{draft ? 'Черновик' : 'Как ученик'}</span>
-      </button>
-      <div className="relative w-9 shrink-0 flex">
-        <Link
-          href="/staging"
-          title="Изменения, ожидающие публикации"
-          className={`flex-1 flex items-center justify-center rounded-lg border-2 border-transparent text-sm font-semibold ${
-            count > 0 ? 'bg-amber-400 text-amber-950' : 'bg-gray-200 text-gray-500'
-          }`}
+    <div data-e2e="current-lesson" className="flex items-stretch gap-1.5">
+      <StatBox className="w-[54px] h-[38px]">
+        <span className="text-[11px] leading-none text-gray-500">дз</span>
+        <span
+          title="Решено задач домашнего задания / задано"
+          className="text-[13px] leading-none font-semibold tabular-nums text-gray-800"
         >
-          {count}
-        </Link>
-        <DeployAlert />
-      </div>
+          {tasks.length ? `${solved}/${tasks.length}` : '—'}
+        </span>
+      </StatBox>
+      <StatBox className="w-[86px] h-[38px] px-1.5">
+        {target ? (
+          <GoalProgress gained={target.gainedSecondary} target={target.targetSecondary} size="sm" />
+        ) : (
+          <span className="text-[11px] leading-tight text-center text-gray-400">урок не начат</span>
+        )}
+      </StatBox>
     </div>
   );
 }
 
 export default function Topbar({ className }: TopbarProps) {
   const { progressData } = useProgressStore();
-  const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
   const viewedUserId = useViewedUserId();
   const secondary = useProgressPulse((progressData?.secondaryScore ?? 0) / 100, viewedUserId);
   const primary = useProgressPulse((progressData?.primaryScore ?? 0) / 29, viewedUserId);
-  const lessonTarget = useLessonTarget();
   useConversion();
-  const remaining = lessonTarget ? lessonTarget.endSecondary - (progressData?.secondaryScore ?? 0) : 0;
 
   return (
     <header className={`w-full h-12 bg-white shadow-md flex items-center ${className || ''}`}>
@@ -81,8 +64,6 @@ export default function Topbar({ className }: TopbarProps) {
           <ProgressBar
             pulse={secondary}
             height={26}
-            aim={lessonTarget && remaining > 0 ? lessonTarget.endSecondary / 100 : null}
-            aimTitle={`Цель урока: ещё ${remaining.toFixed(1)} в. (до ${lessonTarget?.endSecondary.toFixed(1)})`}
             label={
               <span className="relative font-bold text-[25px] leading-none tabular-nums inline-block min-w-[6ch] text-center">
                 {(secondary.shown * 100).toFixed(2)}
@@ -102,11 +83,9 @@ export default function Topbar({ className }: TopbarProps) {
         </ConversionHover>
       </div>
 
-      {isTeacher && (
-        <div className="w-[190px] shrink-0 flex items-center justify-end pr-4">
-          <StagingControls />
-        </div>
-      )}
+      <div className="w-[160px] shrink-0 flex items-center justify-end pr-4">
+        <CurrentLessonBox />
+      </div>
     </header>
   );
 }

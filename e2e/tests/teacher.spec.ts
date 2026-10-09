@@ -37,14 +37,14 @@ test('the condition and the solutions are edited separately', async ({ page }) =
 
 test('an edit is staged and switches the teacher to draft view', async ({ page }) => {
     await open(page, '/tasks/1/variations/1/levels/1?problem=1');
-    await expect(page.getByText('Как ученик')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Как ученик' })).toBeVisible();
     await page.getByRole('button', { name: 'Условие', exact: true }).click();
     const editor = page.locator('[contenteditable="true"]').first();
     await editor.click();
     await page.keyboard.press('End');
     await page.keyboard.type(' (правка)');
     await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
-    await expect(page.getByText('Черновик', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Черновик' })).toBeVisible();
     await expect(page.getByText('(правка)')).toBeVisible();
     expect((await api(page, 'GET', '/api/staging/pending')).count).toBe(1);
 });
@@ -90,4 +90,17 @@ test('a failed night update shows a red mark beside the draft count, with the re
     await expect(card).toContainText('Новая версия не запустилась');
     await expect(card).toContainText('7 октября');
     await expect(card).toHaveScreenshot('deploy-alert-card.png');
+});
+
+test('the draft toggle and the draft count live in the sidebar, the toggle as an icon only', async ({ page }) => {
+    await open(page, '/');
+    const controls = page.locator('aside [data-e2e="staging-controls"]');
+    await expect(controls).toBeVisible();
+    const toggle = controls.getByRole('button', { name: 'Как ученик' });
+    await expect(toggle).toHaveText('');
+    await expect(controls.getByRole('link', { name: 'Изменения, ожидающие публикации' })).toHaveText('0');
+    await expect(page.locator('header [data-e2e="staging-controls"]')).toHaveCount(0);
+    await toggle.click();
+    await expect(controls.getByRole('button', { name: 'Черновик' })).toHaveAttribute('aria-pressed', 'true');
+    await controls.getByRole('button', { name: 'Черновик' }).click();
 });

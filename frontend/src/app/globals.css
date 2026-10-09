@@ -301,11 +301,6 @@ header {
     animation: progress-flash-fade 1400ms ease-out forwards;
 }
 
-.progress-aim {
-    background: color-mix(in srgb, var(--success-dark), transparent 88%);
-    box-shadow: inset -1px 0 0 color-mix(in srgb, var(--success-text), transparent 70%);
-}
-
 .progress-glow {
     background: color-mix(in srgb, var(--gold) 55%, white);
     box-shadow:

@@ -4,23 +4,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { Lesson } from '@/lib/utils/api';
-import { formatPoints, lessonLabel } from '@/lib/utils/lessons';
-import { formatLongDay, goalHue } from '@/lib/utils/parent';
-import { staticPulse } from '@/lib/utils/progressPulse';
-import { ProgressBar } from '@/components/ProgressBar';
+import { lessonLabel } from '@/lib/utils/lessons';
+import { formatLongDay } from '@/lib/utils/parent';
+import { GoalBox, StatBox } from '@/components/lessons/LessonStats';
 import { useConversion } from '@/lib/stores/useConversion';
 import { LessonColumn, LessonLinksContext, activityCounts, gradeColor } from '@/components/home-page/HomeSidePanels';
 
 const noop = () => {};
 const RECENT = 8;
-
-function StatBox({ className, children }: { className: string; children: React.ReactNode }) {
-    return (
-        <div className={`min-w-0 h-[46px] flex flex-col items-center justify-center gap-1 rounded-lg bg-gray-100 px-1 ${className}`}>
-            {children}
-        </div>
-    );
-}
 
 function Grade({ label, value }: { label: string; value: string | null }) {
     return (
@@ -33,32 +24,6 @@ function Grade({ label, value }: { label: string; value: string | null }) {
                 {value || '—'}
             </span>
         </span>
-    );
-}
-
-function GoalBox({ lesson }: { lesson: Lesson }) {
-    const { gainedSecondary: gained, targetSecondary: target } = lesson.points;
-    const ratio = target ? gained / target : 0;
-    const reached = target !== null && gained >= target - 0.05;
-    const fill = `hsl(${goalHue(ratio)} 78% 48%)`;
-    return (
-        <StatBox className="flex-[1.3] px-1.5">
-            <span className="text-[14px] leading-none font-semibold tabular-nums whitespace-nowrap text-gray-800">
-                +{formatPoints(gained, 1)}
-                {target !== null && <span className="font-normal text-gray-400">/{formatPoints(target, 1)}</span>}
-            </span>
-            {target === null ? (
-                <span className="text-[11px] leading-none text-gray-400">без цели</span>
-            ) : (
-                <span data-e2e="parent-goal-bar" className="block w-full">
-                    <ProgressBar
-                        pulse={staticPulse(reached ? 1 : Math.min(1, Math.max(0, ratio)))}
-                        fill={fill}
-                        height={10}
-                    />
-                </span>
-            )}
-        </StatBox>
     );
 }
 
@@ -123,7 +88,7 @@ function LessonRow({ lesson, onOpen }: { lesson: Lesson; onOpen: () => void }) {
                     <Grade label="урок" value={lesson.grade_lesson} />
                     <span className="text-[15px] leading-none font-semibold tabular-nums text-gray-700">{counts.lessonSolved}</span>
                 </StatBox>
-                <GoalBox lesson={lesson} />
+                <GoalBox gained={lesson.points.gainedSecondary} target={lesson.points.targetSecondary} className="flex-[1.15]" />
             </div>
             <Description text={lesson.description} />
         </button>

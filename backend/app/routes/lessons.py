@@ -597,14 +597,15 @@ async def current_lesson_target(
         return {"target": None}
     points = await lesson_points(conn, target, lessons, bucket_for, await student_goal(conn, target))
     current = points[lesson_id]["points"]
-    if current["target"] is None:
-        return {"target": None}
+    has_goal = current["target"] is not None
     return {
         "target": {
             "lessonId": lesson_id,
             "before": current["before"],
-            "end": current["before"] + current["target"],
-            "endSecondary": _convert_score(current["before"]) + current["targetSecondary"],
+            "gainedSecondary": current["gainedSecondary"],
+            "targetSecondary": current["targetSecondary"],
+            "end": current["before"] + current["target"] if has_goal else None,
+            "endSecondary": _convert_score(current["before"]) + current["targetSecondary"] if has_goal else None,
         }
     }
 

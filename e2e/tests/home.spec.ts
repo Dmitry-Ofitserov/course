@@ -47,3 +47,29 @@ test('the score conversion table opens below the top bar', async ({ page }) => {
     expect(card.y, 'the card starts below the top bar').toBeGreaterThanOrEqual(bar.y + bar.height);
     expect(card.x + card.width).toBeLessThanOrEqual(1600);
 });
+
+test('the top bar shows the current lesson as boxes and no target band on the main bar', async ({ page }) => {
+    await open(page, '/');
+    const current = page.locator('header [data-e2e="current-lesson"]');
+    await expect(current).toContainText('дз');
+    await expect(current).toContainText(/\d+\/\d+/);
+    await expect(current.locator('[data-e2e="goal-progress-text"]')).toHaveText(/^\+[\d.]+\/[\d.]+$/);
+    await expect(current.locator('[data-e2e="goal-progress-bar"] .progress-shine')).toHaveCount(1);
+    await expect(page.locator('header .progress-aim')).toHaveCount(0);
+});
+
+test('the lesson panel shows the date, the grades and the goal as boxes', async ({ page }) => {
+    await open(page, '/');
+    const stats = page.locator('[data-e2e="lessons-panel"] [data-e2e="lesson-stats"]');
+    await expect(stats).toHaveCount(1);
+    const boxes = stats.locator('> div');
+    await expect(boxes).toHaveCount(3);
+    await expect(boxes.nth(0)).toContainText(/Неделя \d+ \/ \d+/);
+    await expect(boxes.nth(1)).toContainText('дз');
+    await expect(boxes.nth(1)).toContainText('урок');
+    await expect(boxes.nth(2).locator('[data-e2e="goal-progress-text"]')).toBeVisible();
+    const clipped = await boxes.evaluateAll((all) =>
+        all.filter((box) => [...box.querySelectorAll('span')].some((el) => el.getBoundingClientRect().right > box.getBoundingClientRect().right + 1)).length,
+    );
+    expect(clipped).toBe(0);
+});

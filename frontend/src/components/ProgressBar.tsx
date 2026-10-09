@@ -13,8 +13,6 @@ export function ProgressBar({
     pulse,
     height = 5,
     label,
-    aim,
-    aimTitle,
     fill,
     className = '',
     style,
@@ -23,8 +21,6 @@ export function ProgressBar({
     fill?: string;
     height?: number;
     label?: ReactNode;
-    aim?: number | null;
-    aimTitle?: string;
     className?: string;
     style?: CSSProperties;
 }) {
@@ -41,13 +37,6 @@ export function ProgressBar({
                 <div className="absolute inset-0 z-[3] flex items-center justify-center pointer-events-none">
                     <span className="progress-label-off">{label}</span>
                 </div>
-            )}
-            {aim != null && clamp(aim) > width && (
-                <div
-                    className="progress-aim absolute inset-y-0 left-0 rounded-full"
-                    title={aimTitle}
-                    style={{ width: pct(aim) }}
-                />
             )}
             {pulse.gaining && gained > 0 && (
                 <div

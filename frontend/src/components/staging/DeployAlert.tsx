@@ -51,7 +51,7 @@ export default function DeployAlert() {
             {anchor &&
                 createPortal(
                     <div
-                        style={{ top: anchor.bottom + 8, right: Math.max(8, window.innerWidth - anchor.right - 8) }}
+                        style={{ left: anchor.right + 10, bottom: Math.max(8, window.innerHeight - anchor.bottom) }}
                         className="fixed z-[100] w-[380px] rounded-lg bg-gray-900 px-3 py-2 text-xs text-white shadow-xl pointer-events-none"
                     >
                         <div className="font-semibold text-red-300">{TITLES[status.state]}</div>

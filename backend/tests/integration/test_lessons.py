@@ -532,8 +532,19 @@ class TestGoals:
         for number in (1, 2):
             await submit(student, variation.problem(1, number))
         after = (await student.ok("GET", "/api/lessons/current-target"))["target"]
-        assert after == before
+        fixed = ("lessonId", "before", "end", "endSecondary", "targetSecondary")
+        assert {k: after[k] for k in fixed} == {k: before[k] for k in fixed}
+        assert after["gainedSecondary"] > before["gainedSecondary"]
         assert (await teacher.ok("GET", "/api/lessons/current-target", params={"student_id": student.id}))["target"] == after
 
         await teacher.ok("POST", f"/api/lessons/{upcoming}/start")
         assert (await student.ok("GET", "/api/lessons/current-target"))["target"]["lessonId"] == upcoming
+
+    async def test_the_current_lesson_reports_its_gain_without_a_goal(self, content, teacher, student):
+        variation = await content.variation()
+        lesson = await new_lesson(teacher, student)
+        await teacher.ok("POST", f"/api/lessons/{lesson}/start")
+        await submit(student, variation.problem(1, 1))
+        current = (await student.ok("GET", "/api/lessons/current-target"))["target"]
+        assert current["lessonId"] == lesson and current["gainedSecondary"] > 0
+        assert (current["targetSecondary"], current["end"], current["endSecondary"]) == (None, None, None)

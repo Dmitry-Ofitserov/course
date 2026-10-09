@@ -1,5 +1,5 @@
 'use client';
-import { Home, ListChecks, SquarePen, BookOpen, GraduationCap, User, Presentation } from 'lucide-react';
+import { Home, ListChecks, SquarePen, BookOpen, GraduationCap, User, Presentation, Eye, PencilLine } from 'lucide-react';
 import { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -7,6 +7,50 @@ import { useAuthStore } from '@/lib/stores/useAuthStore';
 import UpcomingPublishBadge from '@/components/staging/UpcomingPublishBadge';
 import ExamCountdownBadge from '@/components/exams/ExamCountdownBadge';
 import ImpersonationExit from '@/components/impersonation/ImpersonationExit';
+import DeployAlert from '@/components/staging/DeployAlert';
+import { useStagingStore } from '@/lib/stores/useStagingStore';
+
+function StagingControls() {
+  const view = useStagingStore((s) => s.view);
+  const count = useStagingStore((s) => s.count);
+  const setView = useStagingStore((s) => s.setView);
+  const draft = view === 'draft';
+
+  return (
+    <div data-e2e="staging-controls" className="flex flex-col items-center gap-1.5">
+      <button
+        onClick={() => setView(draft ? 'live' : 'draft')}
+        aria-label={draft ? 'Черновик' : 'Как ученик'}
+        aria-pressed={draft}
+        title={
+          draft
+            ? 'Сейчас видны неопубликованные изменения. Нажмите, чтобы смотреть как ученик'
+            : 'Сейчас видно то же, что и ученику. Нажмите, чтобы увидеть черновики'
+        }
+        className={`flex items-center justify-center w-10 h-10 rounded-xl border-2 ${
+          draft
+            ? 'border-amber-400 bg-amber-400 text-amber-950'
+            : 'border-gray-200 text-gray-500 hover:bg-gray-100 hover:text-gray-800'
+        }`}
+      >
+        {draft ? <PencilLine size={20} /> : <Eye size={20} />}
+      </button>
+      <div className="relative flex">
+        <Link
+          href="/staging"
+          aria-label="Изменения, ожидающие публикации"
+          title="Изменения, ожидающие публикации"
+          className={`flex items-center justify-center w-10 h-8 rounded-lg text-sm font-semibold ${
+            count > 0 ? 'bg-amber-400 text-amber-950' : 'bg-gray-200 text-gray-500'
+          }`}
+        >
+          {count}
+        </Link>
+        <DeployAlert />
+      </div>
+    </div>
+  );
+}
 
 interface SidebarProps {
   className?: string;
@@ -68,6 +112,7 @@ export default function Sidebar({ className }: SidebarProps) {
         );
       })}
       <div className="mt-auto flex flex-col items-center gap-2">
+        {user?.role === 'teacher' && <StagingControls />}
         <ExamCountdownBadge />
         <UpcomingPublishBadge />
         <ImpersonationExit />

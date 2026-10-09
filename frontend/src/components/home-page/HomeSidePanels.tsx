@@ -13,11 +13,12 @@ import { useGoalStore } from '@/lib/stores/useGoalStore';
 import { useExamDatesStore } from '@/lib/stores/useExamDatesStore';
 import { taskIdOf, taskTypeOf } from '@/lib/utils/tasks';
 import { LetteredVariations, variationLetter } from '@/lib/utils/level';
-import { formatPoints, formatWeekRange, lessonLabel } from '@/lib/utils/lessons';
-import { convertScore } from '@/lib/utils/progressCalculator';
+import { formatWeekRange, lessonLabel } from '@/lib/utils/lessons';
+import { formatLongDay } from '@/lib/utils/parent';
 import { useConversion } from '@/lib/stores/useConversion';
 import HoverCard from '@/components/HoverCard';
 import MockResultsPanel from './MockResultsPanel';
+import { GoalBox, StatBox } from '@/components/lessons/LessonStats';
 import {
     Lesson, LessonTest, MockResult, ActivityBox, ActivityItem, ActivityZone,
     moveLessonActivity, removeLessonActivity,
@@ -763,9 +764,9 @@ function LessonDateField({ value, editable, onChange }: {
     return (
         <div
             onClick={() => { if (editable) { setDraft(formatLessonDate(value)); setEditing(true); } }}
-            className={`${editable ? 'cursor-text hover:bg-gray-50 rounded' : ''} ${!value ? 'text-gray-300 italic' : ''}`}
+            className={`${editable ? 'cursor-text hover:bg-gray-200/60 rounded' : ''} ${!value ? 'text-gray-400 italic font-normal' : ''}`}
         >
-            {formatLessonDate(value) || 'без даты'}
+            {formatLongDay(value) || 'без даты'}
         </div>
     );
 }
@@ -928,9 +929,8 @@ function groupItem(group: BoxGroup): ActivityItem {
     };
 }
 
-function ActivityColumn({ title, grade, editable, lessonId, column, dragging, boxes, extra, orderByTime, showCount, isLast, onGrade, onDragging, onRemoveGroup, onDropGroup }: {
+function ActivityColumn({ title, editable, lessonId, column, dragging, boxes, extra, orderByTime, showCount, isLast, onDragging, onRemoveGroup, onDropGroup }: {
     title: string;
-    grade: string | null;
     editable: boolean;
     lessonId: number;
     column: 'homework' | 'lesson';
@@ -940,7 +940,6 @@ function ActivityColumn({ title, grade, editable, lessonId, column, dragging, bo
     orderByTime?: boolean;
     showCount?: boolean;
     isLast?: boolean;
-    onGrade: (next: string) => void;
     onDragging: (active: boolean) => void;
     onRemoveGroup: (group: BoxGroup) => void;
     onDropGroup: (dragged: DraggedGroup, zone: ActivityZone) => void;
@@ -1086,19 +1085,14 @@ function ActivityColumn({ title, grade, editable, lessonId, column, dragging, bo
             className="flex-1 min-w-max flex flex-col gap-1.5"
         >
             <div ref={header} className="shrink-0 min-w-[106px] flex items-center justify-center gap-1.5 pb-1 border-b border-gray-200">
-                <GradeBadge
-                    label={title}
-                    value={grade}
-                    editable={editable}
-                    count={showCount ? (
-                        <SolvedCount
-                            solved={main.solved.length}
-                            total={main.solved.length + main.unsolved.length}
-                            tone={countTone(main.solved.length, main.solved.length + main.unsolved.length, isLast)}
-                        />
-                    ) : undefined}
-                    onChange={onGrade}
-                />
+                {showCount && (
+                    <SolvedCount
+                        solved={main.solved.length}
+                        total={main.solved.length + main.unsolved.length}
+                        tone={countTone(main.solved.length, main.solved.length + main.unsolved.length, isLast)}
+                    />
+                )}
+                <span className="text-xs text-gray-500">{title}</span>
             </div>
             <div {...dropZone(mainZone)} className={`${zoneClass(mainZone)} ${showExtra ? '' : 'grow'}`}>
                 {main.solved.length === 0 && main.unsolved.length === 0 && !showExtra ? (
@@ -1116,67 +1110,54 @@ function ActivityColumn({ title, grade, editable, lessonId, column, dragging, bo
     );
 }
 
-function PointsStat({ label, start, gained, target, digits, closed }: {
-    label: string;
-    start: number;
-    gained: number;
-    target: number | null;
-    digits: number;
-    closed: boolean;
-}) {
-    const met = target !== null && gained >= target - 0.5 * 10 ** -digits;
-    const tone = target === null ? 'text-gray-700' : met ? 'text-green-600' : closed ? 'text-red-500' : 'text-gray-700';
-    return (
-        <span className="inline-flex items-baseline gap-1 whitespace-nowrap tabular-nums">
-            <span className="text-gray-700">{formatPoints(start, digits)}</span>
-            <span className="text-[11px] text-gray-400">{label}</span>
-            <span className={`font-semibold ${tone}`}>
-                +{formatPoints(gained, digits)}
-                {target !== null && <span className="font-normal text-gray-400">/{formatPoints(target, digits)}</span>}
-            </span>
-        </span>
-    );
-}
-
-function LessonPoints({ lesson, closed }: { lesson: Lesson; closed: boolean }) {
-    useConversion();
-    const p = lesson.points;
-    const hint = p.target === null
-        ? 'Баллы в начале урока, затем набранные на уроке и в дз к нему. Цели на эту неделю нет.'
-        : 'Баллы в начале урока, затем набранные на уроке и в дз к нему / сколько нужно набрать за урок, чтобы успеть к цели.';
-    return (
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-xs" title={hint}>
-            <PointsStat label="п." start={p.before} gained={p.gained} target={p.target} digits={2} closed={closed} />
-            <PointsStat label="в." start={convertScore(p.before)} gained={p.gainedSecondary} target={p.targetSecondary} digits={1} closed={closed} />
-        </div>
-    );
-}
-
-function WeekTitle({ lesson, editable, className, onShift }: {
+function LessonStatRow({ lesson, editable, onPatch }: {
     lesson: Lesson;
     editable: boolean;
-    className?: string;
-    onShift: (weekOffset: number) => void;
+    onPatch: (body: Parameters<typeof updateLesson>[1]) => void;
 }) {
+    useConversion();
     const shifted = lesson.week_offset !== 0;
-    const range = `${formatWeekRange(lesson.week)}${shifted ? ' · неделя изменена вручную' : ''}`;
+    return (
+        <div data-e2e="lesson-stats" className="flex gap-1.5">
+            <StatBox className="flex-[1.4]">
+                <span className="w-full text-center text-[13px] leading-none font-semibold text-gray-800 whitespace-nowrap">
+                    <LessonDateField value={lesson.lesson_date} editable={editable} onChange={(lesson_date) => onPatch({ lesson_date })} />
+                </span>
+                <span
+                    title={`${formatWeekRange(lesson.week)}${shifted ? ' · неделя изменена вручную' : ''}`}
+                    className={`text-[11px] leading-none whitespace-nowrap ${shifted ? 'text-purple-700' : 'text-gray-500'}`}
+                >
+                    {lessonLabel(lesson)}
+                </span>
+            </StatBox>
+            <StatBox className="flex-1">
+                <div className="flex flex-col items-end gap-1">
+                    <GradeBadge label="дз" value={lesson.grade} editable={editable} onChange={(grade) => onPatch({ grade })} />
+                    <GradeBadge label="урок" value={lesson.grade_lesson} editable={editable} onChange={(grade_lesson) => onPatch({ grade_lesson })} />
+                </div>
+            </StatBox>
+            <GoalBox
+                gained={lesson.points.gainedSecondary}
+                target={lesson.points.targetSecondary}
+                className="flex-[1.2]"
+                size="sm"
+            />
+        </div>
+    );
+}
+
+function WeekShift({ lesson, onShift }: { lesson: Lesson; onShift: (weekOffset: number) => void }) {
     const arrow = 'shrink-0 p-0.5 rounded text-gray-400 hover:bg-gray-100 hover:text-gray-700';
     return (
-        <div className="flex items-center justify-center gap-0.5 min-w-0">
-            {editable && (
-                <button onClick={() => onShift(lesson.week_offset - 1)} title="Отнести к предыдущей неделе" className={arrow}>
-                    <ChevronLeft size={14} />
-                </button>
-            )}
-            <span title={range} className={`truncate ${shifted ? 'text-purple-700' : ''} ${className ?? ''}`}>
-                {lessonLabel(lesson)}
-            </span>
-            {editable && (
-                <button onClick={() => onShift(lesson.week_offset + 1)} title="Отнести к следующей неделе" className={arrow}>
-                    <ChevronRight size={14} />
-                </button>
-            )}
-        </div>
+        <span className="flex items-center gap-0.5 text-[11px] text-gray-500">
+            <button onClick={() => onShift(lesson.week_offset - 1)} title="Отнести к предыдущей неделе" className={arrow}>
+                <ChevronLeft size={14} />
+            </button>
+            неделя
+            <button onClick={() => onShift(lesson.week_offset + 1)} title="Отнести к следующей неделе" className={arrow}>
+                <ChevronRight size={14} />
+            </button>
+        </span>
     );
 }
 
@@ -1209,9 +1190,9 @@ export function LessonColumn({ lesson, isTeacher, isLast, dragging, fullDescript
     };
 
     return (
-        <div className="shrink-0 w-max min-w-[240px] flex flex-col rounded-lg border border-gray-200">
-            <div className="flex items-center gap-1 px-1.5 py-1 border-b border-gray-200">
-                {isTeacher && (
+        <div data-e2e="lesson-column" className="shrink-0 w-max min-w-[240px] flex flex-col rounded-lg border border-gray-200">
+            {isTeacher && (
+                <div className="flex items-center gap-1 px-1.5 py-0.5 border-b border-gray-200">
                     <button
                         onClick={async () => {
                             if (running) await finishLesson(lesson.id);
@@ -1223,16 +1204,9 @@ export function LessonColumn({ lesson, isTeacher, isLast, dragging, fullDescript
                     >
                         {running ? <Pause size={14} /> : <Play size={14} />}
                     </button>
-                )}
-                <div className="flex-1 min-w-0">
-                    <WeekTitle
-                        lesson={lesson}
-                        editable={isTeacher}
-                        className="text-sm font-semibold"
-                        onShift={(week_offset) => patch({ week_offset })}
-                    />
-                </div>
-                {isTeacher && (
+                    <span className="flex-1 flex justify-center">
+                        <WeekShift lesson={lesson} onShift={(week_offset) => patch({ week_offset })} />
+                    </span>
                     <button
                         onClick={async () => { if (confirm(`Удалить «${lessonLabel(lesson)}»?`)) { await deleteLesson(lesson.id); onReload(); } }}
                         title="Удалить урок"
@@ -1240,19 +1214,11 @@ export function LessonColumn({ lesson, isTeacher, isLast, dragging, fullDescript
                     >
                         <Trash2 size={13} />
                     </button>
-                )}
-            </div>
+                </div>
+            )}
 
-            <div className="w-0 min-w-full px-2 py-1 border-b border-gray-200 text-center text-xs text-gray-600">
-                <LessonDateField
-                    value={lesson.lesson_date}
-                    editable={isTeacher}
-                    onChange={(lesson_date) => patch({ lesson_date })}
-                />
-            </div>
-
-            <div className="w-0 min-w-full px-2 py-1 border-b border-gray-200">
-                <LessonPoints lesson={lesson} closed={!isLast} />
+            <div className="w-0 min-w-full p-1.5 border-b border-gray-200">
+                <LessonStatRow lesson={lesson} editable={isTeacher} onPatch={patch} />
             </div>
 
             <div className={`w-0 min-w-full px-2 py-1 border-b border-gray-200 text-xs text-gray-600 ${fullDescription ? 'whitespace-pre-wrap break-words' : 'h-[58px] overflow-hidden'}`}>
@@ -1272,7 +1238,6 @@ export function LessonColumn({ lesson, isTeacher, isLast, dragging, fullDescript
             >
                 <ActivityColumn
                     title="дз"
-                    grade={lesson.grade}
                     editable={isTeacher}
                     lessonId={lesson.id}
                     column="homework"
@@ -1280,7 +1245,6 @@ export function LessonColumn({ lesson, isTeacher, isLast, dragging, fullDescript
                     extra={lesson.homeworkExtra}
                     showCount
                     isLast={isLast}
-                    onGrade={(grade) => patch({ grade })}
                     dragging={dragging}
                     onDragging={onDragging}
                     onRemoveGroup={removeGroup}
@@ -1289,13 +1253,11 @@ export function LessonColumn({ lesson, isTeacher, isLast, dragging, fullDescript
                 <div className="w-px bg-gray-200" />
                 <ActivityColumn
                     title="урок"
-                    grade={lesson.grade_lesson}
                     editable={isTeacher}
                     lessonId={lesson.id}
                     column="lesson"
                     boxes={lesson.lesson}
                     orderByTime
-                    onGrade={(grade_lesson) => patch({ grade_lesson })}
                     dragging={dragging}
                     onDragging={onDragging}
                     onRemoveGroup={removeGroup}
@@ -1473,20 +1435,8 @@ export default function HomeSidePanels() {
                     </div>
                 ) : (
                     <>
-                        <div className="flex items-baseline justify-center gap-1.5 mb-1.5">
-                            <span className="text-sm font-semibold">{lessonLabel(current)}</span>
-                        </div>
-                        <div className="flex items-center justify-center gap-3 mb-2">
-                            <GradeBadge
-                                label="дз"
-                                value={current.grade}
-                                editable={isTeacher}
-                                onChange={(grade) => patchCurrent({ grade })}
-                            />
-                            <GradeBadge label="урок" value={current.grade_lesson} editable={isTeacher} onChange={(grade_lesson) => patchCurrent({ grade_lesson })} />
-                        </div>
                         <div className="mb-2">
-                            <LessonPoints lesson={current} closed={false} />
+                            <LessonStatRow lesson={current} editable={isTeacher} onPatch={patchCurrent} />
                         </div>
                         {(isTeacher || current.description) && (
                             <div className="mb-2 text-xs text-gray-600">

@@ -870,8 +870,10 @@ export interface Lesson {
 export interface LessonTarget {
     lessonId: number;
     before: number;
-    end: number;
-    endSecondary: number;
+    gainedSecondary: number;
+    targetSecondary: number | null;
+    end: number | null;
+    endSecondary: number | null;
 }
 
 export async function fetchLessonTarget(studentId?: number | null): Promise<LessonTarget | null> {
