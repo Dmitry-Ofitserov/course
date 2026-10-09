@@ -18,6 +18,7 @@ import CopyGuard, { useCopyLocked } from '@/components/CopyGuard';
 import { FileTiles } from './SolutionPanel';
 import { ANALYTICAL_BASE, SPREADSHEET_BASE, useSolutionEditing } from './useSolutionEditing';
 import { codeTabCount, spreadsheetName, visibleToStudents } from '@/lib/utils/solutions';
+import { registerLeaveGuard } from '@/lib/utils/leaveGuard';
 
 const CodeEditor = dynamic(() => import('./CodeEditor'), { ssr: false });
 
@@ -152,6 +153,7 @@ export default function ProblemContent({
         shownAttempt.current = attemptId;
         setActiveTab('description');
         setEditing(false);
+        discardUploads();
     }, [attemptId]);
 
     useEffect(() => {
@@ -202,6 +204,10 @@ export default function ProblemContent({
         if (!sameList(files, base.files)) patch.files = files;
         return patch;
     };
+
+    const unsavedRef = useRef<() => boolean>(() => false);
+    unsavedRef.current = () => editing && Object.keys(changes()).length > 0;
+    useEffect(() => (editing ? registerLeaveGuard(() => unsavedRef.current()) : undefined), [editing]);
 
     const handleSave = async () => {
         if (!attemptId || !editing || !answerFieldsFilled) return;

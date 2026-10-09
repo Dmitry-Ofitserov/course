@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { usePresenceStore } from '@/lib/stores/usePresenceStore';
 import { flushPendingWork } from '@/lib/utils/pendingWork';
+import { confirmLeave } from '@/lib/utils/leaveGuard';
 import { isAppRoute } from '@/lib/utils/presence';
 
 const PING_MS = 20_000;
@@ -33,7 +34,7 @@ export default function PresenceSocket() {
         usePresenceStore.getState().setOnFollow(async (target) => {
             if (!isAppRoute(target) || target === routeRef.current) return;
             await flushPendingWork();
-            if (target === routeRef.current) return;
+            if (target === routeRef.current || !confirmLeave()) return;
             inducedRef.current = true;
             router.push(target);
         });

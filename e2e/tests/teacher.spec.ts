@@ -138,6 +138,35 @@ test('coming back to the tab after a while keeps the condition editor and its ed
     await panel(page).getByRole('button', { name: 'Отмена' }).click();
 });
 
+test('leaving a problem with unsaved condition edits asks first', async ({ page }) => {
+    await open(page, '/tasks/1/variations/1/levels/1?problem=1');
+    const toSecond = page.locator('a[href$="?problem=2"]').first();
+    const dialogs: string[] = [];
+    page.on('dialog', (dialog) => dialogs.push(dialog.message()));
+
+    await panel(page).getByRole('button', { name: 'Условие', exact: true }).click();
+    const editor = panel(page).locator('[contenteditable="true"]').first();
+    await editor.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' (черновик)');
+
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await toSecond.click();
+    await expect(editor).toContainText('(черновик)');
+    expect(page.url()).toContain('problem=1');
+
+    page.once('dialog', (dialog) => dialog.accept());
+    await toSecond.click();
+    await page.waitForURL(/problem=2/);
+    await expect(panel(page).getByRole('button', { name: 'Условие', exact: true })).toBeVisible();
+    expect(dialogs).toEqual(['Есть несохранённые изменения. Уйти и потерять их?', 'Есть несохранённые изменения. Уйти и потерять их?']);
+
+    await panel(page).getByRole('button', { name: 'Условие', exact: true }).click();
+    await page.locator('a[href$="?problem=1"]').first().click();
+    await page.waitForURL(/problem=1/);
+    expect(dialogs).toHaveLength(2);
+});
+
 test('an edit is staged and switches the teacher to draft view', async ({ page }) => {
     await open(page, '/tasks/1/variations/1/levels/1?problem=1');
     await expect(page.getByRole('button', { name: 'Как ученик' })).toBeVisible();

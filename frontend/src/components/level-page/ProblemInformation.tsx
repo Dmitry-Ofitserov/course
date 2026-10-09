@@ -22,6 +22,7 @@ import TopicsSelector from "./TopicsSelector";
 import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 import { useAnswerCooldown, waitText } from '@/lib/stores/useAnswerCooldown';
 import { useHomeworkFlags, useHomeworkStore } from '@/lib/stores/useHomeworkStore';
+import { confirmLeave } from '@/lib/utils/leaveGuard';
 
 interface TopicInfo {
     id: number; 
@@ -104,7 +105,7 @@ export default function ProblemInformation(
         `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${problemPosition}&attempt=${position}`;
 
     const handleCreateAttempt = async () => {
-        if (!problemId) return;
+        if (!problemId || !confirmLeave()) return;
         await createAttempt(problemId);
         onReloadProblems();
         router.replace(attemptUrl(currentLastAttempt + 1), { scroll: false });
@@ -122,7 +123,7 @@ export default function ProblemInformation(
     };
 
     const handleDeleteAttempt = async () => {
-        if (!currentAttemptData?.id) return;
+        if (!currentAttemptData?.id || !confirmLeave()) return;
         if (!window.confirm('Удалить попытку вместе с ответами учеников на неё? Действие необратимо.')) return;
         const result = await deleteAttempt(currentAttemptData.id);
         if (!result.ok) {

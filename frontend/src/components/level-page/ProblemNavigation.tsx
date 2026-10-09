@@ -10,6 +10,7 @@ import { Eye, EyeOff, Plus, BookmarkPlus, BookmarkX, ChevronLeft, ChevronRight, 
 import Medal from '../Medal';
 import Link from 'next/link';
 import { getLevelMedal } from '@/lib/utils/level';
+import { confirmLeave } from '@/lib/utils/leaveGuard';
 
 
 export default function ProblemNavigation({
@@ -120,6 +121,7 @@ export default function ProblemNavigation({
     };
 
     const handleDeleteProblem = async (problemId: number, position: number) => {
+        if (!confirmLeave()) return;
         if (!window.confirm('Удалить задачу со всеми попытками и ответами учеников? Действие необратимо.')) return;
         const result = await deleteProblem(problemId);
         if (!result.ok) {
@@ -208,7 +210,7 @@ export default function ProblemNavigation({
     return (
         <div className="h-[60px] flex items-center gap-4 mb-[15px]">
             <button
-                onClick={() => router.push(`/tasks/${taskId}`)}
+                onClick={() => confirmLeave() && router.push(`/tasks/${taskId}`)}
                 className="interactable-element w-[60px] h-[60px] p-[10px] rounded-[50px] bg-[color:var(--bg-light)] flex-shrink-0"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" height="40px" viewBox="0 -960 960 960" width="40px" fill="#999">
