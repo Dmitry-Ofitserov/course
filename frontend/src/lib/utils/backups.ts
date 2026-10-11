@@ -133,15 +133,11 @@ export function uploadBackup(file: File): Promise<BackupMeta> {
     return request('/upload', { method: 'POST', body: form }, 'Не удалось загрузить файл');
 }
 
-export async function downloadBackup(id: string): Promise<void> {
-    const res = await apiFetch(`${BASE}/${id}/download`, { view: 'live' });
-    if (!res.ok) throw await failure(res, 'Не удалось скачать копию');
-    const url = URL.createObjectURL(await res.blob());
+export function downloadBackup(id: string): void {
     const link = document.createElement('a');
-    link.href = url;
+    link.href = `${BASE}/${encodeURIComponent(id)}/download`;
     link.download = `backup-${id}.tar.gz`;
     document.body.appendChild(link);
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

@@ -263,3 +263,24 @@ test('the sidebar forecasts what the next lesson homework would bring, for the t
     await page.context().clearCookies();
     await signIn(page, TEACHER);
 });
+
+test('a backup downloads as a file through the browser itself, not a page fetch', async ({ page }) => {
+    const created = await api(page, 'POST', '/api/backups', {});
+    try {
+        await open(page, '/staging?tab=backups');
+        const fetched: string[] = [];
+        page.on('request', (request) => {
+            if (request.url().includes('/download') && request.resourceType() === 'fetch') fetched.push(request.url());
+        });
+        const download = page.waitForEvent('download');
+        await page.getByRole('button', { name: 'Скачать файлом' }).first().click();
+        const file = await download;
+        expect(file.suggestedFilename()).toMatch(/^backup-.+\.tar\.gz$/);
+        const path = await file.path();
+        const { statSync } = await import('node:fs');
+        expect(statSync(path!).size).toBeGreaterThan(1000);
+        expect(fetched).toEqual([]);
+    } finally {
+        await api(page, 'DELETE', `/api/backups/${created.id}`);
+    }
+});

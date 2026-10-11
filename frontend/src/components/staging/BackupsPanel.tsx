@@ -167,15 +167,7 @@ export default function BackupsPanel() {
         if (fileInput.current) fileInput.current.value = '';
     };
 
-    const onDownload = async (id: string) => {
-        setBusy(`download:${id}`);
-        try {
-            await downloadBackup(id);
-        } catch (err) {
-            fail(err);
-        }
-        setBusy(null);
-    };
+    const onDownload = (id: string) => downloadBackup(id);
 
     const onDelete = async (id: string) => {
         setBusy(`delete:${id}`);
@@ -309,13 +301,10 @@ export default function BackupsPanel() {
                                         onClick={() => onDownload(backup.id)}
                                         disabled={busy !== null}
                                         title="Скачать файлом"
+                                        aria-label="Скачать файлом"
                                         className="p-1.5 rounded-lg text-gray-600 hover:bg-gray-100 disabled:opacity-40"
                                     >
-                                        {busy === `download:${backup.id}` ? (
-                                            <Loader2 size={16} className="animate-spin" />
-                                        ) : (
-                                            <Download size={16} />
-                                        )}
+                                        <Download size={16} />
                                     </button>
                                     <button
                                         onClick={() => openRestore(backup)}
