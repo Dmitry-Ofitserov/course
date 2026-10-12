@@ -604,3 +604,22 @@ async def test_saving_solution_pages_keeps_images_whose_names_have_spaces(db, co
     await teacher.ok("PUT", f"/api/problems/variations/{problem.attempts[0]}/solutions", json={"analytical": pages})
     assert [name for name in kept if not (folder / name).exists()] == []
     assert not (folder / "dropped.png").exists()
+
+
+async def test_renaming_a_variation_is_staged_until_published(db, content, teacher, student):
+    variation = await content.variation()
+    url = f"/tasks/variations/{variation.id}/title"
+    assert (await teacher.ok("PUT", url, json={"title": "  Длины   дорог 2 "}))["title"] == "Длины дорог 2"
+    assert (await my_variation(student, variation.task, variation.position))["title"] != "Длины дорог 2"
+    assert (await student_variation(teacher, student.id, variation.task, variation.position, draft=True))["title"] == "Длины дорог 2"
+    await publish_all(teacher, db)
+    assert (await my_variation(student, variation.task, variation.position))["title"] == "Длины дорог 2"
+
+
+async def test_a_variation_name_must_be_given_and_belong_to_a_variation(content, teacher, student):
+    variation = await content.variation()
+    url = f"/tasks/variations/{variation.id}/title"
+    assert (await teacher.put(url, json={"title": "   "})).status_code == 400
+    assert (await teacher.put(url, json={"title": "я" * 101})).status_code == 400
+    assert (await teacher.put(f"/tasks/variations/{variation.problem(1, 1).id}/title", json={"title": "x"})).status_code == 404
+    assert (await student.put(url, json={"title": "x"})).status_code == 403

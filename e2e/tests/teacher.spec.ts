@@ -284,3 +284,20 @@ test('a backup downloads as a file through the browser itself, not a page fetch'
         await api(page, 'DELETE', `/api/backups/${created.id}`);
     }
 });
+
+test('a variation is renamed in place on the task page, as a draft', async ({ page }) => {
+    await open(page, '/tasks/1');
+    await page.getByRole('button', { name: 'Переименовать вариацию' }).first().click();
+    const field = page.getByLabel('Название вариации');
+    await expect(field).toHaveValue('Длины дорог');
+    await field.fill('Длины дорог (правка)');
+    await field.press('Escape');
+    await expect(page.getByText('а) Длины дорог', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Переименовать вариацию' }).first().click();
+    await field.fill('Длины дорог (правка)');
+    await field.press('Enter');
+    await expect(page.getByText('а) Длины дорог (правка)')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Черновик' })).toBeVisible();
+    expect((await api(page, 'GET', '/api/staging/pending')).count).toBe(1);
+});

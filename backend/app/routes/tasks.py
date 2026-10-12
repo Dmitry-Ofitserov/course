@@ -38,6 +38,35 @@ async def set_node_hidden(
     return {"status": "ok", "is_hidden": False, "staged": True}
 
 
+class VariationTitle(BaseModel):
+    title: str
+
+
+@router.put("/variations/{variation_id}/title")
+async def rename_variation(
+    variation_id: int,
+    payload: VariationTitle,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    is_variation = await conn.fetchval(
+        """
+        SELECT 1 FROM task_tree v JOIN task_tree t ON t.id = v.parent_id
+        WHERE v.id = $1 AND t.parent_id IS NULL
+        """,
+        variation_id,
+    )
+    if is_variation is None:
+        raise HTTPException(status_code=404, detail="Вариация не найдена")
+    title = " ".join(payload.title.split())
+    if not title:
+        raise HTTPException(status_code=400, detail="Название не может быть пустым")
+    if len(title) > 100:
+        raise HTTPException(status_code=400, detail="Название длиннее 100 символов")
+    staged = await staging.stage_field(conn, "tree_node", variation_id, "title", title, author_id=teacher.id)
+    return {"status": "ok", "title": title, "staged": staged}
+
+
 @router.post("/nodes/{node_id}/insert-problem")
 async def insert_problem(
     node_id: int,

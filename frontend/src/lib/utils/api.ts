@@ -535,6 +535,18 @@ export async function setNodeHidden(nodeId: number, isHidden: boolean): Promise<
     return res.ok;
 }
 
+export async function renameVariation(variationId: number, title: string): Promise<{ ok: boolean; error?: string }> {
+    const res = await apiFetch(`${API_BASE_URL}/tasks/variations/${variationId}/title`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+    });
+    if (res.ok) return { ok: true };
+    const data = await res.json().catch(() => null);
+    return { ok: false, error: typeof data?.detail === 'string' ? data.detail : 'Не удалось переименовать вариацию' };
+}
+
 export async function createVariation(taskId: number, title?: string, taskTitle?: string): Promise<boolean> {
     const res = await apiFetch(`${API_BASE_URL}/tasks/${taskId}/variations`, {
         method: 'POST',

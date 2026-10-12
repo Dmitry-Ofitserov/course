@@ -1,18 +1,18 @@
 'use client';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useProgressPulse } from '@/lib/utils/progressPulse';
 import { ProgressBar, ProgressDelta, ProgressValue } from '@/components/ProgressBar';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
 import { useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
-import { setNodeHidden, createVariation, deleteVariation } from '@/lib/utils/api';
+import { setNodeHidden, createVariation, deleteVariation, renameVariation } from '@/lib/utils/api';
 import Medal from '@/components/Medal';
 import { levelComplete } from '@/lib/utils/progressCalculator';
 import { firstUnsolvedPosition as getFirstUnsolvedPosition, variationLetter } from '@/lib/utils/level';
 import TooltipTarget from '@/components/tooltips/TooltipTarget';
 import { topicSubject, variationSubject } from '@/lib/utils/tooltips';
-import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 
 type LevelItem = { id: number; solvedAttempt: number };
@@ -82,6 +82,27 @@ export default function VariationGrid({
         if (variationId == null) return;
         await setNodeHidden(variationId, !is_hidden);
         if (effectiveUserId != null) await initializeProgress(effectiveUserId);
+    };
+
+    const [renaming, setRenaming] = useState<{ id: number; title: string } | null>(null);
+    const [savingTitle, setSavingTitle] = useState(false);
+
+    const saveTitle = async () => {
+        if (!renaming || savingTitle) return;
+        const current = Object.values(variations).find((v: any) => v?.id === renaming.id) as { title?: string } | undefined;
+        if (renaming.title.trim() === (current?.title ?? '').trim()) {
+            setRenaming(null);
+            return;
+        }
+        setSavingTitle(true);
+        const result = await renameVariation(renaming.id, renaming.title);
+        if (result.ok && effectiveUserId != null) await initializeProgress(effectiveUserId);
+        setSavingTitle(false);
+        if (!result.ok) {
+            window.alert(result.error);
+            return;
+        }
+        setRenaming(null);
     };
 
     const handleCreateVariation = async () => {
@@ -156,6 +177,16 @@ export default function VariationGrid({
                                         {variation?.is_hidden ? <EyeOff size={18} /> : <Eye size={18} />}
                                     </button>
                                 )}
+                                {isTeacher && variation?.id != null && (
+                                    <button
+                                        onClick={() => setRenaming({ id: variation.id as number, title: variation.title || '' })}
+                                        title="Переименовать вариацию"
+                                        aria-label="Переименовать вариацию"
+                                        className="shrink-0 text-white/80 hover:text-white"
+                                    >
+                                        <Pencil size={17} />
+                                    </button>
+                                )}
                                 {isTeacher && (
                                     <button
                                         onClick={() => handleDeleteVariation(variation?.id)}
@@ -166,7 +197,23 @@ export default function VariationGrid({
                                     </button>
                                 )}
                                 <h2 className="w-full flex items-center justify-center gap-2">
-                                    {letter ? `${letter}) ${variationTitle}` : variationTitle}
+                                    {renaming && renaming.id === variation?.id ? (
+                                        <input
+                                            autoFocus
+                                            value={renaming.title}
+                                            maxLength={100}
+                                            disabled={savingTitle}
+                                            aria-label="Название вариации"
+                                            onChange={(e) => setRenaming({ ...renaming, title: e.target.value })}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') saveTitle();
+                                                if (e.key === 'Escape') setRenaming(null);
+                                            }}
+                                            onBlur={saveTitle}
+                                            onFocus={(e) => e.target.select()}
+                                            className="w-full min-w-0 rounded-md px-2 text-center text-lg font-bold text-gray-900 bg-white outline-none"
+                                        />
+                                    ) : letter ? `${letter}) ${variationTitle}` : variationTitle}
                                     {hasInVariation(taskId, parseInt(variationKey)) && (
                                         <span
                                             title="Есть невыполненное домашнее задание"
