@@ -1,28 +1,46 @@
 'use client'
 
 import { memo, type PointerEvent as ReactPointerEvent } from 'react';
-import { X } from 'lucide-react';
+import { Eye, EyeOff, X } from 'lucide-react';
+import { useAuthStore } from '@/lib/stores/useAuthStore';
 import ProblemWidget from './ProblemWidget';
 import TheoryWidget from './TheoryWidget';
 import TestWidget from './TestWidget';
 import PythonWidget from './PythonWidget';
-import { WIDGET_ICONS, WIDGET_LABELS, WIDGET_MIN, type WidgetObj, type WidgetPatch, type WidgetRect } from './widgetTypes';
+import { SECRET_KINDS, WIDGET_ICONS, WIDGET_LABELS, WIDGET_MIN, type WidgetObj, type WidgetPatch, type WidgetRect } from './widgetTypes';
 
 type View = { x: number; y: number; scale: number };
 type PatchFn = (id: string, fields: WidgetPatch, publish?: boolean) => void;
+export type SpawnFn = (sourceId: string, state: WidgetObj['state']) => void;
 
 const WidgetBody = memo(
-    function WidgetBody({ widget, onPatch }: { widget: WidgetObj; onPatch: PatchFn }) {
+    function WidgetBody({ widget, onPatch, onSpawn }: { widget: WidgetObj; onPatch: PatchFn; onSpawn: SpawnFn }) {
         if (widget.kind === 'python') return <PythonWidget widgetId={widget.id} />;
+        const secret = !!widget.secret;
         if (widget.kind === 'problem') {
-            return <ProblemWidget state={widget.state} onState={(state) => onPatch(widget.id, { state })} />;
+            return (
+                <ProblemWidget
+                    state={widget.state}
+                    onState={(state) => onPatch(widget.id, { state })}
+                    secret={secret}
+                    onSpawn={(state) => onSpawn(widget.id, state)}
+                />
+            );
         }
         if (widget.kind === 'theory') {
             return <TheoryWidget state={widget.state} onState={(state) => onPatch(widget.id, { state })} />;
         }
-        return <TestWidget state={widget.state} onState={(state) => onPatch(widget.id, { state })} />;
+        return (
+            <TestWidget
+                state={widget.state}
+                onState={(state) => onPatch(widget.id, { state })}
+                secret={secret}
+                onSpawn={(state) => onSpawn(widget.id, state)}
+            />
+        );
     },
-    (a, b) => a.widget.id === b.widget.id && a.widget.state === b.widget.state && a.onPatch === b.onPatch,
+    (a, b) => a.widget.id === b.widget.id && a.widget.state === b.widget.state && a.widget.secret === b.widget.secret
+        && a.onPatch === b.onPatch && a.onSpawn === b.onSpawn,
 );
 
 function BoardWidget({
@@ -30,6 +48,7 @@ function BoardWidget({
     view,
     raised,
     onPatch,
+    onSpawn,
     onDelete,
     onRaise,
 }: {
@@ -37,10 +56,13 @@ function BoardWidget({
     view: View;
     raised: boolean;
     onPatch: PatchFn;
+    onSpawn: SpawnFn;
     onDelete: (id: string) => void;
     onRaise: (id: string) => void;
 }) {
     const Icon = WIDGET_ICONS[widget.kind];
+    const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
+    const canBeSecret = isTeacher && SECRET_KINDS.includes(widget.kind);
 
     const startDrag = (e: ReactPointerEvent<HTMLElement>, mode: 'move' | 'resize') => {
         if (e.button !== 0) return;
@@ -93,17 +115,32 @@ function BoardWidget({
             >
                 <Icon size={15} />
                 <span className="font-medium">{WIDGET_LABELS[widget.kind]}</span>
+                {canBeSecret && widget.secret && <span className="text-xs text-violet-700">секретно</span>}
+                {canBeSecret && (
+                    <button
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={() => onPatch(widget.id, { secret: !widget.secret })}
+                        aria-pressed={!!widget.secret}
+                        aria-label="Секретный режим"
+                        title={widget.secret
+                            ? 'Секретный режим: ученик не видит, что это за задание. Нажмите, чтобы показать'
+                            : 'Скрыть от ученика, что это за задание: номер, вариацию, уровень, попытку'}
+                        className={`ml-auto p-1 rounded hover:bg-gray-200 ${widget.secret ? 'text-violet-700' : ''}`}
+                    >
+                        {widget.secret ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                )}
                 <button
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => onDelete(widget.id)}
                     title="Удалить виджет"
-                    className="ml-auto p-1 rounded hover:bg-gray-200 hover:text-red-600"
+                    className={`${canBeSecret ? '' : 'ml-auto '}p-1 rounded hover:bg-gray-200 hover:text-red-600`}
                 >
                     <X size={15} />
                 </button>
             </div>
             <div data-widget-body className="flex-1 min-h-0 relative">
-                <WidgetBody widget={widget} onPatch={onPatch} />
+                <WidgetBody widget={widget} onPatch={onPatch} onSpawn={onSpawn} />
             </div>
             <div
                 onPointerDown={(e) => startDrag(e, 'resize')}

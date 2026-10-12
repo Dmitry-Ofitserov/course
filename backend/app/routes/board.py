@@ -31,6 +31,14 @@ def _acceptable(obj) -> bool:
     return True
 
 
+def _keep_secret(new: dict, old: dict) -> dict:
+    """Секретный режим виджета переключает только учитель."""
+    kept = {k: v for k, v in new.items() if k != "secret"}
+    if "secret" in old:
+        kept["secret"] = old["secret"]
+    return kept
+
+
 router = APIRouter(tags=["board"])
 
 BOARD_DIR = Path(__file__).parent.parent.parent / "uploads" / "board"
@@ -295,6 +303,8 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
                 async with room.lock:
                     for i, o in enumerate(room.objects):
                         if o.get("id") == obj.get("id"):
+                            if not is_teacher:
+                                obj = _keep_secret(obj, o)
                             room.objects[i] = obj
                             break
                     await _persist(lesson_id, room.objects)
@@ -302,6 +312,8 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
 
             elif t == "patch" and msg.get("id") is not None and isinstance(msg.get("fields"), dict):
                 fields = {k: v for k, v in msg["fields"].items() if k not in ("id", "type", "code")}
+                if not is_teacher:
+                    fields.pop("secret", None)
                 target = next((o for o in room.objects if o.get("id") == msg["id"]), None)
                 if target is None or not _acceptable({**target, **fields}):
                     continue

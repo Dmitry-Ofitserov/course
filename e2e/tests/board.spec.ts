@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ANYA, open, signIn } from './helpers';
+import { ANYA, TEACHER, open, signIn } from './helpers';
 
 async function inkAt(page: Page, x: number, y: number): Promise<boolean> {
     return page.locator('canvas').first().evaluate((canvas: HTMLCanvasElement, [px, py]) => {
@@ -122,4 +122,55 @@ test('ctrl+z brings back a deleted widget', async ({ page }) => {
 
     await page.getByTitle('Удалить виджет').last().click();
     await expect(widgets).toHaveCount(before);
+});
+
+test('a tutor opens problems side by side with «+» and keeps secret widgets anonymous for the student', async ({ page, browser }) => {
+    await signIn(page, TEACHER);
+    await openBoard(page);
+    const widgets = page.locator('[data-widget]');
+    const before = await widgets.count();
+    const student = await browser.newPage();
+    try {
+        await page.getByLabel('Секретно').check();
+        await page.getByTitle('Добавить виджет').click();
+        await page.getByRole('button', { name: 'Задача' }).click();
+        await expect(widgets).toHaveCount(before + 1);
+        const first = widgets.nth(before);
+        await expect(first.getByText('секретно')).toBeVisible();
+
+        const nav = first.getByTitle('Задача 2');
+        const navBox = (await nav.boundingBox())!;
+        expect([navBox.width, navBox.height]).toEqual([28, 28]);
+        expect((await nav.locator('..').boundingBox())!.width).toBe(28);
+        await nav.locator('..').getByRole('button', { name: 'Открыть в новом виджете рядом' }).click();
+        await expect(widgets).toHaveCount(before + 2);
+        const second = widgets.nth(before + 1);
+        const [a, b] = [(await first.boundingBox())!, (await second.boundingBox())!];
+        expect(b.x).toBeGreaterThan(a.x + a.width);
+        expect(Math.round(b.y)).toBe(Math.round(a.y));
+        await expect(second.getByTitle('Задача 2')).toHaveCSS('border-color', 'rgb(17, 24, 39)');
+        await expect(second.getByText('секретно')).toBeVisible();
+
+        await signIn(student, ANYA);
+        await openBoard(student);
+        const seen = student.locator('[data-widget]');
+        await expect(seen).toHaveCount(before + 2);
+        for (const widget of [seen.nth(before), seen.nth(before + 1)]) {
+            await expect(widget.locator('[data-e2e="problem-content"]')).toBeVisible();
+            await expect(widget.locator('select')).toHaveCount(0);
+            await expect(widget.getByTitle(/^Задача \d/)).toHaveCount(0);
+            await expect(widget.getByTitle('Предыдущая попытка')).toHaveCount(0);
+            await expect(widget.getByText('секретно')).toHaveCount(0);
+            await expect(widget.locator('.type-secret').first()).toBeVisible();
+        }
+        await expect(student.getByLabel('Секретно')).toHaveCount(0);
+
+        await first.getByRole('button', { name: 'Секретный режим' }).click();
+        await expect(seen.nth(before).locator('select[title="Задание"]')).toBeVisible();
+        await expect(seen.nth(before + 1).locator('select')).toHaveCount(0);
+    } finally {
+        await student.close();
+        while ((await widgets.count()) > before) await page.getByTitle('Удалить виджет').last().click();
+        await page.getByLabel('Секретно').uncheck();
+    }
 });

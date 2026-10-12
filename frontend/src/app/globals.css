@@ -374,3 +374,9 @@ header {
     outline: 3px solid hsl(146 79% 50%);
     outline-offset: 2px;
 }
+
+.type-secret {
+  --type-color: hsl(0, 0%, 88%);
+  --type-color-dark: hsl(0, 0%, 70%);
+  --type-color-light: hsl(0, 0%, 95%);
+}

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Eraser, Pen, Hand, MousePointer2, Image as ImageIcon, LayoutGrid, Slash, MoveUpRight, Square, Circle, Triangle, type LucideIcon } from 'lucide-react';
 import { uploadBoardImage } from '@/lib/utils/api';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
-import BoardWidget from './BoardWidget';
+import { useAuthStore } from '@/lib/stores/useAuthStore';
+import BoardWidget, { type SpawnFn } from './BoardWidget';
 import { BoardChannel, BoardChannelContext } from './boardChannel';
 import { WIDGET_ICONS, WIDGET_KINDS, WIDGET_LABELS, newWidget, type WidgetKind, type WidgetObj, type WidgetPatch } from './widgetTypes';
 import { newId } from '@/lib/utils/newId';
@@ -80,6 +81,9 @@ const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 type View = { x: number; y: number; scale: number };
 type Cursor = { x: number; y: number; name: string; color: string };
 
+const SECRET_NEW_KEY = 'board-secret-new-widgets';
+const SPAWN_GAP = 40;
+
 export default function Whiteboard({ lessonId }: { lessonId: number }) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -111,6 +115,29 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
     const [widgetMenu, setWidgetMenu] = useState(false);
     const [raisedWidget, setRaisedWidget] = useState<string | null>(null);
     const [lessonActive, setLessonActive] = useState(false);
+    const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
+    const [secretNew, setSecretNewState] = useState(false);
+    const secretNewRef = useRef(false);
+
+    useEffect(() => {
+        try {
+            const stored = localStorage.getItem(SECRET_NEW_KEY) === '1';
+            secretNewRef.current = stored;
+            setSecretNewState(stored);
+        } catch {
+            /* без хранилища галочка просто не запоминается */
+        }
+    }, []);
+
+    const setSecretNew = (value: boolean) => {
+        secretNewRef.current = value;
+        setSecretNewState(value);
+        try {
+            localStorage.setItem(SECRET_NEW_KEY, value ? '1' : '0');
+        } catch {
+            /* без хранилища галочка просто не запоминается */
+        }
+    };
 
     const setView = (v: View) => { viewRef.current = v; setViewState(v); redraw(); };
     const setSel = (s: Set<string>) => { selectedRef.current = s; setSelectedIds(s); };
@@ -144,6 +171,32 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
         const code = channel.codeOf(o.id);
         return copy(code === undefined ? o : { ...o, code } as Obj);
     }, [channel]);
+
+    const spawnWidget = useCallback<SpawnFn>((sourceId, state) => {
+        const source = objectsRef.current.find((o): o is WidgetObj => o.id === sourceId && o.type === 'widget');
+        if (!source) return;
+        const others = objectsRef.current.filter((o): o is WidgetObj => o.type === 'widget');
+        const overlaps = (x: number) => others.some((o) =>
+            x < o.x + o.w && o.x < x + source.w && source.y < o.y + o.h && o.y < source.y + source.h);
+        let x = source.x + source.w + SPAWN_GAP;
+        for (let i = 0; i < 20 && overlaps(x); i++) x += source.w + SPAWN_GAP;
+        const widget = {
+            id: newId(),
+            type: 'widget',
+            kind: source.kind,
+            x,
+            y: source.y,
+            w: source.w,
+            h: source.h,
+            state: { ...state, rev: undefined },
+            ...(secretNewRef.current ? { secret: true } : {}),
+        } as WidgetObj;
+        objectsRef.current = [...objectsRef.current, widget];
+        syncWidgets();
+        setRaisedWidget(widget.id);
+        send({ type: 'add', object: widget });
+        record({ kind: 'add', objects: [copy(widget)] });
+    }, [send, syncWidgets, record]);
 
     const deleteWidget = useCallback((id: string) => {
         const widget = objectsRef.current.find((o) => o.id === id);
@@ -596,6 +649,7 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
             (canvas.width / 2 - v.x) / v.scale,
             (canvas.height / 2 - v.y) / v.scale,
             useProgressStore.getState().completionData,
+            secretNewRef.current,
         );
         objectsRef.current = [...objectsRef.current, widget];
         syncWidgets();
@@ -772,6 +826,16 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
                     )}
                 </div>
 
+                {isTeacher && (
+                    <label
+                        title="Новые задачи и варианты появятся в секретном режиме: ученик не увидит номер, вариацию, уровень и попытку"
+                        className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg border text-sm cursor-pointer select-none ${secretNew ? 'border-violet-300 bg-violet-50 text-violet-800' : 'border-gray-300 bg-white text-gray-600'}`}
+                    >
+                        <input type="checkbox" checked={secretNew} onChange={(e) => setSecretNew(e.target.checked)} className="accent-violet-700" />
+                        Секретно
+                    </label>
+                )}
+
                 {selectedIds.size > 0 && (
                     <button onClick={deleteSelected} title="Удалить выбранное" className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600"><Eraser size={16} /></button>
                 )}
@@ -806,6 +870,7 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
                                 view={view}
                                 raised={w.id === raisedWidget}
                                 onPatch={patchWidget}
+                                onSpawn={spawnWidget}
                                 onDelete={deleteWidget}
                                 onRaise={setRaisedWidget}
                             />

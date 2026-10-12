@@ -34,7 +34,8 @@ import {
     useSolutionDraft,
     type WidgetTab,
 } from './WidgetParts';
-import { WIDGET_NAV_BUTTON, WIDGET_SELECT, type WidgetProps } from './widgetTypes';
+import { WIDGET_NAV_BUTTON, WIDGET_SELECT, secretFiles, type WidgetProps } from './widgetTypes';
+import { SpawnButton } from './ProblemWidget';
 import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 
 const NAVY = '#16345b';
@@ -81,10 +82,11 @@ function ResultsTable({ rows, labels, ownerLabel }: { rows: TestResultTask[]; la
     );
 }
 
-export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
+export default function TestWidget({ state, onState, secret = false, onSpawn }: WidgetProps<'test'>) {
     useConversion();
     const answerCounts = useAnswerCounts();
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
+    const hidden = secret && !isTeacher;
     const ownLogin = useAuthStore((s) => s.user?.login);
     const viewedLogin = useViewStore((s) => s.viewedLogin);
     const userId = useViewedUserId();
@@ -246,12 +248,12 @@ export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
         return (
             <div className="h-full flex">
                 <div className="flex-1 min-w-0 overflow-auto [scrollbar-gutter:stable] p-4">
-                    <div className="font-bold text-lg mb-2" style={{ color: NAVY }}>Задание {labels[taskNumber] ?? taskNumber}</div>
+                    {!hidden && <div className="font-bold text-lg mb-2" style={{ color: NAVY }}>Задание {labels[taskNumber] ?? taskNumber}</div>}
                     <TestTaskContent
                         key={`${testId}:${taskNumber}`}
                         taskNumber={examNumber}
                         conditionHtml={current.content?.text ?? ''}
-                        files={current.content?.files}
+                        files={hidden ? secretFiles(current.content?.files) : current.content?.files}
                         reveal={submitted || isTeacher}
                         correctSolutions={current.correctSolutions}
                         fontSize="1rem"
@@ -290,7 +292,7 @@ export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
     return (
         <div className="h-full flex flex-col bg-white text-black">
             <div className="shrink-0 flex flex-wrap items-center gap-2 px-2 py-1.5 border-b border-gray-200">
-                <select
+                {!hidden && <select
                     className={WIDGET_SELECT}
                     value={testId ?? ''}
                     onChange={(e) => onState({ testId: e.target.value ? Number(e.target.value) : null, task: 1, rev: state.rev })}
@@ -303,8 +305,8 @@ export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
                             ))}
                         </optgroup>
                     ))}
-                </select>
-                {ready && (
+                </select>}
+                {ready && !hidden && (
                     <span className="text-xs text-gray-500">
                         Дано ответов: {answeredCount}/{total}{submitted ? ' · завершён' : ''}
                     </span>
@@ -344,7 +346,7 @@ export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
                 )}
             </div>
 
-            {ready && total > 0 && !showResults && (
+            {ready && total > 0 && !showResults && !hidden && (
                 <div className="shrink-0 flex items-start gap-1 px-2 py-1.5 border-b border-gray-200">
                     <button onClick={() => go(taskNumber - 1)} disabled={taskNumber <= 1} className={WIDGET_NAV_BUTTON}>
                         <ChevronLeft size={16} />
@@ -354,8 +356,8 @@ export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
                             const active = t.taskNumber === taskNumber;
                             const done = hasAnswer(t.answer);
                             return (
+                                <span key={t.taskNumber} className="relative flex group/nav">
                                 <button
-                                    key={t.taskNumber}
                                     onClick={() => go(t.taskNumber)}
                                     className="w-7 h-7 rounded-md border text-xs font-medium"
                                     style={active
@@ -366,6 +368,8 @@ export default function TestWidget({ state, onState }: WidgetProps<'test'>) {
                                 >
                                     {labels[t.taskNumber] ?? t.taskNumber}
                                 </button>
+                                {isTeacher && onSpawn && <SpawnButton onClick={() => onSpawn({ ...state, task: t.taskNumber })} />}
+                                </span>
                             );
                         })}
                     </div>

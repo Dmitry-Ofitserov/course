@@ -29,14 +29,15 @@ import {
     useSolutionDraft,
     type WidgetTab,
 } from './WidgetParts';
-import { WIDGET_NAV_BUTTON, WIDGET_SELECT, numericKeys, problemStart, type ProblemWidgetState, type WidgetProps } from './widgetTypes';
+import { Plus } from 'lucide-react';
+import { SECRET_TYPE, WIDGET_SELECT, numericKeys, problemStart, type ProblemWidgetState, type WidgetProps } from './widgetTypes';
 import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 import { useAnswerCooldown } from '@/lib/stores/useAnswerCooldown';
 import { useHomeworkFlags, useHomeworkStore } from '@/lib/stores/useHomeworkStore';
 
 const EMPTY_ATTEMPT = {} as AttemptData;
 
-export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>) {
+export default function ProblemWidget({ state, onState, secret = false, onSpawn }: WidgetProps<'problem'>) {
     const answerCounts = useAnswerCounts();
     const completionData = useProgressStore((s) => s.completionData);
     const initializeProgress = useProgressStore((s) => s.initializeProgress);
@@ -53,6 +54,7 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
     const [cooldown, setCooldown] = useState(0);
     const cooldownLimit = useAnswerCooldown();
     const homeworkFlags = useHomeworkFlags(userId);
+    const hidden = secret && !isTeacher;
 
     const { task, variation, level, problem } = state;
     const tasks = completionData?.tasks;
@@ -236,10 +238,10 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
         return (
             <div className="h-full flex">
                 <div className="flex-1 min-w-0 p-2 flex flex-col">
-                    <ProblemContent taskId={task} currentAttemptData={attemptData ?? EMPTY_ATTEMPT} onReload={() => bump()} />
+                    <ProblemContent taskId={task} currentAttemptData={attemptData ?? EMPTY_ATTEMPT} onReload={() => bump()} secret={hidden} />
                 </div>
                 <aside className="w-60 shrink-0 border-l border-gray-200 bg-white overflow-auto p-3 flex flex-col gap-3">
-                    {attempts.length > 0 && attemptIndex >= 0 && (
+                    {!hidden && attempts.length > 0 && attemptIndex >= 0 && (
                         <div
                             className="p-2 flex items-center justify-center gap-3 rounded-[10px]"
                             style={{ backgroundColor: 'var(--type-color-light)' }}
@@ -263,7 +265,7 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
                             </button>
                         </div>
                     )}
-                    {isControl && (
+                    {!hidden && isControl && (
                         <div
                             className="rounded-lg border-2 px-2 py-1 text-sm text-center"
                             style={{ backgroundColor: `var(--${medal}-light)`, borderColor: `var(--${medal}-dark)` }}
@@ -292,7 +294,7 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
                     )}
                     {levelLock.locked && !revealed && (
                         <div className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
-                            {levelLock.message}
+                            {hidden ? 'Эта задача пока закрыта' : levelLock.message}
                         </div>
                     )}
                     {(!isTeacher || canSubmit) && (
@@ -326,8 +328,8 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
     };
 
     return (
-        <div className={`type-${taskTypeOf(task)} h-full flex flex-col bg-[var(--bg-light)] text-black`}>
-            <div className="shrink-0 flex flex-wrap items-center gap-2 px-2 py-1.5 border-b border-gray-200 bg-white">
+        <div className={`type-${hidden ? SECRET_TYPE : taskTypeOf(task)} h-full flex flex-col bg-[var(--bg-light)] text-black`}>
+            {!hidden && <div className="shrink-0 flex flex-wrap items-center gap-2 px-2 py-1.5 border-b border-gray-200 bg-white">
                 <select
                     className={WIDGET_SELECT}
                     value={task}
@@ -366,10 +368,10 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
                         .sort((a, b) => a - b)
                         .map((l) => <option key={l} value={l}>Уровень {l}</option>)}
                 </select>
-            </div>
+            </div>}
 
             <div className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-2 py-1.5 border-b border-gray-200 bg-white">
-                <div className="flex flex-wrap items-center gap-1">
+                {!hidden && <div className="flex flex-wrap items-center gap-1">
                     {items.map((p, i) => {
                         const solved = p.solvedAttempt > 0;
                         const control = i >= controlsFrom;
@@ -377,6 +379,7 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
                         return (
                             <Fragment key={p.id}>
                                 {i === controlsFrom && controlsFrom > 0 && <span className="w-px h-5 mx-0.5 bg-gray-300" />}
+                                <span className="relative flex group/nav">
                                 <button
                                     onClick={() => go({ problem: i + 1 })}
                                     title={control ? 'Контрольное задание' : `Задача ${i + 1}`}
@@ -390,10 +393,12 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
                                 >
                                     {solved ? p.solvedAttempt : p.progress}
                                 </button>
+                                {isTeacher && onSpawn && <SpawnButton onClick={() => onSpawn({ ...state, problem: i + 1, attempt: null })} />}
+                                </span>
                             </Fragment>
                         );
                     })}
-                </div>
+                </div>}
                 <div className="ml-auto">
                     <WidgetTabButtons tab={tab} onTab={setTab} />
                 </div>
@@ -401,5 +406,18 @@ export default function ProblemWidget({ state, onState }: WidgetProps<'problem'>
 
             <div className="flex-1 min-h-0">{renderBody()}</div>
         </div>
+    );
+}
+
+export function SpawnButton({ onClick }: { onClick: () => void }) {
+    return (
+        <button
+            onClick={onClick}
+            title="Открыть в новом виджете рядом"
+            aria-label="Открыть в новом виджете рядом"
+            className="absolute -top-1.5 -right-1.5 z-10 w-3.5 h-3.5 flex items-center justify-center rounded-full border border-gray-400 bg-white text-gray-700 opacity-0 group-hover/nav:opacity-100 focus-visible:opacity-100 hover:bg-gray-800 hover:border-gray-800 hover:text-white transition-opacity"
+        >
+            <Plus size={10} strokeWidth={3} />
+        </button>
     );
 }

@@ -37,14 +37,28 @@ export interface WidgetStates {
 export type WidgetRect = { x: number; y: number; w: number; h: number };
 
 export type WidgetObj = {
-    [K in WidgetKind]: WidgetRect & { id: string; type: 'widget'; kind: K; state: WidgetStates[K]; code?: string };
+    [K in WidgetKind]: WidgetRect & { id: string; type: 'widget'; kind: K; state: WidgetStates[K]; code?: string; secret?: boolean };
 }[WidgetKind];
 
-export type WidgetPatch = Partial<WidgetRect> & { state?: WidgetObj['state'] };
+export type WidgetPatch = Partial<WidgetRect> & { state?: WidgetObj['state']; secret?: boolean };
 
 export interface WidgetProps<K extends WidgetKind> {
     state: WidgetStates[K];
     onState: (state: WidgetStates[K]) => void;
+    secret?: boolean;
+    onSpawn?: (state: WidgetStates[K]) => void;
+}
+
+export const SECRET_KINDS: WidgetKind[] = ['problem', 'test'];
+
+export const SECRET_TYPE = 'secret';
+
+export function secretFiles<F extends { name: string }>(files: F[] | undefined): F[] {
+    return (files ?? []).map((file, index) => {
+        const dot = file.name.lastIndexOf('.');
+        const ext = dot > 0 ? file.name.slice(dot) : '';
+        return { ...file, name: `файл${index ? `_${index + 1}` : ''}${ext}` };
+    });
 }
 
 export const WIDGET_KINDS: WidgetKind[] = ['problem', 'theory', 'test', 'python'];
@@ -93,9 +107,9 @@ export function problemStart(completion: CompletionData | null, task?: number): 
     return { task: taskId, variation, level: target.level, problem: target.position, attempt: null };
 }
 
-export function newWidget(kind: WidgetKind, cx: number, cy: number, completion: CompletionData | null): WidgetObj {
+export function newWidget(kind: WidgetKind, cx: number, cy: number, completion: CompletionData | null, secret = false): WidgetObj {
     const { w, h } = WIDGET_SIZES[kind];
-    const base = { id: newId(), type: 'widget' as const, x: cx - w / 2, y: cy - h / 2, w, h };
+    const base = { id: newId(), type: 'widget' as const, x: cx - w / 2, y: cy - h / 2, w, h, ...(secret && SECRET_KINDS.includes(kind) ? { secret: true } : {}) };
     if (kind === 'theory') return { ...base, kind, state: { taskId: null, slide: null } };
     if (kind === 'test') return { ...base, kind, state: { testId: null, task: 1 } };
     if (kind === 'python') return { ...base, kind, state: {}, code: '' };

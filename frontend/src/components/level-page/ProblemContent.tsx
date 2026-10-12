@@ -19,6 +19,7 @@ import { FileTiles } from './SolutionPanel';
 import { ANALYTICAL_BASE, SPREADSHEET_BASE, useSolutionEditing } from './useSolutionEditing';
 import { codeTabCount, spreadsheetName, visibleToStudents } from '@/lib/utils/solutions';
 import { registerLeaveGuard } from '@/lib/utils/leaveGuard';
+import { SECRET_TYPE, secretFiles } from '@/components/board/widgetTypes';
 
 const CodeEditor = dynamic(() => import('./CodeEditor'), { ssr: false });
 
@@ -110,10 +111,12 @@ export default function ProblemContent({
     taskId,
     currentAttemptData,
     onReload,
+    secret = false,
 }: {
     taskId: number,
     currentAttemptData: AttemptData,
     onReload: () => void,
+    secret?: boolean,
 }) {
     const answerCounts = useAnswerCounts();
     const [ activeTab, setActiveTab ] = useState<TabKey>('description');
@@ -129,7 +132,7 @@ export default function ProblemContent({
     const [ answer, setAnswer ] = useState<string[]>([]);
     const [ conditionFiles, setConditionFiles ] = useState<ConditionFile[]>([]);
 
-    const taskType = taskTypeOf(taskId);
+    const taskType = secret ? SECRET_TYPE : taskTypeOf(taskId);
     const content = currentAttemptData?.content;
     const attemptId = currentAttemptData?.id;
     const isSolved = isTeacher || (content?.correctAnswer?.length ?? 0) > 0;
@@ -312,7 +315,7 @@ export default function ProblemContent({
 
     const renderTab = () => {
         if (tab === 'description') {
-            return <DescriptionTab content={{ text: content?.text || '', files: content?.files || [] }} />;
+            return <DescriptionTab content={{ text: content?.text || '', files: secret ? secretFiles(content?.files) : content?.files || [] }} />;
         }
         if (codeIndex >= 0) {
             if (!canEdit) return <CodeTab content={solutions.code[codeIndex] ?? ''} />;

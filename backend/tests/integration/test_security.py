@@ -334,3 +334,50 @@ class TestPythonWidgetOutsideLessons:
         import asyncio
         reply = await asyncio.to_thread(self.push, lesson_id, cookie)
         assert reply["type"] == "code_updates"
+
+
+class TestSecretBoardWidgets:
+    WIDGET = {"id": "w", "type": "widget", "kind": "problem", "x": 0, "y": 0, "w": 400, "h": 300,
+              "state": {"task": 1, "variation": 1, "level": 1, "problem": 1, "attempt": None}, "secret": True}
+
+    @pytest.fixture
+    async def board(self, db, users):
+        from app.routes import board
+        board.rooms.clear()
+        student = await users.create("student", "Тайна")
+        teacher = await users.create("teacher", "Наставник")
+        lesson_id = await db.fetchval(
+            "INSERT INTO lessons (student_id, position, board) VALUES ($1, 1, $2) RETURNING id",
+            student["id"], {"objects": [self.WIDGET, {"id": "py", "type": "widget", "kind": "python", "code": ""}]},
+        )
+        cookies = {}
+        for name, row in (("student", student), ("teacher", teacher)):
+            cookies[name] = {"course_auth": await get_jwt_strategy().write_token(_TokenUser(row["id"]))}
+        yield lesson_id, cookies
+        board.rooms.clear()
+
+    def send_then_read(self, lesson_id: int, cookie: dict, messages: list[dict]) -> dict:
+        client = TestClient(app, cookies=cookie)
+        with client.websocket_connect(f"/ws/board/{lesson_id}", headers={"Origin": security.PUBLIC_URL}) as socket:
+            assert socket.receive_json()["type"] == "state"
+            for message in messages:
+                socket.send_json(message)
+            socket.send_json({"type": "code_join", "id": "py"})
+            while socket.receive_json()["type"] != "code_doc":
+                pass
+        with client.websocket_connect(f"/ws/board/{lesson_id}", headers={"Origin": security.PUBLIC_URL}) as socket:
+            state = socket.receive_json()
+        return next(o for o in state["objects"] if o["id"] == "w")
+
+    def test_a_student_cannot_lift_secret_mode(self, board):
+        lesson_id, cookies = board
+        widget = self.send_then_read(lesson_id, cookies["student"], [
+            {"type": "patch", "id": "w", "fields": {"secret": False, "x": 50}},
+            {"type": "update", "object": {**self.WIDGET, "secret": False, "y": 70}},
+        ])
+        assert widget["secret"] is True and widget["y"] == 70
+
+    def test_the_teacher_switches_secret_mode(self, board):
+        lesson_id, cookies = board
+        widget = self.send_then_read(lesson_id, cookies["teacher"], [{"type": "patch", "id": "w", "fields": {"secret": False}}])
+        assert widget["secret"] is False
