@@ -39,10 +39,12 @@ function getFirstUnsolvedTopicPosition(topic: any, level: any): number {
 function VariationMeter({
     value,
     resetKey,
+    hideValue = false,
     children,
 }: {
     value: number;
     resetKey: number | null;
+    hideValue?: boolean;
     children: ReactNode;
 }) {
     const pulse = useProgressPulse(value, resetKey);
@@ -50,10 +52,14 @@ function VariationMeter({
         <>
             <div className="flex items-center px-[10px] gap-2">
                 {children}
-                <div className="flex items-center justify-end gap-1.5 text-white/90 font-semibold whitespace-nowrap tabular-nums min-w-[12ch]">
-                    <ProgressDelta pulse={pulse} digits={1} className="progress-delta-on-dark text-[12px]" />
-                    <ProgressValue pulse={pulse} digits={1} onDark className="origin-right" />
-                </div>
+                {!hideValue && (
+                    <div className="relative shrink-0 flex items-center justify-end text-white/90 font-semibold whitespace-nowrap tabular-nums min-w-[6.5ch]">
+                        <span className="absolute right-full mr-1.5">
+                            <ProgressDelta pulse={pulse} digits={1} className="progress-delta-on-dark text-[12px]" />
+                        </span>
+                        <ProgressValue pulse={pulse} digits={1} onDark className="origin-right" />
+                    </div>
+                )}
             </div>
             <div className="flex justify-center">
                 <ProgressBar pulse={pulse} height={8} className="w-[90%]" />
@@ -141,6 +147,7 @@ export default function VariationGrid({
                 const levels = variation?.levels || {};
                 const letter = variationLetter(variations, variationKey);
                 const variationTitle = variation?.title || `Вариация ${variationKey}`;
+                const editingTitle = renaming != null && renaming.id === variation?.id;
                 
                 return (
                     <div key={variationKey} className="contents">
@@ -167,8 +174,9 @@ export default function VariationGrid({
                             <VariationMeter
                                 value={progressData?.tasksProgress[taskId]?.variationsProgress[variationKey] || 0}
                                 resetKey={effectiveUserId}
+                                hideValue={editingTitle}
                             >
-                                {isTeacher && (
+                                {isTeacher && !editingTitle && (
                                     <button
                                         onClick={() => toggleVariationHidden(variation?.id, !!variation?.is_hidden)}
                                         title={variation?.is_hidden ? 'Показать студентам' : 'Скрыть от студентов'}
@@ -177,7 +185,7 @@ export default function VariationGrid({
                                         {variation?.is_hidden ? <EyeOff size={18} /> : <Eye size={18} />}
                                     </button>
                                 )}
-                                {isTeacher && variation?.id != null && (
+                                {isTeacher && !editingTitle && variation?.id != null && (
                                     <button
                                         onClick={() => setRenaming({ id: variation.id as number, title: variation.title || '' })}
                                         title="Переименовать вариацию"
@@ -187,7 +195,7 @@ export default function VariationGrid({
                                         <Pencil size={17} />
                                     </button>
                                 )}
-                                {isTeacher && (
+                                {isTeacher && !editingTitle && (
                                     <button
                                         onClick={() => handleDeleteVariation(variation?.id)}
                                         title="Удалить вариацию"
@@ -196,8 +204,8 @@ export default function VariationGrid({
                                         <Trash2 size={18} />
                                     </button>
                                 )}
-                                <h2 className="w-full flex items-center justify-center gap-2">
-                                    {renaming && renaming.id === variation?.id ? (
+                                <h2 className="flex-1 min-w-0 flex items-center justify-center gap-2">
+                                    {editingTitle && renaming ? (
                                         <input
                                             autoFocus
                                             value={renaming.title}

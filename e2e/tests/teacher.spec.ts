@@ -290,6 +290,7 @@ test('a variation is renamed in place on the task page, as a draft', async ({ pa
     await page.getByRole('button', { name: 'Переименовать вариацию' }).first().click();
     const field = page.getByLabel('Название вариации');
     await expect(field).toHaveValue('Длины дорог');
+    expect((await field.boundingBox())!.width).toBeGreaterThan(400);
     await field.fill('Длины дорог (правка)');
     await field.press('Escape');
     await expect(page.getByText('а) Длины дорог', { exact: true })).toBeVisible();
