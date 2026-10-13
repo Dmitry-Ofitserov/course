@@ -76,18 +76,21 @@ test('a reset attempt gets one more try, and homework on the solved problem gets
     }
 });
 
-test('the teacher sets the pause between answers on the changes page', async ({ page }) => {
+test('the teacher sets the pause between answers on the changes page, with its own value during a lesson', async ({ page }) => {
     await signIn(page, TEACHER);
     await open(page, '/staging?tab=cooldown');
     await expect(page.getByRole('heading', { name: 'Пауза между ответами' })).toBeVisible();
-    const field = page.getByRole('spinbutton');
-    await expect(field).toHaveValue('60');
+    const usual = page.getByLabel('Обычно');
+    const lesson = page.getByLabel('Во время урока');
+    await expect(usual).toHaveValue('60');
+    await expect(lesson).toHaveValue('60');
     try {
-        await field.fill('45');
+        await usual.fill('45');
+        await lesson.fill('10');
         await page.getByRole('button', { name: 'Сохранить' }).click();
         await expect(page.getByText('Сохранено')).toBeVisible();
-        expect((await api(page, 'GET', '/api/answer-cooldown')).seconds).toBe(45);
+        expect(await api(page, 'GET', '/api/answer-cooldown')).toEqual({ seconds: 45, lessonSeconds: 10 });
     } finally {
-        await api(page, 'PUT', '/api/answer-cooldown', { seconds: 60 });
+        await api(page, 'PUT', '/api/answer-cooldown', { seconds: 60, lessonSeconds: 60 });
     }
 });

@@ -2,14 +2,16 @@
 
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { fetchAnswerCooldown } from '@/lib/utils/api';
+import { fetchAnswerCooldown, type AnswerCooldown } from '@/lib/utils/api';
+import { usePresenceStore } from '@/lib/stores/usePresenceStore';
 
 export const DEFAULT_ANSWER_COOLDOWN = 60;
 
 interface AnswerCooldownStore {
     seconds: number;
+    lessonSeconds: number;
     loaded: boolean;
-    set: (seconds: number) => void;
+    set: (value: AnswerCooldown) => void;
     ensure: () => Promise<void>;
 }
 
@@ -17,19 +19,21 @@ let inflight = false;
 
 export const useAnswerCooldownStore = create<AnswerCooldownStore>((set, get) => ({
     seconds: DEFAULT_ANSWER_COOLDOWN,
+    lessonSeconds: DEFAULT_ANSWER_COOLDOWN,
     loaded: false,
-    set: (seconds) => set({ seconds, loaded: true }),
+    set: (value) => set({ ...value, loaded: true }),
     ensure: async () => {
         if (get().loaded || inflight) return;
         inflight = true;
-        const seconds = await fetchAnswerCooldown();
+        const value = await fetchAnswerCooldown();
         inflight = false;
-        if (seconds != null) set({ seconds, loaded: true });
+        if (value) set({ ...value, loaded: true });
     },
 }));
 
 export function useAnswerCooldown(): number {
-    const seconds = useAnswerCooldownStore((s) => s.seconds);
+    const inLesson = usePresenceStore((s) => s.lessonActive);
+    const seconds = useAnswerCooldownStore((s) => (inLesson ? s.lessonSeconds : s.seconds));
     const ensure = useAnswerCooldownStore((s) => s.ensure);
     useEffect(() => {
         ensure();

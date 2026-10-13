@@ -158,15 +158,18 @@ class TestHomeworkAttempt:
 
 class TestCooldownSetting:
     async def test_the_default_is_a_minute_and_everyone_can_read_it(self, teacher, student):
-        assert (await student.ok("GET", "/api/answer-cooldown")) == {"seconds": 60}
-        assert (await teacher.ok("GET", "/api/answer-cooldown")) == {"seconds": 60}
+        assert (await student.ok("GET", "/api/answer-cooldown")) == {"seconds": 60, "lessonSeconds": 60}
+        assert (await teacher.ok("GET", "/api/answer-cooldown")) == {"seconds": 60, "lessonSeconds": 60}
 
     async def test_only_the_teacher_changes_it_within_bounds(self, teacher, student):
         assert (await student.put("/api/answer-cooldown", json={"seconds": 5})).status_code == 403
         assert (await teacher.put("/api/answer-cooldown", json={"seconds": -1})).status_code == 422
         assert (await teacher.put("/api/answer-cooldown", json={"seconds": 3601})).status_code == 422
-        assert (await teacher.ok("PUT", "/api/answer-cooldown", json={"seconds": 15})) == {"seconds": 15}
-        assert (await student.ok("GET", "/api/answer-cooldown")) == {"seconds": 15}
+        assert (await teacher.put("/api/answer-cooldown", json={"seconds": 5, "lessonSeconds": 3601})).status_code == 422
+        assert (await teacher.ok("PUT", "/api/answer-cooldown", json={"seconds": 15})) == {"seconds": 15, "lessonSeconds": 60}
+        assert (await teacher.ok("PUT", "/api/answer-cooldown", json={"seconds": 15, "lessonSeconds": 5})) == {"seconds": 15, "lessonSeconds": 5}
+        assert (await teacher.ok("PUT", "/api/answer-cooldown", json={"seconds": 20})) == {"seconds": 20, "lessonSeconds": 5}
+        assert (await student.ok("GET", "/api/answer-cooldown")) == {"seconds": 20, "lessonSeconds": 5}
 
     async def test_the_submit_route_waits_the_configured_time(self, db, content, teacher, student):
         problem = (await content.variation(attempts=1)).problem(1, 1)
@@ -178,3 +181,19 @@ class TestCooldownSetting:
         await teacher.ok("PUT", "/api/answer-cooldown", json={"seconds": 120})
         await expire_cooldown(db, student.id)
         assert (await submit(student, problem, 1, WRONG))["status"] == "timeout"
+
+    async def test_a_running_lesson_uses_the_lesson_pause(self, db, content, teacher, student):
+        problem = (await content.variation(attempts=1)).problem(1, 1)
+        await teacher.ok("PUT", "/api/answer-cooldown", json={"seconds": 0, "lessonSeconds": 120})
+        await submit(student, problem, 1, WRONG)
+        assert (await submit(student, problem, 1, WRONG))["isCorrect"] == 2
+
+        await teacher.ok("POST", "/api/lessons", json={"student_id": student.id})
+        await teacher.ok("POST", "/api/lessons/toggle", params={"student_id": student.id})
+        timeout = await submit(student, problem, 1, WRONG)
+        assert (timeout["status"], timeout["cooldown"]) == ("timeout", 120)
+        acting = await submit(teacher, problem, 1, WRONG, student_id=student.id)
+        assert acting["isCorrect"] == 2
+
+        await teacher.ok("POST", "/api/lessons/toggle", params={"student_id": student.id})
+        assert (await submit(student, problem, 1, WRONG))["isCorrect"] == 2

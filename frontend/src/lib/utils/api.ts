@@ -2032,19 +2032,24 @@ export async function fetchDeployStatus(): Promise<DeployStatus | null> {
 }
 
 
-export async function fetchAnswerCooldown(): Promise<number | null> {
+export interface AnswerCooldown {
+    seconds: number;
+    lessonSeconds: number;
+}
+
+export async function fetchAnswerCooldown(): Promise<AnswerCooldown | null> {
     const res = await apiFetch(`${API_BASE_URL}/api/answer-cooldown`);
     if (!res.ok) return null;
     const data = await res.json();
-    return typeof data.seconds === 'number' ? data.seconds : null;
+    if (typeof data.seconds !== 'number') return null;
+    return { seconds: data.seconds, lessonSeconds: typeof data.lessonSeconds === 'number' ? data.lessonSeconds : data.seconds };
 }
 
-export async function saveAnswerCooldown(seconds: number): Promise<Result<number>> {
+export async function saveAnswerCooldown(value: AnswerCooldown): Promise<Result<AnswerCooldown>> {
     const res = await apiFetch(`${API_BASE_URL}/api/answer-cooldown`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ seconds }),
+        body: JSON.stringify(value),
     });
-    const result = await jsonResult<{ seconds: number }>(res);
-    return result.ok ? { ok: true, data: result.data.seconds } : result;
+    return jsonResult<AnswerCooldown>(res);
 }

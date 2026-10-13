@@ -16,7 +16,7 @@ Numbers in brackets are the test files: `[S]` `test_submissions.py`, `[ST]` `tes
 |---|---|---|---|---|
 | Backend unit | `backend/tests/unit/` | 279 | Inside `docker compose build backend` — a failure fails the build | Pure functions, no database, no files |
 | Frontend unit | `frontend/tests/unit/` | 209 | Inside `docker compose build frontend` | Pure functions, `richText` in a fake browser (jsdom) |
-| Integration | `backend/tests/integration/` | 663 (662 pass + 1 known bug) | `./test.sh` | The real FastAPI app in-process, against a throwaway Postgres |
+| Integration | `backend/tests/integration/` | 664 (663 pass + 1 known bug) | `./test.sh` | The real FastAPI app in-process, against a throwaway Postgres |
 | Browser | `e2e/tests/` | 42 | `./e2e.sh` | The real site (frontend, backend, Caddy) in Chromium, against a seeded throwaway database |
 
 - `./start.sh` runs `./test.sh` first. If anything fails, nothing is deployed and the old containers keep running. `./start.sh --skip-tests` bypasses this for emergencies.

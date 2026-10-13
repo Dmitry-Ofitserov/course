@@ -15,7 +15,7 @@ from ..solutions import all_solutions, file_name, public_solutions
 from ..condition_files import build_index, normalize_requested, suggestions_for
 from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
-from .lessons import _freeze_buckets, open_homework_problems
+from .lessons import _freeze_buckets, open_homework_problems, running_lesson
 from .answer_cooldown import answer_cooldown
 
 import html
@@ -456,7 +456,7 @@ async def submit_problem_answer(
         }
 
     if submission_time and not on_behalf:
-        cooldown = await answer_cooldown(conn)
+        cooldown = await answer_cooldown(conn, in_lesson=await running_lesson(conn, target_id) is not None)
         if (datetime.now(timezone.utc) - submission_time).total_seconds() < cooldown:
             return {
                 "status": "timeout",
