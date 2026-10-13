@@ -5,13 +5,15 @@ import { useViewedUserId } from '@/lib/stores/useViewStore';
 import { setNodeHidden, createProblem, moveProblem, deleteProblem } from '@/lib/utils/api';
 import { useHomeworkStore, useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, Plus, BookmarkPlus, BookmarkX, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import Medal from '../Medal';
 import Link from 'next/link';
 import { getLevelMedal } from '@/lib/utils/level';
 import { confirmLeave } from '@/lib/utils/leaveGuard';
 
+
+const STRIP_MARGIN = 24;
 
 export default function ProblemNavigation({
     taskId,
@@ -27,6 +29,7 @@ export default function ProblemNavigation({
     onReload: () => void,
 }) {
     const router = useRouter();
+    const stripRef = useRef<HTMLDivElement>(null);
     const searchParams = useSearchParams();
     const currentProblemPosition = searchParams.get('problem');
     const { completionData, initializeProgress } = useProgressStore();
@@ -201,6 +204,16 @@ export default function ProblemNavigation({
     const medalType = getLevelMedal(levelNum);
     const baseUrl = `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}`;
 
+    useEffect(() => {
+        const strip = stripRef.current;
+        const current = strip?.querySelector<HTMLElement>('[data-current-problem]');
+        if (!strip || !current) return;
+        const box = strip.getBoundingClientRect();
+        const item = current.getBoundingClientRect();
+        if (item.left - STRIP_MARGIN < box.left) strip.scrollLeft -= box.left - item.left + STRIP_MARGIN;
+        else if (item.right + STRIP_MARGIN > box.right) strip.scrollLeft += item.right + STRIP_MARGIN - box.right;
+    }, [currentProblemPosition, levelData]);
+
     const CurrentProblemIndicator = () => (
         <svg width="17" height="16" viewBox="0 0 17 16" fill="none" xmlns="http://www.w3.org/2000/svg" className={`absolute left-1/2 -translate-x-1/2 ${isTeacher ? '-top-[26px]' : '-top-3'}`}>
             <path d="M0.271053 2.99997C-0.498747 1.66663 0.463502 -3.7335e-05 2.0031 -3.72132e-05L14.9307 -3.71815e-05C16.4703 -3.71789e-05 17.4325 1.66663 16.6627 2.99996L10.1989 14.1956C9.42915 15.5289 7.50464 15.5289 6.73484 14.1956L0.271053 2.99997Z" fill="#FF0000"/>
@@ -219,6 +232,12 @@ export default function ProblemNavigation({
             </button>
 
             <div
+                ref={stripRef}
+                data-e2e="problem-strip"
+                className="thin-scroll-x self-start flex-1 min-w-0 h-[95px] -mt-[20px] -ml-1 pl-1 pr-1 pt-[20px] pb-[15px] overflow-x-auto overflow-y-hidden"
+            >
+            <div className="flex gap-4 w-max h-[60px]">
+            <div
                 className="flex gap-[8px] p-[8px] rounded-lg border-2 h-[60px] flex items-center justify-center relative"
                 style={{
                     backgroundColor: 'var(--bg-light)',
@@ -232,7 +251,7 @@ export default function ProblemNavigation({
                     const isCurrentProblem = currentProblemPosition === position.toString();
 
                     return (
-                        <div key={problem.id} className="interactable-element rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
+                        <div key={problem.id} data-current-problem={isCurrentProblem || undefined} className="interactable-element rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
                             {isCurrentProblem && <CurrentProblemIndicator />}
                             <Link
                                 href={`${baseUrl}?problem=${position}`}
@@ -270,7 +289,7 @@ export default function ProblemNavigation({
                     const isCurrentProblem = currentProblemPosition === globalPosition.toString();
                     
                     return (
-                        <div key={problem.id} className="interactable-element rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
+                        <div key={problem.id} data-current-problem={isCurrentProblem || undefined} className="interactable-element rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
                             {isCurrentProblem && <CurrentProblemIndicator />}
                             <Link
                                 href={`${baseUrl}?problem=${globalPosition}`}
@@ -296,6 +315,8 @@ export default function ProblemNavigation({
                 <div className="ml-2">
                     <Medal level={levelNum} size={40} />
                 </div>
+            </div>
+            </div>
             </div>
         </div>
     );

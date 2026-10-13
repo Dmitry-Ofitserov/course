@@ -301,3 +301,30 @@ test('a variation is renamed in place on the task page, as a draft', async ({ pa
     await expect(page.getByRole('button', { name: 'Черновик' })).toBeVisible();
     expect((await api(page, 'GET', '/api/staging/pending')).count).toBe(1);
 });
+
+test('a problem bar too long for the page scrolls inside its own strip and moves nothing', async ({ page }) => {
+    const layout = async () => page.evaluate(() => {
+        const strip = document.querySelector('[data-e2e="problem-strip"]')!;
+        const aside = document.querySelector('aside.common-container')!;
+        return {
+            stripRight: strip.getBoundingClientRect().right,
+            panelLeft: aside.getBoundingClientRect().left,
+            contentTop: document.querySelector('[data-e2e="problem-content"]')!.getBoundingClientRect().top,
+            overflows: strip.scrollWidth > strip.clientWidth,
+        };
+    });
+    await open(page, '/tasks/1/variations/1/levels/1?problem=1');
+    const wide = await layout();
+    expect(wide.overflows).toBe(false);
+
+    await page.setViewportSize({ width: 760, height: 720 });
+    await page.waitForTimeout(300);
+    const narrow = await layout();
+    expect(narrow.overflows).toBe(true);
+    expect(narrow.stripRight).toBeLessThanOrEqual(narrow.panelLeft);
+    expect(narrow.contentTop).toBe(wide.contentTop);
+
+    await page.locator('[data-e2e="problem-strip"]').evaluate((strip) => { strip.scrollLeft = strip.scrollWidth; });
+    await expect.poll(() => page.locator('[data-e2e="problem-strip"]').evaluate((strip) => strip.scrollLeft)).toBeGreaterThan(0);
+    await expect(page.locator('[data-e2e="problem-strip"] svg').first()).toBeVisible();
+});

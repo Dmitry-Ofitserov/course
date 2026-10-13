@@ -380,3 +380,10 @@ header {
   --type-color-dark: hsl(0, 0%, 70%);
   --type-color-light: hsl(0, 0%, 95%);
 }
+
+.thin-scroll-x::-webkit-scrollbar { height: 6px; }
+.thin-scroll-x::-webkit-scrollbar-thumb { background: var(--bg-super-dark); border-radius: 3px; }
+.thin-scroll-x::-webkit-scrollbar-track { background: transparent; }
+@supports not selector(::-webkit-scrollbar) {
+  .thin-scroll-x { scrollbar-width: thin; }
+}
