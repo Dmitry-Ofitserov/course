@@ -225,8 +225,8 @@ header {
     line-height: 1.45;
 }
 
-.kege-content sup { vertical-align: super; font-size: 0.75em; }
-.kege-content sub { vertical-align: sub; font-size: 0.75em; }
+.kege-content sup { vertical-align: super; font-size: 0.75em; position: static; line-height: 1; }
+.kege-content sub { vertical-align: sub; font-size: 0.75em; position: static; line-height: 1; }
 
 
 .progress-track {

@@ -6,6 +6,17 @@ import { Sigma, Table2, Terminal } from 'lucide-react';
 import { KEGE_SYMBOLS, renderTex } from '@/lib/utils/richMath';
 
 const BUTTON = 'h-7 min-w-[28px] px-1.5 rounded-md border border-gray-200 bg-white text-sm text-black hover:bg-gray-100';
+const ACTIVE_BUTTON = 'h-7 min-w-[28px] px-1.5 rounded-md border border-gray-800 bg-gray-800 text-sm text-white hover:bg-gray-700';
+
+const STYLES = ['superscript', 'subscript', 'bold', 'italic'] as const;
+type Style = (typeof STYLES)[number];
+const NO_STYLES: Record<Style, boolean> = { superscript: false, subscript: false, bold: false, italic: false };
+
+function activeStyles(editor: HTMLElement | null): Record<Style, boolean> {
+    const selection = window.getSelection();
+    if (!editor || !selection?.rangeCount || !editor.contains(selection.anchorNode)) return NO_STYLES;
+    return Object.fromEntries(STYLES.map((style) => [style, document.queryCommandState(style)])) as Record<Style, boolean>;
+}
 const TAB = 'h-6 px-2 rounded-md text-xs';
 
 function cellAt(editor: HTMLElement | null): HTMLTableCellElement | null {
@@ -35,6 +46,7 @@ export default function SymbolPanel({
     const [group, setGroup] = useState(0);
     const [formula, setFormula] = useState<string | null>(null);
     const [inTable, setInTable] = useState(false);
+    const [styles, setStyles] = useState<Record<Style, boolean>>(NO_STYLES);
     const [preview, setPreview] = useState('');
     const savedRange = useRef<Range | null>(null);
 
@@ -46,7 +58,10 @@ export default function SymbolPanel({
     }, [formula]);
 
     useEffect(() => {
-        const onSelectionChange = () => setInTable(Boolean(cellAt(editorRef.current)));
+        const onSelectionChange = () => {
+            setInTable(Boolean(cellAt(editorRef.current)));
+            setStyles(activeStyles(editorRef.current));
+        };
         document.addEventListener('selectionchange', onSelectionChange);
         return () => document.removeEventListener('selectionchange', onSelectionChange);
     }, [editorRef]);
@@ -196,6 +211,7 @@ export default function SymbolPanel({
         }
         document.execCommand(command, false, value);
         savedRange.current = null;
+        setStyles(activeStyles(editor));
         onInsert?.();
     };
 
@@ -225,13 +241,27 @@ export default function SymbolPanel({
         exec('insertHTML', `<table><tbody>${row.repeat(3)}</tbody></table><p><br></p>`);
     };
 
-    const action = (label: string, title: string, onClick: () => void, extra = '') => (
+    const action = (label: string, title: string, onClick: () => void) => (
         <button
             type="button"
             title={title}
             onMouseDown={(event) => { event.preventDefault(); saveSelection(); }}
             onClick={onClick}
-            className={`${BUTTON} ${extra}`}
+            className={BUTTON}
+        >
+            {label}
+        </button>
+    );
+
+    const styleButton = (style: Style, label: string, title: string, extra = '') => (
+        <button
+            type="button"
+            title={styles[style] ? `${title} — включён, нажмите, чтобы выключить` : title}
+            aria-label={title}
+            aria-pressed={styles[style]}
+            onMouseDown={(event) => { event.preventDefault(); saveSelection(); }}
+            onClick={() => exec(style)}
+            className={`${styles[style] ? ACTIVE_BUTTON : BUTTON} ${extra}`}
         >
             {label}
         </button>
@@ -249,10 +279,10 @@ export default function SymbolPanel({
                 >
                     <Sigma size={14} /> Формула
                 </button>
-                {action('x²', 'Надстрочный (степень)', () => exec('superscript'))}
-                {action('x₂', 'Подстрочный (индекс)', () => exec('subscript'))}
-                {action('Ж', 'Полужирный', () => exec('bold'), 'font-bold')}
-                {action('К', 'Курсив', () => exec('italic'), 'italic')}
+                {styleButton('superscript', 'x²', 'Надстрочный (степень)')}
+                {styleButton('subscript', 'x₂', 'Подстрочный (индекс)')}
+                {styleButton('bold', 'Ж', 'Полужирный', 'font-bold')}
+                {styleButton('italic', 'К', 'Курсив', 'italic')}
                 <button
                     type="button"
                     title="Блок данных: моноширинный шрифт, пробелы и столбцы сохраняются — для таблиц чисел из условия"

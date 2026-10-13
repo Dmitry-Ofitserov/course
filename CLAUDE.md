@@ -215,7 +215,7 @@ Read-only phone view without an account at `/p/<token>`.
 ## Formulas, symbols and condition editing
 
 - Condition HTML renders through [MathHtml.tsx](frontend/src/components/MathHtml.tsx) (`$…$`, `$$…$$` via KaTeX, skipping `pre`/`code`); stored HTML keeps TeX. `MathHtml` **memoizes `{__html}`** — a new object makes React 19 rewrite `innerHTML` and wipe the rendered math.
-- [SymbolPanel.tsx](frontend/src/components/editor/SymbolPanel.tsx) drives the neighbouring `contentEditable` with `execCommand`: buttons `preventDefault` on mousedown, the formula dialog saves/restores the `Range`, table and Tab editing dispatch `input`. No typography plugin: tables and `<pre>` rely on `.kege-content`. Enter in `<pre>` inserts a `\n` text node (plus a trailing one at the end). `sanitizeRichHtml` allows `sup`, `sub` and tables (`colspan`/`rowspan` only).
+- [SymbolPanel.tsx](frontend/src/components/editor/SymbolPanel.tsx) drives the neighbouring `contentEditable` with `execCommand`: buttons `preventDefault` on mousedown, the formula dialog saves/restores the `Range`, table and Tab editing dispatch `input`. No typography plugin: tables and `<pre>` rely on `.kege-content`, which also undoes Tailwind preflight's `sup`/`sub` (`position: relative; top; line-height: 0`) so a line with an exponent grows instead of overlapping the one above. The x² / x₂ / Ж / К buttons are toggles: `queryCommandState` on `selectionchange` and after each command lights them (`aria-pressed`), and a second click turns the style off. Enter in `<pre>` inserts a `\n` text node (plus a trailing one at the end). `sanitizeRichHtml` allows `sup`, `sub` and tables (`colspan`/`rowspan` only).
 
 ## Info tooltips
 

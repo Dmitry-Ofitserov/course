@@ -328,3 +328,39 @@ test('a problem bar too long for the page scrolls inside its own strip and moves
     await expect.poll(() => page.locator('[data-e2e="problem-strip"]').evaluate((strip) => strip.scrollLeft)).toBeGreaterThan(0);
     await expect(page.locator('[data-e2e="problem-strip"] svg').first()).toBeVisible();
 });
+
+test('the style buttons light up while their style is on, and a second click turns it off', async ({ page }) => {
+    await open(page, '/tasks/1/variations/1/levels/1?problem=2');
+    await panel(page).getByRole('button', { name: 'Условие', exact: true }).click();
+    const editor = panel(page).locator('[contenteditable="true"]').first();
+    const power = panel(page).getByRole('button', { name: 'Надстрочный (степень)' });
+    const bold = panel(page).getByRole('button', { name: 'Полужирный' });
+    await editor.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' 6');
+    await expect(power).toHaveAttribute('aria-pressed', 'false');
+
+    await power.click();
+    await expect(power).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.type('200');
+    await power.click();
+    await expect(power).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.type(' и ');
+
+    await bold.click();
+    await expect(bold).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.type('жирно');
+    await bold.click();
+    await page.keyboard.type(' тонко');
+    await expect(bold).toHaveAttribute('aria-pressed', 'false');
+
+    await page.keyboard.press('Home');
+    await page.keyboard.press('End');
+    const html = await editor.innerHTML();
+    expect(html).toContain('6<sup>200</sup>');
+    expect(html).toMatch(/<b>жирно<\/b>(&nbsp;| )тонко/);
+
+    await editor.locator('sup').click();
+    await expect(power).toHaveAttribute('aria-pressed', 'true');
+    await panel(page).getByRole('button', { name: 'Отмена' }).click();
+});

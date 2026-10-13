@@ -100,3 +100,27 @@ test('reaching 100% turns gold only when the fill starts moving and ends on 100%
     expect(fits, 'a finished 100% fits inside the home card chip').toBe(true);
     await expect(chip.locator('..')).toHaveScreenshot('home-chip-100.png');
 });
+
+test('an exponent makes room above itself instead of running into the line above', async ({ page }) => {
+    await signIn(page, ANYA);
+    await open(page, '/tasks/1/variations/1/levels/1?problem=1');
+    const gap = await page.locator('.kege-content').first().evaluate((content) => {
+        const probe = document.createElement('p');
+        probe.innerHTML = 'Значение арифметического выражения<br>6<sup>200</sup> и 2<sub>8</sub>';
+        content.appendChild(probe);
+        const firstLine = document.createRange();
+        firstLine.selectNodeContents(probe.firstChild!);
+        const above = firstLine.getBoundingClientRect().bottom;
+        const sup = probe.querySelector('sup')!.getBoundingClientRect();
+        const plain = document.createElement('p');
+        plain.innerHTML = 'Значение<br>выражения';
+        content.appendChild(plain);
+        const plainHeight = plain.getBoundingClientRect().height;
+        const supHeight = probe.getBoundingClientRect().height;
+        probe.remove();
+        plain.remove();
+        return { overlap: above - sup.top, grows: supHeight - plainHeight };
+    });
+    expect(gap.overlap).toBeLessThanOrEqual(0);
+    expect(gap.grows).toBeGreaterThan(0);
+});
