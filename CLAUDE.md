@@ -34,6 +34,34 @@ docker compose -f docker-compose.test.yml run --rm tests python -m pytest tests/
 - **Browser** (`e2e/`, Playwright 1.49): compose project `course-e2e` with its own tmpfs Postgres, the real images, Caddy as `site`, no host ports. `backend/scripts/e2e_seed.py` (needs `E2E_SANDBOX=1` and a `*_e2e` DB) seeds students Аня, Борис, Вера (`student-e2e`), teacher `Учитель`/`teacher-e2e`, task 1 «Длины дорог» (levels 2+1/1+1/1+0) and task 2 «Строки таблицы» (2.а.1.1 has four attempts), answers `7`, three slides, topics «Графы»/«Таблицы»; Аня's two solves, finished lesson and goal go through the API. Tests share one DB serially: mutate only Борис or Вера, or undo yourself; **Аня stays untouched** for screenshots. Screenshots mask date-dependent parts (`aside .mt-auto`, `data-e2e="lessons-panel"`); headless Chromium never fires Tailwind 4 `group-hover` (inject a style); timing is asserted from `requestAnimationFrame` recordings. After an intentional visual change run `--update-snapshots` and review the PNGs. Not part of `test.sh`/`start.sh`, and the server skips it — run it before pushing to `release`.
 - **Ad-hoc checks on the real site:** curl (`--data-urlencode` for Cyrillic logins) or Playwright in `mcr.microsoft.com/playwright:v1.49.0-jammy`. Use throwaway users (fastapi-users `PasswordHelper`) and delete them; `TEACHER_PASSWORD` may not match the DB. **Never write test content onto real subjects**; if you must touch real rows, `pg_dump --data-only` them first. Throwaway content: `POST /tasks/{n}/variations` + `/tasks/nodes/{id}/insert-problem`, un-hide in SQL, drop with `DELETE /tasks/variations/{id}`. Navigate by clicking — a reload resets the teacher's viewed student. Put cleanup in `trap … EXIT`.
 
+### Working on the production server (content the tutor asks for)
+
+You **can** add or edit real content (problems, solutions, variations) on the server when the tutor asks — do it through the site's own routes so everything lands as **drafts** the tutor reviews and publishes.
+
+- **Access**: `ssh course@46.8.220.95` (key auth works from this machine; root login is off), site `https://clickstudy.ru`, project at `~/course`. Use `timeout … ssh -o BatchMode=yes -o ConnectTimeout=30` (the box is small; the banner exchange sometimes times out — retry). Releasing code is a separate thing (`release` + `deploy/update.sh`, only when asked).
+- **Read** (always safe): `docker compose exec -T db psql -U postgres -d course -At -c "..."`. Remember content is **draft-resolved**: new nodes/attempts are `is_hidden` rows with a `create` revision, and titles, markers (`lvl*`/`control`), positions and `content` may live only in `content_revisions.payload` (`state IN ('draft','scheduled')`), so join it in. Tasks are `task_tree` roots by `position`; variation letters (а, б…) count only non-hidden variations, so a hidden one has none — take the variation the tutor means by order.
+- **Before any write**: `docker compose exec -T db pg_dump -U postgres -d course --data-only -t task_tree -t problem_variations -t content_revisions -t content_changesets > pre-deploy/before-<what>-<stamp>.sql`, then `scp` it to `/home/dima/server-backups/`.
+- **Write as the tutor**: pipe a script into `docker compose exec -T backend python -` that mints a teacher token and calls the backend directly on `http://127.0.0.1:8000` (no `/backend` prefix; send **no** `Origin` header so the guard lets non-GET through):
+  ```python
+  import asyncio, json, urllib.request
+  from app.auth.backend import get_jwt_strategy
+  from app.database import connection
+  class U:  # write_token only needs .id
+      def __init__(self, id): self.id = id
+  async def token():
+      async with connection() as conn:
+          tid = await conn.fetchval("SELECT id FROM users WHERE role = 'teacher' ORDER BY id LIMIT 1")
+      return await get_jwt_strategy().write_token(U(tid))
+  def call(method, path, tok, body=None):
+      req = urllib.request.Request("http://127.0.0.1:8000" + path, method=method,
+          data=None if body is None else json.dumps(body).encode(),
+          headers={"Content-Type": "application/json", "Cookie": "course_auth=" + tok})
+      with urllib.request.urlopen(req) as res:
+          text = res.read().decode(); return json.loads(text) if text else None
+  ```
+- **Adding problems**: `POST /tasks/nodes/{after_id}/insert-problem` (returns `problem_id`; chain inserts after the previous new one) → to make controls, `POST /tasks/nodes/{id}/move?direction=down` on the new problems **last first** (moving past the level's last problem switches it into the control group and writes the `control` marker) → attempt id from `problem_variations WHERE task_tree_id = …` → `PUT /api/problems/variations/{attempt}/content` `{text, answer}` (staged) → `PUT /api/problems/variations/{attempt}/solutions` `{code: [...]}` (live, but the attempt is hidden). Answers are ints where the stored ones are ints. Match the existing conditions' HTML (`<div>` lines or `<br>`, `&gt;`/`&lt;`, `<sub>`/`<sup>`). New variation: `POST /tasks/{task}/variations`; rename: `PUT /tasks/variations/{id}/title`.
+- **Generated problems**: work out every answer by brute force locally first, run the exact reference code you store, check that A−1 fails and A passes, and design traps (wrong ranges / A from 0 / x from 0) that give *different* answers. Afterwards re-read the draft-resolved tree to confirm order, markers and content, and tell the tutor what to review; deleting an unpublished problem removes it entirely.
+
 ### Schema changes
 
 Every change an existing database needs ships as `backend/upgrades/NNN_name.sql` **in the same commit** as the `schema.sql` change (rules: [backend/upgrades/README.md](backend/upgrades/README.md)); never `ALTER` by hand. `schema.sql` stays the whole schema plus seed rows. At every start `prepare()` (under an advisory lock) builds an empty DB from `schema.sql` marking all upgrades applied, or applies each unrecorded file in its own transaction, then compares the live structure with `schema.sql` (in a rolled-back scratch schema) and **refuses to start** on any drift. The comparison ignores column order, `NOT VALID` and bracket nesting — restored dumps re-parse CHECKs with flattened `AND`s. `start.sh` dry-runs this against the real DB before `up`, then dumps to `pre-deploy/` (newest 10). `test_db_upgrades.py` applies every upgrade to the frozen `tests/integration/schema_baseline.sql` and requires `schema.sql`; never edit the baseline or a deployed upgrade file.
