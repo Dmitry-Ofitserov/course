@@ -489,7 +489,7 @@ export default function ProblemInformation(
             >
                 <div 
                     {...taskHover}
-                    className="font-hyperheading w-[50px] h-full rounded-tl-[15px] rounded-br-[15px] flex items-center justify-center text-center leading-none"
+                    className="font-hyperheading w-[50px] shrink-0 h-full rounded-tl-[15px] rounded-br-[15px] flex items-center justify-center text-center leading-none"
                     style={{
                         backgroundColor: "var(--type-color)",
                         fontSize: taskLabel.length > 2 ? `${Math.max(11, Math.floor(64 / taskLabel.length))}px` : undefined,
@@ -497,7 +497,7 @@ export default function ProblemInformation(
                 >
                     {taskLabel || "?"}
                 </div>
-                <div className="w-full px-[5px] pb-[10px] flex flex-col gap-[12px]">
+                <div className="w-full min-w-0 px-[5px] pb-[10px] flex flex-col gap-[12px]">
                     <div className="flex-1" {...taskHover}>
                         <div className="w-full h-full flex">
                             <h1 className="font-subheading w-full min-w-0 flex items-center justify-center text-center">
