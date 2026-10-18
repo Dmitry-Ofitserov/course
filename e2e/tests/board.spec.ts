@@ -133,7 +133,7 @@ test('a tutor opens problems side by side with «+» and keeps secret widgets an
     try {
         await page.getByLabel('Секретно').check();
         await page.getByTitle('Добавить виджет').click();
-        await page.getByRole('button', { name: 'Задача' }).click();
+        await page.getByRole('button', { name: 'Задача', exact: true }).click();
         await expect(widgets).toHaveCount(before + 1);
         const first = widgets.nth(before);
         await expect(first.getByText('секретно')).toBeVisible();

@@ -1,4 +1,5 @@
 import asyncio
+import math
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal, Optional
 
@@ -121,6 +122,28 @@ class HomeworkProblem(BaseModel):
 
 class LessonTestCreate(BaseModel):
     test_id: int
+
+
+class CustomProblemCreate(BaseModel):
+    title: str
+    x: float
+    y: float
+    w: float
+    h: float
+
+
+class CustomProblemUpdate(BaseModel):
+    title: Optional[str] = None
+    x: Optional[float] = None
+    y: Optional[float] = None
+    w: Optional[float] = None
+    h: Optional[float] = None
+    solved: Optional[bool] = None
+
+
+class CustomProblemMove(BaseModel):
+    to_column: Literal["homework", "lesson"]
+    to_lesson_id: Optional[int] = None
 
 
 class ActivityItem(BaseModel):
@@ -536,7 +559,13 @@ async def lessons_payload(conn, target: int) -> dict:
 
     tasks_by_lesson: dict[int, list] = {}
     tests_by_lesson: dict[int, list] = {}
+    custom_by_lesson: dict[int, list] = {}
     if lesson_ids:
+        for r in await conn.fetch(
+            "SELECT * FROM lesson_custom_problems WHERE lesson_id = ANY($1::int[]) ORDER BY created_at, id",
+            lesson_ids,
+        ):
+            custom_by_lesson.setdefault(r["lesson_id"], []).append(_custom_item(r))
         task_rows = await conn.fetch(
             "SELECT id, lesson_id, task, variation, level, problem, position, created_at, carry_stop FROM lesson_tasks WHERE lesson_id = ANY($1::int[]) ORDER BY position, id",
             lesson_ids,
@@ -597,6 +626,7 @@ async def lessons_payload(conn, target: int) -> dict:
             "points": placement["points"],
             "tasks": tasks_by_lesson.get(l["id"], []),
             "tests": own + carried_tests,
+            "custom": custom_by_lesson.get(l["id"], []),
             **activity.get(l["id"], {"homework": [], "homeworkExtra": [], "lesson": []}),
         })
     return {"lessons": result, "examDate": exam, "currentId": await current_lesson(conn, target)}
@@ -762,6 +792,14 @@ async def open_homework_problems(conn, student_id: int) -> set:
     }
 
 
+async def _homework_lesson(conn, student_id: int) -> int | None:
+    if await running_lesson(conn, student_id) is not None:
+        return await ensure_next_lesson(conn, student_id)
+    return await conn.fetchval(
+        "SELECT id FROM lessons WHERE student_id = $1 ORDER BY position DESC, id DESC LIMIT 1", student_id
+    )
+
+
 @router.get("/homework")
 async def homework_overview(
     student_id: Optional[int] = None,
@@ -779,13 +817,7 @@ async def add_homework_problem(
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
-    if await running_lesson(conn, payload.student_id) is not None:
-        lesson_id = await ensure_next_lesson(conn, payload.student_id)
-    else:
-        lesson_id = await conn.fetchval(
-            "SELECT id FROM lessons WHERE student_id = $1 ORDER BY position DESC, id DESC LIMIT 1",
-            payload.student_id,
-        )
+    lesson_id = await _homework_lesson(conn, payload.student_id)
     if lesson_id is None:
         raise HTTPException(status_code=404, detail="У ученика нет уроков")
     await _assert_assignable(conn, payload.student_id, payload.task, payload.variation, payload.level, payload.problem)
@@ -1254,4 +1286,155 @@ async def delete_lesson_test(
     result = await conn.execute("DELETE FROM lesson_tests WHERE id = $1", rel_id)
     if result.endswith(" 0"):
         raise HTTPException(status_code=404, detail="Связь не найдена")
+    return {"status": "ok"}
+
+
+CUSTOM_TITLE_MAX = 200
+
+
+def _custom_item(row) -> dict:
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "zone": row["zone"],
+        "lessonId": row["lesson_id"],
+        "boardLessonId": row["board_lesson_id"],
+        "solved": row["solved_at"] is not None,
+        "solvedAt": row["solved_at"],
+        "createdAt": row["created_at"],
+        "x": row["x"],
+        "y": row["y"],
+        "w": row["w"],
+        "h": row["h"],
+    }
+
+
+def _custom_title(title: str) -> str:
+    title = " ".join(title.split())
+    if not title:
+        raise HTTPException(status_code=400, detail="Название задачи не может быть пустым")
+    if len(title) > CUSTOM_TITLE_MAX:
+        raise HTTPException(status_code=400, detail=f"Название длиннее {CUSTOM_TITLE_MAX} символов")
+    return title
+
+
+def _custom_rect(**values) -> dict:
+    for name, value in values.items():
+        if value is not None and not math.isfinite(value):
+            raise HTTPException(status_code=400, detail="Неверные размеры области")
+    for name in ("w", "h"):
+        if values.get(name) is not None and values[name] < 1:
+            raise HTTPException(status_code=400, detail="Область слишком маленькая")
+    return values
+
+
+async def _custom_problem(conn, problem_id: int):
+    row = await conn.fetchrow(
+        """
+        SELECT p.*, l.student_id FROM lesson_custom_problems p JOIN lessons l ON l.id = p.board_lesson_id
+        WHERE p.id = $1
+        """,
+        problem_id,
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Задача не найдена")
+    return row
+
+
+@router.get("/{lesson_id}/custom-problems")
+async def list_custom_problems(
+    lesson_id: int,
+    user: User = Depends(current_active_user),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    student_id = await _lesson_student(conn, lesson_id)
+    if user.role != "teacher" and student_id != user.id:
+        raise HTTPException(status_code=403, detail="Доступ запрещён")
+    rows = await conn.fetch(
+        "SELECT * FROM lesson_custom_problems WHERE board_lesson_id = $1 ORDER BY created_at, id", lesson_id
+    )
+    return {"problems": [_custom_item(r) for r in rows]}
+
+
+@router.post("/{lesson_id}/custom-problems")
+async def create_custom_problem(
+    lesson_id: int,
+    payload: CustomProblemCreate,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    student_id = await _lesson_student(conn, lesson_id)
+    rect = _custom_rect(x=payload.x, y=payload.y, w=payload.w, h=payload.h)
+    row = await conn.fetchrow(
+        """
+        INSERT INTO lesson_custom_problems (board_lesson_id, lesson_id, title, x, y, w, h)
+        VALUES ($1, $1, $2, $3, $4, $5, $6) RETURNING *
+        """,
+        lesson_id, _custom_title(payload.title), rect["x"], rect["y"], rect["w"], rect["h"],
+    )
+    await notify.invalidate(student_id, "homework")
+    return _custom_item(row)
+
+
+@router.patch("/custom-problems/{problem_id}")
+async def update_custom_problem(
+    problem_id: int,
+    payload: CustomProblemUpdate,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    current = await _custom_problem(conn, problem_id)
+    rect = _custom_rect(x=payload.x, y=payload.y, w=payload.w, h=payload.h)
+    title = _custom_title(payload.title) if payload.title is not None else None
+    row = await conn.fetchrow(
+        """
+        UPDATE lesson_custom_problems SET
+            title = COALESCE($2, title),
+            x = COALESCE($3, x), y = COALESCE($4, y), w = COALESCE($5, w), h = COALESCE($6, h),
+            solved_at = CASE WHEN $7::boolean IS NULL THEN solved_at
+                             WHEN $7 THEN COALESCE(solved_at, now()) END
+        WHERE id = $1 RETURNING *
+        """,
+        problem_id, title, rect["x"], rect["y"], rect["w"], rect["h"], payload.solved,
+    )
+    if dict(row) != {k: v for k, v in current.items() if k != "student_id"}:
+        await notify.invalidate(current["student_id"], "homework")
+    return _custom_item(row)
+
+
+@router.post("/custom-problems/{problem_id}/move")
+async def move_custom_problem(
+    problem_id: int,
+    payload: CustomProblemMove,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    current = await _custom_problem(conn, problem_id)
+    student_id = current["student_id"]
+    target = payload.to_lesson_id
+    if target is not None:
+        if await _lesson_student(conn, target) != student_id:
+            raise HTTPException(status_code=400, detail="Уроки разных учеников")
+    elif payload.to_column == "homework":
+        target = await _homework_lesson(conn, student_id)
+    else:
+        target = current["board_lesson_id"]
+    row = await conn.fetchrow(
+        "UPDATE lesson_custom_problems SET zone = $2, lesson_id = $3 WHERE id = $1 RETURNING *",
+        problem_id, payload.to_column, target,
+    )
+    if (current["zone"], current["lesson_id"]) != (row["zone"], row["lesson_id"]):
+        await notify.invalidate(student_id, "homework")
+    return _custom_item(row)
+
+
+@router.delete("/custom-problems/{problem_id}")
+async def delete_custom_problem(
+    problem_id: int,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    current = await _custom_problem(conn, problem_id)
+    await conn.execute("DELETE FROM lesson_custom_problems WHERE id = $1", problem_id)
+    await notify.invalidate(current["student_id"], "homework")
     return {"status": "ok"}

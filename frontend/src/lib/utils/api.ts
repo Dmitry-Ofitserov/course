@@ -858,6 +858,67 @@ export interface ActivityBox {
     carried: boolean;
 }
 
+export interface CustomProblem {
+    id: number;
+    title: string;
+    zone: 'lesson' | 'homework';
+    lessonId: number;
+    boardLessonId: number;
+    solved: boolean;
+    solvedAt: string | null;
+    createdAt: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+export type CustomRect = Pick<CustomProblem, 'x' | 'y' | 'w' | 'h'>;
+
+async function customCall(url: string, method: string, body?: object): Promise<CustomProblem | string> {
+    const res = await apiFetch(url, {
+        method, credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) return (data?.detail as string) || 'Не удалось изменить задачу';
+    return data as CustomProblem;
+}
+
+export async function fetchCustomProblems(lessonId: number): Promise<CustomProblem[]> {
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/${lessonId}/custom-problems`, { credentials: 'include' });
+    if (!res.ok) return [];
+    return (await res.json()).problems ?? [];
+}
+
+export function createCustomProblem(lessonId: number, title: string, rect: CustomRect): Promise<CustomProblem | string> {
+    return customCall(`${API_BASE_URL}/api/lessons/${lessonId}/custom-problems`, 'POST', { title, ...rect });
+}
+
+export function updateCustomProblem(
+    id: number, patch: Partial<CustomRect> & { title?: string; solved?: boolean },
+): Promise<CustomProblem | string> {
+    return customCall(`${API_BASE_URL}/api/lessons/custom-problems/${id}`, 'PATCH', patch);
+}
+
+export function moveCustomProblem(
+    id: number, toColumn: 'homework' | 'lesson', toLessonId?: number,
+): Promise<CustomProblem | string> {
+    return customCall(`${API_BASE_URL}/api/lessons/custom-problems/${id}/move`, 'POST', {
+        to_column: toColumn, ...(toLessonId != null ? { to_lesson_id: toLessonId } : {}),
+    });
+}
+
+export async function deleteCustomProblem(id: number): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/lessons/custom-problems/${id}`, { method: 'DELETE', credentials: 'include' });
+    return res.ok;
+}
+
+export function customProblemHref(problem: Pick<CustomProblem, 'id' | 'boardLessonId'>): string {
+    return `/board?lesson=${problem.boardLessonId}&region=${problem.id}`;
+}
+
 export interface LessonPoints {
     before: number;
     after: number;
@@ -889,6 +950,7 @@ export interface Lesson {
     points: LessonPoints;
     tasks: LessonTask[];
     tests: LessonTest[];
+    custom: CustomProblem[];
     homework: ActivityBox[];
     homeworkExtra: ActivityBox[];
     lesson: ActivityBox[];

@@ -1,8 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Eraser, Pen, Hand, MousePointer2, Image as ImageIcon, LayoutGrid, Slash, MoveUpRight, Square, Circle, Triangle, type LucideIcon } from 'lucide-react';
-import { uploadBoardImage } from '@/lib/utils/api';
+import { Eraser, Pen, Hand, MousePointer2, Image as ImageIcon, LayoutGrid, Slash, MoveUpRight, Square, SquareDashed, Circle, Triangle, type LucideIcon } from 'lucide-react';
+import {
+    uploadBoardImage, fetchCustomProblems, createCustomProblem, updateCustomProblem, moveCustomProblem, deleteCustomProblem,
+    type CustomProblem, type CustomRect,
+} from '@/lib/utils/api';
+import { useSyncStore } from '@/lib/stores/useSyncStore';
+import CustomRegions, { RegionNamer } from './CustomRegions';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import BoardWidget, { type SpawnFn } from './BoardWidget';
@@ -59,7 +64,7 @@ function canScrollWithin(target: EventTarget | null, container: Element, dx: num
     return false;
 }
 
-type Tool = 'pen' | 'select' | 'pan' | ShapeKind;
+type Tool = 'pen' | 'select' | 'pan' | 'region' | ShapeKind;
 
 const SHAPE_TOOLS: { kind: ShapeKind; title: string; icon: LucideIcon }[] = [
     { kind: 'line', title: 'Линия (с Shift — по горизонтали, вертикали или диагонали)', icon: Slash },
@@ -83,8 +88,15 @@ type Cursor = { x: number; y: number; name: string; color: string };
 
 const SECRET_NEW_KEY = 'board-secret-new-widgets';
 const SPAWN_GAP = 40;
+const REGION_MIN = 20;
+const FOCUS_PAD = 60;
+const HIGHLIGHT_MS = 2500;
 
-export default function Whiteboard({ lessonId }: { lessonId: number }) {
+function normalRect(m: { x0: number; y0: number; x1: number; y1: number }): CustomRect {
+    return { x: Math.min(m.x0, m.x1), y: Math.min(m.y0, m.y1), w: Math.abs(m.x1 - m.x0), h: Math.abs(m.y1 - m.y0) };
+}
+
+export default function Whiteboard({ lessonId, focusRegion }: { lessonId: number; focusRegion?: number | null }) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const imageInputRef = useRef<HTMLInputElement>(null);
@@ -97,6 +109,9 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
     const dragRef = useRef<{ ids: string[]; lastX: number; lastY: number; originals: Obj[] } | null>(null);
     const panRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
     const marqueeRef = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+    const regionDragRef = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+    const toolBeforeRegion = useRef<Tool>('pen');
+    const focusedRef = useRef<number | null>(null);
     const selectedRef = useRef<Set<string>>(new Set());
     const resizeRef = useRef<{ ax: number; ay: number; bw: number; bh: number; originals: Record<string, Obj> } | null>(null);
     const imgCache = useRef<Map<string, HTMLImageElement>>(new Map());
@@ -118,6 +133,55 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const [secretNew, setSecretNewState] = useState(false);
     const secretNewRef = useRef(false);
+    const [regions, setRegions] = useState<CustomProblem[]>([]);
+    const [pendingRegion, setPendingRegion] = useState<CustomRect | null>(null);
+    const [highlight, setHighlight] = useState<number | null>(null);
+    const homeworkPulse = useSyncStore((s) => s.homework);
+
+    const loadRegions = useCallback(() => {
+        fetchCustomProblems(lessonId).then(setRegions);
+    }, [lessonId]);
+
+    useEffect(() => { loadRegions(); }, [loadRegions, homeworkPulse]);
+
+    const adoptRegion = (result: CustomProblem | string) => {
+        if (typeof result === 'string') {
+            alert(result);
+            loadRegions();
+            return;
+        }
+        setRegions((list) => list.some((r) => r.id === result.id)
+            ? list.map((r) => (r.id === result.id ? result : r))
+            : [...list, result]);
+    };
+
+    const patchRegion = (id: number, patch: Parameters<typeof updateCustomProblem>[1]) => {
+        setRegions((list) => list.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+        updateCustomProblem(id, patch).then(adoptRegion);
+    };
+
+    const createRegion = async (title: string) => {
+        const rect = pendingRegion;
+        setPendingRegion(null);
+        setTool(toolBeforeRegion.current);
+        if (rect) adoptRegion(await createCustomProblem(lessonId, title, rect));
+    };
+
+    const moveRegion = async (region: CustomProblem) => {
+        adoptRegion(await moveCustomProblem(region.id, region.zone === 'homework' ? 'lesson' : 'homework'));
+    };
+
+    const removeRegion = async (region: CustomProblem) => {
+        if (!confirm(`Удалить свою задачу «${region.title}»? Она исчезнет и из панели уроков, а нарисованное в области останется на доске.`)) return;
+        if (await deleteCustomProblem(region.id)) setRegions((list) => list.filter((r) => r.id !== region.id));
+        else loadRegions();
+    };
+
+    const chooseTool = (next: Tool) => {
+        if (next === 'region' && tool !== 'region') toolBeforeRegion.current = tool;
+        setPendingRegion(null);
+        setTool(next);
+    };
 
     useEffect(() => {
         try {
@@ -308,6 +372,17 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
             ctx.lineWidth = 1 / scale;
             ctx.strokeRect(rx, ry, rw, rh);
         }
+
+        if (regionDragRef.current) {
+            const r = normalRect(regionDragRef.current);
+            ctx.fillStyle = 'rgba(245,158,11,0.10)';
+            ctx.fillRect(r.x, r.y, r.w, r.h);
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2 / scale;
+            ctx.setLineDash([8 / scale, 5 / scale]);
+            ctx.strokeRect(r.x, r.y, r.w, r.h);
+            ctx.setLineDash([]);
+        }
     };
 
     // Canvas sizing
@@ -377,6 +452,29 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
         return () => ws.close();
     }, [lessonId, syncWidgets, channel]);
 
+    useEffect(() => {
+        if (focusRegion == null || focusedRef.current === focusRegion) return;
+        const region = regions.find((r) => r.id === focusRegion);
+        const canvas = canvasRef.current;
+        if (!region || !canvas || !canvas.width) return;
+        focusedRef.current = focusRegion;
+        const labelRoom = 30;
+        const fit = Math.min((canvas.width - 2 * FOCUS_PAD) / region.w, (canvas.height - 2 * FOCUS_PAD - labelRoom) / region.h);
+        const scale = Math.min(2, Math.max(0.1, fit));
+        setView({
+            x: canvas.width / 2 - (region.x + region.w / 2) * scale,
+            y: (canvas.height + labelRoom) / 2 - (region.y + region.h / 2) * scale,
+            scale,
+        });
+        setHighlight(region.id);
+    }, [focusRegion, regions]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        if (highlight == null) return;
+        const timer = setTimeout(() => setHighlight(null), HIGHLIGHT_MS);
+        return () => clearTimeout(timer);
+    }, [highlight]);
+
     const toWorld = (clientX: number, clientY: number) => {
         const r = canvasRef.current!.getBoundingClientRect();
         const { x, y, scale } = viewRef.current;
@@ -438,7 +536,10 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
             return;
         }
         const w = toWorld(e.clientX, e.clientY);
-        if (draws(tool)) {
+        if (tool === 'region') {
+            setPendingRegion(null);
+            regionDragRef.current = { x0: w.x, y0: w.y, x1: w.x, y1: w.y };
+        } else if (draws(tool)) {
             drawingRef.current = { id: newId(), type: 'line', points: [[w.x, w.y]], color, width: size };
             strokeRef.current = { tool: tool as 'pen' | ShapeKind, start: [w.x, w.y], last: [w.x, w.y], shift: e.shiftKey };
         } else if (tool === 'select') {
@@ -511,7 +612,11 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
             return;
         }
 
-        if (drawingRef.current && strokeRef.current) {
+        if (regionDragRef.current) {
+            regionDragRef.current.x1 = w.x;
+            regionDragRef.current.y1 = w.y;
+            redraw();
+        } else if (drawingRef.current && strokeRef.current) {
             strokeRef.current.last = [w.x, w.y];
             strokeRef.current.shift = e.shiftKey;
             reshape();
@@ -534,6 +639,12 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
     };
 
     const onPointerUp = () => {
+        if (regionDragRef.current) {
+            const rect = normalRect(regionDragRef.current);
+            regionDragRef.current = null;
+            if (rect.w >= REGION_MIN && rect.h >= REGION_MIN) setPendingRegion(rect);
+            redraw();
+        }
         if (drawingRef.current) {
             const line = drawingRef.current;
             const shape = strokeRef.current?.tool !== 'pen';
@@ -771,23 +882,23 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
     return (
         <div className="h-full flex flex-col">
             <div className="flex items-center gap-3 px-3 py-2 border-b border-gray-200 bg-gray-50">
-                <button onClick={() => setTool('pen')} title="Перо (с Shift — прямая по горизонтали, вертикали или диагонали; Ctrl+Z — отменить, Ctrl+Shift+Z — вернуть)" className={toolBtn(tool === 'pen')}><Pen size={16} /></button>
+                <button onClick={() => chooseTool('pen')} title="Перо (с Shift — прямая по горизонтали, вертикали или диагонали; Ctrl+Z — отменить, Ctrl+Shift+Z — вернуть)" className={toolBtn(tool === 'pen')}><Pen size={16} /></button>
                 <div className="flex items-center gap-1">
                     {SHAPE_TOOLS.map(({ kind, title, icon: Icon }) => (
-                        <button key={kind} onClick={() => setTool(kind)} title={title} aria-label={title} className={toolBtn(tool === kind)}>
+                        <button key={kind} onClick={() => chooseTool(kind)} title={title} aria-label={title} className={toolBtn(tool === kind)}>
                             <Icon size={16} />
                         </button>
                     ))}
                 </div>
-                <button onClick={() => setTool('select')} title="Выбор / перемещение" className={toolBtn(tool === 'select')}><MousePointer2 size={16} /></button>
-                <button onClick={() => setTool('pan')} title="Перемещение холста" className={toolBtn(tool === 'pan')}><Hand size={16} /></button>
+                <button onClick={() => chooseTool('select')} title="Выбор / перемещение" className={toolBtn(tool === 'select')}><MousePointer2 size={16} /></button>
+                <button onClick={() => chooseTool('pan')} title="Перемещение холста" className={toolBtn(tool === 'pan')}><Hand size={16} /></button>
 
                 <div className="flex items-center gap-1.5 ml-1">
                     {COLORS.map((c) => (
-                        <button key={c} onClick={() => { setColor(c); if (!draws(tool)) setTool('pen'); }} className="w-6 h-6 rounded-full border-2"
+                        <button key={c} onClick={() => { setColor(c); if (!draws(tool)) chooseTool('pen'); }} className="w-6 h-6 rounded-full border-2"
                             style={{ backgroundColor: c, borderColor: color === c ? '#111827' : 'transparent' }} />
                     ))}
-                    <input type="color" value={color} onChange={(e) => { setColor(e.target.value); if (!draws(tool)) setTool('pen'); }}
+                    <input type="color" value={color} onChange={(e) => { setColor(e.target.value); if (!draws(tool)) chooseTool('pen'); }}
                         className="w-6 h-6 rounded cursor-pointer border border-gray-300 bg-white" title="Свой цвет" />
                 </div>
 
@@ -827,6 +938,17 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
                 </div>
 
                 {isTeacher && (
+                    <button
+                        onClick={() => chooseTool(tool === 'region' ? toolBeforeRegion.current : 'region')}
+                        title="Своя задача: выделите область доски и дайте ей название — задача появится в панели урока"
+                        aria-label="Своя задача"
+                        className={toolBtn(tool === 'region')}
+                    >
+                        <SquareDashed size={16} />
+                    </button>
+                )}
+
+                {isTeacher && (
                     <label
                         title="Новые задачи и варианты появятся в секретном режиме: ученик не увидит номер, вариацию, уровень и попытку"
                         className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg border text-sm cursor-pointer select-none ${secretNew ? 'border-violet-300 bg-violet-50 text-violet-800' : 'border-gray-300 bg-white text-gray-600'}`}
@@ -861,6 +983,27 @@ export default function Whiteboard({ lessonId }: { lessonId: number }) {
                     onContextMenu={(e) => e.preventDefault()}
                     className={`absolute inset-0 touch-none ${tool === 'pan' ? 'cursor-grab' : tool === 'select' ? 'cursor-default' : 'cursor-crosshair'}`}
                 />
+                <div className="absolute inset-0 pointer-events-none">
+                    <CustomRegions
+                        regions={regions}
+                        view={view}
+                        editable={isTeacher}
+                        highlightId={highlight}
+                        onGeometry={(id, rect) => patchRegion(id, rect)}
+                        onRename={(id, title) => patchRegion(id, { title })}
+                        onToggle={(region) => patchRegion(region.id, { solved: !region.solved })}
+                        onMove={moveRegion}
+                        onDelete={removeRegion}
+                    />
+                    {pendingRegion && (
+                        <RegionNamer
+                            rect={pendingRegion}
+                            view={view}
+                            onSubmit={createRegion}
+                            onCancel={() => setPendingRegion(null)}
+                        />
+                    )}
+                </div>
                 <BoardChannelContext.Provider value={channelValue}>
                     <div className="absolute inset-0 pointer-events-none">
                         {widgets.map((w) => (

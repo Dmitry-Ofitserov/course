@@ -65,7 +65,7 @@ DRAFT_KINDS = {
 KNOWN_TABLES = {
     "task_tree", "problem_variations", "topics_has_task_tree", "task_cards", "info_tooltips",
     "task_groups", "topics", "slide_groups", "theory_slides", "theory_slide_tasks", "test_panels", "tests", "test_tasks",
-    "users", "lessons", "lesson_tasks", "lesson_tests", "student_goals", "user_progress",
+    "users", "lessons", "lesson_tasks", "lesson_tests", "lesson_custom_problems", "student_goals", "user_progress",
     "user_solutions", "submission_log", "test_answers", "test_submissions", "test_user_solutions",
     "course_settings", "task_answer_counts", "score_conversion",
 }
@@ -156,6 +156,7 @@ def entries_for(key: str) -> list[Entry]:
             Entry("lessons", "student_id = $1", by_user),
             Entry("lesson_tasks", f"lesson_id IN ({STUDENT_LESSONS})", by_user),
             Entry("lesson_tests", f"lesson_id IN ({STUDENT_LESSONS})", by_user),
+            Entry("lesson_custom_problems", f"lesson_id IN ({STUDENT_LESSONS})", by_user),
             Entry("student_goals", "student_id = $1", by_user),
             Entry("user_progress", "user_id = $1", by_user),
             Entry("user_solutions", "user_id = $1", by_user),
