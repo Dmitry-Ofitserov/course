@@ -23,6 +23,7 @@ import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 import { useAnswerCooldown, waitText } from '@/lib/stores/useAnswerCooldown';
 import { useHomeworkFlags, useHomeworkStore } from '@/lib/stores/useHomeworkStore';
 import { confirmLeave } from '@/lib/utils/leaveGuard';
+import FitText from '@/components/FitText';
 
 interface TopicInfo {
     id: number; 
@@ -499,8 +500,8 @@ export default function ProblemInformation(
                 <div className="w-full px-[5px] pb-[10px] flex flex-col gap-[12px]">
                     <div className="flex-1" {...taskHover}>
                         <div className="w-full h-full flex">
-                            <h1 className="font-subheading w-full flex items-center justify-center text-center">
-                                {completionData?.tasks?.[taskId].title}
+                            <h1 className="font-subheading w-full min-w-0 flex items-center justify-center text-center">
+                                <FitText>{completionData?.tasks?.[taskId].title}</FitText>
                             </h1>
                             <div className="relative font-subheading text-[var(--progress-text)] flex items-center justify-end whitespace-nowrap tabular-nums min-w-[6ch]">
                                 <ProgressValue pulse={taskPulse} digits={1} className="origin-right" />
@@ -513,8 +514,8 @@ export default function ProblemInformation(
                     </div>
                     <div className="flex-1" {...variationHover}>
                         <div className="flex flex-1 h-full">
-                            <h2 className="font-content w-full flex items-center justify-center text-center">
-                                {letter ? `${letter}) ${variationTitle}` : variationTitle}
+                            <h2 className="font-content w-full min-w-0 flex items-center justify-center text-center">
+                                <FitText>{letter ? `${letter}) ${variationTitle}` : variationTitle}</FitText>
                             </h2>
                             <div className="relative font-content text-[var(--progress-text)] flex items-center justify-end whitespace-nowrap tabular-nums min-w-[5ch]">
                                 <ProgressValue pulse={variationPulse} className="origin-right" />

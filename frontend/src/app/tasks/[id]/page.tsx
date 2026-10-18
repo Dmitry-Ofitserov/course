@@ -11,6 +11,7 @@ import { useViewedUserId } from "@/lib/stores/useViewStore";
 import { useProgressPulse } from "@/lib/utils/progressPulse";
 import { ProgressBar, ProgressDelta, ProgressValue } from "@/components/ProgressBar";
 import { use, useEffect } from "react";
+import FitText from '@/components/FitText';
 
 export default function TaskPage({ params }: { params: Promise<{ id: string }> }) {
     const { progressData, completionData } = useProgressStore();
@@ -72,9 +73,9 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
                     </div>
                     <div className="w-[200px]">
                         <div
-                            className="flex items-center justify-center h-[32px] px-1 text-[16px] font-medium text-center leading-[18px] overflow-hidden break-words text-ellipsis text-black"
+                            className="flex items-center justify-center h-[32px] px-1 text-[16px] font-medium text-center leading-[18px] text-black"
                         >
-                            {title}
+                            <FitText>{title}</FitText>
                         </div>
                         <div className="flex justify-center">
                             <ProgressBar pulse={taskPulse} height={8} className="w-[90%]" />

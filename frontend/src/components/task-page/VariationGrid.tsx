@@ -14,6 +14,7 @@ import TooltipTarget from '@/components/tooltips/TooltipTarget';
 import { topicSubject, variationSubject } from '@/lib/utils/tooltips';
 import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import FitText from '@/components/FitText';
 
 type LevelItem = { id: number; solvedAttempt: number };
 
@@ -221,7 +222,7 @@ export default function VariationGrid({
                                             onFocus={(e) => e.target.select()}
                                             className="w-full min-w-0 rounded-md px-2 text-center text-lg font-bold text-gray-900 bg-white outline-none"
                                         />
-                                    ) : letter ? `${letter}) ${variationTitle}` : variationTitle}
+                                    ) : <FitText>{letter ? `${letter}) ${variationTitle}` : variationTitle}</FitText>}
                                     {hasInVariation(taskId, parseInt(variationKey)) && (
                                         <span
                                             title="Есть невыполненное домашнее задание"
