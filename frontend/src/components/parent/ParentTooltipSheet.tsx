@@ -2,14 +2,15 @@
 
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { closeTooltipNow, entryKey, useTooltipStore } from '@/lib/stores/useTooltipStore';
+import { closeTooltipNow, useTooltipStore } from '@/lib/stores/useTooltipStore';
+import { useShownTooltipEntry } from '@/components/tooltips/useShownTooltipEntry';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { variationPending } from '@/lib/utils/tooltips';
 import TooltipView from '@/components/tooltips/TooltipView';
 
 export default function ParentTooltipSheet() {
     const active = useTooltipStore((s) => s.active);
-    const entry = useTooltipStore((s) => (active ? s.entries[entryKey(active.type, active.key)] ?? null : null));
+    const { entry } = useShownTooltipEntry(active);
     const completionData = useProgressStore((s) => s.completionData);
     if (!active) return null;
     const notice = active.type === 'variation' ? variationPending(completionData, active.key) : [];

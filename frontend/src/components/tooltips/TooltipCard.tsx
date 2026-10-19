@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import { TooltipBlock } from '@/lib/utils/api';
-import { TooltipSubject, cleanBlocks, entryKey, useTooltipStore } from '@/lib/stores/useTooltipStore';
+import { TooltipSubject, cleanBlocks, useTooltipStore } from '@/lib/stores/useTooltipStore';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import {
     TOOLTIP_BOTTOM_GAP,
@@ -18,6 +18,7 @@ import { markdownTextToHtml, sanitizeRichHtml } from '@/lib/utils/richText';
 import { PendingControl, useProgressStore } from '@/lib/stores/useProgressStore';
 import TooltipView, { PinState } from './TooltipView';
 import TooltipBlockEditor, { DraftBlock } from './TooltipBlockEditor';
+import { useShownTooltipEntry } from './useShownTooltipEntry';
 
 const LINE_FORMS: [string, string, string] = ['строка', 'строки', 'строк'];
 
@@ -109,7 +110,8 @@ export default function TooltipCard({
     className?: string;
 }) {
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
-    const entry = useTooltipStore((s) => s.entries[entryKey(subject.type, subject.key)] ?? null);
+    const shown = useShownTooltipEntry(subject);
+    const entry = shown.borrowed ? null : shown.entry;
     const save = useTooltipStore((s) => s.save);
     const setHidden = useTooltipStore((s) => s.setHidden);
     const remove = useTooltipStore((s) => s.remove);
@@ -130,8 +132,8 @@ export default function TooltipCard({
         );
     }, [editing, subject.type, subject.key]);
 
-    const blocks = entry?.blocks ?? [];
-    const isHidden = entry?.isHidden ?? false;
+    const blocks = shown.entry?.blocks ?? [];
+    const isHidden = shown.entry?.isHidden ?? false;
 
     const handleSave = async () => {
         setSaving(true);
@@ -175,6 +177,11 @@ export default function TooltipCard({
                 pin={pin}
                 className={className}
             >
+                {isTeacher && shown.borrowed && (
+                    <div className="font-muted text-gray-500">
+                        Вариация в задании одна, поэтому показана подсказка задания. Заполните подсказку вариации, чтобы показать свою.
+                    </div>
+                )}
                 {isTeacher && (
                     <div className="flex items-center justify-end gap-[4px] border-t border-gray-100 pt-[8px]">
                         {entry && (

@@ -251,6 +251,7 @@ Read-only phone view without an account at `/p/<token>`.
 
 - `info_tooltips(subject_type, subject_key, content.blocks, is_hidden)`, unique per subject. Keys: `group` = slug, `task` = card id, `variation` = node id, `topic` = topic id. Deleting a subject deletes its row; an empty save deletes it; hidden rows never reach students (`tooltip_records`).
 - `useTooltipStore` + `InfoTooltipLayer` (portal, opposite half of the screen). Ctrl pins (not Shift or Alt). Hover-out is tracked with a document `pointermove`, not `mouseleave` (edit/view swaps unmount the node under the cursor). Use `TooltipTarget` or `useInfoTooltip(subject)`. Bodies are sanitized HTML (older ones markdown).
+- **The only visible variation of a task borrows the task tooltip** (`useShownTooltipEntry`, `soleVariationTaskKey`): it keeps its own label, letter and title but shows the task's blocks until it has a tooltip of its own or a second variation becomes visible. Anything rendering tooltip blocks must go through that hook.
 - Task, variation and topic tooltips open even without text because they carry **progress** (`subjectProgress` from `useProgressSource()`); variations also show the medal and per-level counts.
 - **A level is green when it is complete itself** (`levelComplete` / `levelProgress` in `progressCalculator.ts`, the same rule the score uses: all controls solved, or every problem of a level without controls) — on the task page's level boxes and the tooltip's level chips. A passed level 3 over an unpassed level 2 is green while level 2 gets the «!» (see Medals).
 

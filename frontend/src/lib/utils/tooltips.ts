@@ -220,3 +220,13 @@ export function subjectProgress(
 
     return undefined;
 }
+
+export function soleVariationTaskKey(completionData: CompletionData | null, variationId: string): string | null {
+    for (const [taskId, task] of Object.entries(completionData?.tasks || {})) {
+        const variations = Object.values(task.variations || {});
+        if (!variations.some((variation) => String(variation.id) === variationId)) continue;
+        const visible = variations.filter((variation) => !variation.is_hidden);
+        return visible.length === 1 && String(visible[0].id) === variationId ? taskIdOf(taskId) : null;
+    }
+    return null;
+}
