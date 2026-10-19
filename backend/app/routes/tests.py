@@ -15,6 +15,7 @@ from ..scoring import _convert_score
 from ..acting import acting_user
 from ..security import child_dir
 from .. import staging
+from ..solutions import public_page
 from .. import notify
 
 router = APIRouter(prefix="/api/tests", tags=["tests"])
@@ -230,8 +231,9 @@ async def get_test_solve(
             correct = content.get("answer", [])
             sols = content.get("solutions", {}) if isinstance(content.get("solutions"), dict) else {}
             task_out["correctAnswer"] = correct if isinstance(correct, list) else []
+            pages = sols.get("analytical", []) if isinstance(sols.get("analytical"), list) else []
             task_out["correctSolutions"] = {
-                "analytical": sols.get("analytical", []) if isinstance(sols.get("analytical"), list) else [],
+                "analytical": pages if user.role == "teacher" else [public_page(page) for page in pages],
                 "spreadsheet": sols.get("spreadsheet", []) if isinstance(sols.get("spreadsheet"), list) else [],
                 "code": sols.get("code", []) if isinstance(sols.get("code"), list) else [],
             }

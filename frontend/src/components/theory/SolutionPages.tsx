@@ -1,10 +1,10 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Eye, EyeOff, FilePlus, Images, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Eye, EyeOff, FilePlus, Images, Pencil, Trash2 } from 'lucide-react';
 import { FrameGrid } from '@/components/FrameViewer';
-import RichPageEditor from '@/components/editor/RichPageEditor';
-import { escapeAttribute } from '@/lib/utils/richPage';
+import { PageBoardEditor } from '@/components/board/SlideBoardEditor';
+import { imageBoard, renderBoardHtml, textIsEmpty, type SlideBoard } from '@/lib/utils/slideBoard';
 import { SlidePreview, SlideViewer, SLIDE_WIDTH } from './ScaledSlide';
 
 const EMPTY_PAGE = 'Пустая страница';
@@ -43,12 +43,21 @@ export interface EditablePage {
     key: number;
     html: string;
     hidden?: boolean;
+    board?: SlideBoard | null;
 }
 
 let nextKey = 0;
 
-export function toEditablePages(pages: (string | { html: string; hidden?: boolean })[]): EditablePage[] {
-    return pages.map((page) => (typeof page === 'string' ? { key: nextKey++, html: page } : { key: nextKey++, html: page.html, hidden: page.hidden === true }));
+type StoredPage = string | { html: string; hidden?: boolean; board?: SlideBoard | null };
+
+export function toEditablePages(pages: StoredPage[]): EditablePage[] {
+    return pages.map((page) => (typeof page === 'string'
+        ? { key: nextKey++, html: page }
+        : { key: nextKey++, html: page.html, hidden: page.hidden === true, ...(page.board ? { board: page.board } : {}) }));
+}
+
+export function pageShape(pages: EditablePage[]): string {
+    return JSON.stringify(pages.map(({ html, hidden, board }) => [html, !!hidden, board ?? null]));
 }
 
 export function SolutionPagesEditor({
@@ -66,9 +75,10 @@ export function SolutionPagesEditor({
 }) {
     const imagesRef = useRef<HTMLInputElement>(null);
     const [uploading, setUploading] = useState(false);
+    const [editingKey, setEditingKey] = useState<number | null>(null);
     const btn = 'p-1 rounded hover:bg-gray-200 text-gray-600 disabled:opacity-30 disabled:hover:bg-transparent';
+    const editing = pages.find((page) => page.key === editingKey);
 
-    const update = (key: number, html: string) => onChange(pages.map((page) => (page.key === key ? { ...page, html } : page)));
     const move = (index: number, direction: -1 | 1) => {
         const target = index + direction;
         if (target < 0 || target >= pages.length) return;
@@ -77,13 +87,21 @@ export function SolutionPagesEditor({
         onChange(next);
     };
 
+    const addBlankPage = () => {
+        const page: EditablePage = { key: nextKey++, html: '', hidden: hideable || undefined };
+        onChange([...pages, page]);
+        setEditingKey(page.key);
+    };
+
     const addImagePages = async (files: FileList | null) => {
         if (!files?.length) return;
         setUploading(true);
         const added: EditablePage[] = [];
         for (const file of Array.from(files)) {
             const url = await uploadImage(file);
-            if (url) added.push({ key: nextKey++, html: `<img src="${escapeAttribute(url)}" />`, hidden: hideable || undefined });
+            if (!url) continue;
+            const board = await imageBoard(url);
+            added.push({ key: nextKey++, html: renderBoardHtml(board), board, hidden: hideable || undefined });
         }
         setUploading(false);
         if (imagesRef.current) imagesRef.current.value = '';
@@ -95,7 +113,7 @@ export function SolutionPagesEditor({
             {title && <h3 className="font-bold mb-1">{title}</h3>}
             {!hideable && (
                 <p className="text-xs text-gray-500 mb-2">
-                    Каждая страница — как слайд теории: текст, формулы и изображения. Страница из одной картинки показывается в её собственном размере.
+                    Каждая страница — своя доска, как слайд теории: рисунки, текст с формулами и изображения. Ученики видят только то, что внутри рамки слайда.
                 </p>
             )}
             <div className="flex flex-col gap-4">
@@ -106,6 +124,13 @@ export function SolutionPagesEditor({
                                 Страница {index + 1}
                                 {page.hidden && <span className="ml-2 font-normal text-gray-500">скрыта от учеников</span>}
                             </span>
+                            <button
+                                type="button"
+                                onClick={() => setEditingKey(page.key)}
+                                className="mr-1 px-2 py-0.5 rounded-md border border-gray-300 bg-white hover:bg-gray-100 text-sm text-gray-700 flex items-center gap-1"
+                            >
+                                <Pencil size={14} /> Редактировать
+                            </button>
                             {hideable && (
                                 <button
                                     type="button"
@@ -132,21 +157,20 @@ export function SolutionPagesEditor({
                                 <Trash2 size={16} />
                             </button>
                         </div>
-                        <RichPageEditor
-                            hints={!hideable}
-                            initialHtml={page.html}
-                            uploadImage={uploadImage}
-                            pageWidth={SLIDE_WIDTH}
-                            maxImageWidth={PAGE_CONTENT_WIDTH}
-                            minHeight={200}
-                            onChange={(html) => update(page.key, html)}
-                        />
+                        <button
+                            type="button"
+                            onClick={() => setEditingKey(page.key)}
+                            title="Редактировать на доске"
+                            className="relative block w-full max-w-[480px] aspect-[4/3] border border-gray-200 rounded overflow-hidden cursor-pointer"
+                        >
+                            <SlidePreview html={page.html} emptyText={EMPTY_PAGE} />
+                        </button>
                     </div>
                 ))}
                 <div className="flex gap-2">
                     <button
                         type="button"
-                        onClick={() => onChange([...pages, { key: nextKey++, html: '', hidden: hideable || undefined }])}
+                        onClick={addBlankPage}
                         className="px-3 py-1.5 rounded-lg border-2 border-dashed border-gray-300 hover:border-green-500 hover:text-green-600 text-sm text-gray-600 flex items-center gap-1.5"
                     >
                         <FilePlus size={16} /> Страница
@@ -162,14 +186,32 @@ export function SolutionPagesEditor({
                     <input ref={imagesRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addImagePages(e.target.files)} />
                 </div>
             </div>
+            {editing && (
+                <PageBoardEditor
+                    title={`${title ?? 'Решение'} · страница ${pages.indexOf(editing) + 1}`}
+                    html={editing.html}
+                    board={editing.board}
+                    uploadImage={uploadImage}
+                    onSave={(html, board) => {
+                        onChange(pages.map((page) => (page.key === editing.key ? { ...page, html, board } : page)));
+                        return true;
+                    }}
+                    onClose={() => setEditingKey(null)}
+                />
+            )}
         </section>
     );
 }
 
-function isEmptyPage(html: string): boolean {
-    return !/<(img|table|pre|hr)\b/i.test(html) && !html.replace(/<[^>]*>/g, '').replace(/&nbsp;|\u00a0/g, '').trim();
+function isEmptyPage(page: EditablePage): boolean {
+    if (page.board) return page.board.objects.length === 0;
+    return textIsEmpty(page.html);
 }
 
-export function pagesForSave(pages: EditablePage[]): { html: string; hidden?: boolean }[] {
-    return pages.filter(({ html }) => !isEmptyPage(html)).map(({ html, hidden }) => (hidden ? { html, hidden } : { html }));
+export function pagesForSave(pages: EditablePage[]): { html: string; hidden?: boolean; board?: SlideBoard }[] {
+    return pages.filter((page) => !isEmptyPage(page)).map(({ html, hidden, board }) => ({
+        html,
+        ...(hidden ? { hidden } : {}),
+        ...(board ? { board } : {}),
+    }));
 }

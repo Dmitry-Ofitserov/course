@@ -1,4 +1,6 @@
-export type AnalyticalPage = string | { html: string; hidden?: boolean };
+import type { SlideBoard } from '@/lib/utils/slideBoard';
+
+export type AnalyticalPage = string | { html: string; hidden?: boolean; board?: SlideBoard | null };
 
 export function escapeAttribute(value: string): string {
     return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -23,6 +25,7 @@ function decodeEntities(value: string): string {
 }
 
 export function soleImageSrc(html: string): string | null {
+    if (html.trimStart().startsWith('<div data-board-slide')) return null;
     const images = html.match(/<img\b[^>]*>/gi) ?? [];
     if (images.length !== 1) return null;
     const text = html
@@ -73,6 +76,10 @@ export const IMAGES_PER_ROW = 2;
 
 export function pairImages(root: HTMLElement | null): void {
     if (!root) return;
+    if (root.querySelector('[data-board-slide]')) {
+        root.querySelectorAll<HTMLElement>('[data-board-text]').forEach((text) => pairImages(text));
+        return;
+    }
     const images = Array.from(root.querySelectorAll('img')).filter((image) => !image.closest('.rich-images'));
     const runs: { image: HTMLImageElement; unit: Node }[][] = [];
     for (const image of images) {

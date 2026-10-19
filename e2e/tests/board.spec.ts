@@ -174,3 +174,25 @@ test('a tutor opens problems side by side with «+» and keeps secret widgets an
         await page.getByLabel('Секретно').uncheck();
     }
 });
+
+test('text written on the lesson board reaches the student and undo takes it back', async ({ page, browser }) => {
+    await signIn(page, TEACHER);
+    await openBoard(page);
+    const student = await browser.newPage();
+    try {
+        await signIn(student, ANYA);
+        await openBoard(student);
+        await page.getByRole('button', { name: 'Текст', exact: true }).click();
+        const box = (await page.locator('canvas').first().boundingBox())!;
+        await page.mouse.click(box.x + 600, box.y + 420);
+        await page.keyboard.type('Текст на доске $x^2$');
+        await page.keyboard.press('Escape');
+        await expect(student.locator('[data-board-text-box]', { hasText: 'Текст на доске' })).toBeVisible();
+        await expect(student.locator('[data-board-text-box] .katex')).toBeVisible();
+
+        await page.keyboard.press('Control+z');
+        await expect(student.locator('[data-board-text-box]', { hasText: 'Текст на доске' })).toHaveCount(0);
+    } finally {
+        await student.close();
+    }
+});

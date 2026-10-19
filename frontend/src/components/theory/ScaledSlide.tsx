@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from '
 import FrameViewer, { FRAME_STRIPES, FramedImage } from '@/components/FrameViewer';
 import MathHtml from '@/components/MathHtml';
 import { soleImageSrc } from '@/lib/utils/richPage';
+import { isBoardHtml } from '@/lib/utils/slideBoard';
 
 export const SLIDE_WIDTH = 720;
 export const SLIDE_HEIGHT = 540;
@@ -56,7 +57,7 @@ function ScaledPage({ html }: { html: string }) {
                     transformOrigin: 'top left',
                 }}
             >
-                <MathHtml html={html} className={PAGE_CLASS} pairImages />
+                <MathHtml html={html} className={isBoardHtml(html) ? undefined : PAGE_CLASS} pairImages />
             </div>
         </div>
     );

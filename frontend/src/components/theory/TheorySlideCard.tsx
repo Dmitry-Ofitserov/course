@@ -1,13 +1,13 @@
 'use client'
 
-import { useRef, useState } from 'react';
-import RichPageEditor, { editorHtml } from '@/components/editor/RichPageEditor';
-import { Pencil, Save, X, Trash2, ChevronLeft, ChevronRight, Eye, EyeOff, Tag, Plus, Copy, Check, ExternalLink, ListChecks } from 'lucide-react';
+import { useState } from 'react';
+import { PageBoardEditor } from '@/components/board/SlideBoardEditor';
+import { Pencil, Trash2, ChevronLeft, ChevronRight, Eye, EyeOff, Tag, Plus, Copy, Check, ExternalLink, ListChecks } from 'lucide-react';
 import { BASIC_THEORY_TASK, SlideGroup, TheorySlide, updateTheorySlide, uploadTheoryImage } from '@/lib/utils/api';
 import { TASK_IDS, taskIdOf, taskNumberOf } from '@/lib/utils/tasks';
 import { groupOf, slideOutlineStyle } from '@/lib/utils/slideGroups';
 import { copySlideImage, openSlideImage } from '@/lib/utils/slideImage';
-import { SlidePreview, SLIDE_WIDTH, SLIDE_HEIGHT } from './ScaledSlide';
+import { SlidePreview } from './ScaledSlide';
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
@@ -43,8 +43,6 @@ export default function TheorySlideCard({
     onOpen: () => void;
 }) {
     const [editing, setEditing] = useState(false);
-    const [saving, setSaving] = useState(false);
-    const editorRef = useRef<HTMLDivElement>(null);
     const [groupMenu, setGroupMenu] = useState(false);
     const [taskMenu, setTaskMenu] = useState(false);
     const [photo, setPhoto] = useState<'open' | 'copy' | 'done' | 'failed' | null>(null);
@@ -59,18 +57,6 @@ export default function TheorySlideCard({
             : 'Скрыть от студентов';
 
     const startEditing = () => setEditing(true);
-    const cancelEditing = () => setEditing(false);
-
-    const handleSave = async () => {
-        setSaving(true);
-        const text = editorHtml(editorRef.current);
-        const ok = await updateTheorySlide(slide.id, text);
-        setSaving(false);
-        if (ok) {
-            setEditing(false);
-            onReload();
-        }
-    };
 
     const uploadImage = async (file: File) => {
         const filename = await uploadTheoryImage(slide.id, file);
@@ -78,41 +64,6 @@ export default function TheorySlideCard({
     };
 
     const btn = "p-1.5 rounded-lg flex items-center justify-center";
-
-    if (editing) {
-        return (
-            <div className="col-span-full bg-white rounded-[10px] border border-gray-200 overflow-hidden flex">
-                <div className="flex-1 min-w-0 p-[24px] overflow-x-auto">
-                    <RichPageEditor
-                        editorRef={editorRef}
-                        initialHtml={slide.content?.text || ''}
-                        uploadImage={uploadImage}
-                        pageWidth={SLIDE_WIDTH}
-                        maxImageWidth={SLIDE_WIDTH - 48}
-                        minHeight={SLIDE_HEIGHT}
-                    />
-                </div>
-                <div className="flex flex-col gap-2 p-2 border-l border-gray-200 bg-gray-50 shrink-0">
-                    <button
-                        onClick={handleSave}
-                        disabled={saving}
-                        title="Сохранить"
-                        className={`${btn} text-white disabled:opacity-60`}
-                        style={{ backgroundColor: 'var(--success)' }}
-                    >
-                        <Save size={16} />
-                    </button>
-                    <button
-                        onClick={cancelEditing}
-                        title="Отмена"
-                        className={`${btn} bg-gray-200 hover:bg-gray-300 text-gray-800`}
-                    >
-                        <X size={16} />
-                    </button>
-                </div>
-            </div>
-        );
-    }
 
     const text = slide.content?.text || '';
 
@@ -282,6 +233,21 @@ export default function TheorySlideCard({
 
     return (
         <div className="min-w-0">
+            {editing && (
+                <PageBoardEditor
+                    title="Слайд теории"
+                    html={text}
+                    board={slide.content?.board}
+                    uploadImage={uploadImage}
+                    onSave={async (html, board) => {
+                        const ok = await updateTheorySlide(slide.id, html, board);
+                        if (ok) onReload();
+                        else alert('Не удалось сохранить слайд');
+                        return ok;
+                    }}
+                    onClose={() => setEditing(false)}
+                />
+            )}
             {showGroupLabel && groupLabel}
         <div
             onClick={onOpen}

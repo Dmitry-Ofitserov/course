@@ -2,11 +2,13 @@ import { toBlob } from 'html-to-image';
 import { PAGE_CLASS, SLIDE_WIDTH } from '@/components/theory/ScaledSlide';
 import { pairImages, soleImageSrc } from '@/lib/utils/richPage';
 import { renderMath } from '@/lib/utils/richMath';
+import { isBoardHtml } from '@/lib/utils/slideBoard';
 
 async function renderSlideImage(html: string): Promise<Blob | null> {
     const host = document.createElement('div');
     const sole = soleImageSrc(html) != null;
-    host.className = sole ? 'kege-content rich-page bg-white' : `kege-content ${PAGE_CLASS}`;
+    const board = isBoardHtml(html);
+    host.className = sole ? 'kege-content rich-page bg-white' : board ? 'kege-content' : `kege-content ${PAGE_CLASS}`;
     host.style.cssText = sole
         ? 'position:fixed;left:-20000px;top:0;width:max-content;line-height:0;background:#fff;'
         : `position:fixed;left:-20000px;top:0;width:${SLIDE_WIDTH}px;background:#fff;`;

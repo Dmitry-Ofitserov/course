@@ -9,6 +9,7 @@ from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
 from ..schemas import HiddenUpdate
 from .. import staging
+from ..solutions import public_page
 
 THEORY_DIR = Path(__file__).parent.parent.parent / "uploads" / "theory"
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"}
@@ -24,6 +25,7 @@ MAX_TASK = 27
 
 class SlideContent(BaseModel):
     text: str
+    board: dict | None = None
 
 
 class SlideCreate(BaseModel):
@@ -103,7 +105,10 @@ async def list_slides(
         view,
     )
     if user.role != "teacher":
-        slides = [s for s in slides if not s["is_hidden"]]
+        slides = [
+            {**s, "content": public_page(s["content"])}
+            for s in slides if not s["is_hidden"]
+        ]
     links = await conn.fetch("SELECT id, slide_id, task_id, position FROM theory_slide_tasks")
     if view == "draft":
         links = await staging.overlay(conn, "slide_link", links, view)
@@ -185,9 +190,8 @@ async def update_slide(
     exists = await conn.fetchval("SELECT 1 FROM theory_slides WHERE id = $1", slide_id)
     if exists is None:
         raise HTTPException(status_code=404, detail="Слайд не найден")
-    await staging.stage_field(
-        conn, "slide", slide_id, "content", {"text": payload.text}, author_id=teacher.id,
-    )
+    content = {"text": payload.text, **({"board": payload.board} if payload.board is not None else {})}
+    await staging.stage_field(conn, "slide", slide_id, "content", content, author_id=teacher.id)
     return {"status": "ok"}
 
 

@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pencil, Save, X, Plus, Paperclip } from 'lucide-react';
 import RichPageEditor, { editorHtml } from '@/components/editor/RichPageEditor';
-import { SolutionPagesEditor, pagesForSave, toEditablePages, type EditablePage } from '@/components/theory/SolutionPages';
-import { pagesHtml } from '@/lib/utils/richPage';
+import { SolutionPagesEditor, pageShape, pagesForSave, toEditablePages, type EditablePage } from '@/components/theory/SolutionPages';
+import { pageHtml, type AnalyticalPage } from '@/lib/utils/richPage';
 import { conditionFileIcon } from '@/components/ConditionFiles';
 import type { ConditionFile } from '@/lib/utils/level';
 import { getTestTaskContent, saveTestTaskContent, uploadTestTaskFile, uploadTestConditionFile, testFileUrl, type TestTaskContent } from '@/lib/utils/api';
@@ -82,7 +82,7 @@ export default function TestTaskEditor({
     const [spreadsheet, setSpreadsheet] = useState<string[]>([]);
     const [conditionFiles, setConditionFiles] = useState<ConditionFile[]>([]);
     const [initialText, setInitialText] = useState('');
-    const original = useRef<{ content: TestTaskContent | null; text: string; pages: string[] }>({ content: null, text: '', pages: [] });
+    const original = useRef<{ content: TestTaskContent | null; text: string; pages: string }>({ content: null, text: '', pages: '[]' });
 
     useEffect(() => {
         let cancelled = false;
@@ -91,9 +91,11 @@ export default function TestTaskEditor({
             if (cancelled) return;
             setAnswer((c?.answer || []).map((v) => String(v)));
             setCode((c?.solutions?.code as string[]) || []);
-            const pages = pagesHtml(c?.solutions?.analytical, TEST_ANALYTICAL_BASE);
-            original.current = { content: c, text: '', pages };
-            setAnalytical(toEditablePages(pages));
+            const pages = toEditablePages(((c?.solutions?.analytical ?? []) as AnalyticalPage[]).map((page) => (
+                typeof page === 'string' ? pageHtml(page, TEST_ANALYTICAL_BASE) : page
+            )));
+            original.current = { content: c, text: '', pages: pageShape(pages) };
+            setAnalytical(pages);
             setSpreadsheet((c?.solutions?.spreadsheet as string[]) || []);
             setConditionFiles(c?.files || []);
             setInitialText(c?.text || '');
@@ -140,7 +142,7 @@ export default function TestTaskEditor({
         const stored = before.content;
         const text = editorHtml(editorRef.current);
         const answerChanged = answer.join('\u0000') !== (stored?.answer || []).map((v) => String(v)).join('\u0000');
-        const pagesChanged = analytical.map((page) => page.html).join('\u0000') !== before.pages.join('\u0000');
+        const pagesChanged = pageShape(analytical) !== before.pages;
         const ok = await saveTestTaskContent(testId, taskNumber, {
             text: text === before.text ? stored?.text ?? '' : text,
             answer: answerChanged

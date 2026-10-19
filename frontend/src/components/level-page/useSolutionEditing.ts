@@ -3,15 +3,13 @@
 import { useMemo, useState } from 'react';
 import { cleanupContentFiles, saveSolutions, uploadContentFile, type CorrectSolutions } from '@/lib/utils/api';
 import { useSolutionDrafts } from '@/lib/stores/useSolutionDrafts';
-import { pagesForSave, toEditablePages, type EditablePage } from '@/components/theory/SolutionPages';
+import { pageShape, pagesForSave, toEditablePages, type EditablePage } from '@/components/theory/SolutionPages';
 import { pageHtml } from '@/lib/utils/richPage';
 import { codeTabCount, isHiddenItem, spreadsheetName, toggleSpreadsheet, withCode } from '@/lib/utils/solutions';
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 export const ANALYTICAL_BASE = `${API_URL}/uploads/correct-solutions/analytical`;
 export const SPREADSHEET_BASE = `${API_URL}/uploads/correct-solutions/spreadsheet`;
-
-const pageShape = (pages: EditablePage[]) => JSON.stringify(pages.map(({ html, hidden }) => [html, !!hidden]));
 
 export function useSolutionEditing(
     attemptId: number | undefined,
@@ -26,7 +24,7 @@ export function useSolutionEditing(
 
     const savedPages = useMemo(
         () => toEditablePages(saved.analytical.map((page) =>
-            typeof page === 'string' ? pageHtml(page, ANALYTICAL_BASE) : { html: page.html, hidden: page.hidden },
+            typeof page === 'string' ? pageHtml(page, ANALYTICAL_BASE) : page,
         )),
         [saved.analytical, epoch],
     );

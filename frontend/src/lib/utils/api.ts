@@ -1,6 +1,7 @@
 import type { AnalyticalPage } from '@/lib/utils/richPage';
 import type { AttemptData, ConditionFile } from '@/lib/utils/level';
 import type { CompletionData } from '@/lib/stores/useProgressStore';
+import type { SlideBoard } from '@/lib/utils/slideBoard';
 
 const API_BASE_URL =
     process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
@@ -1548,7 +1549,7 @@ export interface TheorySlide {
     position: number;
     link_id: number | null;
     tasks: number[];
-    content: { text: string };
+    content: { text: string; board?: SlideBoard | null };
     is_hidden: boolean;
     hasDraft?: boolean;
     pendingCreate?: boolean;
@@ -1592,12 +1593,12 @@ export async function createTheorySlide(
     return res.json();
 }
 
-export async function updateTheorySlide(slideId: number, text: string): Promise<boolean> {
+export async function updateTheorySlide(slideId: number, text: string, board?: SlideBoard | null): Promise<boolean> {
     const res = await apiFetch(`${API_BASE_URL}/api/theory/slides/${slideId}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify(board ? { text, board } : { text }),
     });
     return res.ok;
 }

@@ -11,7 +11,7 @@ from ..acting import acting_user
 from ..security import child_dir
 from .. import staging
 from .. import notify
-from ..solutions import all_solutions, file_name, public_solutions
+from ..solutions import all_solutions, board_images, file_name, public_solutions
 from ..condition_files import build_index, normalize_requested, suggestions_for
 from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
@@ -90,6 +90,8 @@ def _referenced_files(content) -> tuple[set, set]:
                 analytical.add(Path(f).name)
             elif isinstance(f, dict) and isinstance(f.get("html"), str):
                 analytical.update(_embedded_images(f["html"]))
+                for src in board_images(f.get("board")):
+                    analytical.update(_embedded_images(src))
         for f in (solutions.get("spreadsheet") or []):
             name = file_name(f)
             if name:
@@ -899,6 +901,7 @@ async def update_variation_content(
 class AnalyticalPageItem(BaseModel):
     html: str
     hidden: bool = False
+    board: Optional[dict] = None
 
 
 class SpreadsheetItem(BaseModel):
@@ -914,7 +917,7 @@ class SolutionsUpdate(BaseModel):
 
 
 def _item(value):
-    return value.model_dump() if isinstance(value, BaseModel) else value
+    return value.model_dump(exclude_none=True) if isinstance(value, BaseModel) else value
 
 
 async def _used_by_attempt_drafts(conn, variation_id: int, filename: str) -> bool:
