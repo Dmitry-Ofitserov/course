@@ -34,6 +34,16 @@ test('the task page lays topics out by level', async ({ page }) => {
     await expect(page.getByRole('region', { name: 'Задание' })).toHaveScreenshot('task-matrix.png');
 });
 
+test('a tag and a topic on the task page lead to the problem that carries them', async ({ page }) => {
+    await signIn(page, ANYA);
+    await open(page, '/tasks/1');
+    const target = '/tasks/1/variations/1/levels/1?problem=1';
+    await expect(page.getByRole('link', { name: 'Графы' })).toHaveAttribute('href', target);
+    await page.getByRole('link', { name: 'Сумма дорог' }).click();
+    await expect(page).toHaveURL(target);
+    await expect(page.getByText('1.а.1.1: задача')).toBeVisible();
+});
+
 test('a wrong answer shakes the answer table and leaves progress alone', async ({ page }) => {
     await signIn(page, BORIS);
     await open(page, '/tasks/1/variations/1/levels/1?problem=2');

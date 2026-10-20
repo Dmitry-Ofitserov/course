@@ -16,12 +16,12 @@ function ProgressRow({ progress }: { progress: TooltipProgress }) {
         return (
             <div
                 className="shrink-0 flex items-center gap-[8px] font-content font-semibold whitespace-nowrap"
-                title={progress.done ? 'Тег освоен: решена задача с ним' : 'Тег будет освоен, когда вы решите задачу с ним'}
+                title={progress.done ? 'Деталь разобрана: решена задача с ней' : 'Деталь будет разобрана, когда вы решите задачу с ней'}
             >
                 <span
                     role="checkbox"
                     aria-checked={progress.done}
-                    aria-label="Тег освоен"
+                    aria-label="Деталь разобрана"
                     className="w-[20px] h-[20px] rounded-[5px] border-2 flex items-center justify-center"
                     style={{
                         backgroundColor: progress.done ? 'var(--success-dark)' : 'white',
@@ -197,9 +197,9 @@ export default function TooltipView({
                             >
                                 <Lock size={15} className="shrink-0" />
                                 <span>{block.guest
-                                    ? 'В пробном аккаунте этот раздел закрыт. У учеников он открывается, когда они решат задачу с этой темой или тегом.'
+                                    ? 'В пробном аккаунте этот раздел закрыт. У учеников он открывается, когда они решат задачу с этой темой или деталью.'
                                     : subject.type === 'tag'
-                                        ? 'Откроется, когда вы решите задачу с этим тегом'
+                                        ? 'Откроется, когда вы решите задачу с этой деталью'
                                         : 'Откроется, когда вы решите задачу с этой темой'}</span>
                             </div>
                         ) : (

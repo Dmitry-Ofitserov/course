@@ -183,7 +183,7 @@ test('an edit is staged and switches the teacher to draft view', async ({ page }
 
 test('the topics and tags window opens from the problem with its tags marked', async ({ page }) => {
     await open(page, '/tasks/1/variations/1/levels/1?problem=1');
-    await page.getByRole('button', { name: 'Темы и теги задачи' }).click();
+    await page.getByRole('button', { name: 'Темы и детали задачи' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('button', { name: /^Сумма дорог/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(dialog.getByRole('button', { name: /^Кратчайший путь/ })).toHaveAttribute('aria-pressed', 'false');
@@ -380,7 +380,7 @@ test('the style buttons light up while their style is on, and a second click tur
 
 test('a tag tooltip gets a section hidden until solved and a drawing made on its own board', async ({ page }) => {
     await open(page, '/tasks/1');
-    await page.getByRole('button', { name: 'Темы и теги' }).click();
+    await page.getByRole('button', { name: 'Темы и детали' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: /^Кратчайший путь/ }).click();
     await dialog.getByRole('button', { name: 'Подсказка' }).click();

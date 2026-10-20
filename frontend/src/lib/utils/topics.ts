@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { TagInfo, TopicInfo, VariationCompletion } from '@/lib/stores/useProgressStore';
+import { firstUnsolvedPosition } from '@/lib/utils/level';
 
 export const LEVELS = [1, 2, 3] as const;
 export const FRESH_MS = 6000;
@@ -23,6 +24,17 @@ export function problemClosed(problem: Problem | undefined): boolean {
         if (!reopened.has(position)) return true;
     }
     return false;
+}
+
+// Ученик получает только закрытые задачи темы/детали, поэтому без них ведём на первую нерешённую задачу уровня.
+export function markedPosition(variation: VariationCompletion | undefined, level: number | null, ids: number[]): { level: number; position: number } {
+    const shown = level ?? 1;
+    const data = variation?.levels?.[`lvl${shown}`];
+    const items = [...(data?.problems ?? []), ...(data?.controls ?? [])];
+    const marked = items.map((item, index) => ({ item, index })).filter(({ item }) => ids.includes(item.id));
+    if (marked.length === 0) return { level: shown, position: firstUnsolvedPosition(data) };
+    const open = marked.find(({ item }) => !(item.solvedAttempt > 0));
+    return { level: shown, position: (open ?? marked[0]).index + 1 };
 }
 
 export function tagLearned(tag: TagInfo, solved: Set<number>): boolean {

@@ -13,7 +13,7 @@ export const SUBJECT_LABELS: Record<TooltipSubjectType, string> = {
     task: 'Задание',
     variation: 'Вариация',
     topic: 'Тема',
-    tag: 'Тег',
+    tag: 'Деталь',
 };
 
 export function groupSubject(slug: string, title: string, type: TooltipTaskType): TooltipSubject {
@@ -234,7 +234,7 @@ export function subjectProgress(
                             const learned = tags.filter((tag) => tagLearned(tag, solved)).length;
                             return {
                                 kind: 'count', solved: learned, total: tags.length,
-                                caption: `Освоено ${learned} из ${tags.length} ${pluralRu(tags.length, ['тега', 'тегов', 'тегов'])}`,
+                                caption: `Освоено ${learned} из ${tags.length} ${pluralRu(tags.length, ['детали', 'деталей', 'деталей'])}`,
                             };
                         }
                         if (topic.total === 0) return undefined;

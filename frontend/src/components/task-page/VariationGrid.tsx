@@ -12,29 +12,34 @@ import { levelComplete } from '@/lib/utils/progressCalculator';
 import { firstUnsolvedPosition, variationLayerShown, variationLetter, type LetteredVariations } from '@/lib/utils/level';
 import TooltipTarget from '@/components/tooltips/TooltipTarget';
 import { tagSubject, topicSubject, variationSubject } from '@/lib/utils/tooltips';
-import { LEVELS, solvedSet, tagLearned, topicActive, topicCells, useFreshStyle, type TopicCell } from '@/lib/utils/topics';
+import { LEVELS, markedPosition, solvedSet, tagLearned, topicActive, topicCells, useFreshStyle, type TopicCell } from '@/lib/utils/topics';
 import TopicsModal from '@/components/topics/TopicsModal';
 import { Eye, EyeOff, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import FitText from '@/components/FitText';
 
-function TagChip({ tag, learned, subject }: { tag: TagInfo; learned: boolean; subject: ReturnType<typeof tagSubject> }) {
+function TagChip({ tag, learned, subject, href }: { tag: TagInfo; learned: boolean; subject: ReturnType<typeof tagSubject>; href: string }) {
     const fresh = useFreshStyle(`tag:${tag.id}`);
     return (
-        <TooltipTarget
-            as="div"
-            subject={subject}
-            className={`min-w-0 rounded-[8px] px-2.5 py-1.5 text-[13px] font-medium leading-[1.3] ${fresh.className}`}
-            style={{
-                ...fresh.style,
-                backgroundColor: learned ? 'var(--success)' : 'white',
-                border: learned ? '1.5px solid var(--success-dark)' : '1.5px dashed #9a9a9a',
-                color: learned ? 'var(--text)' : '#404040',
-            }}
-        >
-            {tag.title}
+        <TooltipTarget as="div" subject={subject} className="min-w-0 flex">
+            <Link
+                href={href}
+                className={`interactable-element flex-1 min-w-0 rounded-[8px] px-2.5 py-1.5 text-[13px] font-medium leading-[1.3] no-underline ${fresh.className}`}
+                style={{
+                    ...fresh.style,
+                    backgroundColor: learned ? 'var(--success)' : 'white',
+                    border: learned ? '1.5px solid var(--success-dark)' : '1.5px dashed #9a9a9a',
+                    color: learned ? 'var(--text)' : '#404040',
+                }}
+            >
+                {tag.title}
+            </Link>
         </TooltipTarget>
     );
+}
+
+function problemHref(taskId: number, variationKey: string, target: { level: number; position: number }): string {
+    return `/tasks/${taskId}/variations/${variationKey}/levels/${target.level}?problem=${target.position}`;
 }
 
 function TopicCellBox({
@@ -44,6 +49,7 @@ function TopicCellBox({
     taskId,
     variationKey,
     variations,
+    variation,
 }: {
     topic: TopicInfo;
     cell: TopicCell;
@@ -51,6 +57,7 @@ function TopicCellBox({
     taskId: number;
     variationKey: string;
     variations: LetteredVariations;
+    variation: VariationCompletion | undefined;
 }) {
     const fresh = useFreshStyle(`cell:${topic.id}:${cell.level}`);
     const empty = cell.tags.length === 0 && !cell.count;
@@ -69,6 +76,7 @@ function TopicCellBox({
                     tag={tag}
                     learned={tagLearned(tag, solved)}
                     subject={tagSubject(tag.id, taskId, variationKey, tag.title, variations)}
+                    href={problemHref(taskId, variationKey, markedPosition(variation, cell.level, tag.problems))}
                 />
             ))}
         </div>
@@ -267,7 +275,7 @@ export default function VariationGrid({
                                         onClick={() => setTopicsFor(variationKey)}
                                         className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[13px] font-semibold bg-white/60 hover:bg-white"
                                     >
-                                        <Tags size={15} /> Темы и теги
+                                        <Tags size={15} /> Темы и детали
                                     </button>
                                 )}
                             </div>
@@ -326,10 +334,15 @@ export default function VariationGrid({
                                     <TooltipTarget
                                         as="div"
                                         subject={topicSubject(topic.id, taskId, variationKey, topic.title, variations)}
-                                        className="rounded-[10px] px-3.5 py-2.5 text-[14px] font-semibold leading-[1.3]"
-                                        style={{ backgroundColor: 'var(--type-color-dark)' }}
+                                        className="flex"
                                     >
-                                        {topic.title}
+                                        <Link
+                                            href={problemHref(taskId, variationKey, markedPosition(variation, topic.level, topic.problems))}
+                                            className="interactable-element flex-1 rounded-[10px] px-3.5 py-2.5 text-[14px] font-semibold leading-[1.3] text-gray-900 no-underline"
+                                            style={{ backgroundColor: 'var(--type-color-dark)' }}
+                                        >
+                                            {topic.title}
+                                        </Link>
                                     </TooltipTarget>
                                     {topicCells(topic, solved).map((cell) => (
                                         <TopicCellBox
@@ -340,6 +353,7 @@ export default function VariationGrid({
                                             taskId={taskId}
                                             variationKey={variationKey}
                                             variations={variations}
+                                            variation={variation}
                                         />
                                     ))}
                                 </div>
