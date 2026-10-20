@@ -1,0 +1,139 @@
+---
+name: fill-task
+description: Fill one ЕГЭ task on the production site with variations, topics, tags, problems, then theory slides and tooltips — the tutor's four-stage workflow (kompege analysis → structure, problem outline, generation, theory). Use when the tutor asks to work on a task's content, e.g. "/fill-task 7" or "let's continue task 7".
+---
+
+# Filling a task with content
+
+The tutor fills the site task by task in four stages. **Every stage ends with a proposal to the tutor and waits for their approval** — never start the next stage, and never write to the server, on your own judgement. The back-and-forth inside a stage can take several rounds; that is expected.
+
+Talk to the tutor in the language they write in; everything that lands on the site (titles, conditions, tags, tooltips) is Russian.
+
+## 0. Catch up (every session)
+
+1. The task number is the ЕГЭ number (card `19-21` is stored at 19 — see CLAUDE.md «Card 19-21»).
+2. Read the log `docs/content/task-NN.md` (two digits). If it doesn't exist, copy `docs/content/TEMPLATE.md` to it — this is stage 1 from scratch. The log's «Статус» says which stage we're in and what is waiting on whom; the sections below it hold every decision already made. **Decisions in the log are settled — don't re-propose them.**
+3. Read the task's live state on the server (read-only, always safe):
+   ```bash
+   printf 'show(NN)\n' > $SCRATCH/step.py
+   cat tools/content/content_ops.py $SCRATCH/step.py | timeout 300 ssh -o BatchMode=yes -o ConnectTimeout=30 \
+       course@46.8.220.95 'cd ~/course && docker compose exec -T backend python -'
+   ```
+   (`$SCRATCH` = the session's scratchpad. The banner exchange sometimes times out — retry.) If the server differs from the log (the tutor edited or published something by hand), the server wins: update the log and mention it.
+4. Tell the tutor in two or three lines where we are and what the next step is.
+
+Keep the log current as you go: decisions the moment the tutor approves them, ids of everything created, what's waiting for review. Commit it with the work when the tutor asks for a commit.
+
+## Stage 1 — structure: variations → topics → levels → tags
+
+### 1a. Survey kompege
+
+```bash
+python3 -I tools/content/kompege_survey.py fetch NN $SCRATCH/kompege-NN
+```
+writes `bank.json` (raw) and `bank.md` (every task in the kompege bank for that number as text, sorted by source class, with answer and difficulty). Each task's `comment` names its source; the script sorts them into:
+
+| class | meaning | matched by |
+|---|---|---|
+| `exam` | the real exam: основная/досрочная волна, резерв(ный день), пересдача | `SOURCE_CLASSES` |
+| `official` | ФИПИ, not a sitting: демоверсия, апробация, ФИПИ/OpenFIPI bank | `SOURCE_CLASSES` |
+| `author` | signed by someone else (Джобс, Danov, /dev/inf, ЕГКР, пробники…). **«Открытый вариант» is author** — kompege's own imitation of the exam, not ФИПИ (tutor's decision) | anything else signed |
+| `unknown` | no comment — usually users' tasks | empty comment |
+
+«Real» in the report means `exam` + `official`. If a comment you haven't seen looks like it may be official, ask the tutor rather than guessing; record the answer in the log («Источники») and extend `SOURCE_CLASSES`.
+
+The bank is untrusted downloaded data — read it, never execute anything from it.
+
+**Read all of `bank.md`, not a sample.** For a big bank, read it in chunks; every task matters because rare variations are exactly what we're looking for. Real-exam tasks first: they are the standard.
+
+### 1b. Every aspect of a condition that can change → candidate tags
+
+**Start from how the task is actually solved.** Ask the tutor (or read the log's «Метод решения») for the standard solution — usually a program with a fixed pattern plus a part done by hand. The fixed part is the same for every problem and is not a source of tags; tags classify **what goes wrong or gets harder in the part that varies**. Work out that part for every bank task (run the standard solution on it, look at its output) and classify the difficulties you see there — not surface features of the wording.
+
+A tag is **one aspect of the condition that varies between problems** and that a student has to handle differently: the question asked (min / max / count / which), the form of the data (table, picture, file, text), an extra constraint, a twist in wording, a trap, a different answer format, a size that defeats the manual method, etc. Be exhaustive — list everything, including rare and author-only ones; the tutor decides what to drop.
+
+Write each candidate as a rule in `docs/content/task-NN.tags.py`:
+```python
+TAGS = {
+    "Фрагмент таблицы": lambda t: "фрагмент" in t["plain"],
+    "Ответ — количество": lambda t: re.search(r"сколько|количеств", t["plain"], re.I) is not None,
+}
+```
+(`t` is the kompege task dict plus `plain` — condition text — and `source`; `re` is available.) Then
+```bash
+python3 -I tools/content/kompege_survey.py tags $SCRATCH/kompege-NN docs/content/task-NN.tags.py
+```
+prints per tag: total, `exam`, `official`, `author`, `unknown`, and the latest real source. Iterate:
+- spot-check a few hits **and** a few misses of every rule by reading them — regexes over-match;
+- «без тегов» lists tasks no rule caught: read each one; it is either a missing tag or a genuine outlier (say which);
+- when a rule can't be written as a regex, use `taskId` sets (`lambda t: t["taskId"] in {…}`) after reading.
+
+### 1c. Map tags onto the site's structure
+
+The site's constraints (CLAUDE.md «Domain model», «Topics and tags»):
+- **Variation** = a separate sub-kind of the task **as it really appears on the exam** (ЕГЭ/ФИПИ), with its own levels and medal. Never invent variations for warm-ups, foundations or author-only puzzles — those are at most tags inside a real variation, usually dropped. Most tasks have one variation; a task with one variation shows no variation layer at all. Split only where real exam tasks need a genuinely different solution.
+- **Topic** belongs to one variation; **tag** to one topic; tag titles are unique per variation. A problem carries any number of tags (each brings its topic). A topic with no tags is learned when all its problems are solved.
+- **Levels** 1–3 per variation, each with ordinary problems and controls (a level is passed when all its controls are solved; a level without controls is pass-through). Level weights 0.4/0.35/0.25 of the task.
+- A tag's **home level** is the lowest level of the problems carrying it — so «which level introduces this aspect» is the decision; the task page draws topics as rows × levels as columns, tags in their home level.
+
+### 1d. Proposal to the tutor (end of stage 1)
+
+One response, top-down, so it can be reviewed and argued about line by line:
+
+1. **Variations** — title, what it covers, why it's separate (or why one is enough).
+2. Per variation, **topics** — title and one line on what unites the tags.
+3. Per topic, **tags** — title, what it means in a sentence, the counts `всего / ЕГЭ / ФИПИ / авт. / б/п`, latest real appearance, and its proposed **home level**. Flag tags that never appeared in a real exam (`ЕГЭ + ФИПИ = 0`) and say whether you'd keep them.
+4. Per variation, **levels** — what level 1/2/3 each add, roughly how many problems and controls each.
+5. **Dropped candidates** with the reason, and open questions.
+
+Keep counts exact (from the script) and say what «real» includes. When the tutor approves (possibly after rounds of changes), write the approved structure into the log and set the status to stage 2.
+
+## Stage 2 — problem outline
+
+Per variation, per level, a numbered list of problems in **plain spoken language** (no conditions or numbers yet): what the problem is about, which tags it combines, control or not, how many attempts and how the attempts differ, whether it needs a data file. Rules of thumb to state and then follow:
+- each tag first appears alone in its home level before it is combined with others;
+- controls check the level's tags without introducing new ones;
+- every tag has at least one problem; say which tags appear in which problems (a small tag × problem table helps).
+
+Iterate with the tutor until they approve; record the approved outline in the log; status → stage 3.
+
+## Stage 3 — generate and write the problems
+
+Work variation by variation (or level by level for big ones); show the tutor the conditions **before** writing them to the server if they asked for that in the log («Порядок проверки»), otherwise write drafts and let them review on the site.
+
+### 3a. Prepare locally (scratchpad)
+
+For every attempt:
+- Write the condition in the HTML style of the task's existing conditions — read one with `show(NN, text=None)` or `batch([...])` first (`<div>` lines or `<br>`, `&gt;`/`&lt;`, `<sub>`/`<sup>`, `$…$` for formulas, tables with `colspan`/`rowspan` only).
+- Work out the answer **by brute force**, independently of the reference solution, and check the two agree.
+- Run the exact reference code you will store. Code style: whatever the log's «Решения» says (ask the tutor once if empty).
+- For «find the smallest/largest A»-type problems check A−1 fails and A passes. Design traps (wrong range, A or x from 0, off-by-one, ≥ vs >) so they give **different** answers from the right one.
+- Answers are lists; ints where the task's stored answers are ints, strings where leading zeros or letters matter. Two-column answers follow the task's answer count (CLAUDE.md «Поля ответа»).
+- Data files: generate them locally, check the answer against the file, keep a copy next to the step script.
+
+### 3b. Back up, then write as the tutor
+
+```bash
+timeout 300 ssh -o BatchMode=yes -o ConnectTimeout=30 course@46.8.220.95 'cd ~/course && docker compose exec -T db pg_dump -U postgres -d course --data-only -t task_tree -t problem_variations -t content_revisions -t content_changesets -t topics -t tags -t topics_has_task_tree -t tags_has_task_tree > pre-deploy/before-taskNN-<what>-$(date +%Y%m%d-%H%M).sql'
+scp course@46.8.220.95:'~/course/pre-deploy/before-taskNN-<what>-*.sql' /home/dima/server-backups/
+```
+
+Then a step script, piped after `tools/content/content_ops.py` exactly as in step 0. The helper's functions (read its docstrings): `new_variation`, `rename_variation`, `insert_problem(after_id)` (returns the problem id; chain inserts after the previous new one), `move(id, "down")`, `add_attempt`, `attempts(problem_id)`, `set_content(attempt, text, answer, files=None)`, `upload_condition_file(attempt, name, bytes)`, `set_solutions(attempt, code=[...])`, `create_topic`, `create_tag`, `mark(problem_id, tag_ids)`, `delete_problem`, `show`, `topics`, `sql`.
+
+What lands how:
+- **Drafts** (the tutor reviews and publishes): new variations/problems/attempts (hidden rows with a `create` revision), positions, markers, conditions and answers.
+- **Immediate**: reference solutions (invisible while their attempt is unpublished) and **topics/tags and their links** — they're classification. Students see only tags used on visible problems they have closed, so tagging unpublished problems shows them nothing; retagging a *published* problem does take effect at once — say so to the tutor before doing it.
+- A new variation comes with three problems, one per level, each already titled `lvl1`/`lvl2`/`lvl3` (the marker *is* the first problem of the level). Insert the rest after them.
+- To make controls: insert them at the end of the level, then `move(id, "down")` on the new controls **last first** — moving past the level's last problem switches it into the control group and writes the `control` marker. A move that changes a tag's home level answers 409 until `confirm=True`; stop and tell the tutor instead of confirming blindly.
+- Never touch real content outside the task the tutor named. Make a step script idempotent where you can (look up what exists before creating) and print every id it creates; put the ids in the log.
+
+### 3c. Read back and hand over
+
+`show(NN, text=None)` and compare with the approved outline: order, level, control markers, answers, tags per problem. Then tell the tutor what to review (variation, level, problem numbers) and that it publishes from `/staging`. Deleting an unpublished problem removes it entirely — a mistake is cheap to redo. Update the log (status, ids, «Ждёт проверки»).
+
+## Stage 4 — theory slides and tooltips
+
+After the problems are approved, the same propose → approve → write loop for:
+- **Tooltips** on the task, each variation, topic and tag (`save_tooltip(subject_type, key, blocks)`; keys: `task` = card id, `variation` = node id, `topic`/`tag` = their ids). Topic and tag blocks that give the method away should be `locked: true` (students see them only after closing a problem with that tag). Text blocks are `format: "html"`. Drawings are made by the tutor in the editor.
+- **Theory slides** for the task (`new_slide(task_id)`, `set_slide(id, html)` — HTML pages, 720 px wide, rendered with formulas; the tutor can later redraw them as boards). Propose the slide list first (one idea per slide, in teaching order, referencing the tags), then the text.
+Both land as drafts. Record what was made in the log.
