@@ -2,12 +2,11 @@ import { create } from 'zustand';
 import { fetchUserProgress, SubmitResult } from '@/lib/utils/api';
 import { 
     calculateAllTasksProgress, 
-    calculateAllTopicsCompletion, 
     calculateOverallProgress,
     calculateTaskProgress,
     calculateVariationProgress,
-    checkTopicCompletion,
 } from '@/lib/utils/progressCalculator';
+import { markKeys, useFreshMarks } from '@/lib/utils/topics';
 import { computeLevelState } from '@/lib/utils/progressCalculator';
 import { produce } from 'immer';
 
@@ -34,16 +33,26 @@ export interface VariationCompletion {
         [level: string]: {
             problems: { id: number; progress: number; solvedAttempt: number, lastAttempts: number, reopened?: number[], is_hidden?: boolean }[];
             controls: { id: number; progress: number; solvedAttempt: number, lastAttempts: number, reopened?: number[], is_hidden?: boolean }[];
-            topics: {
-                [topicId: string]: {
-                    id: number;
-                    title: string;
-                    problems: number[];
-                    completion: number;
-                }
-            }
         };
     };
+    topics?: TopicInfo[];
+}
+
+export interface TagInfo {
+    id: number;
+    title: string;
+    level: number | null;
+    total: number;
+    problems: number[];
+}
+
+export interface TopicInfo {
+    id: number;
+    title: string;
+    level: number | null;
+    total: number;
+    problems: number[];
+    tags: TagInfo[];
 }
 export interface CompletionData {
     tasks: {
@@ -78,7 +87,7 @@ interface ProgressStore {
         levelKey: string,
         problemId: number,
         isCorrect: number,
-        server?: Pick<SubmitResult, 'progress' | 'solvedAttempt' | 'lastAttempts' | 'reopened'>,
+        server?: Pick<SubmitResult, 'progress' | 'solvedAttempt' | 'lastAttempts' | 'reopened' | 'topicIds' | 'tagIds'>,
     ) => void;
 }
 
@@ -87,12 +96,11 @@ export const useProgressStore = create<ProgressStore>((set) => ({
     progressData: null,
     loadedUserId: null,
     hydrateProgress: (userId: number, userProgress: CompletionData) => {
-        const withTopics = calculateAllTopicsCompletion(userProgress);
-        const progress = calculateAllTasksProgress(withTopics);
+        const progress = calculateAllTasksProgress(userProgress);
         const finalProgress = calculateOverallProgress(progress);
 
         set({
-            completionData: withTopics,
+            completionData: userProgress,
             progressData: finalProgress,
             loadedUserId: userId
         });
@@ -102,7 +110,6 @@ export const useProgressStore = create<ProgressStore>((set) => ({
         useProgressStore.getState().hydrateProgress(userId, data.userProgress);
     },
     updateProgressAfterSubmit: (taskId, variationOrder, levelKey, problemId, isCorrect, server) => {
-        console.log("isCorrect:", isCorrect);
         const state = useProgressStore.getState();
         const { completionData, progressData } = state;
         if (!completionData || !progressData) return;
@@ -125,8 +132,13 @@ export const useProgressStore = create<ProgressStore>((set) => ({
                 if (isCorrect === 2) problem.lastAttempts += 1;
             }
 
-            for (const [topicId, topic] of Object.entries(level.topics)) {
-                topic.completion = checkTopicCompletion(topic.problems, level.problems);
+            const topicIds = new Set(server?.topicIds ?? []);
+            const tagIds = new Set(server?.tagIds ?? []);
+            for (const topic of variation.topics ?? []) {
+                if (topicIds.has(topic.id) && !topic.problems.includes(problemId)) topic.problems.push(problemId);
+                for (const tag of topic.tags) {
+                    if (tagIds.has(tag.id) && !tag.problems.includes(problemId)) tag.problems.push(problemId);
+                }
             }
 
             const levelState = computeLevelState(variation, parseInt(String(variation.curlvl)) || 0);
@@ -137,6 +149,8 @@ export const useProgressStore = create<ProgressStore>((set) => ({
 
         const updatedTask = updatedCompletion.tasks[taskId];
         const updatedVariation = updatedTask.variations[variationOrder];
+        const learnedBefore = markKeys(completionData.tasks[taskId]?.variations[variationOrder]);
+        useFreshMarks.getState().mark([...markKeys(updatedVariation)].filter((key) => !learnedBefore.has(key)));
         const updatedVariationProgress = calculateVariationProgress(updatedVariation);
 
         const updatedTaskProgress = {

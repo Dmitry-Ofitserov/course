@@ -13,7 +13,7 @@ from ..acting import acting_user
 from ..security import check_password, child_dir, validate_login
 from ..scoring import compute_scores
 from ..study_calendar import moscow_today
-from .. import staging
+from .. import guests, staging, topics
 import asyncpg
 import shutil
 from pathlib import Path
@@ -128,6 +128,13 @@ async def leaderboard(
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
+    if guests.is_guest(user):
+        progress = await _compute_user_progress(conn, user.id)
+        primary, secondary = compute_scores(progress["userProgress"]["tasks"])
+        return {"leaderboard": guests.mock_leaderboard({
+            "id": user.id, "login": user.login, "anonymous": False, "redacted": False,
+            "primaryScore": primary, "secondaryScore": secondary, "lastSubmission": None, "startedAt": None,
+        }), "mock": True}
     return {"leaderboard": await leaderboard_entries(conn, user.id, user.role == "teacher")}
 
 
@@ -196,6 +203,8 @@ async def update_privacy(
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
+    if guests.is_guest(user):
+        raise HTTPException(status_code=403, detail="В пробном аккаунте это недоступно")
     target_id, _ = await acting_user(conn, user, student_id)
     if target_id == user.id and user.role == "teacher":
         raise HTTPException(status_code=400, detail="Выберите ученика")
@@ -261,6 +270,8 @@ async def change_my_password(
     user_manager: UserManager = Depends(get_user_manager),
     conn: asyncpg.Connection = Depends(get_db),
 ):
+    if guests.is_guest(user):
+        raise HTTPException(status_code=403, detail="В пробном аккаунте это недоступно")
     verified, _ = user_manager.password_helper.verify_and_update(
         payload.current_password, user.hashed_password
     )
@@ -336,28 +347,7 @@ async def _compute_user_progress(
     """, user_id)
     progress_rows = dict((node["task_tree_id"], node) for node in progress_rows)
 
-    topics_rows = await conn.fetch("""
-        SELECT id, title
-        FROM topics
-        ORDER BY id
-    """)
-    topics_has_task_tree_rows = await conn.fetch('''
-        SELECT topic_id, task_tree_id
-        FROM topics_has_task_tree 
-        ORDER BY topic_id, task_tree_id
-    ''')
-    topic_names_dict = dict((row['id'], row["title"]) for row in topics_rows)
-    topics_dict = {}
-    for topic in topics_has_task_tree_rows:
-        problem = tree_nodes[topic["task_tree_id"]]
-        variation = tree_nodes[problem["parent_id"]]
-        task = tree_nodes[variation["parent_id"]]
-        dict_key = f"{task["position"]} {variation["position"]}"
-        if dict_key not in topics_dict:
-            topics_dict[dict_key] = {}
-        if topic["topic_id"] not in topics_dict[dict_key]:
-            topics_dict[dict_key][topic["topic_id"]] = { "id": topic["topic_id"], "title": topic_names_dict[topic["topic_id"]], "problems": [] }
-        topics_dict[dict_key][topic["topic_id"]]["problems"].append(topic["task_tree_id"])
+    topic_data = await topics.load(conn)
 
     task_nodes = [node for node in tree_nodes.values() if node['parent_id'] == None]
     variation_nodes = [node for node in tree_nodes.values()
@@ -384,11 +374,9 @@ async def _compute_user_progress(
         task_key = tree_nodes[variation_node["parent_id"]]["position"]
         problems = [[], [], []]
         controls = [[], [], []]
-        topics = [[], [], []]
+        problem_states = {}
         current_level = 1
         is_control = False
-        dict_key = f"{task_key} {variation_key}"
-
         for problem_node in problem_nodes[variation_node['id']]:
             title = problem_node["title"]
             if title:
@@ -412,31 +400,11 @@ async def _compute_user_progress(
                 problems[current_level-1].append(problem_dict)
             else:
                 controls[current_level-1].append(problem_dict)
-        
-        if dict_key in topics_dict:
-            for topic_id, topic in topics_dict[dict_key].items():
-                topic_problems = topic["problems"]
-                for topic_problem in topic_problems:
-                    if topic_problem in [p["id"] for p in problems[0]]:
-                        topics[0].append(topic)
-                        break
-                    elif topic_problem in [p["id"] for p in problems[1]]:
-                        topics[1].append(topic)
-                        break
-                    elif topic_problem in [p["id"] for p in problems[2]]:
-                        topics[2].append(topic)
-                        break
-            for level_idx in range(3):
-                if topics[level_idx]:
-                    level_problem_ids = {p["id"] for p in problems[level_idx]}
-                    topics[level_idx].sort(key=lambda topic: (
-                        min(tree_nodes[problem_id]["position"] 
-                            for problem_id in topic["problems"] 
-                            if problem_id in level_problem_ids),
-                        max(tree_nodes[problem_id]["position"] 
-                            for problem_id in topic["problems"] 
-                            if problem_id in level_problem_ids)
-                    ))
+            problem_states[problem_node["id"]] = topics.ProblemState(
+                level=current_level,
+                solved=problem_dict["solvedAttempt"] > 0,
+                closed=topics.problem_closed(problem_dict["progress"], problem_dict["solvedAttempt"], problem_dict["reopened"]),
+            )
 
         stored_level = int(progress_rows[variation_node["id"]]["progress"]) if variation_node["id"] in progress_rows else 0
         visible_controls = [
@@ -455,21 +423,19 @@ async def _compute_user_progress(
             "curlvl": current_level,
             "realLevel": actual_level,
             "pendingControls": pending_controls(visible_controls, current_level),
+            "topics": topics.variation_topics(topic_data, variation_node["id"], problem_states, include_hidden),
             "levels": {
                 "lvl1": {
                     "problems": problems[0],
                     "controls": controls[0],
-                    "topics": topics[0],
                 },
                 "lvl2": {
                     "problems": problems[1],
                     "controls": controls[1],
-                    "topics": topics[1],
                 },
                 "lvl3": {
                     "problems": problems[2],
                     "controls": controls[2],
-                    "topics": topics[2],
                 },
             }
         }

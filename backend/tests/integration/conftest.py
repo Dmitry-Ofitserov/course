@@ -14,7 +14,7 @@ if os.environ.get("COURSE_TEST_SANDBOX") != "1" or not os.environ.get("DB_NAME",
         returncode=2,
     )
 
-from app import database, kompege, scoring, security, staging
+from app import database, guests, kompege, scoring, security, staging
 from app.auth.backend import get_jwt_strategy
 from app.auth.db import engine
 from app.main import app
@@ -107,6 +107,7 @@ async def fresh_database(password_hash):
     kompege._archive_cache = (0.0, None)
     security.ACCOUNT_THROTTLE.failures.clear()
     security.IP_THROTTLE.failures.clear()
+    guests.GUEST_THROTTLE.failures.clear()
     scoring.set_conversion(scoring.DEFAULT_CONVERSION)
     yield
     if database._pool_loop is asyncio.get_running_loop():

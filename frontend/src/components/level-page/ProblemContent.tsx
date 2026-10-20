@@ -17,7 +17,7 @@ import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 import CopyGuard, { useCopyLocked } from '@/components/CopyGuard';
 import { FileTiles } from './SolutionPanel';
 import { ANALYTICAL_BASE, SPREADSHEET_BASE, useSolutionEditing } from './useSolutionEditing';
-import { codeTabCount, spreadsheetName, visibleToStudents } from '@/lib/utils/solutions';
+import { codeTabCount, spreadsheetName, spreadsheetUrl, visibleToStudents } from '@/lib/utils/solutions';
 import { registerLeaveGuard } from '@/lib/utils/leaveGuard';
 import { SECRET_TYPE, secretFiles } from '@/components/board/widgetTypes';
 
@@ -46,15 +46,15 @@ const AnalyticalTab = ({ content }: { content: AnalyticalPage[] }) => (
 
 const SpreadsheetTab = ({ content }: { content: SpreadsheetEntry[] }) => (
     <div className="space-y-2">
-        {content.map(spreadsheetName).map((filename, idx) => (
+        {content.map((entry, idx) => (
             <a
                 key={idx}
-                href={`${SPREADSHEET_BASE}/${filename}`}
+                href={spreadsheetUrl(entry, SPREADSHEET_BASE)}
                 download
                 className="flex items-center gap-2 p-3 bg-gray-100 rounded hover:bg-gray-200 transition-colors"
             >
                 <span className="text-xl">📊</span>
-                <span className="flex-1">{filename}</span>
+                <span className="flex-1">{spreadsheetName(entry)}</span>
             </a>
         ))}
     </div>

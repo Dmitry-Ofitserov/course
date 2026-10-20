@@ -1,19 +1,22 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Archive, ArrowRightLeft, FilePenLine, ListOrdered, Timer } from 'lucide-react';
+import { Archive, ArrowRightLeft, FilePenLine, ListOrdered, Timer, UserRound } from 'lucide-react';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
+import { confirmLeave } from '@/lib/utils/leaveGuard';
 import StagingBoard from './StagingBoard';
 import BackupsPanel from './BackupsPanel';
 import AnswerCountsPanel from './AnswerCountsPanel';
 import ConversionPanel from './ConversionPanel';
 import AnswerCooldownPanel from './AnswerCooldownPanel';
+import GuestSolutionsPanel from './GuestSolutionsPanel';
 
 const TABS = [
     { key: 'drafts', title: 'Черновики', icon: FilePenLine },
     { key: 'answers', title: 'Поля ответа', icon: ListOrdered },
     { key: 'conversion', title: 'Перевод баллов', icon: ArrowRightLeft },
     { key: 'cooldown', title: 'Пауза ответа', icon: Timer },
+    { key: 'guest', title: 'Пробный аккаунт', icon: UserRound },
     { key: 'backups', title: 'Резервные копии', icon: Archive },
 ] as const;
 
@@ -23,7 +26,7 @@ export default function StagingTabs() {
     const router = useRouter();
     const pathname = usePathname();
     const requested = params.get('tab');
-    const tab = requested === 'backups' || requested === 'answers' || requested === 'conversion' || requested === 'cooldown' ? requested : 'drafts';
+    const tab = TABS.find(({ key }) => key === requested)?.key ?? 'drafts';
 
     if (!isTeacher) return <StagingBoard />;
 
@@ -34,7 +37,7 @@ export default function StagingTabs() {
                     {TABS.map(({ key, title, icon: Icon }) => (
                         <button
                             key={key}
-                            onClick={() => router.replace(key === 'drafts' ? pathname : `${pathname}?tab=${key}`)}
+                            onClick={() => (tab === key || confirmLeave()) && router.replace(key === 'drafts' ? pathname : `${pathname}?tab=${key}`)}
                             className={`flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg ${
                                 tab === key
                                     ? 'bg-white text-gray-800 font-semibold shadow-sm'
@@ -51,6 +54,7 @@ export default function StagingTabs() {
                 : tab === 'answers' ? <AnswerCountsPanel />
                 : tab === 'conversion' ? <ConversionPanel />
                 : tab === 'cooldown' ? <AnswerCooldownPanel />
+                : tab === 'guest' ? <GuestSolutionsPanel />
                 : <StagingBoard />}
         </div>
     );

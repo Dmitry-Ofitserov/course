@@ -19,6 +19,21 @@ test('a solved problem looks right', async ({ page }) => {
     await expect(page).toHaveScreenshot('solve-solved.png', { mask: [page.locator('aside .mt-auto')] });
 });
 
+test('a problem keeps its topics and answer hidden until it is answered', async ({ page }) => {
+    await signIn(page, BORIS);
+    await open(page, '/tasks/1/variations/1/levels/1?problem=1');
+    await expect(page.getByText('Темы задачи и ответы скрыты')).toBeVisible();
+    await expect(page.getByText('Сумма дорог')).toHaveCount(0);
+});
+
+test('the task page lays topics out by level', async ({ page }) => {
+    await signIn(page, ANYA);
+    await open(page, '/tasks/1');
+    await expect(page.getByText('Сумма дорог')).toBeVisible();
+    await expect(page.getByText('Таблицы')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Задание' })).toHaveScreenshot('task-matrix.png');
+});
+
 test('a wrong answer shakes the answer table and leaves progress alone', async ({ page }) => {
     await signIn(page, BORIS);
     await open(page, '/tasks/1/variations/1/levels/1?problem=2');
@@ -53,7 +68,7 @@ test('reaching 100% turns gold only when the fill starts moving and ends on 100%
         (window as unknown as { __frames: typeof frames }).__frames = frames;
         const start = performance.now();
         const tick = () => {
-            const heading = [...document.querySelectorAll('h2')].find((h) => h.textContent?.includes('Строки таблицы'));
+            const heading = [...document.querySelectorAll('h1')].find((h) => h.textContent?.includes('Таблица истинности'));
             const box = heading?.parentElement?.parentElement;
             const number = heading?.nextElementSibling?.querySelector('span');
             const fill = box?.querySelector<HTMLElement>('.progress-fill');

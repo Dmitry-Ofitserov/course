@@ -1,6 +1,6 @@
 'use client';
-import { useState, type ReactNode } from 'react';
-import { useProgressStore } from '@/lib/stores/useProgressStore';
+import { useState } from 'react';
+import { useProgressStore, VariationCompletion, TagInfo, TopicInfo } from '@/lib/stores/useProgressStore';
 import { useProgressPulse } from '@/lib/utils/progressPulse';
 import { ProgressBar, ProgressDelta, ProgressValue } from '@/components/ProgressBar';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
@@ -9,68 +9,98 @@ import { useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
 import { setNodeHidden, createVariation, deleteVariation, renameVariation } from '@/lib/utils/api';
 import Medal from '@/components/Medal';
 import { levelComplete } from '@/lib/utils/progressCalculator';
-import { firstUnsolvedPosition as getFirstUnsolvedPosition, variationLetter } from '@/lib/utils/level';
+import { firstUnsolvedPosition, variationLayerShown, variationLetter, type LetteredVariations } from '@/lib/utils/level';
 import TooltipTarget from '@/components/tooltips/TooltipTarget';
-import { topicSubject, variationSubject } from '@/lib/utils/tooltips';
-import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
+import { tagSubject, topicSubject, variationSubject } from '@/lib/utils/tooltips';
+import { LEVELS, solvedSet, tagLearned, topicActive, topicCells, useFreshStyle, type TopicCell } from '@/lib/utils/topics';
+import TopicsModal from '@/components/topics/TopicsModal';
+import { Eye, EyeOff, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import FitText from '@/components/FitText';
 
-type LevelItem = { id: number; solvedAttempt: number };
-
-function getLevelItems(level: any): LevelItem[] {
-    return [...(level?.problems || []), ...(level?.controls || [])];
+function TagChip({ tag, learned, subject }: { tag: TagInfo; learned: boolean; subject: ReturnType<typeof tagSubject> }) {
+    const fresh = useFreshStyle(`tag:${tag.id}`);
+    return (
+        <TooltipTarget
+            as="div"
+            subject={subject}
+            className={`min-w-0 rounded-[8px] px-2.5 py-1.5 text-[13px] font-medium leading-[1.3] ${fresh.className}`}
+            style={{
+                ...fresh.style,
+                backgroundColor: learned ? 'var(--success)' : 'white',
+                border: learned ? '1.5px solid var(--success-dark)' : '1.5px dashed #9a9a9a',
+                color: learned ? 'var(--text)' : '#404040',
+            }}
+        >
+            {tag.title}
+        </TooltipTarget>
+    );
 }
 
-function getFirstUnsolvedTopicPosition(topic: any, level: any): number {
-    const items = getLevelItems(level);
-    const topicIds = new Set<number>(topic?.problems || []);
-    let firstUnsolved: number | null = null;
-    let lastPosition = 1;
-    items.forEach((item, index) => {
-        if (!topicIds.has(item.id)) return;
-        lastPosition = index + 1;
-        if (firstUnsolved === null && !(item.solvedAttempt > 0)) {
-            firstUnsolved = index + 1;
-        }
-    });
-    return firstUnsolved ?? lastPosition;
+function TopicCellBox({
+    topic,
+    cell,
+    solved,
+    taskId,
+    variationKey,
+    variations,
+}: {
+    topic: TopicInfo;
+    cell: TopicCell;
+    solved: Set<number>;
+    taskId: number;
+    variationKey: string;
+    variations: LetteredVariations;
+}) {
+    const fresh = useFreshStyle(`cell:${topic.id}:${cell.level}`);
+    const empty = cell.tags.length === 0 && !cell.count;
+    return (
+        <div
+            className={`rounded-[10px] p-[7px] grid grid-cols-2 gap-1.5 content-start ${cell.complete ? fresh.className : ''}`}
+            style={{
+                ...(cell.complete ? fresh.style : {}),
+                backgroundColor: empty ? 'transparent' : cell.complete ? 'var(--success-light)' : 'rgba(255,255,255,0.65)',
+                border: '1.5px solid transparent',
+            }}
+        >
+            {cell.tags.map((tag) => (
+                <TagChip
+                    key={tag.id}
+                    tag={tag}
+                    learned={tagLearned(tag, solved)}
+                    subject={tagSubject(tag.id, taskId, variationKey, tag.title, variations)}
+                />
+            ))}
+        </div>
+    );
 }
 
-function VariationMeter({
+function VariationStrip({
     value,
     resetKey,
-    hideValue = false,
     children,
 }: {
     value: number;
     resetKey: number | null;
-    hideValue?: boolean;
-    children: ReactNode;
+    children: React.ReactNode;
 }) {
     const pulse = useProgressPulse(value, resetKey);
     return (
         <>
-            <div className="flex items-center px-[10px] gap-2">
-                {children}
-                {!hideValue && (
-                    <div className="relative shrink-0 flex items-center justify-end text-white/90 font-semibold whitespace-nowrap tabular-nums min-w-[6.5ch]">
-                        <span className="absolute right-full mr-1.5">
-                            <ProgressDelta pulse={pulse} digits={1} className="progress-delta-on-dark text-[12px]" />
-                        </span>
-                        <ProgressValue pulse={pulse} digits={1} onDark className="origin-right" />
-                    </div>
-                )}
-            </div>
-            <div className="flex justify-center">
-                <ProgressBar pulse={pulse} height={8} className="w-[90%]" />
+            {children}
+            <ProgressBar pulse={pulse} height={8} className="flex-1 min-w-[80px]" />
+            <div className="relative shrink-0 min-w-[6.5ch] flex items-center justify-end font-semibold tabular-nums text-[var(--progress-text)]">
+                <span className="absolute right-full mr-1.5">
+                    <ProgressDelta pulse={pulse} digits={1} className="text-[12px]" />
+                </span>
+                <ProgressValue pulse={pulse} digits={1} className="origin-right" />
             </div>
         </>
     );
 }
 
-export default function VariationGrid({ 
-    taskId, 
+export default function VariationGrid({
+    taskId,
     taskType,
     taskTitle,
 }: {
@@ -84,26 +114,30 @@ export default function VariationGrid({
     const { hasInVariation, hasInLevel } = useHomeworkFlags(effectiveUserId);
     const variations = completionData?.tasks?.[taskId]?.variations || {};
     const variationKeys = Object.keys(variations).sort((a, b) => parseInt(a) - parseInt(b));
+    const [renaming, setRenaming] = useState<{ id: number; title: string } | null>(null);
+    const [savingTitle, setSavingTitle] = useState(false);
+    const [topicsFor, setTopicsFor] = useState<string | null>(null);
 
-    const toggleVariationHidden = async (variationId: number | undefined, is_hidden: boolean) => {
-        if (variationId == null) return;
-        await setNodeHidden(variationId, !is_hidden);
+    const reload = async () => {
         if (effectiveUserId != null) await initializeProgress(effectiveUserId);
     };
 
-    const [renaming, setRenaming] = useState<{ id: number; title: string } | null>(null);
-    const [savingTitle, setSavingTitle] = useState(false);
+    const toggleVariationHidden = async (variation: VariationCompletion) => {
+        if (variation.id == null) return;
+        await setNodeHidden(variation.id, !variation.is_hidden);
+        await reload();
+    };
 
     const saveTitle = async () => {
         if (!renaming || savingTitle) return;
-        const current = Object.values(variations).find((v: any) => v?.id === renaming.id) as { title?: string } | undefined;
+        const current = Object.values(variations).find((v) => v?.id === renaming.id);
         if (renaming.title.trim() === (current?.title ?? '').trim()) {
             setRenaming(null);
             return;
         }
         setSavingTitle(true);
         const result = await renameVariation(renaming.id, renaming.title);
-        if (result.ok && effectiveUserId != null) await initializeProgress(effectiveUserId);
+        if (result.ok) await reload();
         setSavingTitle(false);
         if (!result.ok) {
             window.alert(result.error);
@@ -114,239 +148,230 @@ export default function VariationGrid({
 
     const handleCreateVariation = async () => {
         await createVariation(taskId, undefined, taskTitle);
-        if (effectiveUserId != null) await initializeProgress(effectiveUserId);
+        await reload();
     };
 
-    const handleDeleteVariation = async (variationId: number | undefined) => {
-        if (variationId == null) return;
+    const handleDeleteVariation = async (variation: VariationCompletion) => {
+        if (variation.id == null) return;
         if (!window.confirm('Удалить вариацию вместе со всеми заданиями? Действие необратимо.')) return;
-        await deleteVariation(variationId);
-        if (effectiveUserId != null) await initializeProgress(effectiveUserId);
+        await deleteVariation(variation.id);
+        await reload();
     };
-    
+
     if (variationKeys.length === 0 && !isTeacher) {
-        return (
-            <div className="text-center py-8 text-gray-500">
-                Вариаций пока нет
-            </div>
-        );
+        return <div className="text-center py-8 text-gray-500">Вариаций пока нет</div>;
     }
 
+    const iconButton = 'shrink-0 w-7 h-7 rounded-md flex items-center justify-center text-gray-700 hover:bg-white/60';
+    const modalVariation = topicsFor != null ? variations[topicsFor] : undefined;
+
     return (
-        <div className="flex justify-center items-stretch gap-[40px] px-4">
-            {variationKeys.length > 0 && (
-            <div
-                className={`type-${taskType} grid`}
-                style={{
-                    gridTemplateColumns: `repeat(${variationKeys.length}, 450px)`,
-                    columnGap: '40px',
-                    rowGap: '15px',
-                }}
-            >
-            {variationKeys.map((variationKey, colIndex) => {
+        <div className={`type-${taskType} flex flex-col gap-4 px-[40px] pb-[60px]`}>
+            {variationKeys.map((variationKey) => {
                 const variation = variations[variationKey];
                 const levels = variation?.levels || {};
                 const letter = variationLetter(variations, variationKey);
                 const variationTitle = variation?.title || `Вариация ${variationKey}`;
                 const editingTitle = renaming != null && renaming.id === variation?.id;
-                
-                return (
-                    <div key={variationKey} className="contents">
-                        <div 
-                            className={`common-container bg-[var(--type-color)] rounded-[25px] overflow-hidden`}
-                            style={{
-                                gridColumn: colIndex + 1,
-                                gridRow: '1 / 5'
-                            }}
-                        />
-                        
-                        <TooltipTarget
-                            as="div"
-                            subject={variation?.id != null
-                                ? variationSubject(variation.id, taskId, variationKey, variation?.title || '', variations)
-                                : null}
-                            className="bg-[var(--type-color-dark)] font-bold text-lg text-center text-white rounded-t-[25px] py-2 mb-[5px]"
-                            style={{
-                                gridColumn: colIndex + 1,
-                                gridRow: 1,
-                                opacity: variation?.is_hidden ? 0.5 : 1,
-                            }}
-                        >
-                            <VariationMeter
-                                value={progressData?.tasksProgress[taskId]?.variationsProgress[variationKey] || 0}
-                                resetKey={effectiveUserId}
-                                hideValue={editingTitle}
+                const withStrip = variationLayerShown(variations, variationKey);
+                const solved = solvedSet(variation);
+                const topics = (variation?.topics ?? []).filter(topicActive);
+                const variationNumber = parseInt(variationKey);
+
+                const teacherTools = isTeacher && (
+                    <div className="flex items-center gap-0.5">
+                        {!editingTitle && (
+                            <button
+                                onClick={() => toggleVariationHidden(variation)}
+                                title={variation?.is_hidden ? 'Показать студентам' : 'Скрыть от студентов'}
+                                className={iconButton}
                             >
-                                {isTeacher && !editingTitle && (
-                                    <button
-                                        onClick={() => toggleVariationHidden(variation?.id, !!variation?.is_hidden)}
-                                        title={variation?.is_hidden ? 'Показать студентам' : 'Скрыть от студентов'}
-                                        className="shrink-0 text-white/80 hover:text-white"
-                                    >
-                                        {variation?.is_hidden ? <EyeOff size={18} /> : <Eye size={18} />}
-                                    </button>
-                                )}
-                                {isTeacher && !editingTitle && variation?.id != null && (
-                                    <button
-                                        onClick={() => setRenaming({ id: variation.id as number, title: variation.title || '' })}
-                                        title="Переименовать вариацию"
-                                        aria-label="Переименовать вариацию"
-                                        className="shrink-0 text-white/80 hover:text-white"
-                                    >
-                                        <Pencil size={17} />
-                                    </button>
-                                )}
-                                {isTeacher && !editingTitle && (
-                                    <button
-                                        onClick={() => handleDeleteVariation(variation?.id)}
-                                        title="Удалить вариацию"
-                                        className="shrink-0 text-white/80 hover:text-white"
-                                    >
-                                        <Trash2 size={18} />
-                                    </button>
-                                )}
-                                <h2 className="flex-1 min-w-0 flex items-center justify-center gap-2">
-                                    {editingTitle && renaming ? (
-                                        <input
-                                            autoFocus
-                                            value={renaming.title}
-                                            maxLength={100}
-                                            disabled={savingTitle}
-                                            aria-label="Название вариации"
-                                            onChange={(e) => setRenaming({ ...renaming, title: e.target.value })}
-                                            onKeyDown={(e) => {
-                                                if (e.key === 'Enter') saveTitle();
-                                                if (e.key === 'Escape') setRenaming(null);
-                                            }}
-                                            onBlur={saveTitle}
-                                            onFocus={(e) => e.target.select()}
-                                            className="w-full min-w-0 rounded-md px-2 text-center text-lg font-bold text-gray-900 bg-white outline-none"
-                                        />
-                                    ) : <FitText>{letter ? `${letter}) ${variationTitle}` : variationTitle}</FitText>}
-                                    {hasInVariation(taskId, parseInt(variationKey)) && (
-                                        <span
-                                            title="Есть невыполненное домашнее задание"
-                                            className="w-[10px] h-[10px] rounded-full bg-red-500 ring-2 ring-white/70"
-                                        />
-                                    )}
-                                </h2>
-                            </VariationMeter>
-                            
-                        </TooltipTarget>
+                                {variation?.is_hidden ? <EyeOff size={17} /> : <Eye size={17} />}
+                            </button>
+                        )}
+                        {withStrip && !editingTitle && variation?.id != null && (
+                            <button
+                                onClick={() => setRenaming({ id: variation.id as number, title: variation.title || '' })}
+                                title="Переименовать вариацию"
+                                aria-label="Переименовать вариацию"
+                                className={iconButton}
+                            >
+                                <Pencil size={16} />
+                            </button>
+                        )}
+                        {!editingTitle && (
+                            <button onClick={() => handleDeleteVariation(variation)} title="Удалить вариацию" className={iconButton}>
+                                <Trash2 size={17} />
+                            </button>
+                        )}
+                    </div>
+                );
 
-                        
-                        {[1, 2, 3].map((levelNum) => {
-                            const levelKey = `lvl${levelNum}`;
-                            const level = levels[levelKey];
-                            const isLevelSolved = levelComplete(level);
-                            const firstUnsolvedPosition = getFirstUnsolvedPosition(level);
-                            const variationOrder = variationKey;
-                            const levelPending = variation?.pendingControls?.find((pending) => pending.level === levelNum);
-
-                            const levelProblems = level?.problems || [];
-                            const levelControls = level?.controls || [];
-                            const solvedProblems = levelProblems.filter(p => p.solvedAttempt > 0).length;
-                            const solvedControls = levelControls.filter(p => p.solvedAttempt > 0).length;
-
-                            return (
-                                <div
-                                    key={levelKey}
-                                    className={`common-container relative mx-[20px] p-[20px] rounded-[25px] flex gap-3 ${levelNum === 3 ? 'mb-[20px]' : ''}`}
-                                    style={{
-                                        gridColumn: colIndex + 1,
-                                        gridRow: levelNum + 1,
-                                        backgroundColor: isLevelSolved
-                                            ? 'var(--success-light)'
-                                            : 'var(--bg-light)',
-                                        border: `2px solid ${isLevelSolved
-                                            ? 'var(--success-dark)'
-                                            : 'var(--bg-dark)'}`
-                                    }}
+                return (
+                    <section
+                        key={variationKey}
+                        aria-label={withStrip ? `Вариация ${letter ?? variationKey}` : 'Задание'}
+                        className="rounded-[25px] px-[18px] pt-[14px] pb-[18px] flex flex-col gap-2"
+                        style={{ backgroundColor: 'var(--type-color)', opacity: variation?.is_hidden ? 0.6 : 1 }}
+                    >
+                        {withStrip && (
+                            <TooltipTarget
+                                as="div"
+                                subject={variation?.id != null
+                                    ? variationSubject(variation.id, taskId, variationKey, variation?.title || '', variations)
+                                    : null}
+                                className="rounded-[14px] px-4 py-2 flex items-center gap-4"
+                                style={{ backgroundColor: 'var(--type-color-dark)' }}
+                            >
+                                <VariationStrip
+                                    value={progressData?.tasksProgress[taskId]?.variationsProgress[variationKey] || 0}
+                                    resetKey={effectiveUserId}
                                 >
-                                    {hasInLevel(taskId, parseInt(variationKey), levelNum) && (
-                                        <span
-                                            title="Есть невыполненное домашнее задание"
-                                            className="absolute -top-1.5 -right-1.5 w-[14px] h-[14px] rounded-full bg-red-500 ring-2 ring-white"
-                                        />
-                                    )}
-                                    <div className="flex flex-col gap-2 flex-1 min-w-0">
-                                        {level?.topics && Object.values(level.topics).map((topic, i) => {
-                                            const isTopicSolved = topic.completion >= 1;
-                                            const firstUnsolvedTopicPosition = getFirstUnsolvedTopicPosition(topic, level);
-                                            return (
-                                                <TooltipTarget
-                                                    as="div"
-                                                    key={i}
-                                                    subject={topic.id != null
-                                                        ? topicSubject(topic.id, taskId, variationOrder, topic.title, variations)
-                                                        : null}
-                                                >
-                                                <Link
-                                                    className="interactable-element h-[30px] px-2 flex items-center rounded-[10px] cursor-pointer"
-                                                    style={{
-                                                        backgroundColor: isTopicSolved || isLevelSolved
-                                                            ? 'var(--success)'
-                                                            : 'var(--bg-dark)',
-                                                    }}
-                                                    href={`/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${firstUnsolvedTopicPosition}`}
-                                                    aria-label={`task ${taskId} variation ${variationOrder} level ${levelNum} problem ${firstUnsolvedTopicPosition}`}
-                                                >
-                                                    {topic.title}
-                                                </Link>
-                                                </TooltipTarget>
-                                            );
-                                        })}
-                                    </div>
-                                    <Link
-                                        className="interactable-element relative flex flex-col items-center justify-between shrink-0 self-center h-[68px] px-3 py-1 rounded-[15px] cursor-pointer"
-                                        style={{
-                                            backgroundColor: isLevelSolved
-                                                ? 'var(--success)'
-                                                : 'var(--bg-dark)',
-                                        }}
-                                        href={`/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${firstUnsolvedPosition}`}
-                                        aria-label={`task ${taskId} variation ${variationOrder} level ${levelNum} problem ${firstUnsolvedPosition}`}
-                                    >
-                                        {levelPending && (
+                                    {teacherTools}
+                                    <h2 className="m-0 shrink min-w-0 max-w-[50%] flex items-center gap-2 text-[16px] font-bold">
+                                        {editingTitle && renaming ? (
+                                            <input
+                                                autoFocus
+                                                value={renaming.title}
+                                                maxLength={100}
+                                                disabled={savingTitle}
+                                                aria-label="Название вариации"
+                                                onChange={(e) => setRenaming({ ...renaming, title: e.target.value })}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter') saveTitle();
+                                                    if (e.key === 'Escape') setRenaming(null);
+                                                }}
+                                                onBlur={saveTitle}
+                                                onFocus={(e) => e.target.select()}
+                                                className="w-[360px] max-w-full rounded-md px-2 text-[16px] font-bold text-gray-900 bg-white outline-none"
+                                            />
+                                        ) : (
+                                            <FitText>{letter ? `${letter}) ${variationTitle}` : variationTitle}</FitText>
+                                        )}
+                                        {hasInVariation(taskId, variationNumber) && (
                                             <span
-                                                title={`Задание обновлено: новых контрольных на этом уровне - ${levelPending.count}`}
+                                                title="Есть невыполненное домашнее задание"
+                                                className="shrink-0 w-[10px] h-[10px] rounded-full bg-red-500 ring-2 ring-white/70"
+                                            />
+                                        )}
+                                    </h2>
+                                </VariationStrip>
+                            </TooltipTarget>
+                        )}
+
+                        <div className="grid grid-cols-[220px_repeat(3,minmax(0,1fr))] gap-2">
+                            <div className="flex items-center gap-1 min-w-0">
+                                {!withStrip && teacherTools}
+                                {isTeacher && variation?.id != null && (
+                                    <button
+                                        onClick={() => setTopicsFor(variationKey)}
+                                        className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[13px] font-semibold bg-white/60 hover:bg-white"
+                                    >
+                                        <Tags size={15} /> Темы и теги
+                                    </button>
+                                )}
+                            </div>
+
+                            {LEVELS.map((levelNum) => {
+                                const level = levels[`lvl${levelNum}`];
+                                const isLevelSolved = levelComplete(level);
+                                const levelProblems = level?.problems || [];
+                                const levelControls = level?.controls || [];
+                                const solvedProblems = levelProblems.filter((p) => p.solvedAttempt > 0).length;
+                                const solvedControls = levelControls.filter((p) => p.solvedAttempt > 0).length;
+                                const pending = variation?.pendingControls?.find((item) => item.level === levelNum);
+                                const position = firstUnsolvedPosition(level);
+                                return (
+                                    <Link
+                                        key={levelNum}
+                                        href={`/tasks/${taskId}/variations/${variationKey}/levels/${levelNum}?problem=${position}`}
+                                        aria-label={`task ${taskId} variation ${variationKey} level ${levelNum} problem ${position}`}
+                                        className="interactable-element relative flex items-center gap-2.5 px-3.5 py-1.5 rounded-[14px] text-gray-900 no-underline"
+                                        style={{
+                                            backgroundColor: isLevelSolved ? 'var(--success)' : 'white',
+                                            border: `2px solid ${isLevelSolved ? 'var(--success-dark)' : 'transparent'}`,
+                                        }}
+                                    >
+                                        {pending && (
+                                            <span
+                                                title={`Задание обновлено: новых контрольных на этом уровне - ${pending.count}`}
                                                 className="absolute -top-1.5 -left-1.5 w-[18px] h-[18px] rounded-full bg-red-600 text-white text-[12px] font-bold flex items-center justify-center ring-2 ring-white"
                                             >
                                                 !
                                             </span>
                                         )}
-                                        <Medal level={levelNum} size={36} />
-                                        <span className="font-bold text-[13px] text-gray-700 flex items-center gap-[5px] leading-none">
-                                            <span title="Решено задач">
-                                                {solvedProblems}/{levelProblems.length}
-                                            </span>
+                                        {hasInLevel(taskId, variationNumber, levelNum) && (
+                                            <span
+                                                title="Есть невыполненное домашнее задание"
+                                                className="absolute -top-1.5 -right-1.5 w-[14px] h-[14px] rounded-full bg-red-500 ring-2 ring-white"
+                                            />
+                                        )}
+                                        <Medal level={levelNum} size={28} showNumber={false} />
+                                        <span className="flex-1 text-[15px] font-semibold">Уровень {levelNum}</span>
+                                        <span className="text-[13px] font-bold tabular-nums flex items-center gap-[5px]">
+                                            <span title="Решено задач">{solvedProblems}/{levelProblems.length}</span>
                                             {levelControls.length > 0 && (
                                                 <>
                                                     <span className="w-px h-[11px] bg-gray-500/40" />
-                                                    <span title="Решено контрольных" className="text-gray-900">
-                                                        {solvedControls}/{levelControls.length}
-                                                    </span>
+                                                    <span title="Решено контрольных">{solvedControls}/{levelControls.length}</span>
                                                 </>
                                             )}
                                         </span>
                                     </Link>
+                                );
+                            })}
+
+                            {topics.map((topic) => (
+                                <div key={topic.id} className="contents">
+                                    <TooltipTarget
+                                        as="div"
+                                        subject={topicSubject(topic.id, taskId, variationKey, topic.title, variations)}
+                                        className="rounded-[10px] px-3.5 py-2.5 text-[14px] font-semibold leading-[1.3]"
+                                        style={{ backgroundColor: 'var(--type-color-dark)' }}
+                                    >
+                                        {topic.title}
+                                    </TooltipTarget>
+                                    {topicCells(topic, solved).map((cell) => (
+                                        <TopicCellBox
+                                            key={cell.level}
+                                            topic={topic}
+                                            cell={cell}
+                                            solved={solved}
+                                            taskId={taskId}
+                                            variationKey={variationKey}
+                                            variations={variations}
+                                        />
+                                    ))}
                                 </div>
-                            );
-                        })}
-                    </div>
+                            ))}
+                        </div>
+                    </section>
                 );
             })}
-            </div>
-            )}
+
             {isTeacher && (
                 <button
                     onClick={handleCreateVariation}
                     title="Добавить вариацию"
-                    className="self-stretch min-h-[300px] w-[90px] flex flex-col items-center justify-center gap-2 rounded-[25px] border-2 border-dashed border-gray-300 text-gray-400 hover:border-green-400 hover:text-green-500 transition-colors"
+                    className="self-start h-11 px-4 flex items-center gap-2 rounded-[14px] border-2 border-dashed border-gray-300 text-gray-500 hover:border-green-400 hover:text-green-600 transition-colors"
                 >
-                    <Plus size={32} />
+                    <Plus size={20} />
                     <span className="text-sm font-medium">Вариация</span>
                 </button>
+            )}
+
+            {modalVariation?.id != null && topicsFor != null && (
+                <TopicsModal
+                    taskId={taskId}
+                    variationOrder={topicsFor}
+                    variationId={modalVariation.id}
+                    variations={variations}
+                    title={variationLayerShown(variations, topicsFor)
+                        ? `${taskId} ${variationLetter(variations, topicsFor) ?? ''}) ${modalVariation.title || ''}`
+                        : `${taskId}. ${taskTitle ?? ''}`}
+                    onClose={() => setTopicsFor(null)}
+                    onChanged={reload}
+                />
             )}
         </div>
     );

@@ -9,7 +9,8 @@ from fastapi_users.jwt import decode_jwt
 from ..database import connection
 from ..auth.manager import SECRET
 from ..security import app_route, origin_allowed
-from .. import notify
+from .. import guests, notify
+from ..usage import Meter
 from .lessons import LESSON_AUTO_CLOSE_HOURS, on_lesson_state
 
 MAX_CONNECTIONS_PER_USER = 20
@@ -21,15 +22,28 @@ AUDIENCE = ["fastapi-users:auth"]
 STALE_SECONDS = 45
 
 
+GUEST_TOUCH_SECONDS = 30
+
+
 class Client:
-    def __init__(self, websocket: WebSocket, user_id: int, login: str, role: str):
+    def __init__(self, websocket: WebSocket, user_id: int, login: str, role: str, impersonated: bool = False):
         self.websocket = websocket
         self.user_id = user_id
         self.login = login
         self.role = role
         self.route = "/"
         self.focused = True
+        self.idle = False
         self.touched = time.monotonic()
+        self.guest_touched = 0.0
+        self.meter = Meter(user_id, role, impersonated)
+
+    async def track(self) -> None:
+        await self.meter.tick(self.focused and not self.idle, self.route.startswith("/board"))
+        if self.role == guests.GUEST_ROLE and time.monotonic() - self.guest_touched > GUEST_TOUCH_SECONDS:
+            self.guest_touched = time.monotonic()
+            async with connection() as conn:
+                await guests.touch(conn, self.user_id)
 
     async def send(self, payload: dict) -> None:
         try:
@@ -69,7 +83,7 @@ async def _active_students(conn: asyncpg.Connection) -> set[int]:
 
 async def _roster(conn: asyncpg.Connection, active: set[int]) -> list[dict]:
     rows = await conn.fetch(
-        "SELECT id, login, is_anonymous FROM users WHERE role <> 'teacher' AND is_active ORDER BY position NULLS LAST, login"
+        "SELECT id, login, is_anonymous FROM users WHERE role = 'student' AND is_active ORDER BY position NULLS LAST, login"
     )
     return [
         {
@@ -117,6 +131,14 @@ async def _broadcast() -> None:
                     "type": "presence",
                     "students": roster,
                     "followWith": _follow.get(client.user_id),
+                })
+            elif client.role == guests.GUEST_ROLE:
+                await client.send({
+                    "type": "presence",
+                    "teacher": None,
+                    "students": [],
+                    "lessonActive": True,
+                    "followWith": None,
                 })
             else:
                 await client.send({
@@ -177,7 +199,10 @@ async def presence_socket(websocket: WebSocket):
 
     try:
         await websocket.accept()
-        client = Client(websocket, row["id"], row["login"], row["role"])
+        client = Client(
+            websocket, row["id"], row["login"], row["role"],
+            impersonated=bool(websocket.cookies.get("course_impersonator")),
+        )
         _clients.setdefault(user_id, []).append(client)
         await _broadcast()
 
@@ -205,11 +230,13 @@ async def presence_socket(websocket: WebSocket):
                     partner = _partner(user_id)
                     if partner is not None and not message.get("induced"):
                         await _push_route(partner, route)
+                    await client.track()
                     await _broadcast()
 
             elif kind == "focus":
                 if isinstance(message.get("focused"), bool):
                     client.focused = message["focused"]
+                    await client.track()
                     await _broadcast()
 
             elif kind == "follow_start" and client.role == "teacher":
@@ -234,6 +261,11 @@ async def presence_socket(websocket: WebSocket):
                 await _broadcast()
 
             elif kind == "ping":
+                if isinstance(message.get("idle"), bool):
+                    client.idle = message["idle"]
+                if isinstance(message.get("focused"), bool):
+                    client.focused = message["focused"]
+                await client.track()
                 await client.send({"type": "pong"})
 
     except WebSocketDisconnect:
@@ -263,3 +295,4 @@ async def _on_lesson_state(lesson_id: int, active: bool) -> None:
 
 
 on_lesson_state(_on_lesson_state)
+guests.set_live_check(lambda user_id: any(_fresh(c) for c in _clients.get(user_id, [])))

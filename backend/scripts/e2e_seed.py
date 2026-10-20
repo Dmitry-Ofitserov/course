@@ -59,6 +59,7 @@ async def seed_content(conn: asyncpg.Connection) -> dict:
         )
 
     problems: dict = {}
+    variations: dict = {}
     for task, task_title, variation_title, levels in VARIATIONS:
         task_id = await conn.fetchval(
             "INSERT INTO task_tree (parent_id, title, position) VALUES (NULL, $1, $2) RETURNING id", task_title, task,
@@ -66,6 +67,7 @@ async def seed_content(conn: asyncpg.Connection) -> dict:
         variation_id = await conn.fetchval(
             "INSERT INTO task_tree (parent_id, title, position) VALUES ($1, $2, 1) RETURNING id", task_id, variation_title,
         )
+        variations[task] = variation_id
         node_position = 0
         for level, (plain, controls) in enumerate(levels, start=1):
             for index in range(plain + controls):
@@ -103,10 +105,19 @@ async def seed_content(conn: asyncpg.Connection) -> dict:
                 slide_id, task,
             )
 
-    graphs = await conn.fetchval("INSERT INTO topics (title) VALUES ('Графы') RETURNING id")
-    await conn.execute("INSERT INTO topics (title) VALUES ('Таблицы')")
+    graphs = await conn.fetchval(
+        "INSERT INTO topics (title, variation_id, position) VALUES ('Графы', $1, 1) RETURNING id", variations[1],
+    )
+    await conn.execute("INSERT INTO topics (title, variation_id, position) VALUES ('Таблицы', $1, 2)", variations[1])
+    roads = await conn.fetchval(
+        "INSERT INTO tags (topic_id, title, position) VALUES ($1, 'Сумма дорог', 1) RETURNING id", graphs,
+    )
+    await conn.execute("INSERT INTO tags (topic_id, title, position) VALUES ($1, 'Кратчайший путь', 2)", graphs)
     await conn.execute(
         "INSERT INTO topics_has_task_tree (topic_id, task_tree_id) VALUES ($1, $2)", graphs, problems[(1, 1, 1)],
+    )
+    await conn.execute(
+        "INSERT INTO tags_has_task_tree (tag_id, task_tree_id) VALUES ($1, $2)", roads, problems[(1, 1, 1)],
     )
     return problems
 

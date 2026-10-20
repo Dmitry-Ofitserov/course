@@ -78,7 +78,7 @@ export default function InfoTooltipLayer() {
         const onKeyDown = (event: KeyboardEvent) => {
             const state = useTooltipStore.getState();
             if (event.key === 'Escape') {
-                if (state.active) closeTooltipNow();
+                if (state.active && !document.querySelector('[data-e2e="slide-board-editor"]')) closeTooltipNow();
                 return;
             }
             if (event.key !== PIN_KEY || event.repeat) return;

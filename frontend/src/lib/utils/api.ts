@@ -88,6 +88,120 @@ export interface LeaderboardEntry {
     secondaryScore: number;
     lastSubmission: string | null;
     startedAt: string | null;
+    mock?: boolean;
+}
+
+export async function startGuest(): Promise<{ ok: true } | { ok: false; error: string }> {
+    const res = await apiFetch(`${API_BASE_URL}/api/guest/start`, { method: 'POST', credentials: 'include' });
+    if (res.ok) return { ok: true };
+    const { error } = await parseResult(res);
+    return { ok: false, error: error ?? 'Не удалось войти' };
+}
+
+export async function restartGuest(): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/guest/restart`, { method: 'POST', credentials: 'include' });
+    return res.ok;
+}
+
+export async function leaveGuest(): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/guest/leave`, { method: 'POST', credentials: 'include' });
+    return res.ok;
+}
+
+export interface GuestSolutions {
+    code: string[];
+    analytical: { html: string; board?: SlideBoard | null }[];
+    spreadsheet: string[];
+}
+
+export async function fetchGuestSolutions(): Promise<GuestSolutions | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/guest/solutions`, { credentials: 'include' });
+    return res.ok ? res.json() : null;
+}
+
+export async function saveGuestSolutions(value: GuestSolutions): Promise<Result<GuestSolutions>> {
+    const res = await apiFetch(`${API_BASE_URL}/api/guest/solutions`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(value),
+    });
+    return jsonResult<GuestSolutions>(res);
+}
+
+export async function uploadGuestSolutionImage(file: File): Promise<string | null> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await apiFetch(`${API_BASE_URL}/api/guest/solutions/image`, {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.filename ? `${API_BASE_URL}/uploads/guest-solutions/${data.filename}` : null;
+}
+
+export async function uploadGuestSolutionSpreadsheet(file: File): Promise<Result<string>> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await apiFetch(`${API_BASE_URL}/api/guest/solutions/spreadsheet`, {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+    });
+    const result = await jsonResult<{ filename: string }>(res);
+    return result.ok ? { ok: true, data: result.data.filename } : result;
+}
+
+export interface UsageMeasures {
+    visits: number;
+    seconds: number;
+    answers: number;
+    teacherAnswers: number;
+    solved: number;
+    lessons: number;
+    homework: number;
+    boardSeconds: number;
+    answered?: number;
+}
+
+export interface UsagePeriods {
+    week: UsageMeasures;
+    total: UsageMeasures;
+}
+
+export interface UsageSummary {
+    students: (UsagePeriods & { id: number; login: string; lastSeen: string | null })[];
+    total: UsagePeriods;
+    guests: UsagePeriods;
+}
+
+export interface UsageSession {
+    guestNumber: number | null;
+    startedAt: string;
+    lastSeenAt: string;
+    activeSeconds: number;
+    boardSeconds: number;
+    answers: number;
+    solved: number;
+}
+
+export interface UsageActivity {
+    sessions: UsageSession[];
+    grid: number[][];
+    gridDays: number;
+}
+
+export async function fetchUsageSummary(): Promise<UsageSummary | null> {
+    const res = await apiFetch(`${API_BASE_URL}/api/stats`, { credentials: 'include' });
+    return res.ok ? res.json() : null;
+}
+
+export async function fetchUsageActivity(userId: number | null): Promise<UsageActivity | null> {
+    const query = userId == null ? '' : `?user_id=${userId}`;
+    const res = await apiFetch(`${API_BASE_URL}/api/stats/activity${query}`, { credentials: 'include' });
+    return res.ok ? res.json() : null;
 }
 
 export async function fetchLeaderboard(): Promise<LeaderboardEntry[]> {
@@ -257,6 +371,8 @@ export interface SubmitResult {
     solvedAttempt?: number;
     lastAttempts?: number | null;
     reopened?: number[];
+    topicIds?: number[];
+    tagIds?: number[];
 }
 
 export async function submitProblemAnswer(
@@ -358,7 +474,7 @@ export interface VariationContent {
     session_uploads?: { analytical: string[]; spreadsheet: string[]; condition: string[] };
 }
 
-export type SpreadsheetEntry = string | { name: string; hidden?: boolean };
+export type SpreadsheetEntry = string | { name: string; hidden?: boolean; guest?: boolean };
 
 export interface CorrectSolutions {
     code: string[];
@@ -494,12 +610,13 @@ async function parseData<T>(res: Response): Promise<ActionResult<T>> {
     return { ok: false, error: error ?? '' };
 }
 
-export async function moveProblem(nodeId: number, direction: 'up' | 'down') {
-    const res = await apiFetch(`${API_BASE_URL}/tasks/nodes/${nodeId}/move?direction=${direction}`, {
+export async function moveProblem(nodeId: number, direction: 'up' | 'down', confirm = false) {
+    const res = await apiFetch(`${API_BASE_URL}/tasks/nodes/${nodeId}/move?direction=${direction}${confirm ? '&confirm=true' : ''}`, {
         method: 'POST',
         credentials: 'include',
     });
-    return parseData<{ level: number; problem: number }>(res);
+    const result = await parseData<{ level: number; problem: number }>(res);
+    return { ...result, needsConfirm: res.status === 409 };
 }
 
 export async function deleteProblem(nodeId: number) {
@@ -754,7 +871,7 @@ export interface TestUserSolutions {
 
 export interface TestCorrectSolutions {
     analytical: AnalyticalPage[];
-    spreadsheet: string[];
+    spreadsheet: SpreadsheetEntry[];
     code: string[];
 }
 
@@ -1702,77 +1819,60 @@ export async function uploadTheoryImage(slideId: number, file: File): Promise<st
     return data.filename ?? null;
 }
 
-export interface CategorizedTopic {
+export interface EditableTag {
     id: number;
     title: string;
-    places: string[];
-    problems: number;
-    controls: number;
+    problems: number[];
 }
 
-export async function renameTopic(topicId: number, title: string): Promise<{ id: number; title: string } | { error: string }> {
-    const res = await apiFetch(`${API_BASE_URL}/tasks/topics/${topicId}`, {
-        method: 'PATCH',
+export interface EditableTopic {
+    id: number;
+    title: string;
+    problems: number[];
+    tags: EditableTag[];
+}
+
+export interface TopicProblem {
+    id: number;
+    level: number;
+    number: number;
+    control: boolean;
+    hidden: boolean;
+}
+
+export interface VariationTopics {
+    topics: EditableTopic[];
+    problems: TopicProblem[];
+}
+
+async function topicCall<T>(path: string, method = 'GET', body?: unknown): Promise<ActionResult<T>> {
+    const res = await apiFetch(`${API_BASE_URL}/api/topics${path}`, {
+        method,
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title }),
+        headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) return { error: data?.detail || 'Не удалось переименовать тему' };
-    return data;
+    return parseData<T>(res);
 }
 
-export interface CategorizedTopics {
-    orphaned: CategorizedTopic[];
-    current_level: CategorizedTopic[];
-    same_variation: CategorizedTopic[];
-    same_task: CategorizedTopic[];
-    other: CategorizedTopic[];
-}
-
-export async function createTopic(title: string): Promise<{ id: number; title: string } | { error: string }> {
-    const res = await apiFetch(`${API_BASE_URL}/tasks/topics`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title }),
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) return { error: data?.detail || 'Не удалось создать тему' };
-    return data;
-}
-
-export async function getCategorizedTopics(
-    taskId: number,
-    variationOrder: number,
-    level: number,
-): Promise<CategorizedTopics | null> {
-    const res = await apiFetch(
-        `${API_BASE_URL}/tasks/${taskId}/variations/${variationOrder}/levels/${level}/topics`,
-        { credentials: 'include' }
-    );
-    if (!res.ok) return null;
-    return res.json();
-}
-
-export async function getProblemTopics(problemId: number): Promise<number[]> {
-    const res = await apiFetch(`${API_BASE_URL}/api/problems/${problemId}/topics`, {
-        credentials: 'include',
-    });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.topic_ids ?? [];
-}
-
-export async function updateProblemTopics(problemId: number, topicIds: number[]): Promise<boolean> {
-    const res = await apiFetch(`${API_BASE_URL}/api/problems/${problemId}/topics`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic_ids: topicIds }),
-    });
-    return res.ok;
-}
+export const fetchVariationTopics = (variationId: number) =>
+    topicCall<VariationTopics>(`/variations/${variationId}`);
+export const createTopic = (variationId: number, title: string) =>
+    topicCall<{ id: number; title: string }>(`/variations/${variationId}`, 'POST', { title });
+export const renameTopic = (topicId: number, title: string) =>
+    topicCall<{ id: number; title: string }>(`/${topicId}`, 'PATCH', { title });
+export const deleteTopic = (topicId: number) => topicCall<{ status: string }>(`/${topicId}`, 'DELETE');
+export const moveTopic = (topicId: number, direction: 'up' | 'down') =>
+    topicCall<{ status: string }>(`/${topicId}/move?direction=${direction}`, 'POST');
+export const createTag = (topicId: number, title: string) =>
+    topicCall<{ id: number; title: string }>(`/${topicId}/tags`, 'POST', { title });
+export const updateTag = (tagId: number, patch: { title?: string; topic_id?: number }) =>
+    topicCall<{ id: number; title: string; topic_id: number }>(`/tags/${tagId}`, 'PATCH', patch);
+export const deleteTag = (tagId: number) => topicCall<{ status: string }>(`/tags/${tagId}`, 'DELETE');
+export const moveTag = (tagId: number, direction: 'up' | 'down') =>
+    topicCall<{ status: string }>(`/tags/${tagId}/move?direction=${direction}`, 'POST');
+export const setProblemMarks = (problemId: number, topicIds: number[], tagIds: number[]) =>
+    topicCall<{ topicIds: number[]; tagIds: number[] }>(`/problems/${problemId}`, 'PUT', { topic_ids: topicIds, tag_ids: tagIds });
 
 export interface TaskCardConfig {
     id: string;
@@ -1848,12 +1948,16 @@ export async function renameTaskCard(taskId: string, title: string): Promise<boo
     return res.ok;
 }
 
-export type TooltipSubjectType = 'group' | 'task' | 'variation' | 'topic';
+export type TooltipSubjectType = 'group' | 'task' | 'variation' | 'topic' | 'tag';
 
 export interface TooltipBlock {
     title: string;
     body: string;
-    format?: 'markdown' | 'html';
+    format?: 'markdown' | 'html' | 'board';
+    locked?: boolean;
+    sealed?: boolean;
+    guest?: boolean;
+    board?: SlideBoard;
 }
 
 export interface TooltipRecord {

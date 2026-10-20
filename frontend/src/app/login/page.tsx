@@ -1,9 +1,10 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { startProgressIntro } from '@/lib/utils/progressPulse';
-import { LoginThrottled } from '@/lib/utils/api';
+import { LoginThrottled, startGuest } from '@/lib/utils/api';
+import { GUEST_FLAG } from '@/components/auth/GuestBanner';
 
 export default function LoginPage() {
     const router = useRouter();
@@ -12,6 +13,37 @@ export default function LoginPage() {
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    const [guestEnded, setGuestEnded] = useState(false);
+    const [startingGuest, setStartingGuest] = useState(false);
+
+    useEffect(() => {
+        try {
+            if (localStorage.getItem(GUEST_FLAG)) {
+                localStorage.removeItem(GUEST_FLAG);
+                setGuestEnded(true);
+            }
+        } catch {
+            /* приватный режим */
+        }
+    }, []);
+
+    const handleGuest = async () => {
+        setError(null);
+        setStartingGuest(true);
+        const result = await startGuest();
+        if (!result.ok) {
+            setStartingGuest(false);
+            setError(result.error);
+            return;
+        }
+        try {
+            localStorage.setItem(GUEST_FLAG, '1');
+        } catch {
+            /* приватный режим */
+        }
+        startProgressIntro();
+        window.location.href = '/';
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -39,6 +71,12 @@ export default function LoginPage() {
                 className="bg-white rounded-2xl shadow-md p-8 w-[360px] flex flex-col gap-4"
             >
                 <h1 className="text-xl font-bold text-center text-gray-800">Вход</h1>
+
+                {guestEnded && (
+                    <p className="text-sm text-gray-700 bg-gray-100 rounded-lg px-3 py-2">
+                        Пробная сессия закончилась: после 10 минут без дела она удаляется. Можно начать новую.
+                    </p>
+                )}
 
                 <label className="flex flex-col gap-1 text-sm text-gray-700">
                     Логин
@@ -72,6 +110,24 @@ export default function LoginPage() {
                 >
                     {submitting ? 'Вход...' : 'Войти'}
                 </button>
+
+                <div className="flex items-center gap-3 text-xs text-gray-500">
+                    <span className="flex-1 h-px bg-gray-200" />
+                    или
+                    <span className="flex-1 h-px bg-gray-200" />
+                </div>
+
+                <button
+                    type="button"
+                    onClick={handleGuest}
+                    disabled={startingGuest}
+                    className="border-2 border-gray-200 hover:border-green-400 disabled:opacity-60 text-gray-800 font-semibold rounded-lg py-2 transition-colors"
+                >
+                    {startingGuest ? 'Готовим пробный аккаунт…' : 'Попробовать без регистрации'}
+                </button>
+                <p className="text-xs text-gray-500 text-center -mt-2">
+                    Пробный ученик с готовым прогрессом. Всё сотрётся через 10 минут после ухода.
+                </p>
             </form>
         </div>
     );

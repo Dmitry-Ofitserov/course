@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import Sidebar from '@/components/home-page/Sidebar';
 import ImpersonationExit from '@/components/impersonation/ImpersonationExit';
+import GuestBanner from '@/components/auth/GuestBanner';
 import Topbar from '@/components/home-page/Topbar';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewStore, useViewedUserId } from '@/lib/stores/useViewStore';
@@ -102,8 +103,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         return (
             <>
                 {children}
-                <div className="fixed left-3 bottom-3 z-[60]">
+                <div className="fixed left-3 bottom-3 z-[60] flex flex-col gap-2">
                     <ImpersonationExit />
+                    {pathname !== '/login' && <GuestBanner />}
                 </div>
             </>
         );

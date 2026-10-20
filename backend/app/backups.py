@@ -32,14 +32,13 @@ MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
 SECTIONS = [
     ("tasks", "Задания"),
     ("home", "Главная"),
-    ("topics", "Темы"),
     ("theory", "Теория"),
     ("tests", "Тесты"),
     ("students", "Ученики"),
     ("settings", "Настройки"),
 ]
 SECTION_OF = {
-    "task": "tasks", "home": "home", "topics": "topics", "slide_groups": "theory", "theory": "theory",
+    "task": "tasks", "home": "home", "topics": "tasks", "slide_groups": "theory", "theory": "theory",
     "test_panels": "tests", "test": "tests", "student": "students", "settings": "settings",
 }
 RESTORE_RANK = {
@@ -47,7 +46,7 @@ RESTORE_RANK = {
     "test_panels": 5, "test": 6, "settings": 7, "student": 8,
 }
 
-CONTENT_UPLOADS = ["problem-files", "correct-solutions", "problems", "theory", "tooltips", "test-files"]
+CONTENT_UPLOADS = ["problem-files", "correct-solutions", "problems", "theory", "tooltips", "test-files", "guest-solutions"]
 STUDENT_UPLOADS = ["test-solutions", "board"]
 EXCLUDED_COLUMNS = {"users": {"last_location"}}
 NO_UPDATE_COLUMNS = {"users": {"password"}}
@@ -63,11 +62,11 @@ DRAFT_KINDS = {
     "score_conversion": "conversion",
 }
 KNOWN_TABLES = {
-    "task_tree", "problem_variations", "topics_has_task_tree", "task_cards", "info_tooltips",
+    "task_tree", "problem_variations", "topics_has_task_tree", "tags", "tags_has_task_tree", "task_cards", "info_tooltips",
     "task_groups", "topics", "slide_groups", "theory_slides", "theory_slide_tasks", "test_panels", "tests", "test_tasks",
     "users", "lessons", "lesson_tasks", "lesson_tests", "lesson_custom_problems", "student_goals", "user_progress",
     "user_solutions", "submission_log", "test_answers", "test_submissions", "test_user_solutions",
-    "course_settings", "task_answer_counts", "score_conversion",
+    "course_settings", "task_answer_counts", "score_conversion", "usage_sessions", "usage_hours",
 }
 
 LOCK = asyncio.Lock()
@@ -93,6 +92,9 @@ SUBTREE = (
     "UNION ALL SELECT n.id FROM task_tree n JOIN s ON n.parent_id = s.id) SELECT id FROM s"
 )
 STUDENT_LESSONS = "SELECT id FROM lessons WHERE student_id = $1"
+TASK_TOPICS = f"SELECT id FROM topics WHERE variation_id IN ({SUBTREE})"
+TASK_TOPICS_2 = TASK_TOPICS.replace("$1", "$2")
+LEGACY_KEYS = {"topics"}
 
 
 def card_position(card: str) -> int:
@@ -110,13 +112,18 @@ def entries_for(key: str) -> list[Entry]:
         return [
             Entry("task_tree", f"id IN ({SUBTREE})", (position,)),
             Entry("problem_variations", f"task_tree_id IN ({SUBTREE})", (position,)),
+            Entry("topics", f"variation_id IN ({SUBTREE})", (position,)),
+            Entry("tags", f"topic_id IN ({TASK_TOPICS})", (position,)),
             Entry("topics_has_task_tree", f"task_tree_id IN ({SUBTREE})", (position,)),
+            Entry("tags_has_task_tree", f"task_tree_id IN ({SUBTREE})", (position,)),
             Entry("task_cards", "task_id = $1", (arg,), columns=["task_id", "title"], update_only=True),
             Entry(
                 "info_tooltips",
                 "(subject_type = 'task' AND subject_key = $1) OR (subject_type = 'variation' AND subject_key IN "
                 "(SELECT v.id::text FROM task_tree v JOIN task_tree r ON r.id = v.parent_id "
-                "WHERE r.parent_id IS NULL AND r.position = $2))",
+                "WHERE r.parent_id IS NULL AND r.position = $2)) "
+                f"OR (subject_type = 'topic' AND subject_key IN (SELECT id::text FROM ({TASK_TOPICS_2}) t)) "
+                f"OR (subject_type = 'tag' AND subject_key IN (SELECT id::text FROM tags WHERE topic_id IN ({TASK_TOPICS_2})))",
                 (arg, position),
                 delete_first=True,
             ),
@@ -128,10 +135,7 @@ def entries_for(key: str) -> list[Entry]:
             Entry("info_tooltips", "subject_type = 'group'", delete_first=True),
         ]
     if kind == "topics":
-        return [
-            Entry("topics", "TRUE"),
-            Entry("info_tooltips", "subject_type = 'topic'", delete_first=True),
-        ]
+        return [Entry("topics", "FALSE"), Entry("info_tooltips", "FALSE")]
     if kind == "slide_groups":
         return [Entry("slide_groups", "TRUE")]
     if kind == "theory":
@@ -164,6 +168,8 @@ def entries_for(key: str) -> list[Entry]:
             Entry("test_answers", "user_id = $1", by_user),
             Entry("test_submissions", "user_id = $1", by_user),
             Entry("test_user_solutions", "user_id = $1", by_user),
+            Entry("usage_sessions", "user_id = $1 AND guest_number IS NULL", by_user),
+            Entry("usage_hours", "session_id IN (SELECT id FROM usage_sessions WHERE user_id = $1 AND guest_number IS NULL)", by_user),
         ]
     if kind == "settings":
         return [
@@ -259,7 +265,6 @@ async def catalog(conn: asyncpg.Connection) -> list[dict]:
     for card in cards:
         items["tasks"].append({"key": f"task:{card['task_id']}", "title": f"{card['task_id']}. {card['title']}"})
     items["home"].append({"key": "home", "title": "Группы и расположение карточек"})
-    items["topics"].append({"key": "topics", "title": "Список тем"})
     items["theory"].append({"key": "slide_groups", "title": "Группы слайдов"})
     card_by_position = {card_position(card["task_id"]): card for card in cards}
     slide_tasks = {row["task_id"] for row in await conn.fetch("SELECT DISTINCT task_id FROM theory_slide_tasks")}
@@ -475,6 +480,8 @@ def _differs(sch: Schema, table: str, stored: dict, current: dict) -> bool:
 
 def diff_item(sch: Schema, key: str, stored: dict, current: dict) -> dict:
     counts = {"added": 0, "removed": 0, "changed": 0}
+    if key in LEGACY_KEYS:
+        return counts
     for entry in entries_for(key):
         if entry.table not in sch.pk:
             continue
@@ -690,6 +697,16 @@ async def _restore_item(conn: asyncpg.Connection, sch: Schema, key: str, stored:
     stored = await _links_from_old_copy(conn, key, stored)
     entries = [entry for entry in entries_for(key) if entry.table in sch.pk]
     current = {entry.table: await _fetch_rows(conn, entry) for entry in entries}
+    if key.startswith("task:") and "topics" not in stored:
+        stored = {
+            **stored,
+            "topics": current["topics"],
+            "tags": current["tags"],
+            "tags_has_task_tree": current["tags_has_task_tree"],
+            "info_tooltips": [*stored.get("info_tooltips", []), *(
+                row for row in current["info_tooltips"] if row.get("subject_type") in ("topic", "tag")
+            )],
+        }
     for entry in entries:
         if entry.table != "task_cards" or "title" in (entry.columns or []):
             await _forget(conn, entry.table, current[entry.table] + stored.get(entry.table, []))
@@ -839,6 +856,9 @@ async def restore(conn: asyncpg.Connection, backup_id: str, keys: list[str], aut
     async with conn.transaction():
         _, before_by_coords = await _tree_index(conn)
         for key in content_keys:
+            if key in LEGACY_KEYS:
+                warnings.append("Темы теперь хранятся вместе с заданиями: отдельная часть «Темы» старой копии пропущена")
+                continue
             await _restore_item(conn, sch, key, data.get(key, {}), stats)
         if task_positions:
             for row in await conn.fetch(

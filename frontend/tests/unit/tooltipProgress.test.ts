@@ -19,14 +19,23 @@ const completion: CompletionData = {
                         lvl1: {
                             problems: [problem(1, 1), problem(2, 0), problem(3, 2, true)],
                             controls: [problem(4, 1)],
-                            topics: { '9': { id: 9, title: 'Тема', problems: [1, 2, 3, 4], completion: 0 } },
                         },
                         lvl2: {
                             problems: [problem(5, 1)],
                             controls: [],
-                            topics: { '9': { id: 9, title: 'Тема', problems: [5], completion: 1 } },
                         },
                     },
+                    topics: [
+                        {
+                            id: 9, title: 'Тема', level: 1, total: 3, problems: [1, 2, 5],
+                            tags: [
+                                { id: 30, title: 'Освоен', level: 1, total: 2, problems: [1] },
+                                { id: 31, title: 'Не освоен', level: 2, total: 1, problems: [2] },
+                                { id: 32, title: 'Не используется', level: null, total: 0, problems: [] },
+                            ],
+                        },
+                        { id: 10, title: 'Без тегов', level: 1, total: 3, problems: [1, 2, 5], tags: [] },
+                    ],
                 },
             },
         },
@@ -57,8 +66,18 @@ describe('subjectProgress', () => {
         });
     });
 
-    it('counts a topic by its visible non-control problems across levels', () => {
-        expect(subjectProgress(subject('topic', '9'), completion, progress)).toEqual({ kind: 'count', solved: 2, total: 3 });
+    it('counts a topic by its learned tags, unused tags left out', () => {
+        expect(subjectProgress(subject('topic', '9'), completion, progress)).toMatchObject({ kind: 'count', solved: 1, total: 2 });
+    });
+
+    it('counts a tagless topic by its solved problems', () => {
+        expect(subjectProgress(subject('topic', '10'), completion, progress)).toEqual({ kind: 'count', solved: 2, total: 3 });
+    });
+
+    it('marks a tag learned once one of its problems is solved', () => {
+        expect(subjectProgress(subject('tag', '30'), completion, progress)).toEqual({ kind: 'binary', done: true });
+        expect(subjectProgress(subject('tag', '31'), completion, progress)).toEqual({ kind: 'binary', done: false });
+        expect(subjectProgress(subject('tag', '32'), completion, progress)).toBeUndefined();
     });
 
     it('has nothing for groups or unknown subjects', () => {

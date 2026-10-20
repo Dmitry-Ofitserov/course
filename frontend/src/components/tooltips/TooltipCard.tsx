@@ -24,13 +24,15 @@ const LINE_FORMS: [string, string, string] = ['строка', 'строки', '�
 
 let draftCounter = 0;
 
-function newDraftBlock(title = '', body = ''): DraftBlock {
+function newDraftBlock(block: Partial<DraftBlock> = {}): DraftBlock {
     draftCounter += 1;
-    return { uid: `block-${draftCounter}`, title, body };
+    return { uid: `block-${draftCounter}`, title: '', body: '', format: 'html', locked: false, ...block };
 }
 
 function toBlocks(draft: DraftBlock[]): TooltipBlock[] {
-    return draft.map(({ title, body }) => ({ title, body: sanitizeRichHtml(body), format: 'html' as const }));
+    return draft.map(({ title, body, format, locked, board }) => (format === 'board'
+        ? { title, body, format, locked, board }
+        : { title, body: sanitizeRichHtml(body), format, locked }));
 }
 
 function SpaceMeter({
@@ -125,9 +127,13 @@ export default function TooltipCard({
         if (!editing) return;
         setDraft(
             entry && entry.blocks.length > 0
-                ? entry.blocks.map((block) =>
-                    newDraftBlock(block.title, block.format === 'html' ? block.body : markdownTextToHtml(block.body)),
-                )
+                ? entry.blocks.map((block) => newDraftBlock(block.format === 'board'
+                    ? { title: block.title, body: block.body, format: 'board', locked: !!block.locked, board: block.board }
+                    : {
+                        title: block.title,
+                        body: block.format === 'html' ? block.body : markdownTextToHtml(block.body),
+                        locked: !!block.locked,
+                    }))
                 : [newDraftBlock()],
         );
     }, [editing, subject.type, subject.key]);
@@ -148,7 +154,7 @@ export default function TooltipCard({
         if (ok) onEditingChange(false);
     };
 
-    const updateBlock = (uid: string, patch: Partial<Pick<DraftBlock, 'title' | 'body'>>) => {
+    const updateBlock = (uid: string, patch: Partial<DraftBlock>) => {
         setDraft((current) => current.map((block) => (block.uid === uid ? { ...block, ...patch } : block)));
     };
 
@@ -221,6 +227,7 @@ export default function TooltipCard({
                         block={block}
                         isFirst={i === 0}
                         isLast={i === draft.length - 1}
+                        lockable={subject.type === 'topic' || subject.type === 'tag'}
                         onChange={(patch) => updateBlock(block.uid, patch)}
                         onMove={(direction) => moveBlock(i, direction)}
                         onRemove={() => setDraft((current) => current.filter((other) => other.uid !== block.uid))}

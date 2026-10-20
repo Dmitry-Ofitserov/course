@@ -133,12 +133,13 @@ function StageFrame({ view, stage, free, onStage }: {
     );
 }
 
-export default function SlideBoardEditor({ title, initial, uploadImage, onSave, onClose }: {
+export default function SlideBoardEditor({ title, initial, uploadImage, onSave, onClose, pageWidth }: {
     title: string;
     initial: SlideBoard;
     uploadImage: (file: File) => Promise<string | null>;
     onSave: (html: string, board: SlideBoard) => Promise<boolean> | boolean;
     onClose: () => void;
+    pageWidth?: number;
 }) {
     const [stage, setStage] = useState<Rect>(initial.stage);
     const [free, setFree] = useState(initial.free);
@@ -175,7 +176,7 @@ export default function SlideBoardEditor({ title, initial, uploadImage, onSave, 
         await Promise.resolve();
         const board: SlideBoard = { v: 1, objects: objectsRef.current, stage, free };
         setSaving(true);
-        const ok = await onSave(renderBoardHtml(board), board);
+        const ok = await onSave(renderBoardHtml(board, pageWidth), board);
         setSaving(false);
         if (ok) onClose();
     };
@@ -207,7 +208,7 @@ export default function SlideBoardEditor({ title, initial, uploadImage, onSave, 
     };
 
     return (
-        <div data-e2e="slide-board-editor" className="fixed inset-0 z-[60] flex flex-col bg-white">
+        <div data-e2e="slide-board-editor" className="fixed inset-0 z-[90] flex flex-col bg-white">
             <div className="flex items-center gap-3 px-4 py-2 border-b border-gray-200">
                 <h2 className="font-semibold text-gray-800">{title}</h2>
                 <span className="text-xs text-gray-500">Ученики видят только то, что внутри фиолетовой рамки. Всё вокруг сохраняется для правок.</span>
@@ -235,28 +236,31 @@ export default function SlideBoardEditor({ title, initial, uploadImage, onSave, 
     );
 }
 
-export function PageBoardEditor({ title, html, board, uploadImage, onSave, onClose }: {
+export function PageBoardEditor({ title, html, board, uploadImage, onSave, onClose, pageWidth, blank }: {
     title: string;
     html: string;
     board?: SlideBoard | null;
     uploadImage: (file: File) => Promise<string | null>;
     onSave: (html: string, board: SlideBoard) => Promise<boolean> | boolean;
     onClose: () => void;
+    pageWidth?: number;
+    blank?: () => SlideBoard;
 }) {
     const [initial, setInitial] = useState<SlideBoard | null>(null);
 
     useEffect(() => {
         let alive = true;
-        boardFromPage(html, board).then((ready) => { if (alive) setInitial(ready); });
+        const ready = !board && !html.trim() && blank ? Promise.resolve(blank()) : boardFromPage(html, board);
+        ready.then((value) => { if (alive) setInitial(value); });
         return () => { alive = false; };
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     if (!initial) {
         return (
-            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-white/90 text-gray-500">
+            <div className="fixed inset-0 z-[90] flex items-center justify-center bg-white/90 text-gray-500">
                 Готовим доску…
             </div>
         );
     }
-    return <SlideBoardEditor title={title} initial={initial} uploadImage={uploadImage} onSave={onSave} onClose={onClose} />;
+    return <SlideBoardEditor title={title} initial={initial} uploadImage={uploadImage} onSave={onSave} onClose={onClose} pageWidth={pageWidth} />;
 }

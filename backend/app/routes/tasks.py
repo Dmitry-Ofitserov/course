@@ -7,8 +7,7 @@ from ..auth.backend import current_teacher
 from ..auth.models import User
 from .lessons import _tree_index
 from .problems import _delete_attempts
-from .. import staging
-from ..condition_files import VARIATION_LETTERS
+from .. import staging, topics
 import asyncpg
 
 
@@ -222,6 +221,7 @@ async def _remap_lesson_tasks(conn, task: int, variation: int, before_by_coords:
 async def move_problem(
     node_id: int,
     direction: str,
+    confirm: bool = False,
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
@@ -230,6 +230,7 @@ async def move_problem(
     async with conn.transaction():
         task, variation, nodes, index, parent_id = await _variation_problems(conn, node_id)
         before = _problem_segments(nodes)
+        levels_before = {node["id"]: segment[0] for node, segment in zip(nodes, before)}
         segments = list(before)
         groups = []
         for level, _ in before:
@@ -246,7 +247,23 @@ async def move_problem(
             if not 0 <= group < len(groups):
                 raise HTTPException(status_code=400, detail="Задачу некуда сдвигать")
             segments[index] = groups[group]
-        await _stage_problem_order(conn, parent_id, nodes, _marker_titles(before, segments), teacher.id)
+        titles = _marker_titles(before, segments)
+        if not confirm:
+            levels_after = {node["id"]: segment[0] for node, segment in zip(nodes, segments)}
+            data = await topics.load(conn)
+            old_homes = topics.home_levels(data, parent_id, levels_before)
+            new_homes = topics.home_levels(data, parent_id, levels_after)
+            changes = [
+                f"«{title}»: уровень {level} → {new_homes[tag_id][1]}"
+                for tag_id, (title, level) in old_homes.items()
+                if level != new_homes[tag_id][1]
+            ]
+            if changes:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Перенос меняет уровень тегов:\n" + "\n".join(changes) + "\n\nПеренести вместе с тегами?",
+                )
+        await _stage_problem_order(conn, parent_id, nodes, titles, teacher.id)
 
     level = segments[index][0]
     number = sum(1 for segment in segments[:index + 1] if segment[0] == level)
@@ -300,6 +317,7 @@ async def _perform_delete_problem(conn, node_id: int) -> bool:
     await _delete_attempts(conn, attempt_ids)
     await conn.execute("DELETE FROM user_progress WHERE task_tree_id = $1", node_id)
     await conn.execute("DELETE FROM topics_has_task_tree WHERE task_tree_id = $1", node_id)
+    await conn.execute("DELETE FROM tags_has_task_tree WHERE task_tree_id = $1", node_id)
     await conn.execute("DELETE FROM task_tree WHERE id = $1", node_id)
     await staging.forget_entities(conn, "tree_node", [node_id])
     return True
@@ -434,6 +452,10 @@ async def _perform_delete_variation(conn, variation_id: int) -> bool:
 
     await conn.execute("DELETE FROM user_progress WHERE task_tree_id = ANY($1::int[])", all_ids)
     await conn.execute("DELETE FROM topics_has_task_tree WHERE task_tree_id = ANY($1::int[])", all_ids)
+    await conn.execute("DELETE FROM tags_has_task_tree WHERE task_tree_id = ANY($1::int[])", all_ids)
+    await topics.delete_topics(conn, [
+        row["id"] for row in await conn.fetch("SELECT id FROM topics WHERE variation_id = $1", variation_id)
+    ])
     if problem_ids:
         await conn.execute("DELETE FROM task_tree WHERE id = ANY($1::int[])", problem_ids)
         await staging.forget_entities(conn, "tree_node", problem_ids)
@@ -449,136 +471,6 @@ async def _perform_delete_variation(conn, variation_id: int) -> bool:
     return True
 
 
-class TopicCreate(BaseModel):
-    title: str
-
-
-TOPIC_TITLE_LIMIT = 200
-HIDDEN_VARIATION_MARK = "скр"
-
-
-async def _topic_places(conn) -> tuple[dict, dict]:
-    nodes = await conn.fetch("SELECT id, parent_id, position, title, is_hidden FROM task_tree ORDER BY position, id")
-    tasks = {node["id"]: node for node in nodes if node["parent_id"] is None}
-    variations = [node for node in nodes if node["parent_id"] in tasks]
-    children: dict[int, list] = {}
-    for node in nodes:
-        children.setdefault(node["parent_id"], []).append(node)
-
-    place_of = {}
-    seen: dict[int, int] = {}
-    for variation in variations:
-        task = tasks[variation["parent_id"]]
-        if variation["is_hidden"]:
-            letter = HIDDEN_VARIATION_MARK
-        else:
-            index = seen.get(task["id"], 0)
-            seen[task["id"]] = index + 1
-            letter = VARIATION_LETTERS[index] if index < len(VARIATION_LETTERS) else str(index + 1)
-        label = f"{task['position']}.{letter}"
-        order = (task["position"], variation["position"], variation["id"])
-        level = 1
-        control = False
-        for problem in children.get(variation["id"], []):
-            title = problem["title"] or ""
-            if title.startswith("lvl") and title[3:].isdigit():
-                level = int(title[3:])
-                control = False
-            elif title == "control":
-                control = True
-            hidden = bool(problem["is_hidden"] or variation["is_hidden"] or task["is_hidden"])
-            place_of[problem["id"]] = (task["position"], variation["position"], level, label, order, control, hidden)
-    return place_of, tasks
-
-
-@router.post("/topics")
-async def create_topic(
-    payload: TopicCreate,
-    teacher: User = Depends(current_teacher),
-    conn: asyncpg.Connection = Depends(get_db),
-):
-    title = payload.title.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Введите название темы")
-    if len(title) > TOPIC_TITLE_LIMIT:
-        raise HTTPException(status_code=400, detail=f"Название темы длиннее {TOPIC_TITLE_LIMIT} символов")
-    existing = await conn.fetchrow("SELECT id, title FROM topics WHERE lower(title) = lower($1) ORDER BY id LIMIT 1", title)
-    if existing is not None:
-        return {"id": existing["id"], "title": existing["title"], "existing": True}
-    await conn.execute(
-        "SELECT setval(pg_get_serial_sequence('topics','id'), (SELECT COALESCE(MAX(id),1) FROM topics))"
-    )
-    row = await conn.fetchrow("INSERT INTO topics (title) VALUES ($1) RETURNING id, title", title)
-    return {"id": row["id"], "title": row["title"], "existing": False}
-
-
-@router.patch("/topics/{topic_id}")
-async def rename_topic(
-    topic_id: int,
-    payload: TopicCreate,
-    teacher: User = Depends(current_teacher),
-    conn: asyncpg.Connection = Depends(get_db),
-):
-    title = payload.title.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Введите название темы")
-    if len(title) > TOPIC_TITLE_LIMIT:
-        raise HTTPException(status_code=400, detail=f"Название темы длиннее {TOPIC_TITLE_LIMIT} символов")
-    clash = await conn.fetchval(
-        "SELECT 1 FROM topics WHERE lower(title) = lower($1) AND id <> $2", title, topic_id
-    )
-    if clash:
-        raise HTTPException(status_code=409, detail="Тема с таким названием уже есть")
-    row = await conn.fetchrow("UPDATE topics SET title = $2 WHERE id = $1 RETURNING id, title", topic_id, title)
-    if row is None:
-        raise HTTPException(status_code=404, detail="Тема не найдена")
-    return {"id": row["id"], "title": row["title"]}
-
-
-@router.get("/{task_id}/variations/{variation_order}/levels/{level}/topics")
-async def get_categorized_topics(
-    task_id: int,
-    variation_order: int,
-    level: int,
-    teacher: User = Depends(current_teacher),
-    conn: asyncpg.Connection = Depends(get_db),
-):
-    all_topics = await conn.fetch("SELECT id, title FROM topics ORDER BY id")
-    links = await conn.fetch("SELECT topic_id, task_tree_id FROM topics_has_task_tree")
-    place_of, _tasks = await _topic_places(conn)
-
-    problems_of: dict[int, set] = {}
-    for row in links:
-        problems_of.setdefault(row["topic_id"], set()).add(row["task_tree_id"])
-
-    categories = {"orphaned": [], "current_level": [], "same_variation": [], "same_task": [], "other": []}
-    for topic in all_topics:
-        places = [place_of[p] for p in problems_of.get(topic["id"], set()) if p in place_of]
-        labels = sorted({(place[4], place[3]) for place in places})
-        visible = [place for place in places if not place[6]]
-        controls = sum(1 for place in visible if place[5])
-        entry = {
-            "id": topic["id"],
-            "title": topic["title"],
-            "places": [label for _order, label in labels],
-            "problems": len(visible) - controls,
-            "controls": controls,
-        }
-        same_task = [place for place in places if place[0] == task_id]
-        same_variation = [place for place in same_task if place[1] == variation_order]
-        if not places:
-            key = "orphaned"
-        elif any(place[2] == level for place in same_variation):
-            key = "current_level"
-        elif same_variation:
-            key = "same_variation"
-        elif same_task:
-            key = "same_task"
-        else:
-            key = "other"
-        categories[key].append(entry)
-    return categories
-    
 async def _delete_tree_node(conn, node_id: int) -> bool:
     row = await conn.fetchrow(
         """

@@ -13,7 +13,7 @@ import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useProgressSource } from '@/components/home-page/ProgressSource';
 import { subjectProgress, tooltipSide, variationPending } from '@/lib/utils/tooltips';
 
-const PROGRESS_SUBJECTS = new Set(['task', 'variation', 'topic']);
+const PROGRESS_SUBJECTS = new Set(['task', 'variation', 'topic', 'tag']);
 
 interface HoverHandlers {
     onMouseEnter?: (event: MouseEvent) => void;

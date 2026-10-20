@@ -111,7 +111,11 @@ export default function ProblemNavigation({
     };
 
     const handleMoveProblem = async (problemId: number, direction: 'up' | 'down') => {
-        const result = await moveProblem(problemId, direction);
+        let result = await moveProblem(problemId, direction);
+        if (!result.ok && result.needsConfirm) {
+            if (!window.confirm(result.error)) return;
+            result = await moveProblem(problemId, direction, true);
+        }
         if (!result.ok) {
             window.alert(result.error);
             return;

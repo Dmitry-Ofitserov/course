@@ -181,12 +181,15 @@ test('an edit is staged and switches the teacher to draft view', async ({ page }
     expect((await api(page, 'GET', '/api/staging/pending')).count).toBe(1);
 });
 
-test('the topics menu looks right', async ({ page }) => {
+test('the topics and tags window opens from the problem with its tags marked', async ({ page }) => {
     await open(page, '/tasks/1/variations/1/levels/1?problem=1');
-    await page.getByRole('button', { name: /Темы/ }).click();
-    const menu = page.locator('div.w-\\[560px\\]');
-    await expect(menu.getByText('Графы')).toBeVisible();
-    await expect(menu).toHaveScreenshot('topics-menu.png');
+    await page.getByRole('button', { name: 'Темы и теги задачи' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', { name: /^Сумма дорог/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.getByRole('button', { name: /^Кратчайший путь/ })).toHaveAttribute('aria-pressed', 'false');
+    await expect(dialog).toHaveScreenshot('topics-modal.png');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
 });
 
 test('a failed night update shows a red mark beside the draft count, with the reason on hover', async ({ page }) => {
@@ -285,22 +288,31 @@ test('a backup downloads as a file through the browser itself, not a page fetch'
     }
 });
 
-test('a variation is renamed in place on the task page, as a draft', async ({ page }) => {
+test('a sole variation has no strip of its own, a second one is renamed in place as a draft', async ({ page }) => {
     await open(page, '/tasks/1');
-    await page.getByRole('button', { name: 'Переименовать вариацию' }).first().click();
-    const field = page.getByLabel('Название вариации');
-    await expect(field).toHaveValue('Длины дорог');
-    expect((await field.boundingBox())!.width).toBeGreaterThan(400);
-    await field.fill('Длины дорог (правка)');
-    await field.press('Escape');
-    await expect(page.getByText('а) Длины дорог', { exact: true })).toBeVisible();
+    await expect(page.getByText('а) Длины дорог', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Переименовать вариацию' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Переименовать вариацию' }).first().click();
-    await field.fill('Длины дорог (правка)');
-    await field.press('Enter');
-    await expect(page.getByText('а) Длины дорог (правка)')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Черновик' })).toBeVisible();
-    expect((await api(page, 'GET', '/api/staging/pending')).count).toBe(1);
+    const created = await api(page, 'POST', '/tasks/1/variations', { title: 'Вторая' });
+    try {
+        const pending = (await api(page, 'GET', '/api/staging/pending')).count;
+        await open(page, '/tasks/1');
+        await page.getByRole('button', { name: 'Переименовать вариацию' }).click();
+        const field = page.getByLabel('Название вариации');
+        await expect(field).toHaveValue('Вторая');
+        expect((await field.boundingBox())!.width).toBeGreaterThan(300);
+        await field.fill('Вторая (правка)');
+        await field.press('Escape');
+        await expect(page.getByText('Вторая', { exact: true })).toBeVisible();
+
+        await page.getByRole('button', { name: 'Переименовать вариацию' }).click();
+        await field.fill('Вторая (правка)');
+        await field.press('Enter');
+        await expect(page.getByText('Вторая (правка)')).toBeVisible();
+        expect((await api(page, 'GET', '/api/staging/pending')).count).toBe(pending);
+    } finally {
+        await api(page, 'DELETE', `/tasks/variations/${created.id}`);
+    }
 });
 
 test('a problem bar too long for the page scrolls inside its own strip and moves nothing', async ({ page }) => {
@@ -364,4 +376,46 @@ test('the style buttons light up while their style is on, and a second click tur
     await editor.locator('sup').click();
     await expect(power).toHaveAttribute('aria-pressed', 'true');
     await panel(page).getByRole('button', { name: 'Отмена' }).click();
+});
+
+test('a tag tooltip gets a section hidden until solved and a drawing made on its own board', async ({ page }) => {
+    await open(page, '/tasks/1');
+    await page.getByRole('button', { name: 'Темы и теги' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: /^Кратчайший путь/ }).click();
+    await dialog.getByRole('button', { name: 'Подсказка' }).click();
+    try {
+        await page.getByPlaceholder('Заголовок блока').fill('Как решать');
+        await page.getByRole('button', { name: 'Рисунок', exact: true }).click();
+        await page.getByTitle(/^Показан сразу/).click();
+        await page.getByRole('button', { name: 'Нарисовать' }).click();
+
+        const editor = page.locator('[data-e2e="slide-board-editor"]');
+        const stage = editor.locator('[data-e2e="slide-stage"]');
+        await expect(stage).toBeVisible();
+        const box = (await stage.boundingBox())!;
+        await editor.getByTitle(/^Перо/).click();
+        await page.mouse.move(box.x + 30, box.y + 30);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width - 30, box.y + box.height - 30, { steps: 8 });
+        await page.mouse.up();
+        await editor.getByRole('button', { name: 'Сохранить' }).click();
+        await expect(editor).toHaveCount(0);
+        await page.getByRole('button', { name: 'Сохранить' }).click();
+        await expect(page.getByPlaceholder('Заголовок блока')).toHaveCount(0);
+
+        const records = (await (await page.request.get('/backend/api/tooltips', { headers: { 'X-Content-View': 'draft' } })).json()).tooltips;
+        const tooltip = records.find((r: { subject_type: string }) => r.subject_type === 'tag');
+        expect(tooltip.blocks).toHaveLength(1);
+        const [block] = tooltip.blocks;
+        expect(block).toMatchObject({ title: 'Как решать', format: 'board', locked: true });
+        expect(block.body).toContain('<path');
+        expect(block.body).toContain('width:424px');
+        expect(block.board.objects).toHaveLength(1);
+    } finally {
+        const records = (await (await page.request.get('/backend/api/tooltips', { headers: { 'X-Content-View': 'draft' } })).json()).tooltips;
+        for (const record of records.filter((r: { subject_type: string }) => r.subject_type === 'tag')) {
+            await api(page, 'POST', '/api/tooltips/delete', { subject_type: 'tag', subject_key: record.subject_key });
+        }
+    }
 });

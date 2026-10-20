@@ -14,6 +14,7 @@ from ..security import PUBLIC_URL, origin_allowed
 from ..auth.backend import current_active_user
 from ..auth.models import User
 from .lessons import teacher_joined_board, teacher_left_board, lesson_is_active, on_lesson_state
+from .. import guests
 
 MAX_ROOM_CLIENTS = 20
 MAX_BOARD_OBJECTS = 5000
@@ -140,6 +141,9 @@ async def _broadcast_lesson_state(lesson_id: int, active: bool) -> None:
 
 rooms: dict[int, Room] = {}
 _next_client_id = 0
+GUEST_IMAGE_LIMIT = 3 * 1024 * 1024
+
+guests.on_wipe(lambda lesson_id: rooms.pop(lesson_id, None))
 
 
 def _get_room(lesson_id: int) -> Room:
@@ -197,7 +201,10 @@ async def upload_board_image(
     while (BOARD_DIR / filename).exists():
         filename = f"{Path(safe).stem}_{counter}{Path(safe).suffix}"
         counter += 1
-    (BOARD_DIR / filename).write_bytes(await file.read())
+    data = await file.read()
+    if guests.is_guest(user) and len(data) > GUEST_IMAGE_LIMIT:
+        raise HTTPException(status_code=413, detail="В пробном аккаунте картинка должна быть меньше 3 МБ")
+    (BOARD_DIR / filename).write_bytes(data)
     return {"filename": filename}
 
 

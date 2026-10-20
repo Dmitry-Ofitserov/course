@@ -28,6 +28,7 @@ export default function Leaderboard({ refreshKey = 0 }: { refreshKey?: number })
     const currentUserId = useAuthStore((s) => s.user?.id);
     const currentLogin = useAuthStore((s) => s.user?.login);
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
+    const isGuest = useAuthStore((s) => s.user?.role === 'guest');
     const loadMe = useAuthStore((s) => s.loadMe);
     const impersonate = useImpersonationStore((s) => s.start);
     const busy = useImpersonationStore((s) => s.busy);
@@ -85,7 +86,7 @@ export default function Leaderboard({ refreshKey = 0 }: { refreshKey?: number })
         <section className="bg-white rounded-2xl shadow-md p-6">
             <div className="flex items-center justify-between gap-3 mb-4">
                 <h2 className="text-lg font-bold text-gray-800">Топ учеников</h2>
-                <button
+                {!isGuest && <button
                     onClick={togglePrivacy}
                     disabled={savingPrivacy || privacyTarget == null}
                     role="switch"
@@ -106,8 +107,13 @@ export default function Leaderboard({ refreshKey = 0 }: { refreshKey?: number })
                             }`}
                         />
                     </span>
-                </button>
+                </button>}
             </div>
+            {isGuest && (
+                <p className="-mt-2 mb-3 text-sm text-gray-600 bg-amber-50 border-2 border-amber-200 rounded-lg px-3 py-2">
+                    Это вымышленные ученики: так рейтинг выглядит в настоящем аккаунте. Вы в нём настоящий — ваш балл считается по тому, что вы решили.
+                </p>
+            )}
             {loading ? (
                 <div className="text-gray-400 text-sm">Загрузка...</div>
             ) : entries.length === 0 ? (
@@ -147,7 +153,7 @@ export default function Leaderboard({ refreshKey = 0 }: { refreshKey?: number })
                                 <td className="py-2 text-gray-500">{index + 1}</td>
                                 <td className="py-2 text-gray-800">
                                     <span className="inline-flex items-center gap-1.5">
-                                        {isTeacher || !entry.anonymous ? (
+                                        {!entry.mock && (isTeacher || !entry.anonymous) ? (
                                             <StatusDot
                                                 online={!!statusOf(entry.id)?.online}
                                                 focused={!!statusOf(entry.id)?.focused}
@@ -155,15 +161,19 @@ export default function Leaderboard({ refreshKey = 0 }: { refreshKey?: number })
                                         ) : (
                                             <span className="w-2 shrink-0" />
                                         )}
-                                        <button
-                                            onClick={() => setOverview({ id: entry.id, name: entry.login })}
-                                            title="Посмотреть прогресс"
-                                            className={`text-left hover:underline underline-offset-2 ${
-                                                entry.redacted ? 'text-gray-400 italic' : 'hover:text-green-700'
-                                            }`}
-                                        >
-                                            {entry.login}
-                                        </button>
+                                        {entry.mock ? (
+                                            <span title="Вымышленный ученик">{entry.login}</span>
+                                        ) : (
+                                            <button
+                                                onClick={() => setOverview({ id: entry.id, name: entry.login })}
+                                                title="Посмотреть прогресс"
+                                                className={`text-left hover:underline underline-offset-2 ${
+                                                    entry.redacted ? 'text-gray-400 italic' : 'hover:text-green-700'
+                                                }`}
+                                            >
+                                                {entry.login}
+                                            </button>
+                                        )}
                                         {entry.anonymous && !entry.redacted && (
                                             <span
                                                 title="Ученик скрыл имя и активность от других учеников"

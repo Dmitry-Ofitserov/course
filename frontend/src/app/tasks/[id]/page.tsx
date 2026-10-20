@@ -40,7 +40,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
     return (
         <>
             {/* Navigation header */}
-            <div className="h-[50px] w-fit my-[40px] mx-auto flex">
+            <div className="h-[50px] w-fit mt-[24px] mb-[20px] mx-auto flex">
                 <div className="mr-[10px] w-[31px] h-[46px] flex-shrink-0">
                     {previousTaskId && previousTaskType && (
                         <Link 

@@ -3,7 +3,8 @@ import { useState } from 'react';
 import CopyGuard, { useCopyLocked } from '@/components/CopyGuard';
 import dynamic from 'next/dynamic';
 import { taskTypeOf } from '@/lib/utils/tasks';
-import { TestCorrectSolutions, testFileUrl } from '@/lib/utils/api';
+import { TestCorrectSolutions, testFileUrl, type SpreadsheetEntry } from '@/lib/utils/api';
+import { spreadsheetName, spreadsheetUrl } from '@/lib/utils/solutions';
 import type { ConditionFile } from '@/lib/utils/level';
 import MathHtml from '@/components/MathHtml';
 import SolutionPages from '@/components/theory/SolutionPages';
@@ -97,15 +98,15 @@ export default function TestTaskContent({
 
             {active?.type === 'spreadsheet' && (
                 <div className="space-y-2">
-                    {(active.content as string[]).map((filename, idx) => (
+                    {(active.content as SpreadsheetEntry[]).map((entry, idx) => (
                         <a
                             key={idx}
-                            href={`${API_URL}/uploads/test-solutions/spreadsheet/${filename}`}
+                            href={spreadsheetUrl(entry, `${API_URL}/uploads/test-solutions/spreadsheet`)}
                             download
                             className="flex items-center gap-2 p-3 bg-gray-100 rounded hover:bg-gray-200 transition-colors no-underline"
                         >
                             <span className="text-xl">📊</span>
-                            <span className="flex-1">{filename}</span>
+                            <span className="flex-1">{spreadsheetName(entry)}</span>
                         </a>
                     ))}
                 </div>

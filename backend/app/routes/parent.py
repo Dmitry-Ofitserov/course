@@ -16,6 +16,7 @@ from .score_conversion import _table as conversion_table
 from .task_groups import list_task_groups
 from .tests import mock_results
 from .tooltips import tooltip_records
+from .. import guests
 from .users import _compute_user_progress, leaderboard_entries
 
 TOKEN_ALPHABET = string.ascii_letters + string.digits
@@ -47,6 +48,8 @@ async def _store_new_token(conn, student_id: int) -> str:
 
 
 async def _student(conn, user: User, student_id: int | None) -> int:
+    if guests.is_guest(user):
+        raise HTTPException(status_code=403, detail="В пробном аккаунте ссылки для родителей нет")
     target, _ = await acting_user(conn, user, student_id)
     if user.role == "teacher" and target == user.id:
         raise HTTPException(status_code=400, detail="Выберите ученика")
@@ -109,6 +112,6 @@ async def parent_view(
         "leaderboard": await leaderboard_entries(conn, student["id"], False),
         "taskGroups": (await list_task_groups(None, conn, "public"))["groups"],
         "conversion": (await conversion_table(conn, "public"))["values"],
-        "tooltips": await tooltip_records(conn, "public", include_hidden=False),
+        "tooltips": await tooltip_records(conn, "public", include_hidden=False, student_id=student["id"]),
         "goal": await goal_payload(conn, student["id"]),
     }

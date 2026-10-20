@@ -4,8 +4,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from .routes import users, tasks, problems, uploads, theory, tests, lessons, goals, board, tooltips, task_groups, staging as staging_routes, impersonation, presence, backups as backup_routes, exam_dates, kompege, answer_counts, score_conversion, deploy_status, answer_cooldown, parent
-from . import staging, backups, scoring
+from .routes import users, tasks, problems, uploads, theory, tests, lessons, goals, board, tooltips, topics, guest, stats, task_groups, staging as staging_routes, impersonation, presence, backups as backup_routes, exam_dates, kompege, answer_counts, score_conversion, deploy_status, answer_cooldown, parent
+from . import staging, backups, scoring, guests
 from .security import ALLOWED_ORIGINS, COOKIE_SECURE, DOCS_ENABLED, IP_THROTTLE, TOO_MANY_ATTEMPTS, origin_allowed
 from .routes.impersonation import IMPERSONATOR_COOKIE
 from .database import close_pool, connection
@@ -18,7 +18,11 @@ async def lifespan(_app: FastAPI):
         await staging.current_version(conn)
         await staging.refresh_pending_count(conn)
         await scoring.load_conversion(conn)
-    loops = [asyncio.create_task(staging_routes.scheduler_loop()), asyncio.create_task(backups.backup_loop())]
+    loops = [
+        asyncio.create_task(staging_routes.scheduler_loop()),
+        asyncio.create_task(backups.backup_loop()),
+        asyncio.create_task(guests.sweep_loop()),
+    ]
     yield
     for task in loops:
         task.cancel()
@@ -91,6 +95,9 @@ app.include_router(lessons.router)
 app.include_router(goals.router)
 app.include_router(board.router)
 app.include_router(tooltips.router)
+app.include_router(topics.router)
+app.include_router(guest.router)
+app.include_router(stats.router)
 app.include_router(task_groups.router)
 app.include_router(staging_routes.router)
 app.include_router(backup_routes.router)

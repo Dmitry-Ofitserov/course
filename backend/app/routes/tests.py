@@ -14,7 +14,7 @@ from ..schemas import HiddenUpdate
 from ..scoring import _convert_score
 from ..acting import acting_user
 from ..security import child_dir
-from .. import staging
+from .. import guests, staging, usage
 from ..solutions import public_page
 from .. import notify
 
@@ -212,6 +212,8 @@ async def get_test_solve(
             for r in sol_rows
         }
 
+    guest_wrong = await guest_wrong_tasks(conn, target_id)
+    mock = None
     result_tasks = []
     answered = 0
     for t in tasks:
@@ -227,7 +229,18 @@ async def get_test_solve(
             "answer": ans,
             "userSolutions": solutions.get(t["id"], {"code": "", "analytical": [], "spreadsheet": []}),
         }
-        if reveal:
+        if reveal and guest_wrong is not None and user.role != "teacher":
+            task_out["correctAnswer"] = (
+                ans if _has_answer(ans) and t["id"] not in guest_wrong else [guests.HIDDEN_ANSWER]
+            )
+            if mock is None:
+                mock = await guests.mock_solutions(conn)
+            task_out["correctSolutions"] = {
+                "analytical": mock["analytical"],
+                "spreadsheet": mock["spreadsheet"],
+                "code": mock["code"],
+            }
+        elif reveal:
             correct = content.get("answer", [])
             sols = content.get("solutions", {}) if isinstance(content.get("solutions"), dict) else {}
             task_out["correctAnswer"] = correct if isinstance(correct, list) else []
@@ -297,6 +310,24 @@ def score_slots(slots: list[tuple[int, int, list]], answers: dict[int, list]) ->
     }
 
 
+async def guest_wrong_tasks(conn, user_id: int) -> set | None:
+    row = await conn.fetchrow("SELECT wrong_test_tasks FROM guest_accounts WHERE user_id = $1", user_id)
+    return set(row["wrong_test_tasks"]) if row else None
+
+
+def guest_slots(slots: list[tuple[int, int, list]], answers: dict[int, list], wrong: set) -> list[tuple[int, int, list]]:
+    return [
+        (task_id, exam_number, answers[task_id] if _has_answer(answers.get(task_id)) and task_id not in wrong else [guests.HIDDEN_ANSWER])
+        for task_id, exam_number, _correct in slots
+    ]
+
+
+async def scored_slots(conn, user_id: int, tasks, answers: dict[int, list]) -> list[tuple[int, int, list]]:
+    slots = [_slot(t) for t in tasks]
+    wrong = await guest_wrong_tasks(conn, user_id)
+    return slots if wrong is None else guest_slots(slots, answers, wrong)
+
+
 def _slot(row) -> tuple[int, int, list]:
     content = row["content"] if isinstance(row["content"], dict) else {}
     correct = content.get("answer", [])
@@ -323,7 +354,7 @@ async def _user_answers(conn, user_id: int, task_ids: list[int]) -> dict[int, li
 async def _compute_primary(conn, test_id: int, user_id: int):
     tasks = await _test_slots(conn, test_id)
     answers = await _user_answers(conn, user_id, [t["id"] for t in tasks])
-    score = score_slots([_slot(t) for t in tasks], answers)
+    score = score_slots(await scored_slots(conn, user_id, tasks, answers), answers)
     return score["primary"], score["max_primary"], score["answered"]
 
 
@@ -355,7 +386,7 @@ async def mock_results(conn: asyncpg.Connection, target: int) -> list:
     for r in rows:
         tasks = await _test_slots(conn, r["test_id"])
         answers = await _user_answers(conn, target, [t["id"] for t in tasks])
-        score = score_slots([_slot(t) for t in tasks], answers)
+        score = score_slots(await scored_slots(conn, target, tasks, answers), answers)
         results.append({
             "testId": r["test_id"],
             "title": r["title"],
@@ -390,12 +421,14 @@ async def get_test_results(
         raise HTTPException(status_code=403, detail="Результаты откроются после завершения варианта")
     tasks = await _test_slots(conn, test_id)
     answers = await _user_answers(conn, target_id, [t["id"] for t in tasks])
-    score = score_slots([_slot(t) for t in tasks], answers)
+    slots = await scored_slots(conn, target_id, tasks, answers)
+    score = score_slots(slots, answers)
     primary, max_primary, answered = score["primary"], score["max_primary"], score["answered"]
+    correct_of = {task_id: correct for task_id, _, correct in slots}
 
     result_tasks = []
     for t in tasks:
-        _, _, correct = _slot(t)
+        correct = correct_of[t["id"]]
         user_ans = answers.get(t["id"], [])
         result_tasks.append({
             "taskNumber": t["task_number"],
@@ -474,6 +507,8 @@ async def submit_test(
         """,
         target_id, test_id,
     )
+    if target_id == user.id:
+        await usage.count_answer(conn, target_id, False)
     await notify.invalidate(target_id, "test", testId=test_id)
     return {"status": "ok"}
 
@@ -544,6 +579,8 @@ async def upload_test_solution_file(
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
+    if guests.is_guest(user):
+        raise HTTPException(status_code=403, detail="В пробном аккаунте файлы не загружаются")
     target_id, target_login = await acting_user(conn, user, student_id)
     if solution_type not in ("analytical", "spreadsheet"):
         raise HTTPException(status_code=400, detail="Недопустимый тип решения")
@@ -689,10 +726,17 @@ async def get_board(
         ans = a["answer"] if isinstance(a["answer"], list) else []
         my_by_test.setdefault(meta[0], {})[a["test_task_id"]] = ans
 
+    my_wrong = await guest_wrong_tasks(conn, target)
+
     def your_score(test_id: int):
         if test_id not in my_by_test:
             return None
-        primary, attempted = score_for(test_id, my_by_test[test_id])
+        answers = my_by_test[test_id]
+        if my_wrong is not None:
+            score = score_slots(guest_slots(slots_by_test.get(test_id, []), answers, my_wrong), answers)
+            primary, attempted = score["primary"], score["answered"] > 0
+        else:
+            primary, attempted = score_for(test_id, answers)
         return round(_convert_score(primary)) if attempted else None
 
     tests_by_panel: dict[int, list] = {}

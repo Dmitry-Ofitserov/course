@@ -67,6 +67,12 @@ export function varLetter(variation: number): string {
 
 export type LetteredVariations = Record<string, { is_hidden?: boolean }> | undefined;
 
+export function variationLayerShown(variations: LetteredVariations, variationOrder: string | number): boolean {
+  if (!variations) return true;
+  if (variations[String(variationOrder)]?.is_hidden) return true;
+  return Object.values(variations).filter((variation) => !variation?.is_hidden).length >= 2;
+}
+
 export function variationLetter(variations: LetteredVariations, variationOrder: string | number): string | null {
   const order = Number(variationOrder);
   if (!variations) return varLetter(order);

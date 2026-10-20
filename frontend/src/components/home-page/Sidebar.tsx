@@ -1,5 +1,5 @@
 'use client';
-import { Home, ListChecks, SquarePen, BookOpen, GraduationCap, User, Presentation, Eye, PencilLine } from 'lucide-react';
+import { Home, ListChecks, SquarePen, BookOpen, GraduationCap, User, Presentation, Eye, PencilLine, BarChart3 } from 'lucide-react';
 import { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -9,6 +9,7 @@ import ExamCountdownBadge from '@/components/exams/ExamCountdownBadge';
 import ImpersonationExit from '@/components/impersonation/ImpersonationExit';
 import DeployAlert from '@/components/staging/DeployAlert';
 import NextHomeworkBox from '@/components/lessons/NextHomeworkBox';
+import GuestBanner from '@/components/auth/GuestBanner';
 import { useStagingStore } from '@/lib/stores/useStagingStore';
 
 function StagingControls() {
@@ -83,6 +84,9 @@ export default function Sidebar({ className }: SidebarProps) {
     { key: 'board', Icon: Presentation, label: 'Доска', href: '/board', isActive: (p) => p.startsWith('/board') },
     { key: 'theory', Icon: BookOpen, label: 'Теория', href: '/theory', isActive: (p) => p.startsWith('/theory') },
     { key: 'exams', Icon: GraduationCap, label: 'Экзамены', href: '/exams', isActive: (p) => p.startsWith('/exams') },
+    ...(user?.role === 'teacher'
+      ? [{ key: 'stats', Icon: BarChart3, label: 'Статистика', href: '/stats', isActive: (p: string) => p.startsWith('/stats') }]
+      : []),
   ];
 
   return (
@@ -118,6 +122,7 @@ export default function Sidebar({ className }: SidebarProps) {
         <ExamCountdownBadge />
         <UpcomingPublishBadge />
         <ImpersonationExit />
+        <GuestBanner />
       </div>
     </aside>
   );

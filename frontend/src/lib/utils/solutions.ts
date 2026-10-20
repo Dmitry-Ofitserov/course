@@ -9,6 +9,14 @@ export function spreadsheetName(entry: SpreadsheetEntry): string {
     return typeof entry === 'string' ? entry : entry.name;
 }
 
+const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+export const GUEST_SOLUTIONS_BASE = `${API_URL}/uploads/guest-solutions`;
+
+export function spreadsheetUrl(entry: SpreadsheetEntry, base: string): string {
+    const guest = typeof entry === 'object' && entry !== null && entry.guest === true;
+    return `${guest ? GUEST_SOLUTIONS_BASE : base}/${spreadsheetName(entry)}`;
+}
+
 export function codeTabCount(codes: string[]): number {
     return Math.max(1, codes.length);
 }

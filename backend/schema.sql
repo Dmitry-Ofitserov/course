@@ -3,7 +3,7 @@ CREATE TABLE users (
     login text NOT NULL UNIQUE
         CONSTRAINT users_login_safe CHECK (length(login) BETWEEN 1 AND 64 AND login !~ '[/\\[:cntrl:]]' AND login !~ '^\.'),
     password text NOT NULL,
-    role text NOT NULL DEFAULT 'student' CONSTRAINT users_role_known CHECK (role IN ('student', 'teacher')),
+    role text NOT NULL DEFAULT 'student' CONSTRAINT users_role_known CHECK (role IN ('student', 'teacher', 'guest')),
     is_active boolean NOT NULL DEFAULT true,
     is_superuser boolean NOT NULL DEFAULT false,
     is_verified boolean NOT NULL DEFAULT true,
@@ -31,13 +31,28 @@ CREATE TABLE problem_variations (
 
 CREATE TABLE topics (
     title text,
-    id serial PRIMARY KEY
+    id serial PRIMARY KEY,
+    variation_id integer NOT NULL REFERENCES task_tree(id),
+    position integer NOT NULL DEFAULT 0
 );
 
 CREATE TABLE topics_has_task_tree (
     topic_id integer NOT NULL REFERENCES topics(id),
     task_tree_id integer NOT NULL REFERENCES task_tree(id),
     PRIMARY KEY (task_tree_id, topic_id)
+);
+
+CREATE TABLE tags (
+    id serial PRIMARY KEY,
+    topic_id integer NOT NULL REFERENCES topics(id),
+    title text NOT NULL,
+    position integer NOT NULL DEFAULT 0
+);
+
+CREATE TABLE tags_has_task_tree (
+    tag_id integer NOT NULL REFERENCES tags(id),
+    task_tree_id integer NOT NULL REFERENCES task_tree(id),
+    PRIMARY KEY (task_tree_id, tag_id)
 );
 
 CREATE TABLE user_progress (
@@ -202,7 +217,8 @@ CREATE TABLE submission_log (
     submitted_at timestamp with time zone NOT NULL DEFAULT now(),
     bucket text,
     bucket_lesson_id integer,
-    content_revision_id integer
+    content_revision_id integer,
+    by_teacher boolean NOT NULL DEFAULT false
 );
 CREATE INDEX idx_submission_log_attempt ON submission_log (user_id, attempt_id);
 CREATE INDEX idx_submission_log_user_time ON submission_log (user_id, submitted_at);
@@ -218,6 +234,34 @@ CREATE TABLE student_goals (
 );
 CREATE INDEX idx_student_goals_student ON student_goals (student_id, deadline);
 CREATE UNIQUE INDEX uq_student_goals_student ON student_goals (student_id);
+
+CREATE TABLE guest_accounts (
+    user_id integer PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    number integer NOT NULL,
+    created_at timestamp with time zone NOT NULL DEFAULT now(),
+    seen_at timestamp with time zone NOT NULL DEFAULT now(),
+    wrong_test_tasks integer[] NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE usage_sessions (
+    id serial PRIMARY KEY,
+    user_id integer REFERENCES users(id) ON DELETE SET NULL,
+    guest_number integer,
+    started_at timestamp with time zone NOT NULL,
+    last_seen_at timestamp with time zone NOT NULL,
+    active_seconds integer NOT NULL DEFAULT 0,
+    board_seconds integer NOT NULL DEFAULT 0,
+    answers integer NOT NULL DEFAULT 0,
+    solved integer NOT NULL DEFAULT 0
+);
+CREATE INDEX usage_sessions_user ON usage_sessions (user_id, started_at);
+
+CREATE TABLE usage_hours (
+    session_id integer NOT NULL REFERENCES usage_sessions(id) ON DELETE CASCADE,
+    hour timestamp with time zone NOT NULL,
+    active_seconds integer NOT NULL DEFAULT 0,
+    PRIMARY KEY (session_id, hour)
+);
 
 CREATE TABLE task_groups (
     id serial PRIMARY KEY,

@@ -9,7 +9,7 @@ from ..database import get_db
 from ..levels import raise_variation_level, require_level_open, set_variation_level, variation_earned_level
 from ..acting import acting_user
 from ..security import child_dir
-from .. import staging
+from .. import guests, staging, topics, usage
 from .. import notify
 from ..solutions import all_solutions, board_images, file_name, public_solutions
 from ..condition_files import build_index, normalize_requested, suggestions_for
@@ -309,9 +309,12 @@ async def get_problems_batch(
     ]
     problem_attempts_ids = [attempt["id"] for attempt in problem_attempts_rows]
     problems_progress = await conn.fetch(
-        "SELECT progress, reopened, task_tree_id FROM user_progress WHERE task_tree_id = ANY($1::int[]) AND user_id = $2",
+        "SELECT progress, reopened, solved_attempt, task_tree_id FROM user_progress WHERE task_tree_id = ANY($1::int[]) AND user_id = $2",
         problem_ids, target_user_id,
     )
+    guest = await guests.is_guest_id(conn, target_user_id)
+    mock = None
+    solved_at = {row["task_tree_id"]: row["solved_attempt"] for row in problems_progress}
     attempts_solutions = await conn.fetch(
         "SELECT attempt_id, code, analytical, spreadsheet, answer, submission_time, code_updated_at FROM user_solutions WHERE user_id = $1 AND attempt_id = ANY($2::int[])",
         target_user_id, problem_attempts_ids,
@@ -344,6 +347,15 @@ async def get_problems_batch(
 
         raw_solutions = parsed_content.get("solutions")
         shown_solutions = all_solutions(raw_solutions) if include_hidden else public_solutions(raw_solutions)
+        correct_answer = parsed_content["answer"] if attempt_is_solved else []
+        if guest and not include_hidden:
+            if mock is None:
+                mock = await guests.mock_solutions(conn)
+            shown_solutions = mock
+            own = attempts_solutions[attempt_id]["answer"] if attempt_id in attempts_solutions else []
+            own = own if isinstance(own, list) else []
+            if attempt_is_solved:
+                correct_answer = own if solved_at.get(problem_id) == position else guests.hidden_answer(len(own))
 
         variation = {
             "id": row["id"],
@@ -356,7 +368,7 @@ async def get_problems_batch(
                     for kind, items in shown_solutions.items()
                 },
                 "userSolutions": attempt_solutions,
-                "correctAnswer": parsed_content["answer"] if attempt_is_solved else [],
+                "correctAnswer": correct_answer,
                 "files": condition_files.get(attempt_id, []),
                 "userAnswer": attempts_solutions[attempt_id]["answer"] if attempt_id in attempts_solutions else [],
                 "submissionTime": attempts_solutions[attempt_id]["submission_time"] if attempt_id in attempts_solutions else None,
@@ -467,8 +479,9 @@ async def submit_problem_answer(
                 "cooldown": cooldown,
             }
 
+    guest = await guests.is_guest_id(conn, target_id)
     retry = homework_attempt or position == last_attempt_position
-    if compare_answers(request.answer, correct_answer):
+    if guest or compare_answers(request.answer, correct_answer):
         is_correct = 1
     elif retry:
         is_correct = 2
@@ -507,9 +520,11 @@ async def submit_problem_answer(
     """, target_id, attempt_id, request.answer, current_time)
 
     await conn.execute("""
-        INSERT INTO submission_log (user_id, problem_id, attempt_id, attempt_position, answer, is_correct, submitted_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
-    """, target_id, problem_id, attempt_id, request.attempt_position, request.answer, is_correct, current_time)
+        INSERT INTO submission_log (user_id, problem_id, attempt_id, attempt_position, answer, is_correct, submitted_at, by_teacher)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    """, target_id, problem_id, attempt_id, request.attempt_position, request.answer, is_correct, current_time, on_behalf)
+    if not on_behalf:
+        await usage.count_answer(conn, target_id, is_correct == 1)
 
     await _freeze_buckets(conn, target_id)
     await notify.invalidate(target_id, "progress", problemId=problem_id)
@@ -523,10 +538,15 @@ async def submit_problem_answer(
         "lastAttempts": last_attempts,
         "reopened": reopened,
     }
-    if is_correct != 2:
+    if is_correct != 2 and guest:
+        result["answer"] = request.answer
+        result["solutions"] = format_solutions(await guests.mock_solutions(conn))
+        result.update(await topics.problem_marks(conn, problem_id))
+    elif is_correct != 2:
         result["answer"] = correct_answer
         shown = all_solutions(correct_solutions) if user.role == "teacher" else public_solutions(correct_solutions)
         result["solutions"] = format_solutions(shown)
+        result.update(await topics.problem_marks(conn, problem_id))
     return result
 
 
@@ -591,6 +611,8 @@ async def upload_solution_file(
     conn: asyncpg.Connection = Depends(get_db),
     user: User = Depends(current_active_user),
 ):
+    if guests.is_guest(user):
+        raise HTTPException(status_code=403, detail="В пробном аккаунте файлы не загружаются")
     target_id, target_login = await acting_user(conn, user, student_id)
     await _require_visible(conn, user, problem_id)
     await require_level_open(conn, user, target_id, problem_id)
@@ -1088,44 +1110,6 @@ async def resolve_condition_files(
         _attempt_id, filename, canonical = match
         found.append({"requested": name, "name": canonical, "filename": filename})
     return {"files": found, "missing": missing}
-
-
-class TopicUpdate(BaseModel):
-    topic_ids: List[int]
-
-
-@router.get("/{problem_id}/topics")
-async def get_problem_topics(
-    problem_id: int,
-    teacher: User = Depends(current_teacher),
-    conn: asyncpg.Connection = Depends(get_db),
-):
-    topics = await conn.fetch(
-        "SELECT topic_id FROM topics_has_task_tree WHERE task_tree_id = $1",
-        problem_id,
-    )
-    return {"topic_ids": [row["topic_id"] for row in topics]}
-
-
-@router.post("/{problem_id}/topics")
-async def update_problem_topics(
-    problem_id: int,
-    payload: TopicUpdate,
-    teacher: User = Depends(current_teacher),
-    conn: asyncpg.Connection = Depends(get_db),
-):
-    await conn.execute(
-        "DELETE FROM topics_has_task_tree WHERE task_tree_id = $1",
-        problem_id,
-    )
-    for topic_id in payload.topic_ids:
-        await conn.execute(
-            "INSERT INTO topics_has_task_tree (topic_id, task_tree_id) VALUES ($1, $2)",
-            topic_id,
-            problem_id,
-        )
-    return {"status": "ok"}
-
 
 
 staging.register_deleter("problem_attempt", _delete_problem_attempt)

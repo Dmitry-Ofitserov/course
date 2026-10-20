@@ -128,5 +128,6 @@ export function isRichEmpty(html: string): boolean {
 }
 
 export function isBlockBodyEmpty(block: TooltipBlock): boolean {
+    if (block.format === 'board') return !block.board?.objects?.length;
     return block.format === 'html' ? isRichEmpty(block.body) : block.body.trim() === '';
 }

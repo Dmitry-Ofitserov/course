@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-    calculateAllTasksProgress, calculateOverallProgress, calculateVariationProgress, checkTopicCompletion,
+    calculateAllTasksProgress, calculateOverallProgress, calculateVariationProgress,
     computeLevelState, convertScore, levelComplete, levelProgress, openLevel, primaryForSecondary, secondaryForPrimary,
 } from '@/lib/utils/progressCalculator';
 import { useConversionStore } from '@/lib/stores/useConversionStore';
@@ -90,22 +90,6 @@ describe('overall progress', () => {
         expect(progress.tasksProgress['5'].progress).toBe(0);
         expect(progress.primaryScore).toBeCloseTo(0.5 + 3 + 2);
         expect(progress.secondaryScore).toBeCloseTo(convertScore(5.5));
-    });
-});
-
-describe('checkTopicCompletion', () => {
-    const problems = [
-        { id: 1, progress: 0, solvedAttempt: 1, lastAttempts: 0 },
-        { id: 2, progress: 0, solvedAttempt: 0, lastAttempts: 0 },
-    ];
-
-    it('is complete only when every listed problem of the level is solved', () => {
-        expect(checkTopicCompletion([1], problems)).toBe(1);
-        expect(checkTopicCompletion([1, 2], problems)).toBe(0);
-    });
-
-    it('ignores problems from other levels', () => {
-        expect(checkTopicCompletion([1, 99], problems)).toBe(1);
     });
 });
 

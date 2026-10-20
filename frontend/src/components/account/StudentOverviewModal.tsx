@@ -7,7 +7,6 @@ import { StudentOverview, fetchStudentOverview } from '@/lib/utils/api';
 import { useTaskConfigStore } from '@/lib/stores/useTaskConfigStore';
 import {
     calculateAllTasksProgress,
-    calculateAllTopicsCompletion,
     calculateOverallProgress,
 } from '@/lib/utils/progressCalculator';
 import { useProgressPulse } from '@/lib/utils/progressPulse';
@@ -27,7 +26,7 @@ function OverviewBody({ overview }: { overview: StudentOverview }) {
     const scale = measured ?? 1;
 
     const source = useMemo(() => {
-        const completionData = calculateAllTopicsCompletion(overview.userProgress);
+        const completionData = overview.userProgress;
         const progressData = calculateOverallProgress(calculateAllTasksProgress(completionData));
         return { completionData, progressData, userId: overview.id, readOnly: true };
     }, [overview]);

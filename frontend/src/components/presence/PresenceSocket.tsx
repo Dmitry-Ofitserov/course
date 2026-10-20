@@ -10,6 +10,8 @@ import { isAppRoute } from '@/lib/utils/presence';
 
 const PING_MS = 20_000;
 const RECONNECT_MS = 3_000;
+const IDLE_AFTER_MS = 10 * 60_000;
+const INPUT_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const;
 
 function socketUrl(): string {
     const base = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
@@ -49,6 +51,9 @@ export default function PresenceSocket() {
         let retry: ReturnType<typeof setTimeout> | null = null;
 
         const focused = () => document.visibilityState === 'visible' && document.hasFocus();
+        let lastInput = Date.now();
+        const noteInput = () => { lastInput = Date.now(); };
+        INPUT_EVENTS.forEach((name) => window.addEventListener(name, noteInput, { passive: true }));
 
         const connect = () => {
             if (closed) return;
@@ -64,7 +69,8 @@ export default function PresenceSocket() {
                     JSON.stringify({ type: 'route', route: routeRef.current, focused: focused(), induced: true }),
                 );
                 ping = setInterval(() => {
-                    if (active.readyState === WebSocket.OPEN) active.send(JSON.stringify({ type: 'ping' }));
+                    if (active.readyState !== WebSocket.OPEN) return;
+                    active.send(JSON.stringify({ type: 'ping', focused: focused(), idle: Date.now() - lastInput > IDLE_AFTER_MS }));
                 }, PING_MS);
             };
 
@@ -100,6 +106,7 @@ export default function PresenceSocket() {
             window.removeEventListener('focus', pushFocus);
             window.removeEventListener('blur', pushFocus);
             document.removeEventListener('visibilitychange', pushFocus);
+            INPUT_EVENTS.forEach((name) => window.removeEventListener(name, noteInput));
             socket?.close();
             usePresenceStore.getState().reset();
         };

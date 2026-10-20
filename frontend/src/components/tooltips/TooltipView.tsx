@@ -1,7 +1,7 @@
 'use client';
 
 import { ReactNode } from 'react';
-import { Pin, PinOff } from 'lucide-react';
+import { Check, Lock, Pin, PinOff } from 'lucide-react';
 import { TooltipBlock } from '@/lib/utils/api';
 import { TooltipLevelStats, TooltipProgress, TooltipSubject } from '@/lib/stores/useTooltipStore';
 import Medal from '@/components/Medal';
@@ -12,6 +12,30 @@ import { staticPulse } from '@/lib/utils/progressPulse';
 
 
 function ProgressRow({ progress }: { progress: TooltipProgress }) {
+    if (progress.kind === 'binary') {
+        return (
+            <div
+                className="shrink-0 flex items-center gap-[8px] font-content font-semibold whitespace-nowrap"
+                title={progress.done ? 'Тег освоен: решена задача с ним' : 'Тег будет освоен, когда вы решите задачу с ним'}
+            >
+                <span
+                    role="checkbox"
+                    aria-checked={progress.done}
+                    aria-label="Тег освоен"
+                    className="w-[20px] h-[20px] rounded-[5px] border-2 flex items-center justify-center"
+                    style={{
+                        backgroundColor: progress.done ? 'var(--success-dark)' : 'white',
+                        borderColor: progress.done ? 'var(--success-dark)' : 'var(--bg-super-dark)',
+                    }}
+                >
+                    {progress.done && <Check size={14} strokeWidth={3.5} className="text-white" />}
+                </span>
+                <span className={progress.done ? 'text-[var(--progress-text)]' : 'text-[var(--text-muted)]'}>
+                    {progress.done ? 'освоен' : 'не освоен'}
+                </span>
+            </div>
+        );
+    }
     const value = progress.kind === 'fraction'
         ? progress.value
         : progress.total > 0 ? progress.solved / progress.total : 0;
@@ -19,7 +43,7 @@ function ProgressRow({ progress }: { progress: TooltipProgress }) {
         ? <ProgressValue value={progress.value} className="origin-right" />
         : `${progress.solved} из ${progress.total}`;
     const title = progress.kind === 'count'
-        ? `Решено ${progress.solved} из ${progress.total} ${pluralRu(progress.total, ['задачи', 'задач', 'задач'])} (без контрольных)`
+        ? progress.caption ?? `Решено ${progress.solved} из ${progress.total} ${pluralRu(progress.total, ['задачи', 'задач', 'задач'])}`
         : 'Выполнено';
     return (
         <div className="shrink-0 flex items-center gap-[8px]" title={title}>
@@ -67,6 +91,7 @@ function LevelStats({ medal, levels }: { medal: number; levels: TooltipLevelStat
 
 import MarkdownContent from './MarkdownContent';
 import RichContent from './RichContent';
+import BoardContent from './BoardContent';
 
 export type PinState = 'off' | 'on' | 'editing';
 
@@ -165,12 +190,40 @@ export default function TooltipView({
             {blocks && (
                 blocks.length > 0 ? (
                     <div className="flex flex-col gap-[10px]">
-                        {blocks.map((block, i) => (
-                            <div key={i} className="rounded-[12px] border-2 border-dashed border-gray-300 p-[10px]">
-                                {block.title && <div className="tooltip-block-title mb-[4px]">{block.title}</div>}
-                                {block.format === 'html'
-                                    ? <RichContent html={block.body} />
-                                    : <MarkdownContent text={block.body} />}
+                        {blocks.map((block, i) => block.sealed ? (
+                            <div
+                                key={i}
+                                className="rounded-[12px] border-2 border-dashed border-gray-300 bg-gray-50 px-[10px] py-[8px] flex items-center gap-[8px] font-content text-[var(--text-muted)]"
+                            >
+                                <Lock size={15} className="shrink-0" />
+                                <span>{block.guest
+                                    ? 'В пробном аккаунте этот раздел закрыт. У учеников он открывается, когда они решат задачу с этой темой или тегом.'
+                                    : subject.type === 'tag'
+                                        ? 'Откроется, когда вы решите задачу с этим тегом'
+                                        : 'Откроется, когда вы решите задачу с этой темой'}</span>
+                            </div>
+                        ) : (
+                            <div
+                                key={i}
+                                className={`rounded-[12px] border-2 border-dashed p-[10px] ${block.locked ? 'border-amber-300' : 'border-gray-300'}`}
+                            >
+                                {(block.title || block.locked) && (
+                                    <div className="tooltip-block-title mb-[4px] flex items-center gap-[6px]">
+                                        <span className="flex-1 min-w-0">{block.title}</span>
+                                        {block.locked && (
+                                            <Lock
+                                                size={14}
+                                                className="shrink-0 text-amber-600"
+                                                aria-label="Скрыт до решения задачи"
+                                            />
+                                        )}
+                                    </div>
+                                )}
+                                {block.format === 'board'
+                                    ? <BoardContent html={block.body} />
+                                    : block.format === 'html'
+                                        ? <RichContent html={block.body} />
+                                        : <MarkdownContent text={block.body} />}
                             </div>
                         ))}
                     </div>

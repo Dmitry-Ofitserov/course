@@ -5,13 +5,15 @@ import { useTaskConfigStore } from '@/lib/stores/useTaskConfigStore';
 import { CompletionData, PendingControl, ProgressData } from '@/lib/stores/useProgressStore';
 import { TooltipProgress, TooltipSubject, TooltipTaskType } from '@/lib/stores/useTooltipStore';
 import { TooltipSubjectType } from '@/lib/utils/api';
-import { LetteredVariations, variationLetter } from '@/lib/utils/level';
+import { LetteredVariations, variationLayerShown, variationLetter } from '@/lib/utils/level';
+import { activeTags, solvedSet, tagLearned, topicSolvedCount } from '@/lib/utils/topics';
 
 export const SUBJECT_LABELS: Record<TooltipSubjectType, string> = {
     group: 'Группа заданий',
     task: 'Задание',
     variation: 'Вариация',
     topic: 'Тема',
+    tag: 'Тег',
 };
 
 export function groupSubject(slug: string, title: string, type: TooltipTaskType): TooltipSubject {
@@ -36,6 +38,10 @@ export function variationSubject(
     title: string,
     variations: LetteredVariations,
 ): TooltipSubject {
+    if (!variationLayerShown(variations, variationOrder)) {
+        const task = taskSubject(taskId, taskTitleOf(taskId));
+        return { ...task, type: 'variation', key: String(variationId) };
+    }
     const letter = variationLetter(variations, variationOrder);
     return {
         type: 'variation',
@@ -53,7 +59,7 @@ export function topicSubject(
     title: string,
     variations: LetteredVariations,
 ): TooltipSubject {
-    const letter = variationLetter(variations, variationOrder);
+    const letter = variationLayerShown(variations, variationOrder) ? variationLetter(variations, variationOrder) : null;
     return {
         type: 'topic',
         key: String(topicId),
@@ -61,6 +67,30 @@ export function topicSubject(
         title: `${taskIdOf(taskId)} ${letter ? `${letter}) ` : ''}${title || ''}`.trim(),
         taskType: taskTypeOf(taskId),
     };
+}
+
+export function tagSubject(
+    tagId: number,
+    taskId: string | number,
+    variationOrder: string | number,
+    title: string,
+    variations: LetteredVariations,
+): TooltipSubject {
+    return { ...topicSubject(tagId, taskId, variationOrder, title, variations), type: 'tag', label: SUBJECT_LABELS.tag };
+}
+
+export function forEachMark(
+    completionData: CompletionData | null,
+    visit: (kind: 'topic' | 'tag', id: number, title: string, taskId: string, variationOrder: string, variations: LetteredVariations) => void,
+) {
+    for (const [taskId, task] of Object.entries(completionData?.tasks || {})) {
+        for (const [variationOrder, variation] of Object.entries(task.variations || {})) {
+            for (const topic of variation.topics ?? []) {
+                visit('topic', topic.id, topic.title, taskId, variationOrder, task.variations);
+                for (const tag of topic.tags) visit('tag', tag.id, tag.title, taskId, variationOrder, task.variations);
+            }
+        }
+    }
 }
 
 export interface SubjectDescriptor {
@@ -100,21 +130,14 @@ export function resolveSubject(
         }
     }
 
-    if (type === 'topic' && completionData) {
-        for (const [taskId, task] of Object.entries(completionData.tasks || {})) {
-            for (const [variationOrder, variation] of Object.entries(task.variations || {})) {
-                for (const level of Object.values(variation.levels || {})) {
-                    for (const topic of Object.values(level.topics || {})) {
-                        if (String(topic.id) === key) {
-                            return {
-                                subject: topicSubject(Number(key), taskId, variationOrder, topic.title, task.variations),
-                                exists: true,
-                            };
-                        }
-                    }
-                }
-            }
-        }
+    if (type === 'topic' || type === 'tag') {
+        let found: SubjectDescriptor | null = null;
+        forEachMark(completionData, (kind, id, title, taskId, variationOrder, variations) => {
+            if (found || kind !== type || String(id) !== key) return;
+            const make = kind === 'topic' ? topicSubject : tagSubject;
+            found = { subject: make(id, taskId, variationOrder, title, variations), exists: true };
+        });
+        if (found) return found;
     }
 
     return {
@@ -200,22 +223,32 @@ export function subjectProgress(
         return undefined;
     }
 
-    if (subject.type === 'topic') {
-        const solved = new Map<number, boolean>();
+    if (subject.type === 'topic' || subject.type === 'tag') {
         for (const task of Object.values(completionData.tasks || {})) {
             for (const variation of Object.values(task.variations || {})) {
-                for (const level of Object.values(variation.levels || {})) {
-                    const topic = Object.values(level.topics || {}).find((item) => String(item.id) === subject.key);
-                    if (!topic) continue;
-                    const members = new Set(topic.problems);
-                    for (const problem of level.problems) {
-                        if (members.has(problem.id) && !problem.is_hidden) solved.set(problem.id, problem.solvedAttempt > 0);
+                const solved = solvedSet(variation);
+                for (const topic of variation.topics ?? []) {
+                    if (subject.type === 'topic' && String(topic.id) === subject.key) {
+                        const tags = activeTags(topic);
+                        if (tags.length > 0) {
+                            const learned = tags.filter((tag) => tagLearned(tag, solved)).length;
+                            return {
+                                kind: 'count', solved: learned, total: tags.length,
+                                caption: `Освоено ${learned} из ${tags.length} ${pluralRu(tags.length, ['тега', 'тегов', 'тегов'])}`,
+                            };
+                        }
+                        if (topic.total === 0) return undefined;
+                        return { kind: 'count', solved: topicSolvedCount(topic, solved), total: topic.total };
+                    }
+                    const tag = subject.type === 'tag' ? topic.tags.find((item) => String(item.id) === subject.key) : undefined;
+                    if (tag) {
+                        if (tag.total === 0) return undefined;
+                        return { kind: 'binary', done: tagLearned(tag, solved) };
                     }
                 }
             }
         }
-        if (solved.size === 0) return undefined;
-        return { kind: 'count', solved: [...solved.values()].filter(Boolean).length, total: solved.size };
+        return undefined;
     }
 
     return undefined;

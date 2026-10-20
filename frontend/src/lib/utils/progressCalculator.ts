@@ -35,34 +35,6 @@ export function calculateAllTasksProgress(completionData: CompletionData): Progr
     };
 }
 
-export function calculateAllTopicsCompletion(completionData: CompletionData): CompletionData {
-    return produce(completionData, draft => {
-        for (const [taskId, task] of Object.entries(draft.tasks)) {
-            for (const [variationOrder, variation] of Object.entries(task.variations)) {
-                for (const [levelOrder, level] of Object.entries(variation.levels)) {
-                    for (const [topicOrder, topic] of Object.entries(level.topics)) {
-                        topic.completion = checkTopicCompletion([...topic.problems], level.problems);
-
-                    }
-                }
-            }
-        }
-    });
-}
-
-export function checkTopicCompletion(
-    topicProblems: number[],
-    problemsArray: { id: number; progress: number; solvedAttempt: number; lastAttempts: number }[],
-): number {
-    const solvedMap = Object.fromEntries(problemsArray.map(problem => [problem.id, problem.solvedAttempt > 0]))
-    for (const problemId of topicProblems) {
-        if (problemId in solvedMap && !solvedMap[problemId]) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
 type LevelItems = { problems: { solvedAttempt: number }[]; controls: { solvedAttempt: number }[] };
 
 export function levelProgress(level: LevelItems | undefined): number {

@@ -1,10 +1,11 @@
 'use client'
 
-import { AttemptData, getLevelMedal, variationLetter } from "@/lib/utils/level";
-import TooltipTarget from "@/components/tooltips/TooltipTarget";
+import { AttemptData, getLevelMedal, variationLayerShown, variationLetter } from "@/lib/utils/level";
 import { useLevelLock } from "@/lib/stores/useLevelLock";
 import { useInfoTooltip } from "@/components/tooltips/useInfoTooltip";
-import { taskSubject, topicSubject, variationSubject } from "@/lib/utils/tooltips";
+import { taskSubject, variationSubject } from "@/lib/utils/tooltips";
+import { problemClosed } from "@/lib/utils/topics";
+import { useTooltipStore } from "@/lib/stores/useTooltipStore";
 import { taskAnswersCount, taskIdOf, taskTypeOf } from "@/lib/utils/tasks";
 import { useProgressStore } from "@/lib/stores/useProgressStore";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
@@ -18,17 +19,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Tooltip } from 'react-tooltip';
-import TopicsSelector from "./TopicsSelector";
+import ProblemTopics from "./ProblemTopics";
 import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 import { useAnswerCooldown, waitText } from '@/lib/stores/useAnswerCooldown';
 import { useHomeworkFlags, useHomeworkStore } from '@/lib/stores/useHomeworkStore';
 import { confirmLeave } from '@/lib/utils/leaveGuard';
 import FitText from '@/components/FitText';
-
-interface TopicInfo {
-    id: number; 
-    title: string;
-}
 
 function normalizeValue(val: any) {
     if (typeof val === 'string') {
@@ -136,7 +132,6 @@ export default function ProblemInformation(
     };
     const taskType = taskTypeOf(taskId);
     const taskLabel = taskIdOf(taskId);
-    const [displayedTopics, setDisplayedTopics] = useState<TopicInfo[]>([]);
     const taskVariations = completionData?.tasks?.[taskId]?.variations;
     const variationData = taskVariations?.[variationOrder];
     const letter = variationLetter(taskVariations, variationOrder);
@@ -148,6 +143,8 @@ export default function ProblemInformation(
         variationId != null ? variationSubject(variationId, taskId, variationOrder, variationTitle, taskVariations) : null,
     );
     const currentProblem = levelData?.problems.find(problem => problem.id === problemId) || levelData?.controls.find(control => control.id === problemId);
+    const showVariation = variationLayerShown(taskVariations, variationOrder);
+    const problemLabel = [taskLabel, showVariation ? letter : null, levelNum, problemPosition].filter((part) => part != null && part !== '').join('.');
     const medalType = getLevelMedal(levelNum);
     const answersCount = taskAnswersCount(taskId, answerCounts);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -208,21 +205,6 @@ export default function ProblemInformation(
     const isCorrectlySolved = isSolved && 
         JSON.stringify(normalizeArray(userAnswer)) === JSON.stringify(normalizeArray(correctAnswer));
 
-    useEffect(() => {
-        if (!completionData) return;
-        if (!levelData) return;
-
-        const topics: TopicInfo[] = [];
-        if (levelData.topics) {
-            Object.values(levelData.topics).forEach((topic: any) => {
-                if (topic.problems && topic.problems.includes(problemId)) {
-                    topics.push({ id: topic.id, title: topic.title });
-                }
-            });
-        }
-        setDisplayedTopics(topics);
-    }, [problemPosition, problemId]);
-    
     const handleSubmitAnswer = async () => {
         if (!canSubmit || !allFieldsFilled || isSubmitting) return;
         if (!canActForStudent && cooldownSeconds > 0) return;
@@ -284,6 +266,10 @@ export default function ProblemInformation(
 
             if (result.isCorrect === 1 && homeworkAttempt != null && viewedUserId != null) {
                 useHomeworkStore.getState().load(viewedUserId);
+            }
+
+            if ((result.isCorrect === 0 || result.isCorrect === 1) && !viewOnly) {
+                useTooltipStore.getState().load();
             }
 
             if (result.isCorrect !== -1) {
@@ -512,7 +498,7 @@ export default function ProblemInformation(
                             <ProgressBar pulse={taskPulse} height={8} className="w-[90%]" />
                         </div>
                     </div>
-                    <div className="flex-1" {...variationHover}>
+                    {showVariation && <div className="flex-1" {...variationHover}>
                         <div className="flex flex-1 h-full">
                             <h2 className="font-content w-full min-w-0 flex items-center justify-center text-center">
                                 <FitText>{letter ? `${letter}) ${variationTitle}` : variationTitle}</FitText>
@@ -525,40 +511,9 @@ export default function ProblemInformation(
                         <div className="flex justify-center">
                             <ProgressBar pulse={variationPulse} height={8} className="w-[90%]" />
                         </div>
-                    </div>
+                    </div>}
                 </div>
             </div>
-            {viewOnly && (
-                <div className="p-[10px]">
-                    <TopicsSelector
-                        taskId={taskId}
-                        variationOrder={variationOrder}
-                        level={levelNum}
-                        problemId={problemId}
-                        onUpdate={onReloadProblems}
-                        onTopicsChange={setDisplayedTopics}
-                    />
-                </div>
-            )}
-
-            {displayedTopics.length > 0 && (
-                <ul className="p-[10px] flex flex-col gap-[10px]">
-                    {displayedTopics.map(topic => (
-                        <TooltipTarget
-                            as="li"
-                            key={topic.id}
-                            subject={topicSubject(topic.id, taskId, variationOrder, topic.title, taskVariations)}
-                            className={`type-${taskType} font-content p-[10px] rounded-[10px] flex justify-center items-center`}
-                            style={{
-                                backgroundColor: "var(--type-color-light)",
-                            }}
-                        >
-                            {topic.title}
-                        </TooltipTarget>
-                    ))}
-                </ul>
-            )}
-
             <div 
                 className={`type-${taskType} m-[10px] p-[10px] flex justify-between items-center rounded-[10px]`}
                 style={{
@@ -669,14 +624,25 @@ export default function ProblemInformation(
                 </div>
             )}
 
-            <div className="flex-1 overflow-auto">
+            <div className="flex-1 min-h-0 overflow-y-auto thin-scroll pb-[10px]">
+                <ProblemTopics
+                    taskId={taskId}
+                    variationOrder={variationOrder}
+                    problemId={problemId}
+                    problemLabel={problemLabel}
+                    closed={problemClosed(currentProblem)}
+                    isTeacher={viewOnly}
+                />
+            </div>
+
+            <div className="shrink-0">
                 <div className="mt-auto p-[10px]">
-                    {isSolved && !isCorrectlySolved && (
-                        <div className="mb-4">
-                            <h4 className="font-content text-sm mb-2">Правильный ответ:</h4>
-                            {renderAnswerTable(correctAnswer, true, true)}
-                        </div>
-                    )}
+                    <div className="mb-4">
+                        <h4 className={`font-content text-sm mb-2 ${isSolved ? '' : 'text-[var(--text-muted)]'}`}>Правильный ответ:</h4>
+                        {isSolved
+                            ? renderAnswerTable(correctAnswer, true, true)
+                            : <div aria-hidden className="opacity-40 pointer-events-none">{renderAnswerTable([], true, false)}</div>}
+                    </div>
                     
                     <div className="flex items-center justify-between pb-[10px]">
                         <h3 className="font-content">{viewOnly ? 'Ответ ученика:' : 'Ваш ответ:'}</h3>
@@ -712,7 +678,7 @@ export default function ProblemInformation(
                                 + `Чтобы открыть его, решите все контрольные задания уровня ${levelLock.openLevel}.\n\n`
                                 + `Контрольные уровня ${levelLock.openLevel}: решено ${levelLock.controls.solved} из ${levelLock.controls.total}`
                             }
-                            className="mb-2 flex items-center gap-[6px] rounded-[8px] border-2 px-2 py-1.5 text-xs font-content cursor-help"
+                            className="mb-2 flex items-center gap-[6px] rounded-[8px] border-2 px-2 py-1.5 text-xs font-content"
                             style={{
                                 backgroundColor: 'var(--warning-light)',
                                 borderColor: 'var(--warning)',

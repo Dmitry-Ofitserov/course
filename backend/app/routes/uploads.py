@@ -10,6 +10,7 @@ from ..auth.backend import current_active_user
 from ..auth.models import User
 from ..database import get_db
 from ..solutions import file_name, is_hidden
+from .. import guests
 from .problems import attempt_revealed
 
 
@@ -63,7 +64,7 @@ def _embeds(content: dict, folder: str, kind: str, filename: str) -> bool:
     return isinstance(text, str) and any(f"{folder}/{kind}/{n}" in text for n in _needles(filename))
 
 
-async def _problem_file_visible(conn: asyncpg.Connection, user_id: int, kind: str, filename: str) -> bool:
+async def _problem_file_visible(conn: asyncpg.Connection, user_id: int, kind: str, filename: str, guest: bool = False) -> bool:
     rows = await conn.fetch(
         """
         SELECT pv.content,
@@ -82,12 +83,12 @@ async def _problem_file_visible(conn: asyncpg.Connection, user_id: int, kind: st
         content = _content(row["content"])
         if _embeds(content, "correct-solutions", kind, filename):
             return True
-        if _lists(content, "correct-solutions", kind, filename) and attempt_revealed(row["progress"], row["visible_position"], row["reopened"]):
+        if not guest and _lists(content, "correct-solutions", kind, filename) and attempt_revealed(row["progress"], row["visible_position"], row["reopened"]):
             return True
     return False
 
 
-async def _test_file_visible(conn: asyncpg.Connection, user_id: int, kind: str, filename: str) -> bool:
+async def _test_file_visible(conn: asyncpg.Connection, user_id: int, kind: str, filename: str, guest: bool = False) -> bool:
     rows = await conn.fetch(
         """
         SELECT tt.content,
@@ -103,7 +104,7 @@ async def _test_file_visible(conn: asyncpg.Connection, user_id: int, kind: str, 
         content = _content(row["content"])
         if _embeds(content, "test-solutions", kind, filename):
             return True
-        if row["submitted"] and _lists(content, "test-solutions", kind, filename):
+        if not guest and row["submitted"] and _lists(content, "test-solutions", kind, filename):
             return True
     return False
 
@@ -182,6 +183,12 @@ async def get_tooltip_image(filename: str, user: User = Depends(current_active_u
     return FileResponse(_existing(UPLOADS_DIR / "tooltips" / filename))
 
 
+@router.get("/guest-solutions/{filename}")
+async def get_guest_solution_image(filename: str, user: User = Depends(current_active_user)):
+    _safe(filename)
+    return FileResponse(_existing(UPLOADS_DIR / "guest-solutions" / filename))
+
+
 @router.get("/test-solutions/{solution_type}/{filename}")
 async def get_test_solution_file(
     solution_type: str,
@@ -192,7 +199,7 @@ async def get_test_solution_file(
     _safe(filename)
     if solution_type not in SOLUTION_TYPES:
         raise HTTPException(status_code=400, detail="Недопустимый тип решения")
-    if user.role != "teacher" and not await _test_file_visible(conn, user.id, solution_type, filename):
+    if user.role != "teacher" and not await _test_file_visible(conn, user.id, solution_type, filename, guests.is_guest(user)):
         raise _forbidden()
     return FileResponse(_existing(UPLOADS_DIR / "test-solutions" / solution_type / filename))
 
@@ -207,7 +214,7 @@ async def get_correct_solution_file(
     _safe(filename)
     if solution_type not in SOLUTION_TYPES:
         raise HTTPException(status_code=400, detail="Недопустимый тип решения")
-    if user.role != "teacher" and not await _problem_file_visible(conn, user.id, solution_type, filename):
+    if user.role != "teacher" and not await _problem_file_visible(conn, user.id, solution_type, filename, guests.is_guest(user)):
         raise _forbidden()
     file_path = _existing(UPLOADS_DIR / "correct-solutions" / solution_type / filename)
 

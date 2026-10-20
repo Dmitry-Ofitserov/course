@@ -12,11 +12,11 @@ async function publishAll(page: Page) {
 }
 
 async function showVariationTooltip(page: Page) {
-    await open(page, '/tasks/1');
-    await page.getByText('а) Длины дорог', { exact: true }).hover();
+    await open(page, '/');
+    await page.getByRole('link', { name: /^Задание 1, вариация 1,/ }).hover();
 }
 
-test('the only variation of a task shows the task tooltip under its own title until it gets one of its own', async ({ page }) => {
+test('the only variation of a task goes by the task and shows its tooltip until it gets one of its own', async ({ page }) => {
     await signIn(page, TEACHER);
     const { students } = await api(page, 'GET', '/users/students');
     const anya = students.find((s: { login: string }) => s.login === ANYA.login);
@@ -29,8 +29,8 @@ test('the only variation of a task shows the task tooltip under its own title un
         await signIn(page, ANYA);
         await showVariationTooltip(page);
         await expect(page.getByText('Текст подсказки задания')).toBeVisible();
-        await expect(page.getByText('Вариация', { exact: true })).toBeVisible();
-        await expect(page.getByText('1 а) Длины дорог', { exact: true })).toBeVisible();
+        await expect(page.getByText('1. Дороги', { exact: true })).toBeVisible();
+        await expect(page.getByText('а) Длины дорог')).toHaveCount(0);
         await page.screenshot({ path: 'results/tooltip-sole.png' });
 
         await page.context().clearCookies();

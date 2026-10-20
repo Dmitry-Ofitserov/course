@@ -13,9 +13,9 @@
     --bg: hsl(0, 0%, 95%);
     --bg-light: hsl(0, 0%, 100%);
 
-    --type-analytical-dark: hsl(0, 0%, 75%);;
-    --type-analytical: hsl(0, 0%, 80%);
-    --type-analytical-light: hsl(0, 0%, 90%);;
+    --type-analytical-dark: #DDCDAE;
+    --type-analytical: #F2EAD9;
+    --type-analytical-light: #FCF9F2;
 
     --type-spreadsheet-dark: hsl(154, 40%, 65%);;
     --type-spreadsheet: hsl(154, 40%, 75%);
@@ -387,3 +387,19 @@ header {
 @supports not selector(::-webkit-scrollbar) {
   .thin-scroll-x { scrollbar-width: thin; }
 }
+
+@keyframes mark-fresh {
+  from {
+    background-color: var(--gold);
+    border-color: var(--gold-dark);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 80%, transparent);
+  }
+  35% {
+    background-color: var(--gold);
+    border-color: var(--gold-dark);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 80%, transparent);
+  }
+}
+.mark-fresh { animation: mark-fresh 6s ease-in-out both; }
+
+.thin-scroll { scrollbar-width: thin; scrollbar-color: var(--bg-super-dark) transparent; }

@@ -1,9 +1,13 @@
 'use client';
 
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Bold, Code2, ImagePlus, Italic, List, ListOrdered, Trash2, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ArrowDown, ArrowUp, Bold, Code2, ImagePlus, Italic, List, ListOrdered, Lock, LockOpen, PenLine, Trash2, X } from 'lucide-react';
 import SymbolPanel from '@/components/editor/SymbolPanel';
+import { PageBoardEditor } from '@/components/board/SlideBoardEditor';
 import { uploadTooltipImage } from '@/lib/utils/api';
+import { TOOLTIP_BOARD_PX, blankTooltipBoard, type SlideBoard } from '@/lib/utils/slideBoard';
+import BoardContent from './BoardContent';
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 const IMAGE_MIN_WIDTH = 50;
@@ -14,6 +18,16 @@ export interface DraftBlock {
     uid: string;
     title: string;
     body: string;
+    format: 'html' | 'board';
+    locked: boolean;
+    board?: SlideBoard;
+}
+
+type BlockPatch = Partial<Pick<DraftBlock, 'title' | 'body' | 'format' | 'locked' | 'board'>>;
+
+async function uploadBoardImage(file: File): Promise<string | null> {
+    const filename = await uploadTooltipImage(file);
+    return filename ? `${API_URL}/uploads/tooltips/${encodeURIComponent(filename)}` : null;
 }
 
 function Tool({
@@ -43,10 +57,44 @@ function Tool({
     );
 }
 
+function BoardBlockEditor({ block, onChange }: { block: DraftBlock; onChange: (patch: BlockPatch) => void }) {
+    const [drawing, setDrawing] = useState(false);
+    const empty = !block.board?.objects?.length;
+    return (
+        <div className="flex flex-col gap-[6px]">
+            {!empty && <BoardContent html={block.body} />}
+            <button
+                type="button"
+                onClick={() => setDrawing(true)}
+                className="self-start font-content flex items-center gap-1 px-[10px] py-[5px] rounded-[8px] bg-gray-100 hover:bg-gray-200"
+            >
+                <PenLine size={15} /> {empty ? 'Нарисовать' : 'Изменить рисунок'}
+            </button>
+            {drawing && createPortal(
+                <PageBoardEditor
+                    title={block.title || 'Рисунок в подсказке'}
+                    html={block.body}
+                    board={block.board}
+                    blank={blankTooltipBoard}
+                    pageWidth={TOOLTIP_BOARD_PX}
+                    uploadImage={uploadBoardImage}
+                    onSave={(html, board) => {
+                        onChange({ body: html, board });
+                        return true;
+                    }}
+                    onClose={() => setDrawing(false)}
+                />,
+                document.body,
+            )}
+        </div>
+    );
+}
+
 export default function TooltipBlockEditor({
     block,
     isFirst,
     isLast,
+    lockable,
     onChange,
     onMove,
     onRemove,
@@ -54,7 +102,8 @@ export default function TooltipBlockEditor({
     block: DraftBlock;
     isFirst: boolean;
     isLast: boolean;
-    onChange: (patch: Partial<Pick<DraftBlock, 'title' | 'body'>>) => void;
+    lockable: boolean;
+    onChange: (patch: BlockPatch) => void;
     onMove: (direction: -1 | 1) => void;
     onRemove: () => void;
 }) {
@@ -66,8 +115,8 @@ export default function TooltipBlockEditor({
     const [uploading, setUploading] = useState(false);
 
     useEffect(() => {
-        if (editorRef.current) editorRef.current.innerHTML = block.body;
-    }, []);
+        if (editorRef.current && block.format === 'html') editorRef.current.innerHTML = block.body;
+    }, [block.format]);
 
     const sync = () => {
         const editor = editorRef.current;
@@ -168,9 +217,24 @@ export default function TooltipBlockEditor({
     };
 
     const iconButton = 'p-1.5 rounded-[8px] text-gray-600 hover:bg-gray-100 disabled:opacity-30';
+    const kindButton = (format: DraftBlock['format'], label: string) => (
+        <button
+            type="button"
+            aria-pressed={block.format === format}
+            onClick={() => {
+                if (block.format === format) return;
+                if (format === 'board' && !isRichEmptyHtml(block.body) && !window.confirm('Текст блока пропадёт. Сделать блок рисунком?')) return;
+                if (format === 'html' && block.board?.objects?.length && !window.confirm('Рисунок пропадёт. Сделать блок текстом?')) return;
+                onChange({ format, body: '', board: undefined });
+            }}
+            className={`font-muted px-[8px] py-[2px] rounded-[6px] ${block.format === format ? 'bg-gray-800 text-white' : 'bg-gray-100 hover:bg-gray-200'}`}
+        >
+            {label}
+        </button>
+    );
 
     return (
-        <div className="rounded-[12px] border-2 border-dashed border-gray-300 p-[10px] flex flex-col gap-[6px]">
+        <div className={`rounded-[12px] border-2 border-dashed p-[10px] flex flex-col gap-[6px] ${block.locked ? 'border-amber-300 bg-amber-50/40' : 'border-gray-300'}`}>
             <div className="flex items-center gap-[4px]">
                 <input
                     value={block.title}
@@ -178,6 +242,18 @@ export default function TooltipBlockEditor({
                     placeholder="Заголовок блока"
                     className="tooltip-block-title flex-1 min-w-0 px-[6px] py-[2px] rounded-[6px] bg-gray-50 ring-1 ring-gray-200 outline-none focus:bg-white focus:ring-gray-400"
                 />
+                {lockable && (
+                    <button
+                        onClick={() => onChange({ locked: !block.locked })}
+                        title={block.locked
+                            ? 'Скрыт, пока ученик не решит задачу с этим тегом или темой. Нажмите, чтобы показывать сразу'
+                            : 'Показан сразу. Нажмите, чтобы скрыть до решения задачи с этим тегом или темой'}
+                        aria-pressed={block.locked}
+                        className={`${iconButton} ${block.locked ? 'text-amber-700' : ''}`}
+                    >
+                        {block.locked ? <Lock size={15} /> : <LockOpen size={15} />}
+                    </button>
+                )}
                 <button onClick={() => onMove(-1)} disabled={isFirst} title="Выше" className={iconButton}>
                     <ArrowUp size={15} />
                 </button>
@@ -189,6 +265,13 @@ export default function TooltipBlockEditor({
                 </button>
             </div>
 
+            <div className="flex items-center gap-[4px]">
+                {kindButton('html', 'Текст')}
+                {kindButton('board', 'Рисунок')}
+            </div>
+
+            {block.format === 'board' ? <BoardBlockEditor block={block} onChange={onChange} /> : (
+            <>
             <div className="flex flex-wrap items-center gap-[2px]">
                 <Tool title="Жирный (Ctrl+B)" onClick={() => command('bold')}><Bold size={15} /></Tool>
                 <Tool title="Курсив (Ctrl+I)" onClick={() => command('italic')}><Italic size={15} /></Tool>
@@ -247,6 +330,12 @@ export default function TooltipBlockEditor({
                 onFocus={() => document.execCommand('defaultParagraphSeparator', false, 'p')}
                 className="tooltip-rich tooltip-rich-editor min-h-[60px] -mx-[4px] px-[4px] py-[2px] rounded-[6px] bg-gray-50 ring-1 ring-gray-200 outline-none focus:bg-white focus:ring-gray-400"
             />
+            </>
+            )}
         </div>
     );
+}
+
+function isRichEmptyHtml(html: string): boolean {
+    return !/<img\b/i.test(html) && !html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, '').trim();
 }

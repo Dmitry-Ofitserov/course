@@ -50,14 +50,14 @@ export function textIsEmpty(html: string): boolean {
 
 const n = (value: number) => String(Math.round(value * 100) / 100);
 
-export function stageHeightPx(stage: Rect): number {
-    return Math.round((stage.h * SLIDE_PX) / stage.w);
+export function stageHeightPx(stage: Rect, width: number = SLIDE_PX): number {
+    return Math.round((stage.h * width) / stage.w);
 }
 
-export function renderBoardHtml(board: Pick<SlideBoard, 'objects' | 'stage'>): string {
+export function renderBoardHtml(board: Pick<SlideBoard, 'objects' | 'stage'>, width: number = SLIDE_PX): string {
     const { stage } = board;
-    const k = SLIDE_PX / stage.w;
-    const height = stageHeightPx(stage);
+    const k = width / stage.w;
+    const height = stageHeightPx(stage, width);
     const px = (x: number) => n((x - stage.x) * k);
     const py = (y: number) => n((y - stage.y) * k);
     const shown = board.objects.filter((o) => {
@@ -70,7 +70,7 @@ export function renderBoardHtml(board: Pick<SlideBoard, 'objects' | 'stage'>): s
     const flushLines = () => {
         if (!lines.length) return;
         parts.push(
-            `<svg width="${SLIDE_PX}" height="${height}" viewBox="0 0 ${SLIDE_PX} ${height}" style="position:absolute;left:0;top:0;pointer-events:none">${lines.join('')}</svg>`,
+            `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="position:absolute;left:0;top:0;pointer-events:none">${lines.join('')}</svg>`,
         );
         lines = [];
     };
@@ -95,7 +95,13 @@ export function renderBoardHtml(board: Pick<SlideBoard, 'objects' | 'stage'>): s
             `<div data-board-text class="rich-page" style="position:absolute;left:${px(o.x)}px;top:${py(o.y)}px;width:${n(o.w / o.scale)}px;transform:scale(${Math.round(o.scale * k * 10000) / 10000});transform-origin:0 0;${color}">${o.html}</div>`,
         );
     }
-    return `<div ${BOARD_MARK} style="position:relative;width:${SLIDE_PX}px;height:${height}px;overflow:hidden;background:#fff">${parts.join('')}</div>`;
+    return `<div ${BOARD_MARK} style="position:relative;width:${width}px;height:${height}px;overflow:hidden;background:#fff">${parts.join('')}</div>`;
+}
+
+export const TOOLTIP_BOARD_PX = 424;
+
+export function blankTooltipBoard(): SlideBoard {
+    return { v: 1, objects: [], stage: { x: 0, y: 0, w: TOOLTIP_BOARD_PX, h: 240 }, free: true };
 }
 
 export function blankBoard(): SlideBoard {

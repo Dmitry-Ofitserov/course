@@ -21,7 +21,8 @@ export interface TooltipLevelStats {
 
 export type TooltipProgress =
     | { kind: 'fraction'; value: number; medal?: number; levels?: TooltipLevelStats[] }
-    | { kind: 'count'; solved: number; total: number };
+    | { kind: 'count'; solved: number; total: number; caption?: string }
+    | { kind: 'binary'; done: boolean };
 
 export interface TooltipSubject {
     type: TooltipSubjectType;

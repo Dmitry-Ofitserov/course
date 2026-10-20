@@ -11,13 +11,15 @@ import {
     SUBJECT_LABELS,
     groupSubject,
     resolveSubject,
+    forEachMark,
+    tagSubject,
     taskSubject,
     topicSubject,
     variationSubject,
 } from '@/lib/utils/tooltips';
 import TooltipCard from './TooltipCard';
 
-const TYPE_ORDER: TooltipSubjectType[] = ['group', 'task', 'variation', 'topic'];
+const TYPE_ORDER: TooltipSubjectType[] = ['group', 'task', 'variation', 'topic', 'tag'];
 
 interface ManagerRow {
     subject: TooltipSubject;
@@ -60,14 +62,11 @@ export default function TooltipManager() {
                 if (variation.id != null) {
                     push(variationSubject(variation.id, taskId, variationOrder, variation.title, task.variations), true);
                 }
-                Object.values(variation.levels || {}).forEach((level) => {
-                    Object.values(level.topics || {}).forEach((topic) => {
-                        if (topic.id != null) {
-                            push(topicSubject(topic.id, taskId, variationOrder, topic.title, task.variations), true);
-                        }
-                    });
-                });
             });
+        });
+        forEachMark(completionData, (kind, id, title, taskId, variationOrder, variations) => {
+            const make = kind === 'topic' ? topicSubject : tagSubject;
+            push(make(id, taskId, variationOrder, title, variations), true);
         });
 
         Object.keys(entries).forEach((key) => {
