@@ -250,7 +250,7 @@ export default function TopicsModal({
             return (
                 <>
                     <TitleInput
-                        label="Деталь"
+                        label="Условие"
                         value={tag.title}
                         onSave={(name) => run(() => updateTag(tag.id, { title: name }))}
                     />
@@ -267,7 +267,7 @@ export default function TopicsModal({
                         </label>
                         <div className="w-[120px] flex flex-col gap-1 text-[12.5px] font-semibold text-gray-700">
                             Уровень
-                            <div className="h-9 flex items-center text-[14px] text-gray-900" title="Самый низкий уровень, на котором деталь встречается">
+                            <div className="h-9 flex items-center text-[14px] text-gray-900" title="Самый низкий уровень, на котором условие встречается">
                                 {levelText(homeLevel(tag.problems, levelOf))}
                             </div>
                         </div>
@@ -290,7 +290,7 @@ export default function TopicsModal({
                         <button
                             type="button"
                             onClick={() => {
-                                if (!window.confirm(`Удалить деталь «${tag.title}» вместе с её подсказкой? Задачи останутся.`)) return;
+                                if (!window.confirm(`Удалить условие «${tag.title}» вместе с его подсказкой? Задачи останутся.`)) return;
                                 run(() => deleteTag(tag.id)).then((ok) => ok && setSelected(null));
                             }}
                             className="h-8 px-2.5 rounded-lg bg-gray-100 hover:bg-red-100 text-[13px] font-semibold flex items-center gap-1 text-red-700"
@@ -315,7 +315,7 @@ export default function TopicsModal({
                     </div>
                     {selectedTopic.tags.length === 0 && (
                         <p className="m-0 text-[13px] text-gray-600">
-                            Тема без деталей: она освоена, когда решены все её задачи.
+                            Тема без условий: она освоена, когда решены все её задачи.
                         </p>
                     )}
                     <div className="flex flex-wrap gap-2 pt-1">
@@ -326,7 +326,7 @@ export default function TopicsModal({
                         <button
                             type="button"
                             onClick={() => {
-                                if (!window.confirm(`Удалить тему «${selectedTopic.title}» со всеми её деталями и подсказками? Задачи останутся.`)) return;
+                                if (!window.confirm(`Удалить тему «${selectedTopic.title}» со всеми её условиями и подсказками? Задачи останутся.`)) return;
                                 run(() => deleteTopic(selectedTopic.id)).then((ok) => ok && setSelected(null));
                             }}
                             className="h-8 px-2.5 rounded-lg bg-gray-100 hover:bg-red-100 text-[13px] font-semibold flex items-center gap-1 text-red-700"
@@ -340,9 +340,9 @@ export default function TopicsModal({
         return (
             <p className="m-0 text-[13.5px] text-gray-600 leading-relaxed">
                 {problemId != null
-                    ? 'Нажмите на деталь, чтобы отметить её у задачи или снять отметку. Карандаш открывает деталь целиком.'
-                    : 'Выберите тему или деталь, чтобы переименовать, перенести или заполнить подсказку.'}
-                {' '}Уровень детали — самый низкий уровень, на котором она встречается.
+                    ? 'Нажмите на условие, чтобы отметить его у задачи или снять отметку. Карандаш открывает условие целиком.'
+                    : 'Выберите тему или условие, чтобы переименовать, перенести или заполнить подсказку.'}
+                {' '}Уровень условия — самый низкий уровень, на котором оно встречается.
             </p>
         );
     };
@@ -365,7 +365,7 @@ export default function TopicsModal({
             >
                 <div className="shrink-0 flex items-center gap-3 py-3.5 pl-[22px] pr-4 bg-[var(--type-code)]">
                     <h2 id="topics-modal-title" className="m-0 flex-1 min-w-0 truncate text-[17px] font-bold">
-                        Темы и детали · {title}
+                        Темы и условия · {title}
                     </h2>
                     {problemLabel && (
                         <span className="shrink-0 text-[13px] font-semibold px-2.5 py-1 rounded-lg bg-white">Задача {problemLabel}</span>
@@ -427,8 +427,8 @@ export default function TopicsModal({
                                                     <button
                                                         type="button"
                                                         onClick={() => setSelected({ kind: 'tag', id: tag.id })}
-                                                        title="Открыть деталь"
-                                                        aria-label={`Открыть деталь «${tag.title}»`}
+                                                        title="Открыть условие"
+                                                        aria-label={`Открыть условие «${tag.title}»`}
                                                         className="shrink-0 w-7 self-stretch flex items-center justify-center text-gray-500 hover:text-gray-900"
                                                     >
                                                         <Pencil size={13} />
@@ -438,7 +438,7 @@ export default function TopicsModal({
                                         );
                                     })}
                                     <AddInput
-                                        placeholder="+ деталь"
+                                        placeholder="+ условие"
                                         onAdd={async (name) => {
                                             const created = await createTag(topic.id, name);
                                             if (!created.ok) { setError(created.error); return false; }

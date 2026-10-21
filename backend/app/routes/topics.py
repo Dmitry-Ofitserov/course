@@ -65,7 +65,7 @@ async def _tag(conn, tag_id: int):
         tag_id,
     )
     if row is None:
-        raise HTTPException(status_code=404, detail="Деталь не найдена")
+        raise HTTPException(status_code=404, detail="Условие не найдено")
     return row
 
 
@@ -87,7 +87,7 @@ async def _assert_free_tag_title(conn, variation_id: int, title: str, exclude: i
         variation_id, title, exclude,
     )
     if clash:
-        raise HTTPException(status_code=409, detail="Деталь с таким названием уже есть в этой вариации")
+        raise HTTPException(status_code=409, detail="Условие с таким названием уже есть в этой вариации")
 
 
 async def _variation_problem_levels(conn, variation_id: int) -> list[dict]:
@@ -243,7 +243,7 @@ async def create_tag(
     conn: asyncpg.Connection = Depends(get_db),
 ):
     topic = await _topic(conn, topic_id)
-    title = _clean_title(payload.title, "детали")
+    title = _clean_title(payload.title, "условия")
     async with conn.transaction():
         await _assert_free_tag_title(conn, topic["variation_id"], title)
         row = await conn.fetchrow(
@@ -269,14 +269,14 @@ async def update_tag(
     async with conn.transaction():
         title = tag["title"]
         if payload.title is not None:
-            title = _clean_title(payload.title, "детали")
+            title = _clean_title(payload.title, "условия")
             await _assert_free_tag_title(conn, tag["variation_id"], title, tag_id)
             await conn.execute("UPDATE tags SET title = $1 WHERE id = $2", title, tag_id)
         topic_id = tag["topic_id"]
         if payload.topic_id is not None and payload.topic_id != tag["topic_id"]:
             target = await _topic(conn, payload.topic_id)
             if target["variation_id"] != tag["variation_id"]:
-                raise HTTPException(status_code=400, detail="Деталь можно перенести только в тему той же вариации")
+                raise HTTPException(status_code=400, detail="Условие можно перенести только в тему той же вариации")
             topic_id = target["id"]
             await conn.execute(
                 """
@@ -355,7 +355,7 @@ async def set_problem_marks(
         or len(topic_rows) != len(topic_ids)
         or any(row["variation_id"] != variation_id for row in [*tag_rows, *topic_rows])
     ):
-        raise HTTPException(status_code=400, detail="Темы и детали должны быть из вариации этой задачи")
+        raise HTTPException(status_code=400, detail="Темы и условия должны быть из вариации этой задачи")
     async with conn.transaction():
         await conn.execute("DELETE FROM tags_has_task_tree WHERE task_tree_id = $1", problem_id)
         await conn.execute("DELETE FROM topics_has_task_tree WHERE task_tree_id = $1", problem_id)

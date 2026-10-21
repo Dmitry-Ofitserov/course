@@ -261,7 +261,7 @@ async def move_problem(
             if changes:
                 raise HTTPException(
                     status_code=409,
-                    detail="Перенос меняет уровень деталей:\n" + "\n".join(changes) + "\n\nПеренести вместе с деталями?",
+                    detail="Перенос меняет уровень условий:\n" + "\n".join(changes) + "\n\nПеренести вместе с условиями?",
                 )
         await _stage_problem_order(conn, parent_id, nodes, titles, teacher.id)
 

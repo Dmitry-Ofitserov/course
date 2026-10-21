@@ -26,7 +26,7 @@ export function problemClosed(problem: Problem | undefined): boolean {
     return false;
 }
 
-// Ученик получает только закрытые задачи темы/детали, поэтому без них ведём на первую нерешённую задачу уровня.
+// Ученик получает только закрытые задачи темы/условия, поэтому без них ведём на первую нерешённую задачу уровня.
 export function markedPosition(variation: VariationCompletion | undefined, level: number | null, ids: number[]): { level: number; position: number } {
     const shown = level ?? 1;
     const data = variation?.levels?.[`lvl${shown}`];

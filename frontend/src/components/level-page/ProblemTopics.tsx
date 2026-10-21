@@ -119,7 +119,7 @@ export default function ProblemTopics({
                     onClick={() => setEditing(true)}
                     className="shrink-0 self-start flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-[var(--bg-dark)] hover:bg-[var(--bg-super-dark)] text-[13px] font-semibold"
                 >
-                    <Pencil size={14} /> Темы и детали задачи
+                    <Pencil size={14} /> Темы и условия задачи
                 </button>
             )}
             {marks.map(({ topic, tags }) => (

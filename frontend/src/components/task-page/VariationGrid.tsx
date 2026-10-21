@@ -275,7 +275,7 @@ export default function VariationGrid({
                                         onClick={() => setTopicsFor(variationKey)}
                                         className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[13px] font-semibold bg-white/60 hover:bg-white"
                                     >
-                                        <Tags size={15} /> Темы и детали
+                                        <Tags size={15} /> Темы и условия
                                     </button>
                                 )}
                             </div>
