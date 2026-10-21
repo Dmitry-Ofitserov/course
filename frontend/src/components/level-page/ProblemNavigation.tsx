@@ -8,9 +8,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, Plus, BookmarkPlus, BookmarkX, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import Medal from '../Medal';
-import Link from 'next/link';
 import { getLevelMedal } from '@/lib/utils/level';
 import { confirmLeave } from '@/lib/utils/leaveGuard';
+import QueryLink from '../QueryLink';
+import { navigate } from '@/lib/utils/softNavigation';
 
 
 const STRIP_MARGIN = 24;
@@ -39,6 +40,10 @@ export default function ProblemNavigation({
     const toggleHomework = useHomeworkStore((s) => s.toggle);
     const loadHomework = useHomeworkStore((s) => s.load);
     const [pending, setPending] = useState<number | null>(null);
+
+    useEffect(() => {
+        router.prefetch(`/tasks/${taskId}`);
+    }, [router, taskId]);
 
     const homeworkOf = (position: number) =>
         find({ task: taskId, variation: variationOrder, level: levelNum, problem: position });
@@ -121,10 +126,7 @@ export default function ProblemNavigation({
             return;
         }
         await refreshAfterEdit();
-        router.replace(
-            `/tasks/${taskId}/variations/${variationOrder}/levels/${result.data.level}?problem=${result.data.problem}`,
-            { scroll: false },
-        );
+        navigate(router, `/tasks/${taskId}/variations/${variationOrder}/levels/${result.data.level}?problem=${result.data.problem}`, true);
     };
 
     const handleDeleteProblem = async (problemId: number, position: number) => {
@@ -136,10 +138,7 @@ export default function ProblemNavigation({
             return;
         }
         await refreshAfterEdit();
-        router.replace(
-            `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${Math.max(1, position - 1)}`,
-            { scroll: false },
-        );
+        navigate(router, `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${Math.max(1, position - 1)}`, true);
     };
 
     const editButtonClass = 'absolute z-20 w-4 h-4 flex items-center justify-center rounded-full bg-white border border-gray-300 text-gray-600';
@@ -257,7 +256,7 @@ export default function ProblemNavigation({
                     return (
                         <div key={problem.id} data-current-problem={isCurrentProblem || undefined} className="interactable-element rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
                             {isCurrentProblem && <CurrentProblemIndicator />}
-                            <Link
+                            <QueryLink
                                 href={`${baseUrl}?problem=${position}`}
                                 className="w-[40px] h-[40px] flex items-center justify-center rounded-[6px] border-2 text-sm font-medium hover:scale-110 transition-transform"
                                 style={{
@@ -267,7 +266,7 @@ export default function ProblemNavigation({
                                 }}
                             >
                                 {tryNumber}
-                            </Link>
+                            </QueryLink>
                             <HomeworkMark position={position} />
                             {isTeacher && <HomeworkToggle position={position} assignable={canAssign(problem)} />}
                             {isTeacher && <HiddenToggle id={problem.id} is_hidden={!!problem.is_hidden} />}
@@ -295,7 +294,7 @@ export default function ProblemNavigation({
                     return (
                         <div key={problem.id} data-current-problem={isCurrentProblem || undefined} className="interactable-element rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
                             {isCurrentProblem && <CurrentProblemIndicator />}
-                            <Link
+                            <QueryLink
                                 href={`${baseUrl}?problem=${globalPosition}`}
                                 className="w-[40px] h-[40px] flex items-center justify-center rounded-[6px] border-2 text-sm font-medium hover:scale-110 transition-transform"
                                 style={{
@@ -305,7 +304,7 @@ export default function ProblemNavigation({
                                 }}
                             >
                                 {tryNumber}
-                            </Link>
+                            </QueryLink>
                             <HomeworkMark position={globalPosition} />
                             {isTeacher && <HomeworkToggle position={globalPosition} assignable={canAssign(problem)} />}
                             {isTeacher && <HiddenToggle id={problem.id} is_hidden={!!problem.is_hidden} />}

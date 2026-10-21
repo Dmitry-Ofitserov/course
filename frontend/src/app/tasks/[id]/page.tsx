@@ -45,6 +45,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
                     {previousTaskId && previousTaskType && (
                         <Link 
                             href={`/tasks/${previousTaskId}`}
+                            prefetch
                             aria-label={`Previous task ${previousTaskId}`}
                         >
                             <svg 
@@ -98,6 +99,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
                     {nextTaskId && nextTaskType && (
                         <Link 
                             href={`/tasks/${nextTaskId}`}
+                            prefetch
                             aria-label={`Next task ${nextTaskId}`}
                         >
                             <svg 

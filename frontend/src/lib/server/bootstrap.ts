@@ -23,12 +23,17 @@ const EMPTY: BootstrapData = {
     conversion: null,
 };
 
-export const loadBootstrap = cache(async (): Promise<BootstrapData> => {
+export const loadViewer = cache(async () => {
     const user = await serverFetchMe();
-    if (!user) return EMPTY;
-
+    if (!user) return { user: null, students: [], effectiveUserId: null };
     const students = user.role === 'teacher' ? await serverFetchStudents() : [];
-    const effectiveUserId = user.role === 'teacher' ? students[0]?.id ?? null : user.id;
+    const effectiveUserId: number | null = user.role === 'teacher' ? students[0]?.id ?? null : user.id;
+    return { user, students, effectiveUserId };
+});
+
+export const loadBootstrap = cache(async (): Promise<BootstrapData> => {
+    const { user, students, effectiveUserId } = await loadViewer();
+    if (!user) return EMPTY;
 
     const [userProgress, homework, tooltips, taskGroups, answerCounts, conversion] = await Promise.all([
         effectiveUserId != null ? serverFetchUserProgress(effectiveUserId) : null,

@@ -7,6 +7,7 @@ import { usePresenceStore } from '@/lib/stores/usePresenceStore';
 import { flushPendingWork } from '@/lib/utils/pendingWork';
 import { confirmLeave } from '@/lib/utils/leaveGuard';
 import { isAppRoute } from '@/lib/utils/presence';
+import { navigate } from '@/lib/utils/softNavigation';
 
 const PING_MS = 20_000;
 const RECONNECT_MS = 3_000;
@@ -38,7 +39,7 @@ export default function PresenceSocket() {
             await flushPendingWork();
             if (target === routeRef.current || !confirmLeave()) return;
             inducedRef.current = true;
-            router.push(target);
+            navigate(router, target);
         });
         return () => usePresenceStore.getState().setOnFollow(null);
     }, [router]);

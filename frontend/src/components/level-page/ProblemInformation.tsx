@@ -15,8 +15,9 @@ import { useViewedUserId } from "@/lib/stores/useViewStore";
 import { useProgressPulse } from "@/lib/utils/progressPulse";
 import { ProgressBar, ProgressDelta, ProgressValue } from "@/components/ProgressBar";
 import { Eye, EyeOff, Plus, ChevronsLeft, ChevronsRight, RotateCcw, Trash2, Lock, House } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import QueryLink from "@/components/QueryLink";
+import { navigate } from "@/lib/utils/softNavigation";
 import { useEffect, useState } from "react";
 import { Tooltip } from 'react-tooltip';
 import ProblemTopics from "./ProblemTopics";
@@ -105,7 +106,7 @@ export default function ProblemInformation(
         if (!problemId || !confirmLeave()) return;
         await createAttempt(problemId);
         onReloadProblems();
-        router.replace(attemptUrl(currentLastAttempt + 1), { scroll: false });
+        navigate(router, attemptUrl(currentLastAttempt + 1), true);
     };
 
     const handleMoveAttempt = async (direction: 'up' | 'down') => {
@@ -116,7 +117,7 @@ export default function ProblemInformation(
             return;
         }
         onReloadProblems();
-        router.replace(attemptUrl(result.data.position), { scroll: false });
+        navigate(router, attemptUrl(result.data.position), true);
     };
 
     const handleDeleteAttempt = async () => {
@@ -128,7 +129,7 @@ export default function ProblemInformation(
             return;
         }
         onReloadProblems();
-        router.replace(attemptUrl(Math.max(1, Math.min(attempt, currentLastAttempt - 1))), { scroll: false });
+        navigate(router, attemptUrl(Math.max(1, Math.min(attempt, currentLastAttempt - 1))), true);
     };
     const taskType = taskTypeOf(taskId);
     const taskLabel = taskIdOf(taskId);
@@ -274,10 +275,7 @@ export default function ProblemInformation(
 
             if (result.isCorrect !== -1) {
                 updateProgressAfterSubmit(taskId, variationOrder, `lvl${levelNum}`, problemId, result.isCorrect, result);
-                router.replace(
-                    `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${problemPosition}&attempt=${attempt}`,
-                    { scroll: false },
-                );
+                navigate(router, `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${problemPosition}&attempt=${attempt}`, true);
             }
 
         } catch (error) {
@@ -567,7 +565,7 @@ export default function ProblemInformation(
                             </button>
                         </>
                     )}
-                    <Link
+                    <QueryLink
                         className={`${attempt > 1 ? "" : "invisible"}`}
                         href={`/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${problemPosition}&attempt=${attempt-1}`}
                     >
@@ -581,14 +579,14 @@ export default function ProblemInformation(
                         >
                             <path d="M6.25 29.0674C1.25004 26.1806 1.25004 18.9639 6.25 16.0771L28 3.51953C32.9999 0.632905 39.2498 4.24132 39.25 10.0146V35.1299C39.2498 40.9032 32.9999 44.5116 28 41.625L6.25 29.0674Z" strokeWidth="5"/>
                         </svg>
-                    </Link>
+                    </QueryLink>
                     <span className="tabular-nums">{attemptLabel}</span>
                     {viewOnly && attempt >= currentLastAttempt ? (
                         <button onClick={handleCreateAttempt} title="Добавить попытку" className="flex items-center justify-center w-6 h-6">
                             <Plus size={22} style={{ color: "var(--type-color-dark)" }} />
                         </button>
                     ) : (
-                        <Link
+                        <QueryLink
                             className={`${attempt < currentLastAttempt ? "" : "invisible"}`}
                             href={`/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${problemPosition}&attempt=${attempt+1}`}
                         >
@@ -601,7 +599,7 @@ export default function ProblemInformation(
                             >
                                 <path d="M6.25 29.0674C1.25004 26.1806 1.25004 18.9639 6.25 16.0771L28 3.51953C32.9999 0.632905 39.2498 4.24132 39.25 10.0146V35.1299C39.2498 40.9032 32.9999 44.5116 28 41.625L6.25 29.0674Z" strokeWidth="5"/>
                             </svg>
-                        </Link>
+                        </QueryLink>
                     )}
                 </div>
             </div>
