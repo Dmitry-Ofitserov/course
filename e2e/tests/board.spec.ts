@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ANYA, TEACHER, open, signIn } from './helpers';
+import { ANSWER, ANYA, BORIS, TEACHER, api, open, signIn } from './helpers';
 
 async function inkAt(page: Page, x: number, y: number): Promise<boolean> {
     return page.locator('canvas').first().evaluate((canvas: HTMLCanvasElement, [px, py]) => {
@@ -194,5 +194,50 @@ test('text written on the lesson board reaches the student and undo takes it bac
         await expect(student.locator('[data-board-text-box]', { hasText: 'Текст на доске' })).toHaveCount(0);
     } finally {
         await student.close();
+    }
+});
+
+test('a problem widget shows progress and topics, and the tutor answers in it for the student', async ({ page }) => {
+    await signIn(page, TEACHER);
+    const { students } = await api(page, 'GET', '/users/students');
+    const boris = students.find((s: { login: string }) => s.login === BORIS.login);
+    const { id: lessonId } = await api(page, 'POST', '/api/lessons', { student_id: boris.id });
+    const levelOne = async () => (await api(page, 'GET', `/users/${boris.id}/progress`))
+        .userProgress.tasks['1'].variations['1'].levels.lvl1.problems as { id: number; solvedAttempt: number; progress: number }[];
+    const problems = await levelOne();
+    const position = problems.findIndex((p) => p.solvedAttempt === 0 && p.progress === 1) + 1;
+    expect(position, 'Борис has an untouched problem on level 1').toBeGreaterThan(0);
+    const problemId = problems[position - 1].id;
+    let answered = false;
+
+    try {
+        await open(page, '/');
+        await page.getByTitle('Выбрать ученика').click();
+        await page.getByRole('button', { name: BORIS.login, exact: true }).click();
+        await page.locator('aside a[href="/board"]').click();
+        await expect(page.getByText('● онлайн')).toBeVisible();
+        await page.getByTitle('Добавить виджет').click();
+        await page.getByRole('button', { name: 'Задача', exact: true }).click();
+        const widget = page.locator('[data-widget]').last();
+
+        await widget.getByTitle('Задача 1').click();
+        const aside = widget.locator('aside');
+        await expect(aside.getByText('Дороги', { exact: true })).toBeVisible();
+        await expect(aside.getByText('Сумма дорог')).toBeVisible();
+
+        await widget.getByTitle(`Задача ${position}`).click();
+        const field = aside.getByPlaceholder('Ответ').last();
+        await field.fill(ANSWER);
+        const fieldBox = (await field.boundingBox())!;
+        const asideBox = (await aside.boundingBox())!;
+        expect(fieldBox.y, 'the answer sits at the bottom like on the solve page').toBeGreaterThan(asideBox.y + asideBox.height / 2);
+        await aside.getByRole('button', { name: 'Отправить за ученика' }).click();
+        await expect(aside.getByRole('button', { name: 'Отправить за ученика' })).toHaveCount(0);
+        answered = true;
+        await expect.poll(async () => (await levelOne())[position - 1].solvedAttempt).toBe(1);
+    } finally {
+        if (answered) await api(page, 'POST', `/api/problems/${problemId}/reset`, { attempt_position: 1, student_id: boris.id });
+        while ((await page.locator('[data-widget]').count()) > 0) await page.getByTitle('Удалить виджет').last().click();
+        await api(page, 'DELETE', `/api/lessons/${lessonId}`);
     }
 });

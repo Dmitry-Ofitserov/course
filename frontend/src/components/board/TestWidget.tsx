@@ -260,22 +260,7 @@ export default function TestWidget({ state, onState, secret = false, onSpawn }: 
                     />
                 </div>
                 <aside className="w-60 shrink-0 border-l border-gray-200 overflow-auto p-3 flex flex-col gap-3">
-                    <div className="flex flex-col gap-1.5">
-                        <span className="text-sm font-medium">{isTeacher ? 'Ответ ученика' : 'Ваш ответ'}</span>
-                        <AnswerFields count={answersCount} value={answer} onChange={setAnswer} disabled={locked} />
-                    </div>
-                    {!locked && (
-                        <button
-                            onClick={saveAnswer}
-                            disabled={!dirty || saving}
-                            className="h-9 rounded-lg text-white text-sm font-medium disabled:opacity-50"
-                            style={{ backgroundColor: TEAL }}
-                        >
-                            {saving ? 'Сохранение...' : !dirty && hasAnswer(saved) ? 'Ответ сохранён' : 'Сохранить ответ'}
-                        </button>
-                    )}
-                    {submitted && !isTeacher && <span className="text-xs text-gray-500">Вариант завершён — ответы изменить нельзя.</span>}
-                    {submitted && canActForStudent && <span className="text-xs text-gray-500">Вариант сдан. Изменения сохранятся в ответах ученика.</span>}
+                    <div className="flex-1" />
                     {(current.correctAnswer?.length ?? 0) > 0 && (isTeacher ? (
                         <HoldToReveal values={current.correctAnswer!} />
                     ) : (
@@ -284,6 +269,22 @@ export default function TestWidget({ state, onState, secret = false, onSpawn }: 
                             <AnswerFields count={current.correctAnswer!.length} value={current.correctAnswer!.map(String)} disabled />
                         </div>
                     ))}
+                    {submitted && !isTeacher && <span className="text-xs text-gray-500">Вариант завершён — ответы изменить нельзя.</span>}
+                    {submitted && canActForStudent && <span className="text-xs text-gray-500">Вариант сдан. Изменения сохранятся в ответах ученика.</span>}
+                    <div className="flex flex-col gap-1.5">
+                        <span className="text-sm font-medium">{isTeacher ? 'Ответ ученика' : 'Ваш ответ'}</span>
+                        <AnswerFields count={answersCount} value={answer} onChange={setAnswer} disabled={locked} />
+                    </div>
+                    {!locked && (
+                        <button
+                            onClick={saveAnswer}
+                            disabled={!dirty || saving}
+                            className="h-9 shrink-0 rounded-lg text-white text-sm font-medium disabled:opacity-50"
+                            style={{ backgroundColor: TEAL }}
+                        >
+                            {saving ? 'Сохранение...' : !dirty && hasAnswer(saved) ? 'Ответ сохранён' : canActForStudent ? 'Сохранить за ученика' : 'Сохранить ответ'}
+                        </button>
+                    )}
                 </aside>
             </div>
         );

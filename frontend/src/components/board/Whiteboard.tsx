@@ -18,10 +18,12 @@ import { shapePoints, snapDirection, type Point, type ShapeKind } from './shapes
 import TextLayer, { TEXT_FONT, type TextLayerUpdate } from './BoardText';
 import { editorHtml } from '@/components/editor/RichPageEditor';
 import { sanitizeRichHtml } from '@/lib/utils/richText';
-import { TEXT_DEFAULT_WIDTH, TEXT_MIN_HEIGHT, textIsEmpty, type DrawObj, type LineObj, type ImageObj, type TextObj, type Rect } from '@/lib/utils/slideBoard';
+import { TEXT_DEFAULT_WIDTH, TEXT_MIN_HEIGHT, textIsEmpty, tracePath, type DrawObj, type LineObj, type ImageObj, type TextObj, type Rect } from '@/lib/utils/slideBoard';
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 const WS_URL = API_URL.replace(/^http/, 'ws');
+const PEN_FOLLOW = 0.6;
+const PEN_STEP_PX = 1.5;
 const COLORS = ['#111827', '#ef4444', '#2563eb', '#16a34a', '#f59e0b'];
 
 type Obj = DrawObj | WidgetObj;
@@ -123,7 +125,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
     const objectsRef = useRef<Obj[]>([]);
     const viewRef = useRef<View>({ x: 0, y: 0, scale: 1 });
     const drawingRef = useRef<LineObj | null>(null);
-    const strokeRef = useRef<{ tool: 'pen' | ShapeKind; start: Point; last: Point; shift: boolean } | null>(null);
+    const strokeRef = useRef<{ tool: 'pen' | ShapeKind; start: Point; last: Point; shift: boolean; follow: Point } | null>(null);
     const dragRef = useRef<{ ids: string[]; lastX: number; lastY: number; originals: Obj[] } | null>(null);
     const panRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
     const marqueeRef = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
@@ -355,8 +357,11 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
             ctx.beginPath();
-            ctx.moveTo(o.points[0][0], o.points[0][1]);
-            for (let i = 1; i < o.points.length; i++) ctx.lineTo(o.points[i][0], o.points[i][1]);
+            tracePath(o.points, {
+                move: (px, py) => ctx.moveTo(px, py),
+                line: (px, py) => ctx.lineTo(px, py),
+                quad: (cx, cy, px, py) => ctx.quadraticCurveTo(cx, cy, px, py),
+            });
             ctx.stroke();
         };
 
@@ -659,13 +664,25 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         return null;
     };
 
+    const penSample = (line: LineObj, stroke: { follow: Point }, x: number, y: number, final: boolean) => {
+        const [fx, fy] = stroke.follow;
+        const k = final ? 1 : PEN_FOLLOW;
+        const point: Point = [fx + (x - fx) * k, fy + (y - fy) * k];
+        stroke.follow = point;
+        const [lx, ly] = line.points[line.points.length - 1];
+        if (Math.hypot(point[0] - lx, point[1] - ly) * viewRef.current.scale < (final ? 0.5 : PEN_STEP_PX)) return;
+        line.points.push([Math.round(point[0] * 100) / 100, Math.round(point[1] * 100) / 100]);
+    };
+
     const reshape = () => {
         const line = drawingRef.current;
         const stroke = strokeRef.current;
         if (!line || !stroke) return;
         if (stroke.tool === 'pen') {
-            if (stroke.shift) line.points = [stroke.start, snapDirection(stroke.start, stroke.last)];
-            else line.points.push(stroke.last);
+            if (stroke.shift) {
+                line.points = [stroke.start, snapDirection(stroke.start, stroke.last)];
+                stroke.follow = line.points[1] as Point;
+            }
         } else {
             line.points = shapePoints(stroke.tool, stroke.start, stroke.last, stroke.shift, line.width);
         }
@@ -694,7 +711,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             regionDragRef.current = { x0: w.x, y0: w.y, x1: w.x, y1: w.y };
         } else if (draws(tool)) {
             drawingRef.current = { id: newId(), type: 'line', points: [[w.x, w.y]], color, width: size };
-            strokeRef.current = { tool: tool as 'pen' | ShapeKind, start: [w.x, w.y], last: [w.x, w.y], shift: e.shiftKey };
+            strokeRef.current = { tool: tool as 'pen' | ShapeKind, start: [w.x, w.y], last: [w.x, w.y], shift: e.shiftKey, follow: [w.x, w.y] };
         } else if (tool === 'select') {
             const gb = selectionBBox();
             if (gb) {
@@ -780,8 +797,16 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             regionDragRef.current.y1 = w.y;
             redraw();
         } else if (drawingRef.current && strokeRef.current) {
-            strokeRef.current.last = [w.x, w.y];
-            strokeRef.current.shift = e.shiftKey;
+            const stroke = strokeRef.current;
+            stroke.last = [w.x, w.y];
+            stroke.shift = e.shiftKey;
+            if (stroke.tool === 'pen' && !stroke.shift) {
+                const samples = e.nativeEvent.getCoalescedEvents?.() ?? [];
+                for (const sample of samples.length ? samples : [e.nativeEvent]) {
+                    const p = toWorld(sample.clientX, sample.clientY);
+                    penSample(drawingRef.current, stroke, p.x, p.y, false);
+                }
+            }
             reshape();
         } else if (dragRef.current) {
             const d = dragRef.current;
@@ -829,7 +854,9 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         }
         if (drawingRef.current) {
             const line = drawingRef.current;
-            const shape = strokeRef.current?.tool !== 'pen';
+            const stroke = strokeRef.current;
+            const shape = stroke?.tool !== 'pen';
+            if (stroke && !shape && !stroke.shift) penSample(line, stroke, stroke.last[0], stroke.last[1], true);
             drawingRef.current = null;
             strokeRef.current = null;
             const box = bbox(line);

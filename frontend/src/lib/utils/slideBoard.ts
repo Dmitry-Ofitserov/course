@@ -36,6 +36,31 @@ export function drawBBox(o: DrawObj): Rect | null {
     return { x: minX - pad, y: minY - pad, w: maxX - minX + 2 * pad, h: maxY - minY + 2 * pad };
 }
 
+const SMOOTH_FROM = 6;
+
+export interface PathSink {
+    move(x: number, y: number): void;
+    line(x: number, y: number): void;
+    quad(cx: number, cy: number, x: number, y: number): void;
+}
+
+export function tracePath(points: number[][], sink: PathSink) {
+    if (!points.length) return;
+    const [first, ...rest] = points;
+    sink.move(first[0], first[1]);
+    if (points.length < SMOOTH_FROM) {
+        for (const [x, y] of rest.length ? rest : [first]) sink.line(x, y);
+        return;
+    }
+    for (let i = 1; i < points.length - 1; i++) {
+        const [cx, cy] = points[i];
+        const [nx, ny] = points[i + 1];
+        sink.quad(cx, cy, (cx + nx) / 2, (cy + ny) / 2);
+    }
+    const last = points[points.length - 1];
+    sink.line(last[0], last[1]);
+}
+
 function intersects(a: Rect, b: Rect): boolean {
     return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
@@ -77,8 +102,12 @@ export function renderBoardHtml(board: Pick<SlideBoard, 'objects' | 'stage'>, wi
 
     for (const o of shown) {
         if (o.type === 'line') {
-            const [first, ...rest] = o.points;
-            const d = `M${px(first[0])} ${py(first[1])}` + (rest.length ? rest : [first]).map(([x, y]) => `L${px(x)} ${py(y)}`).join('');
+            let d = '';
+            tracePath(o.points, {
+                move: (x, y) => { d += `M${px(x)} ${py(y)}`; },
+                line: (x, y) => { d += `L${px(x)} ${py(y)}`; },
+                quad: (cx, cy, x, y) => { d += `Q${px(cx)} ${py(cy)} ${px(x)} ${py(y)}`; },
+            });
             lines.push(`<path d="${d}" fill="none" stroke="${escapeAttribute(o.color)}" stroke-width="${n(o.width * k)}" stroke-linecap="round" stroke-linejoin="round"/>`);
         } else if (o.type === 'image') {
             flushLines();

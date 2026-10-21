@@ -12,8 +12,14 @@ import {
     firstUnsolvedPosition,
     getLevelMedal,
     medalTarget,
+    variationLayerShown,
     variationLetter,
 } from '@/lib/utils/level';
+import ProblemTopics from '@/components/level-page/ProblemTopics';
+import FitText from '@/components/FitText';
+import { ProgressBar, ProgressDelta, ProgressValue } from '@/components/ProgressBar';
+import { useProgressPulse } from '@/lib/utils/progressPulse';
+import { problemClosed } from '@/lib/utils/topics';
 import { useLevelLock } from '@/lib/stores/useLevelLock';
 import { fetchProblemsBatch, resetProblemAttempt, saveCode, submitProblemAnswer, updateSolutionFiles, uploadSolutionFile } from '@/lib/utils/api';
 import {
@@ -149,10 +155,12 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn 
         ? studentProgress
         : null;
     const waitsForHomework = homeworkAttempt != null && attemptPosition !== homeworkAttempt && !revealed;
+    const canAnswerForStudent = canActForStudent && !!current && !!attemptData && !waitsForHomework
+        && (attemptPosition === studentProgress || ((current?.reopened ?? []).includes(attemptPosition) && attemptPosition < studentProgress));
     const canSubmit = !!current && !!attemptData && filled && !submitting && !waitsForHomework && (canActForStudent
-        ? attemptPosition === studentProgress || ((current?.reopened ?? []).includes(attemptPosition) && attemptPosition < studentProgress)
+        ? canAnswerForStudent
         : !isTeacher && !revealed && cooldown === 0 && !levelLock.locked);
-    const answerEditable = !waitsForHomework && (canActForStudent ? canSubmit : (!isTeacher && !revealed && !levelLock.locked));
+    const answerEditable = !waitsForHomework && (canActForStudent ? canAnswerForStudent : (!isTeacher && !revealed && !levelLock.locked));
     const canReset = canActForStudent && (!!submissionTime || attemptPosition < studentProgress);
 
     const resetAttempt = async () => {
@@ -215,6 +223,13 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn 
         }
     };
 
+    const problemLabel = [
+        taskIdOf(task),
+        variationLayerShown(variations, variation) ? variationLetter(variations, variation) : null,
+        level,
+        problem,
+    ].filter((part) => part != null && part !== '').join('.');
+
     const submitText = canActForStudent
         ? (submitting ? 'Отправляем...' : 'Отправить за ученика')
         : revealed
@@ -240,88 +255,112 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn 
                 <div className="flex-1 min-w-0 p-2 flex flex-col">
                     <ProblemContent taskId={task} currentAttemptData={attemptData ?? EMPTY_ATTEMPT} onReload={() => bump()} secret={hidden} />
                 </div>
-                <aside className="w-60 shrink-0 border-l border-gray-200 bg-white overflow-auto p-3 flex flex-col gap-3">
-                    {!hidden && attempts.length > 0 && attemptIndex >= 0 && (
-                        <div
-                            className="p-2 flex items-center justify-center gap-3 rounded-[10px]"
-                            style={{ backgroundColor: 'var(--type-color-light)' }}
-                        >
-                            <button
-                                onClick={() => onState({ ...state, attempt: attemptPosition - 1 })}
-                                disabled={attemptPosition <= 1}
-                                title="Предыдущая попытка"
-                                className="flex disabled:cursor-default"
-                            >
-                                <AttemptArrow />
-                            </button>
-                            <span className="tabular-nums">{labels[attemptIndex] ?? attemptPosition}</span>
-                            <button
-                                onClick={() => onState({ ...state, attempt: attemptPosition + 1 })}
-                                disabled={attemptPosition >= lastAttempt}
-                                title="Следующая попытка"
-                                className="flex disabled:cursor-default"
-                            >
-                                <AttemptArrow flipped />
-                            </button>
+                <aside className="w-64 shrink-0 border-l border-gray-200 bg-white flex flex-col min-h-0">
+                    {!hidden && <ProgressHeader task={task} variation={variation} userId={userId} />}
+                    {!hidden && (attempts.length > 0 && attemptIndex >= 0 || isControl) && (
+                        <div className="shrink-0 px-3 pt-3 flex flex-col gap-3">
+                            {attempts.length > 0 && attemptIndex >= 0 && (
+                                <div
+                                    className="p-2 flex items-center justify-center gap-3 rounded-[10px]"
+                                    style={{ backgroundColor: 'var(--type-color-light)' }}
+                                >
+                                    <button
+                                        onClick={() => onState({ ...state, attempt: attemptPosition - 1 })}
+                                        disabled={attemptPosition <= 1}
+                                        title="Предыдущая попытка"
+                                        className="flex disabled:cursor-default"
+                                    >
+                                        <AttemptArrow />
+                                    </button>
+                                    <span className="tabular-nums">{labels[attemptIndex] ?? attemptPosition}</span>
+                                    <button
+                                        onClick={() => onState({ ...state, attempt: attemptPosition + 1 })}
+                                        disabled={attemptPosition >= lastAttempt}
+                                        title="Следующая попытка"
+                                        className="flex disabled:cursor-default"
+                                    >
+                                        <AttemptArrow flipped />
+                                    </button>
+                                </div>
+                            )}
+                            {isControl && (
+                                <div
+                                    className="rounded-lg border-2 px-2 py-1 text-sm text-center"
+                                    style={{ backgroundColor: `var(--${medal}-light)`, borderColor: `var(--${medal}-dark)` }}
+                                >
+                                    Контрольное задание
+                                </div>
+                            )}
                         </div>
                     )}
-                    {!hidden && isControl && (
-                        <div
-                            className="rounded-lg border-2 px-2 py-1 text-sm text-center"
-                            style={{ backgroundColor: `var(--${medal}-light)`, borderColor: `var(--${medal}-dark)` }}
-                        >
-                            Контрольное задание
-                        </div>
-                    )}
-                    <div className="flex flex-col gap-1.5">
-                        <span className="text-sm font-medium">{isTeacher ? 'Ответ ученика' : 'Ваш ответ'}</span>
-                        <AnswerFields
-                            count={answersCount}
-                            value={answer}
-                            onChange={setAnswer}
-                            disabled={!answerEditable}
-                            correct={revealed && answered ? correctAnswer : null}
-                        />
+                    <div className="flex-1 min-h-0 overflow-y-auto thin-scroll pt-3 pb-1">
+                        {!hidden && (
+                            <ProblemTopics
+                                taskId={task}
+                                variationOrder={variation}
+                                problemId={current.id}
+                                problemLabel={problemLabel}
+                                closed={problemClosed(current)}
+                                isTeacher={isTeacher}
+                            />
+                        )}
                     </div>
-                    {canReset && (
-                        <button
-                            onClick={resetAttempt}
-                            className="h-8 rounded-lg border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-100"
-                            title="Убрать ответ, отметку о решении и прогресс по этой попытке"
-                        >
-                            Сбросить попытку
-                        </button>
-                    )}
-                    {levelLock.locked && !revealed && (
-                        <div className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
-                            {hidden ? 'Эта задача пока закрыта' : levelLock.message}
-                        </div>
-                    )}
-                    {(!isTeacher || canSubmit) && (
-                        <button
-                            onClick={submit}
-                            disabled={!canSubmit}
-                            className="h-9 rounded-lg border text-sm font-medium"
-                            style={{
-                                backgroundColor: revealed
-                                    ? (correctlySolved ? 'var(--success-light)' : 'var(--warning-light)')
-                                    : 'var(--type-color-light)',
-                                borderColor: revealed
-                                    ? (correctlySolved ? 'var(--success-dark)' : 'var(--warning-dark)')
-                                    : 'var(--type-color-dark)',
-                                opacity: !revealed && !canSubmit ? 0.5 : 1,
-                            }}
-                        >
-                            {submitText}
-                        </button>
-                    )}
-                    {isTeacher && revealed && <HoldToReveal values={correctAnswer} />}
-                    {!isTeacher && revealed && !correctlySolved && (
+                    <div className="shrink-0 p-3 flex flex-col gap-3">
+                        {isTeacher && revealed && <HoldToReveal values={correctAnswer} />}
+                        {!isTeacher && revealed && !correctlySolved && (
+                            <div className="flex flex-col gap-1.5">
+                                <span className="text-sm font-medium">Правильный ответ</span>
+                                <AnswerFields count={correctAnswer.length} value={correctAnswer.map(String)} disabled />
+                            </div>
+                        )}
+                        {levelLock.locked && !revealed && (
+                            <div className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
+                                {hidden ? 'Эта задача пока закрыта' : levelLock.message}
+                            </div>
+                        )}
+                        {waitsForHomework && (
+                            <div className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
+                                Задача задана на дом: пока она не решена, отвечать можно только на попытку {homeworkAttempt}
+                            </div>
+                        )}
                         <div className="flex flex-col gap-1.5">
-                            <span className="text-sm font-medium">Правильный ответ</span>
-                            <AnswerFields count={correctAnswer.length} value={correctAnswer.map(String)} disabled />
+                            <span className="text-sm font-medium">{isTeacher ? 'Ответ ученика' : 'Ваш ответ'}</span>
+                            <AnswerFields
+                                count={answersCount}
+                                value={answer}
+                                onChange={setAnswer}
+                                disabled={!answerEditable}
+                                correct={revealed && answered ? correctAnswer : null}
+                            />
                         </div>
-                    )}
+                        {(!isTeacher || canAnswerForStudent) && (
+                            <button
+                                onClick={submit}
+                                disabled={!canSubmit}
+                                className="h-9 rounded-lg border text-sm font-medium"
+                                style={{
+                                    backgroundColor: revealed && !canAnswerForStudent
+                                        ? (correctlySolved ? 'var(--success-light)' : 'var(--warning-light)')
+                                        : 'var(--type-color-light)',
+                                    borderColor: revealed && !canAnswerForStudent
+                                        ? (correctlySolved ? 'var(--success-dark)' : 'var(--warning-dark)')
+                                        : 'var(--type-color-dark)',
+                                    opacity: (!revealed || canAnswerForStudent) && !canSubmit ? 0.5 : 1,
+                                }}
+                            >
+                                {submitText}
+                            </button>
+                        )}
+                        {canReset && (
+                            <button
+                                onClick={resetAttempt}
+                                className="h-8 rounded-lg border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-100"
+                                title="Убрать ответ, отметку о решении и прогресс по этой попытке"
+                            >
+                                Сбросить попытку
+                            </button>
+                        )}
+                    </div>
                 </aside>
             </div>
         );
@@ -405,6 +444,45 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn 
             </div>
 
             <div className="flex-1 min-h-0">{renderBody()}</div>
+        </div>
+    );
+}
+
+function ProgressHeader({ task, variation, userId }: { task: number; variation: number; userId: number | null }) {
+    const title = useProgressStore((s) => s.completionData?.tasks?.[task]?.title ?? '');
+    const variations = useProgressStore((s) => s.completionData?.tasks?.[task]?.variations);
+    const taskProgress = useProgressStore((s) => s.progressData?.tasksProgress[task]);
+    const taskPulse = useProgressPulse(taskProgress?.progress || 0, `${userId}:${task}`);
+    const variationPulse = useProgressPulse(taskProgress?.variationsProgress[variation] || 0, `${userId}:${task}:${variation}`);
+    const letter = variationLetter(variations, variation);
+    const variationTitle = variations?.[variation]?.title || '';
+    const label = taskIdOf(task);
+
+    const row = (text: string, pulse: typeof taskPulse, digits: number, heading: boolean) => (
+        <div className="flex flex-col gap-1">
+            <div className={`flex items-center gap-1 ${heading ? 'font-subheading' : 'font-content'}`}>
+                <span className="flex-1 min-w-0 text-center"><FitText>{text}</FitText></span>
+                <span className="relative text-[var(--progress-text)] whitespace-nowrap tabular-nums min-w-[5.5ch] text-right">
+                    <ProgressValue pulse={pulse} digits={digits} className="origin-right" />
+                    <ProgressDelta pulse={pulse} digits={1} className="absolute right-0 bottom-full mb-0.5 pointer-events-none text-[11px]" />
+                </span>
+            </div>
+            <ProgressBar pulse={pulse} height={6} />
+        </div>
+    );
+
+    return (
+        <div className="shrink-0 flex" style={{ backgroundColor: 'var(--type-color-light)' }}>
+            <div
+                className="font-hyperheading w-10 shrink-0 rounded-br-[12px] flex items-center justify-center text-center leading-none"
+                style={{ backgroundColor: 'var(--type-color)', fontSize: label.length > 2 ? '13px' : undefined }}
+            >
+                {label}
+            </div>
+            <div className="flex-1 min-w-0 px-2 py-2 flex flex-col gap-2">
+                {row(title, taskPulse, 1, true)}
+                {variationLayerShown(variations, variation) && row(letter ? `${letter}) ${variationTitle}` : variationTitle, variationPulse, 0, false)}
+            </div>
         </div>
     );
 }
