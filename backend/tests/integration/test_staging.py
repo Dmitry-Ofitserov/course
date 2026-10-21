@@ -202,6 +202,8 @@ async def test_deleting_a_live_variation_is_staged(db, content, teacher, student
     result = await teacher.ok("DELETE", f"/tasks/variations/{variation.id}")
     assert result["staged"] is True
     assert await my_variation(student, 17, variation.position) is not None
+    assert await my_variation(teacher, 17, variation.position) is not None
+    assert await my_variation(teacher, 17, variation.position, draft=True) is None
     await publish_all(teacher, db)
     assert await my_variation(student, 17, variation.position) is None
     assert await db.fetchval("SELECT count(*) FROM task_tree WHERE id = $1", variation.id) == 0

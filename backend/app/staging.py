@@ -291,6 +291,12 @@ async def overlay(
             if key in payload and column in row:
                 row[column] = payload[key]
         merged.append(row)
+    if kind == "tree_node" and "parent_id" in result[0]:
+        removed = {row[id_field] for row in result if (drafts.get(row[id_field]) or {}).get("op") == "delete"}
+        while removed:
+            orphans = {row[id_field] for row in merged if row["parent_id"] in removed}
+            merged = [row for row in merged if row[id_field] not in orphans]
+            removed = orphans
     return merged
 
 
