@@ -2,8 +2,6 @@
 
 import { AttemptData, getLevelMedal, variationLayerShown, variationLetter } from "@/lib/utils/level";
 import { useLevelLock } from "@/lib/stores/useLevelLock";
-import { useInfoTooltip } from "@/components/tooltips/useInfoTooltip";
-import { taskSubject, variationSubject } from "@/lib/utils/tooltips";
 import { problemClosed } from "@/lib/utils/topics";
 import { useTooltipStore } from "@/lib/stores/useTooltipStore";
 import { taskAnswersCount, taskIdOf, taskTypeOf } from "@/lib/utils/tasks";
@@ -12,8 +10,6 @@ import { useAuthStore } from "@/lib/stores/useAuthStore";
 import { useCodeStore } from "@/lib/stores/useCodeStore";
 import { setVariationHidden, createAttempt, moveAttempt, deleteAttempt, resetProblemAttempt, submitProblemAnswer } from "@/lib/utils/api";
 import { useViewedUserId } from "@/lib/stores/useViewStore";
-import { useProgressPulse } from "@/lib/utils/progressPulse";
-import { ProgressBar, ProgressDelta, ProgressValue } from "@/components/ProgressBar";
 import { Eye, EyeOff, Plus, ChevronsLeft, ChevronsRight, RotateCcw, Trash2, Lock, House } from "lucide-react";
 import { useRouter } from "next/navigation";
 import QueryLink from "@/components/QueryLink";
@@ -25,15 +21,8 @@ import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 import { useAnswerCooldown, waitText } from '@/lib/stores/useAnswerCooldown';
 import { useHomeworkFlags, useHomeworkStore } from '@/lib/stores/useHomeworkStore';
 import { confirmLeave } from '@/lib/utils/leaveGuard';
-import FitText from '@/components/FitText';
-
-function normalizeValue(val: any) {
-    if (typeof val === 'string') {
-        const num = Number(val);
-        return isNaN(num) ? val : num;
-    }
-    return val;
-}
+import ProblemPanelHeader from './ProblemPanelHeader';
+import AnswerTable, { sameAnswerValues } from './AnswerTable';
 
 function formatSubmissionTime(dateString: string | null): string {
     if (!dateString) return '';
@@ -81,16 +70,11 @@ export default function ProblemInformation(
     onReloadProblems: () => void,
 }) {
     const answerCounts = useAnswerCounts();
-    const { completionData, progressData, updateProgressAfterSubmit, initializeProgress } = useProgressStore();
+    const { completionData, updateProgressAfterSubmit, initializeProgress } = useProgressStore();
     const viewOnly = useAuthStore((s) => s.user?.role === 'teacher');
     const viewedUserId = useViewedUserId();
     const actingFor = viewOnly ? viewedUserId : null;
     const [wrongShake, setWrongShake] = useState(false);
-    const taskPulse = useProgressPulse(progressData?.tasksProgress[taskId]?.progress || 0, viewedUserId);
-    const variationPulse = useProgressPulse(
-        progressData?.tasksProgress[taskId]?.variationsProgress[variationOrder] || 0,
-        viewedUserId,
-    );
     const router = useRouter();
 
     const handleToggleAttemptHidden = async () => {
@@ -136,13 +120,7 @@ export default function ProblemInformation(
     const taskVariations = completionData?.tasks?.[taskId]?.variations;
     const variationData = taskVariations?.[variationOrder];
     const letter = variationLetter(taskVariations, variationOrder);
-    const variationId = variationData?.id ?? null;
-    const variationTitle = variationData?.title || '';
     const levelData = variationData?.levels?.[`lvl${levelNum}`];
-    const taskHover = useInfoTooltip(taskSubject(taskId, completionData?.tasks?.[taskId]?.title || ''));
-    const variationHover = useInfoTooltip(
-        variationId != null ? variationSubject(variationId, taskId, variationOrder, variationTitle, taskVariations) : null,
-    );
     const currentProblem = levelData?.problems.find(problem => problem.id === problemId) || levelData?.controls.find(control => control.id === problemId);
     const showVariation = variationLayerShown(taskVariations, variationOrder);
     const problemLabel = [taskLabel, showVariation ? letter : null, levelNum, problemPosition].filter((part) => part != null && part !== '').join('.');
@@ -202,9 +180,7 @@ export default function ProblemInformation(
         return () => clearInterval(interval);
     }, [submissionTime, isSolved, viewOnly, cooldownLimit]);
 
-    const normalizeArray = (arr: any[]): any[] => arr.map(normalizeValue);
-    const isCorrectlySolved = isSolved && 
-        JSON.stringify(normalizeArray(userAnswer)) === JSON.stringify(normalizeArray(correctAnswer));
+    const isCorrectlySolved = isSolved && sameAnswerValues(userAnswer, correctAnswer);
 
     const handleSubmitAnswer = async () => {
         if (!canSubmit || !allFieldsFilled || isSubmitting) return;
@@ -285,162 +261,18 @@ export default function ProblemInformation(
         }
     };
 
-    const renderAnswerTable = (values: string[], isReadOnly: boolean = false, isCorrectTable: boolean = false) => {
-        const hasExcessiveFields = answersCount > correctAnswer.length;
-        const actualAnswersCount = isCorrectTable ? correctAnswer.length : answersCount;
-        const numberOfRows = Math.ceil(actualAnswersCount / 2);
-
-        const isExcessiveCell = (index: number) => {
-            if (!isCorrectTable && hasExcessiveFields) {
-                return index >= correctAnswer.length;
-            }
-            return false;
-        };
-    
-        const getUserCellColor = (value: string, index: number) => {
-            if (!isSolved) return "";
-            if ((value === "" || value === null || value === undefined) && isExcessiveCell(index)) return "";
-            if (normalizeValue(value) === normalizeValue(correctAnswer[index])) return "var(--success-light)";
-            return "var(--warning-light)";
-        };
-
-        if (actualAnswersCount === 1) {
-            if (isReadOnly) {
-                return (
-                    <div 
-                        className="border border-gray-800 w-full h-6 text-center text-sm flex items-center justify-center"
-                        style={{
-                            backgroundColor: isCorrectTable ? "var(--success-light)" : 
-                                        isSolved && values[0] !== "" && isCorrectlySolved ? "var(--success-light)" :
-                                        isSolved && values[0] !== "" ? "var(--warning-light)" : "",
-                        }}
-                    >
-                        {values[0] || ""}
-                    </div>
-                );
-            }
-            return (
-                <input
-                    type="text"
-                    value={values[0] || ""}
-                    onChange={(e) => {
-                        if (!answerEditable) return;
-                        const newValues = [...userAnswer];
-                        newValues[0] = e.target.value;
-                        updateAnswer(problemId, attempt-1, newValues);
-                    }}
-                    className="border border-gray-800 w-full h-6 text-center text-sm focus:outline-none focus:ring-1 focus:ring-[var(--type-color)] bg-transparent hover:bg-blue-50 transition-colors"
-                    placeholder="Введите ответ"
-                    disabled={!answerEditable}
-                    style={{
-                        backgroundColor: isSolved ? getUserCellColor(values[0], 0) : ""
-                    }}
-                />
-            );
-        } else {            
-            return (
-                <div className="w-full px-[10px]">
-                    <table className="w-full border-collapse table-fixed">
-                        <tbody>
-                            <tr>
-                                <td className="w-8 h-6 bg-[#e7edf9] text-center text-sm font-medium border border-gray-800"/>
-                                <td 
-                                    className="bg-[#e7edf9] text-center text-sm font-medium border border-gray-800"
-                                    style={{ width: `calc((100% - 2rem) / 2)` }}
-                                >
-                                    <div className="h-6 flex items-center justify-center">1</div>
-                                 </td>
-                                <td 
-                                    className="bg-[#e7edf9] text-center text-sm font-medium border border-gray-800"
-                                    style={{ width: `calc((100% - 2rem) / 2)` }}
-                                >
-                                    <div className="h-6 flex items-center justify-center">2</div>
-                                 </td>
-                             </tr>
-                            
-                            {Array.from({ length: numberOfRows }).map((_, rowIndex) => (
-                                <tr key={`row-${rowIndex}`}>
-                                    <td className="w-8 h-6 bg-[#e7edf9] text-center text-sm font-medium border border-gray-800">
-                                        <div className="h-6 flex items-center justify-center">{rowIndex + 1}</div>
-                                     </td>
-                                   
-                                    <td className="p-0 border border-gray-800">
-                                        {isReadOnly ? (
-                                            <div 
-                                                className="w-full h-6 text-center text-sm flex items-center justify-center"
-                                                style={{
-                                                    backgroundColor: isCorrectTable ? "var(--success-light)" :
-                                                                   isSolved && values[rowIndex * 2] === correctAnswer[rowIndex * 2] ? "var(--success-light)" :
-                                                                   isSolved ? "var(--warning-light)" : "",
-                                                }}
-                                            >
-                                                {values[rowIndex * 2] || ""}
-                                            </div>
-                                        ) : (
-                                            <input
-                                                type="text"
-                                                value={values[rowIndex * 2] || ""}
-                                                onChange={(e) => {
-                                                    if (!answerEditable) return;
-                                                    const newValues = [...userAnswer];
-                                                    newValues[rowIndex * 2] = e.target.value;
-                                                    updateAnswer(problemId, attempt-1, newValues);
-                                                }}
-                                                className="w-full h-6 text-center text-sm border-none focus:outline-none focus:ring-1 focus:ring-[var(--type-color)] bg-transparent"
-                                                placeholder=""
-                                                disabled={!answerEditable}
-                                                style={{
-                                                    backgroundColor: isSolved ? getUserCellColor(values[rowIndex * 2], rowIndex * 2) : ""
-                                                }}
-                                            />
-                                        )}
-                                     </td>
-                                    
-                                    {rowIndex * 2 + 1 < actualAnswersCount && (
-                                        <td className="p-0 border border-gray-800">
-                                            {isReadOnly ? (
-                                                <div 
-                                                    className="w-full h-6 text-center text-sm flex items-center justify-center"
-                                                    style={{
-                                                        backgroundColor: isCorrectTable ? "var(--success-light)" :
-                                                                    isSolved && values[rowIndex * 2 + 1] !== "" && values[rowIndex * 2 + 1] === correctAnswer[rowIndex * 2 + 1] ? "var(--success-light)" :
-                                                                    isSolved && values[rowIndex * 2 + 1] !== "" ? "var(--warning-light)" : "",
-                                                    }}
-                                                >
-                                                    {values[rowIndex * 2 + 1] || ""}
-                                                </div>
-                                            ) : (
-                                                <input
-                                                    type="text"
-                                                    value={values[rowIndex * 2 + 1] || ""}
-                                                    onChange={(e) => {
-                                                        if (!answerEditable) return;
-                                                        const newValues = [...userAnswer];
-                                                        newValues[rowIndex * 2 + 1] = e.target.value;
-                                                        updateAnswer(problemId, attempt-1, newValues);
-                                                    }}
-                                                    className="w-full h-6 text-center text-sm border-none focus:outline-none focus:ring-1 focus:ring-[var(--type-color)] bg-transparent"
-                                                    placeholder=""
-                                                    disabled={!answerEditable}
-                                                    style={{
-                                                        backgroundColor: isSolved ? getUserCellColor(values[rowIndex * 2 + 1], rowIndex * 2 + 1) : ""
-                                                    }}
-                                                />
-                                            )}
-                                         </td>
-                                    )}
-                                    
-                                    {rowIndex * 2 + 1 >= answersCount && (
-                                        <td className="p-0 border border-gray-800 bg-gray-50"> </td>
-                                    )}
-                                 </tr>
-                            ))}
-                        </tbody>
-                     </table>
-                </div>
-            );
-        }
-    };
+    const renderAnswerTable = (values: string[], isReadOnly: boolean = false, isCorrectTable: boolean = false) => (
+        <AnswerTable
+            count={answersCount}
+            values={values}
+            correct={correctAnswer}
+            solved={isSolved}
+            readOnly={isReadOnly}
+            correctTable={isCorrectTable}
+            editable={answerEditable}
+            onChange={(next) => updateAnswer(problemId, attempt - 1, next)}
+        />
+    );
 
     const requiredAnswers = answersCount || 0;
     const isTask25 = taskId === 25;
@@ -465,53 +297,8 @@ export default function ProblemInformation(
 
     return (
         <aside className="common-container bg-[var(--bg-light)] w-[300px] h-full ml-[25px] rounded-[15px] flex flex-col">
-            <div 
-                className={`type-${taskType} h-[80px] flex rounded-t-[15px]`}
-                style={{
-                    backgroundColor: "var(--type-color-light)",
-                }}
-            >
-                <div 
-                    {...taskHover}
-                    className="font-hyperheading w-[50px] shrink-0 h-full rounded-tl-[15px] rounded-br-[15px] flex items-center justify-center text-center leading-none"
-                    style={{
-                        backgroundColor: "var(--type-color)",
-                        fontSize: taskLabel.length > 2 ? `${Math.max(11, Math.floor(64 / taskLabel.length))}px` : undefined,
-                    }}
-                >
-                    {taskLabel || "?"}
-                </div>
-                <div className="w-full min-w-0 px-[5px] pb-[10px] flex flex-col gap-[12px]">
-                    <div className="flex-1" {...taskHover}>
-                        <div className="w-full h-full flex">
-                            <h1 className="font-subheading w-full min-w-0 flex items-center justify-center text-center">
-                                <FitText>{completionData?.tasks?.[taskId].title}</FitText>
-                            </h1>
-                            <div className="relative font-subheading text-[var(--progress-text)] flex items-center justify-end whitespace-nowrap tabular-nums min-w-[6ch]">
-                                <ProgressValue pulse={taskPulse} digits={1} className="origin-right" />
-                                <ProgressDelta pulse={taskPulse} digits={1} className="absolute left-full ml-1.5 top-1/2 -translate-y-1/2 pointer-events-none text-[12px]" />
-                            </div>
-                        </div>
-                        <div className="flex justify-center">
-                            <ProgressBar pulse={taskPulse} height={8} className="w-[90%]" />
-                        </div>
-                    </div>
-                    {showVariation && <div className="flex-1" {...variationHover}>
-                        <div className="flex flex-1 h-full">
-                            <h2 className="font-content w-full min-w-0 flex items-center justify-center text-center">
-                                <FitText>{letter ? `${letter}) ${variationTitle}` : variationTitle}</FitText>
-                            </h2>
-                            <div className="relative font-content text-[var(--progress-text)] flex items-center justify-end whitespace-nowrap tabular-nums min-w-[5ch]">
-                                <ProgressValue pulse={variationPulse} className="origin-right" />
-                                <ProgressDelta pulse={variationPulse} digits={1} className="absolute left-full ml-1.5 top-1/2 -translate-y-1/2 pointer-events-none text-[11px]" />
-                            </div>
-                        </div>
-                        <div className="flex justify-center">
-                            <ProgressBar pulse={variationPulse} height={8} className="w-[90%]" />
-                        </div>
-                    </div>}
-                </div>
-            </div>
+            <ProblemPanelHeader taskId={taskId} variationOrder={variationOrder} />
+            <div className="flex-1 min-h-0 overflow-y-auto thin-scroll flex flex-col">
             <div 
                 className={`type-${taskType} m-[10px] p-[10px] flex justify-between items-center rounded-[10px]`}
                 style={{
@@ -622,7 +409,7 @@ export default function ProblemInformation(
                 </div>
             )}
 
-            <div className="flex-1 min-h-0 overflow-y-auto thin-scroll pb-[10px]">
+            <div className="shrink-0 pb-[10px]">
                 <ProblemTopics
                     taskId={taskId}
                     variationOrder={variationOrder}
@@ -633,7 +420,7 @@ export default function ProblemInformation(
                 />
             </div>
 
-            <div className="shrink-0">
+            <div className="shrink-0 mt-auto">
                 <div className="mt-auto p-[10px]">
                     <div className="mb-4">
                         <h4 className={`font-content text-sm mb-2 ${isSolved ? '' : 'text-[var(--text-muted)]'}`}>Правильный ответ:</h4>
@@ -706,6 +493,7 @@ export default function ProblemInformation(
                         { submissionTime && isSolved && "Решено по мск:" } { submissionTime && !isSolved && (attempt === totalAttempts ? `Последняя попытка №${currentProblem?.lastAttempts}:` : 'Неверный ответ, отправлен по мск:') } {formatSubmissionTime(submissionTime)}
                     </div>
                 </div>
+            </div>
             </div>
 
             <Tooltip

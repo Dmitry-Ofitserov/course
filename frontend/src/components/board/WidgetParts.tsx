@@ -95,7 +95,7 @@ export function AttemptArrow({ flipped = false }: { flipped?: boolean }) {
     );
 }
 
-export function HoldToReveal({ values }: { values: unknown[] }) {
+export function useHold() {
     const [held, setHeld] = useState(false);
 
     useEffect(() => {
@@ -111,22 +111,34 @@ export function HoldToReveal({ values }: { values: unknown[] }) {
         };
     }, [held]);
 
+    return { held, setHeld };
+}
+
+export function HoldButton({ hold }: { hold: ReturnType<typeof useHold> }) {
+    const { held, setHeld } = hold;
+    return (
+        <button
+            onPointerDown={(e) => { if (e.button === 0) setHeld(true); }}
+            onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setHeld(true); } }}
+            onKeyUp={() => setHeld(false)}
+            onContextMenu={(e) => e.preventDefault()}
+            title="Удерживайте, чтобы увидеть правильный ответ. Ученик его не видит"
+            className={`h-7 px-2 flex items-center gap-1 rounded-md border text-xs select-none touch-none ${held ? 'bg-gray-800 border-gray-800 text-white' : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-100'}`}
+        >
+            {held ? <Eye size={14} /> : <EyeOff size={14} />} Показать
+        </button>
+    );
+}
+
+export function HoldToReveal({ values }: { values: unknown[] }) {
+    const hold = useHold();
     return (
         <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">Правильный ответ</span>
-                <button
-                    onPointerDown={(e) => { if (e.button === 0) setHeld(true); }}
-                    onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setHeld(true); } }}
-                    onKeyUp={() => setHeld(false)}
-                    onContextMenu={(e) => e.preventDefault()}
-                    title="Удерживайте, чтобы увидеть правильный ответ. Ученик его не видит"
-                    className={`h-7 px-2 flex items-center gap-1 rounded-md border text-xs select-none touch-none ${held ? 'bg-gray-800 border-gray-800 text-white' : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-100'}`}
-                >
-                    {held ? <Eye size={14} /> : <EyeOff size={14} />} Показать
-                </button>
+                <HoldButton hold={hold} />
             </div>
-            <AnswerFields count={values.length} value={values.map((v) => (held ? String(v ?? '') : '•••'))} disabled />
+            <AnswerFields count={values.length} value={values.map((v) => (hold.held ? String(v ?? '') : '•••'))} disabled />
         </div>
     );
 }

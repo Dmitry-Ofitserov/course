@@ -224,9 +224,10 @@ test('a problem widget shows progress and topics, and the tutor answers in it fo
         const aside = widget.locator('aside');
         await expect(aside.getByText('Дороги', { exact: true })).toBeVisible();
         await expect(aside.getByText('Сумма дорог')).toBeVisible();
+        expect((await aside.locator('.h-\\[80px\\]').boundingBox())!.height, 'the same header as on the solve page').toBe(80);
 
         await widget.getByTitle(`Задача ${position}`).click();
-        const field = aside.getByPlaceholder('Ответ').last();
+        const field = aside.getByPlaceholder('Введите ответ');
         await field.fill(ANSWER);
         const fieldBox = (await field.boundingBox())!;
         const asideBox = (await aside.boundingBox())!;

@@ -16,22 +16,21 @@ import {
     variationLetter,
 } from '@/lib/utils/level';
 import ProblemTopics from '@/components/level-page/ProblemTopics';
-import FitText from '@/components/FitText';
-import { ProgressBar, ProgressDelta, ProgressValue } from '@/components/ProgressBar';
-import { useProgressPulse } from '@/lib/utils/progressPulse';
+import ProblemPanelHeader from '@/components/level-page/ProblemPanelHeader';
+import AnswerTable from '@/components/level-page/AnswerTable';
 import { problemClosed } from '@/lib/utils/topics';
 import { useLevelLock } from '@/lib/stores/useLevelLock';
 import { fetchProblemsBatch, resetProblemAttempt, saveCode, submitProblemAnswer, updateSolutionFiles, uploadSolutionFile } from '@/lib/utils/api';
 import {
-    AnswerFields,
     AttemptArrow,
-    HoldToReveal,
+    HoldButton,
     SolutionBody,
     WidgetEmpty,
     WidgetTabButtons,
     hasAnswer,
     sameAnswers,
     solutionFileUrl,
+    useHold,
     useSolutionDraft,
     type WidgetTab,
 } from './WidgetParts';
@@ -61,6 +60,8 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn 
     const cooldownLimit = useAnswerCooldown();
     const homeworkFlags = useHomeworkFlags(userId);
     const hidden = secret && !isTeacher;
+    const hold = useHold();
+    const [wrongShake, setWrongShake] = useState(false);
 
     const { task, variation, level, problem } = state;
     const tasks = completionData?.tasks;
@@ -102,6 +103,7 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn 
     const revealed = correctAnswer.length > 0;
     const answered = hasAnswer(userAnswer);
     const correctlySolved = revealed && sameAnswers(userAnswer, correctAnswer);
+    const correctShown = revealed && (isTeacher ? hold.held : true);
     const submissionTime = content?.submissionTime;
     const userAnswerKey = JSON.stringify(userAnswer);
 
@@ -213,6 +215,11 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn 
                     }
                     : a)),
             }));
+            if (result.isCorrect === 0 || result.isCorrect === 2) {
+                setWrongShake(false);
+                requestAnimationFrame(() => setWrongShake(true));
+                setTimeout(() => setWrongShake(false), 900);
+            }
             if (result.isCorrect === 1 && homeworkAttempt != null && userId != null) useHomeworkStore.getState().load(userId);
             if (result.isCorrect !== -1) {
                 updateProgressAfterSubmit(task, variation, `lvl${level}`, problemId, result.isCorrect, result);
@@ -255,8 +262,9 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn 
                 <div className="flex-1 min-w-0 p-2 flex flex-col">
                     <ProblemContent taskId={task} currentAttemptData={attemptData ?? EMPTY_ATTEMPT} onReload={() => bump()} secret={hidden} />
                 </div>
-                <aside className="w-64 shrink-0 border-l border-gray-200 bg-white flex flex-col min-h-0">
-                    {!hidden && <ProgressHeader task={task} variation={variation} userId={userId} />}
+                <aside className="w-[300px] shrink-0 border-l border-gray-200 bg-[var(--bg-light)] flex flex-col min-h-0">
+                    {!hidden && <ProblemPanelHeader taskId={task} variationOrder={variation} rounded={false} />}
+                    <div className="flex-1 min-h-0 overflow-y-auto thin-scroll flex flex-col">
                     {!hidden && (attempts.length > 0 && attemptIndex >= 0 || isControl) && (
                         <div className="shrink-0 px-3 pt-3 flex flex-col gap-3">
                             {attempts.length > 0 && attemptIndex >= 0 && (
@@ -293,8 +301,8 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn 
                             )}
                         </div>
                     )}
-                    <div className="flex-1 min-h-0 overflow-y-auto thin-scroll pt-3 pb-1">
-                        {!hidden && (
+                    {!hidden && (
+                        <div className="shrink-0 pt-3 pb-[10px]">
                             <ProblemTopics
                                 taskId={task}
                                 variationOrder={variation}
@@ -303,63 +311,71 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn 
                                 closed={problemClosed(current)}
                                 isTeacher={isTeacher}
                             />
-                        )}
-                    </div>
-                    <div className="shrink-0 p-3 flex flex-col gap-3">
-                        {isTeacher && revealed && <HoldToReveal values={correctAnswer} />}
-                        {!isTeacher && revealed && !correctlySolved && (
-                            <div className="flex flex-col gap-1.5">
-                                <span className="text-sm font-medium">Правильный ответ</span>
-                                <AnswerFields count={correctAnswer.length} value={correctAnswer.map(String)} disabled />
+                        </div>
+                    )}
+                    <div className="shrink-0 mt-auto p-[10px]">
+                        <div className="mb-4">
+                            <div className="flex items-center justify-between gap-2 mb-2">
+                                <h4 className={`font-content text-sm ${correctShown ? '' : 'text-[var(--text-muted)]'}`}>Правильный ответ:</h4>
+                                {isTeacher && revealed && <HoldButton hold={hold} />}
                             </div>
-                        )}
+                            {correctShown
+                                ? <AnswerTable count={answersCount} values={correctAnswer} correct={correctAnswer} solved readOnly correctTable />
+                                : <div aria-hidden className="opacity-40 pointer-events-none"><AnswerTable count={answersCount} values={[]} correct={correctAnswer} solved={false} readOnly /></div>}
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pb-[10px]">
+                            <h3 className="font-content">{isTeacher ? 'Ответ ученика:' : 'Ваш ответ:'}</h3>
+                            {(!isTeacher || canAnswerForStudent) && (
+                                <button
+                                    onClick={submit}
+                                    disabled={!canSubmit}
+                                    className={`${canSubmit ? 'interactable-element' : ''} w-[150px] p-[8px] rounded-[10px] transition-all`}
+                                    style={{
+                                        backgroundColor: revealed && !canAnswerForStudent
+                                            ? (correctlySolved ? 'var(--success-light)' : 'var(--warning-light)')
+                                            : 'var(--type-color-light)',
+                                        border: `1px solid ${revealed && !canAnswerForStudent
+                                            ? (correctlySolved ? 'var(--success-dark)' : 'var(--warning-dark)')
+                                            : 'var(--type-color-dark)'}`,
+                                        cursor: canSubmit ? 'pointer' : 'default',
+                                        opacity: (!revealed || canAnswerForStudent) && !canSubmit ? 0.5 : 1,
+                                    }}
+                                >
+                                    {submitText}
+                                </button>
+                            )}
+                        </div>
                         {levelLock.locked && !revealed && (
-                            <div className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
+                            <div className="mb-2 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
                                 {hidden ? 'Эта задача пока закрыта' : levelLock.message}
                             </div>
                         )}
                         {waitsForHomework && (
-                            <div className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
+                            <div className="mb-2 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
                                 Задача задана на дом: пока она не решена, отвечать можно только на попытку {homeworkAttempt}
                             </div>
                         )}
-                        <div className="flex flex-col gap-1.5">
-                            <span className="text-sm font-medium">{isTeacher ? 'Ответ ученика' : 'Ваш ответ'}</span>
-                            <AnswerFields
+                        <div className={wrongShake ? 'answer-wrong' : ''}>
+                            <AnswerTable
                                 count={answersCount}
-                                value={answer}
+                                values={answer}
+                                correct={correctAnswer}
+                                solved={revealed && answered}
+                                readOnly={!answerEditable}
+                                editable={answerEditable}
                                 onChange={setAnswer}
-                                disabled={!answerEditable}
-                                correct={revealed && answered ? correctAnswer : null}
                             />
                         </div>
-                        {(!isTeacher || canAnswerForStudent) && (
-                            <button
-                                onClick={submit}
-                                disabled={!canSubmit}
-                                className="h-9 rounded-lg border text-sm font-medium"
-                                style={{
-                                    backgroundColor: revealed && !canAnswerForStudent
-                                        ? (correctlySolved ? 'var(--success-light)' : 'var(--warning-light)')
-                                        : 'var(--type-color-light)',
-                                    borderColor: revealed && !canAnswerForStudent
-                                        ? (correctlySolved ? 'var(--success-dark)' : 'var(--warning-dark)')
-                                        : 'var(--type-color-dark)',
-                                    opacity: (!revealed || canAnswerForStudent) && !canSubmit ? 0.5 : 1,
-                                }}
-                            >
-                                {submitText}
-                            </button>
-                        )}
                         {canReset && (
                             <button
                                 onClick={resetAttempt}
-                                className="h-8 rounded-lg border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-100"
+                                className="mt-3 w-full h-8 rounded-lg border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-100"
                                 title="Убрать ответ, отметку о решении и прогресс по этой попытке"
                             >
                                 Сбросить попытку
                             </button>
                         )}
+                    </div>
                     </div>
                 </aside>
             </div>
@@ -444,45 +460,6 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn 
             </div>
 
             <div className="flex-1 min-h-0">{renderBody()}</div>
-        </div>
-    );
-}
-
-function ProgressHeader({ task, variation, userId }: { task: number; variation: number; userId: number | null }) {
-    const title = useProgressStore((s) => s.completionData?.tasks?.[task]?.title ?? '');
-    const variations = useProgressStore((s) => s.completionData?.tasks?.[task]?.variations);
-    const taskProgress = useProgressStore((s) => s.progressData?.tasksProgress[task]);
-    const taskPulse = useProgressPulse(taskProgress?.progress || 0, `${userId}:${task}`);
-    const variationPulse = useProgressPulse(taskProgress?.variationsProgress[variation] || 0, `${userId}:${task}:${variation}`);
-    const letter = variationLetter(variations, variation);
-    const variationTitle = variations?.[variation]?.title || '';
-    const label = taskIdOf(task);
-
-    const row = (text: string, pulse: typeof taskPulse, digits: number, heading: boolean) => (
-        <div className="flex flex-col gap-1">
-            <div className={`flex items-center gap-1 ${heading ? 'font-subheading' : 'font-content'}`}>
-                <span className="flex-1 min-w-0 text-center"><FitText>{text}</FitText></span>
-                <span className="relative text-[var(--progress-text)] whitespace-nowrap tabular-nums min-w-[5.5ch] text-right">
-                    <ProgressValue pulse={pulse} digits={digits} className="origin-right" />
-                    <ProgressDelta pulse={pulse} digits={1} className="absolute right-0 bottom-full mb-0.5 pointer-events-none text-[11px]" />
-                </span>
-            </div>
-            <ProgressBar pulse={pulse} height={6} />
-        </div>
-    );
-
-    return (
-        <div className="shrink-0 flex" style={{ backgroundColor: 'var(--type-color-light)' }}>
-            <div
-                className="font-hyperheading w-10 shrink-0 rounded-br-[12px] flex items-center justify-center text-center leading-none"
-                style={{ backgroundColor: 'var(--type-color)', fontSize: label.length > 2 ? '13px' : undefined }}
-            >
-                {label}
-            </div>
-            <div className="flex-1 min-w-0 px-2 py-2 flex flex-col gap-2">
-                {row(title, taskPulse, 1, true)}
-                {variationLayerShown(variations, variation) && row(letter ? `${letter}) ${variationTitle}` : variationTitle, variationPulse, 0, false)}
-            </div>
         </div>
     );
 }
