@@ -212,6 +212,29 @@ header {
 
 .kege-content th, .tooltip-rich th { background: #e7edf9; }
 
+.kege-content .rich-columns {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    margin: 8px 0;
+}
+
+.kege-content .rich-columns > div {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.kege-content .rich-columns > div > :first-child { margin-top: 0; }
+.kege-content .rich-columns > div > :last-child { margin-bottom: 0; }
+.kege-content .rich-columns img { max-width: 100%; height: auto; }
+
+.rich-page-editor .rich-columns > div {
+    min-width: 40px;
+    min-height: 1.5em;
+    outline: 1px dashed #d1d5db;
+    outline-offset: 2px;
+}
+
 .kege-content pre,
 .tooltip-rich pre {
     background: #f3f4f6;

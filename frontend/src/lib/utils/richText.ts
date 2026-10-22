@@ -43,12 +43,14 @@ function cleanChildren(node: Node) {
         const width = tag === 'IMG' ? parseInt(element.style.width) : NaN;
         const src = element.getAttribute('src');
         const href = element.getAttribute('href');
+        const columns = tag === 'DIV' && element.classList.contains('rich-columns');
         const span = tag === 'TD' || tag === 'TH'
             ? { colspan: element.getAttribute('colspan'), rowspan: element.getAttribute('rowspan') }
             : null;
         for (const attribute of Array.from(element.attributes)) element.removeAttribute(attribute.name);
         if (span?.colspan) element.setAttribute('colspan', span.colspan);
         if (span?.rowspan) element.setAttribute('rowspan', span.rowspan);
+        if (columns) element.setAttribute('class', 'rich-columns');
         if (tag === 'IMG') {
             if (!src || !/^https?:\/\//i.test(src)) {
                 element.remove();

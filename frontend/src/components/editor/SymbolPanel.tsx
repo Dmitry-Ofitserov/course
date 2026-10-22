@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import 'katex/dist/katex.min.css';
-import { Sigma, Table2, Terminal } from 'lucide-react';
+import { Columns2, Sigma, Table2, Terminal } from 'lucide-react';
 import { KEGE_SYMBOLS, renderTex } from '@/lib/utils/richMath';
 
 const BUTTON = 'h-7 min-w-[28px] px-1.5 rounded-md border border-gray-200 bg-white text-sm text-black hover:bg-gray-100';
@@ -26,6 +26,22 @@ function cellAt(editor: HTMLElement | null): HTMLTableCellElement | null {
     return element.closest('td, th');
 }
 
+function selectedElement(editor: HTMLElement | null): Element | null {
+    if (!editor) return null;
+    const anchor = window.getSelection()?.anchorNode ?? null;
+    const element = anchor && (anchor.nodeType === Node.ELEMENT_NODE ? (anchor as Element) : anchor.parentElement);
+    if (element && editor.contains(element) && element !== editor) return element;
+    return editor.querySelector('img.rich-selected');
+}
+
+function columnsAt(editor: HTMLElement | null): HTMLElement | null {
+    return selectedElement(editor)?.closest<HTMLElement>('.rich-columns') ?? null;
+}
+
+function isBlankBlock(node: Element): boolean {
+    return !node.textContent?.replace(/\u00a0/g, ' ').trim() && !node.querySelector('img, table, pre');
+}
+
 function blankCell(): HTMLTableCellElement {
     const cell = document.createElement('td');
     cell.innerHTML = '&nbsp;';
@@ -46,6 +62,7 @@ export default function SymbolPanel({
     const [group, setGroup] = useState(0);
     const [formula, setFormula] = useState<string | null>(null);
     const [inTable, setInTable] = useState(false);
+    const [inColumns, setInColumns] = useState(false);
     const [styles, setStyles] = useState<Record<Style, boolean>>(NO_STYLES);
     const [preview, setPreview] = useState('');
     const savedRange = useRef<Range | null>(null);
@@ -60,13 +77,14 @@ export default function SymbolPanel({
     useEffect(() => {
         const onSelectionChange = () => {
             setInTable(Boolean(cellAt(editorRef.current)));
+            setInColumns(Boolean(columnsAt(editorRef.current)));
             setStyles(activeStyles(editorRef.current));
         };
         document.addEventListener('selectionchange', onSelectionChange);
         return () => document.removeEventListener('selectionchange', onSelectionChange);
     }, [editorRef]);
 
-    const focusCell = (cell?: HTMLTableCellElement | null) => {
+    const focusCell = (cell?: Element | null) => {
         if (!cell) return;
         const range = document.createRange();
         range.selectNodeContents(cell);
@@ -141,6 +159,50 @@ export default function SymbolPanel({
         const table = cellAt(editorRef.current)?.closest('table');
         if (!table) return;
         table.remove();
+        changed();
+    };
+
+    const placeSideBySide = () => {
+        const editor = editorRef.current;
+        const start = selectedElement(editor);
+        let block = start;
+        if (!editor || !block || block.closest('.rich-columns')) return;
+        while (block.parentElement && block.parentElement !== editor) block = block.parentElement;
+        let next = block.nextElementSibling;
+        while (next && isBlankBlock(next)) {
+            const following = next.nextElementSibling;
+            next.remove();
+            next = following;
+        }
+        if (!next) return;
+        const wrapper = document.createElement('div');
+        wrapper.className = 'rich-columns';
+        block.before(wrapper);
+        for (const part of [block, next]) {
+            const column = document.createElement('div');
+            column.append(part);
+            wrapper.append(column);
+        }
+        focusCell(start);
+        setInColumns(true);
+        changed();
+    };
+
+    const swapColumns = () => {
+        const start = selectedElement(editorRef.current);
+        const wrapper = start?.closest('.rich-columns');
+        const first = wrapper?.firstElementChild;
+        if (!wrapper || !first) return;
+        wrapper.append(first);
+        focusCell(start);
+        changed();
+    };
+
+    const splitColumns = () => {
+        const wrapper = columnsAt(editorRef.current);
+        if (!wrapper) return;
+        wrapper.replaceWith(...Array.from(wrapper.children).flatMap((column) => Array.from(column.childNodes)));
+        setInColumns(false);
         changed();
     };
 
@@ -301,7 +363,24 @@ export default function SymbolPanel({
                 >
                     <Table2 size={14} /> Таблица
                 </button>
+                <button
+                    type="button"
+                    title="Поставить рядом: блок, где стоит курсор (таблица, рисунок, абзац), и следующий за ним — например, таблицу и схему"
+                    onMouseDown={(event) => { event.preventDefault(); saveSelection(); }}
+                    onClick={placeSideBySide}
+                    className={`${BUTTON} flex items-center gap-1`}
+                >
+                    <Columns2 size={14} /> Рядом
+                </button>
             </div>
+
+            {inColumns && (
+                <div className="flex flex-wrap items-center gap-1 rounded-md border border-gray-200 bg-white p-1">
+                    <span className="px-1 text-xs text-gray-500">Рядом:</span>
+                    {action('⇄ Поменять местами', 'Поменять левую и правую части местами', swapColumns)}
+                    {action('Разъединить', 'Вернуть части одну под другой', splitColumns)}
+                </div>
+            )}
 
             {inTable && (
                 <div className="flex flex-wrap items-center gap-1 rounded-md border border-gray-200 bg-white p-1">
