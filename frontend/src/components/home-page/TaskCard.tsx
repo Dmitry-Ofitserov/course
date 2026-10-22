@@ -7,6 +7,7 @@ import { useInfoTooltip } from '@/components/tooltips/useInfoTooltip';
 import TooltipTarget from '@/components/tooltips/TooltipTarget';
 import { taskSubject, variationSubject } from '@/lib/utils/tooltips';
 import { medalTarget } from '@/lib/utils/level';
+import { taskNumberOf } from '@/lib/utils/tasks';
 import { useProgressPulse } from '@/lib/utils/progressPulse';
 import { ProgressBar, ProgressDelta, ProgressValue } from '@/components/ProgressBar';
 
@@ -41,9 +42,10 @@ export default function TaskCard({ id, title, progress, medals = [], editing, on
     const { progressData, completionData, userId: viewedUserId, readOnly } = useProgressSource();
     const { hasInVariation } = useHomeworkFlags(viewedUserId);
     const inert = editing || readOnly;
-    const pulse = useProgressPulse(progressData?.tasksProgress[id]?.progress || 0, viewedUserId);
+    const taskNumber = taskNumberOf(id);
+    const pulse = useProgressPulse(progressData?.tasksProgress[taskNumber]?.progress || 0, viewedUserId);
     const taskHover = useInfoTooltip(taskSubject(id, title));
-    const variations = completionData?.tasks?.[id]?.variations;
+    const variations = completionData?.tasks?.[taskNumber]?.variations;
     return (
         <div className="relative rounded-md w-[180px]">
 
@@ -130,7 +132,7 @@ export default function TaskCard({ id, title, progress, medals = [], editing, on
                                         !
                                     </span>
                                 )}
-                                {!readOnly && hasInVariation(parseInt(id), parseInt(variationOrder)) && (
+                                {!readOnly && hasInVariation(taskNumber, parseInt(variationOrder)) && (
                                     <span
                                         title="Есть невыполненное домашнее задание"
                                         className="pointer-events-none absolute -top-0.5 -right-0.5 w-[9px] h-[9px] rounded-full bg-red-500 ring-2 ring-white"

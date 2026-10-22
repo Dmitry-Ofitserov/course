@@ -7,6 +7,7 @@ import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { TooltipSubject, entryKey, useTooltipStore } from '@/lib/stores/useTooltipStore';
 import { TooltipSubjectType } from '@/lib/utils/api';
 import { useTaskConfigStore } from '@/lib/stores/useTaskConfigStore';
+import { taskNumberOf } from '@/lib/utils/tasks';
 import {
     SUBJECT_LABELS,
     groupSubject,
@@ -52,7 +53,7 @@ export default function TooltipManager() {
         configuredGroups.forEach((group) => {
             push(groupSubject(group.slug, group.title, group.type), true);
             group.tasks.forEach((task) => {
-                push(taskSubject(task.id, completionData?.tasks?.[task.id]?.title || task.title), true);
+                push(taskSubject(task.id, completionData?.tasks?.[taskNumberOf(task.id)]?.title || task.title), true);
             });
         });
 
