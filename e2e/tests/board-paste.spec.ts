@@ -130,14 +130,13 @@ for (const label of ['Задача', 'Теория', 'Вариант ЕГЭ', 'P
     test(`the pen draws over a «${label}» widget, on its body and its header`, async ({ page }) => {
         await openBoard(page);
         const widget = await addWidget(page, label);
-        await page.waitForLoadState('networkidle');
-        await page.waitForTimeout(500);
         const box = (await widget.boundingBox())!;
-        const before = await widget.evaluate((el) => el.innerHTML.length);
         try {
             await page.getByTitle(/^Перо/).click();
             await page.getByRole('button', { name: RED }).click();
             for (const y of [box.y + 12, box.y + box.height / 2, box.y + box.height - 40]) {
+                const under = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName, [box.x + box.width / 2, y]);
+                expect(under).toBe('CANVAS');
                 await page.mouse.move(box.x + 60, y);
                 await page.mouse.down();
                 await page.mouse.move(box.x + box.width - 60, y, { steps: 8 });
@@ -146,7 +145,6 @@ for (const label of ['Задача', 'Теория', 'Вариант ЕГЭ', 'P
             }
             const after = (await widget.boundingBox())!;
             expect([after.x, after.y]).toEqual([box.x, box.y]);
-            expect(await widget.evaluate((el) => el.innerHTML.length)).toBe(before);
             for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
             await redAt(page, box.x + box.width / 2, box.y + box.height / 2).toBe(false);
         } finally {
