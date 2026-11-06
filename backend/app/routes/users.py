@@ -34,6 +34,10 @@ class StudentOrder(BaseModel):
     ids: list[int]
 
 
+class StudentDeactivation(BaseModel):
+    deactivated: bool
+
+
 @router.get("/me", response_model=UserRead)
 async def read_me(user: User = Depends(current_active_user)):
     return user
@@ -123,6 +127,33 @@ async def reorder_students(
     return {"status": "ok"}
 
 
+@router.get("/students/deactivated")
+async def list_deactivated_students(
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    rows = await conn.fetch(
+        f"SELECT id, login FROM users WHERE role = 'student' AND is_deactivated {STUDENT_ORDER}"
+    )
+    return {"students": [dict(row) for row in rows]}
+
+
+@router.patch("/students/{student_id}/deactivated")
+async def set_student_deactivated(
+    student_id: int,
+    payload: StudentDeactivation,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    updated = await conn.fetchval(
+        "UPDATE users SET is_deactivated = $1 WHERE id = $2 AND role = 'student' RETURNING id",
+        payload.deactivated, student_id,
+    )
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Ученик не найден")
+    return {"status": "ok", "deactivated": payload.deactivated}
+
+
 @router.get("/leaderboard")
 async def leaderboard(
     user: User = Depends(current_active_user),
@@ -140,7 +171,9 @@ async def leaderboard(
 
 async def leaderboard_entries(conn: asyncpg.Connection, viewer_id: int, may_see_all: bool) -> list:
     students = await conn.fetch(
-        f"SELECT id, login, is_anonymous FROM users WHERE role = 'student' {STUDENT_ORDER}"
+        "SELECT id, login, is_anonymous FROM users"
+        f" WHERE role = 'student' AND (NOT is_deactivated OR id = $1) {STUDENT_ORDER}",
+        viewer_id,
     )
     subs = await conn.fetch(
         "SELECT user_id, MAX(submission_time) AS last_submission FROM user_solutions GROUP BY user_id"

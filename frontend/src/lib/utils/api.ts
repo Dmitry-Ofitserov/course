@@ -257,6 +257,25 @@ export async function setPrivacy(
     return parseResult(res);
 }
 
+export async function fetchDeactivatedStudents(): Promise<Student[]> {
+    const res = await apiFetch(`${API_BASE_URL}/users/students/deactivated`, {
+        credentials: 'include',
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.students ?? [];
+}
+
+export async function setStudentDeactivated(studentId: number, deactivated: boolean): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/users/students/${studentId}/deactivated`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deactivated }),
+    });
+    return res.ok;
+}
+
 export async function reorderStudents(ids: number[]): Promise<boolean> {
     const res = await apiFetch(`${API_BASE_URL}/users/students/order`, {
         method: 'POST',

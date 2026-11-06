@@ -10,7 +10,8 @@ CREATE TABLE users (
     last_location integer[],
     position integer,
     is_anonymous boolean NOT NULL DEFAULT false,
-    parent_token text UNIQUE
+    parent_token text UNIQUE,
+    is_deactivated boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE task_tree (

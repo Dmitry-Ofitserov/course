@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { EyeOff, LogIn } from 'lucide-react';
-import { LeaderboardEntry, fetchLeaderboard, setPrivacy } from '@/lib/utils/api';
+import { EyeOff, LogIn, UserX } from 'lucide-react';
+import { LeaderboardEntry, fetchLeaderboard, setPrivacy, setStudentDeactivated } from '@/lib/utils/api';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewStore, useViewedUserId } from '@/lib/stores/useViewStore';
 import { useImpersonationStore } from '@/lib/stores/useImpersonationStore';
@@ -22,7 +22,13 @@ function formatSubmission(value: string | null): string {
     });
 }
 
-export default function Leaderboard({ refreshKey = 0 }: { refreshKey?: number }) {
+export default function Leaderboard({
+    refreshKey = 0,
+    onDeactivated,
+}: {
+    refreshKey?: number;
+    onDeactivated?: () => void;
+}) {
     const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
     const [loading, setLoading] = useState(true);
     const currentUserId = useAuthStore((s) => s.user?.id);
@@ -80,6 +86,13 @@ export default function Leaderboard({ refreshKey = 0 }: { refreshKey?: number })
         if (!isTeacher) await loadMe();
         refreshPresence();
         setLocalKey((key) => key + 1);
+    };
+
+    const deactivate = async (entry: LeaderboardEntry) => {
+        if (!(await setStudentDeactivated(entry.id, true))) return;
+        refreshPresence();
+        setLocalKey((key) => key + 1);
+        onDeactivated?.();
     };
 
     return (
@@ -190,6 +203,15 @@ export default function Leaderboard({ refreshKey = 0 }: { refreshKey?: number })
                                                 className="p-0.5 rounded text-gray-300 hover:text-purple-600 hover:bg-purple-50 disabled:opacity-40"
                                             >
                                                 <LogIn size={14} />
+                                            </button>
+                                        )}
+                                        {isTeacher && entry.id !== currentUserId && (
+                                            <button
+                                                onClick={() => deactivate(entry)}
+                                                title={`Деактивировать ${entry.login}: убрать из рейтинга (вход останется)`}
+                                                className="p-0.5 rounded text-gray-300 hover:text-red-600 hover:bg-red-50"
+                                            >
+                                                <UserX size={14} />
                                             </button>
                                         )}
                                     </span>

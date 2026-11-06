@@ -128,6 +128,7 @@ Teacher edits are **staged** as drafts and published in batches ([docs/staging-p
 
 - A student's only name is their **login**. `PATCH /users/students/{id}` (and `/users/me/login`, same `_rename_student`) rejects empty, > 64 chars and case-insensitive duplicates and **moves `uploads/user-solutions/<login>/`**. The JWT holds the id, so sessions survive.
 - `users.position` drives `STUDENT_ORDER`; `POST /users/students/order` refuses a set not matching the students table.
+- `users.is_deactivated` (tutor's «Деактивировать» on a leaderboard row, «Активировать» in `DeactivatedStudents` under it) drops a student from the leaderboard (except their own view) and other students' presence; they still sign in — not `is_active`, which would block login.
 - `users.is_anonymous` hides a student **from other students only** (leaderboard «Скрытый ученик», no presence in `_public_roster`). `PATCH /users/me/privacy` goes through `acting_user`.
 - `StudentOverviewModal` (`GET /users/students/{id}/overview`, redacted like the leaderboard) renders the real cards through `ProgressSourceProvider`: **anything inside a card reads progress via `useProgressSource()`, not the store**.
 

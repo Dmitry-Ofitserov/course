@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import Leaderboard from '@/components/account/Leaderboard';
+import DeactivatedStudents from '@/components/account/DeactivatedStudents';
 import PasswordChangeForm from '@/components/account/PasswordChangeForm';
 import NameChangeForm from '@/components/account/NameChangeForm';
 import StudentRegistrationForm from '@/components/account/StudentRegistrationForm';
@@ -44,7 +45,18 @@ export default function AccountPage() {
             </header>
 
             <div className="grid grid-cols-[1.8fr_1fr] gap-8 items-start">
-                <Leaderboard refreshKey={leaderboardKey} />
+                <div className="flex flex-col gap-6 min-w-0">
+                    <Leaderboard
+                        refreshKey={leaderboardKey}
+                        onDeactivated={() => setLeaderboardKey((k) => k + 1)}
+                    />
+                    {teacher && (
+                        <DeactivatedStudents
+                            refreshKey={leaderboardKey}
+                            onActivated={() => setLeaderboardKey((k) => k + 1)}
+                        />
+                    )}
+                </div>
 
                 <div className="flex flex-col gap-6">
                     {teacher ? (

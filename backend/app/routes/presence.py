@@ -83,13 +83,14 @@ async def _active_students(conn: asyncpg.Connection) -> set[int]:
 
 async def _roster(conn: asyncpg.Connection, active: set[int]) -> list[dict]:
     rows = await conn.fetch(
-        "SELECT id, login, is_anonymous FROM users WHERE role = 'student' AND is_active ORDER BY position NULLS LAST, login"
+        "SELECT id, login, is_anonymous, is_deactivated FROM users WHERE role = 'student' AND is_active ORDER BY position NULLS LAST, login"
     )
     return [
         {
             "id": row["id"],
             "login": row["login"],
             "anonymous": row["is_anonymous"],
+            "deactivated": row["is_deactivated"],
             **_state_of(row["id"]),
             "lessonActive": row["id"] in active,
             "followed": _follow.get(row["id"]) is not None,
@@ -102,7 +103,7 @@ def _public_roster(roster: list[dict]) -> list[dict]:
     return [
         {"id": entry["id"], "online": entry["online"], "focused": entry["focused"], "route": None}
         for entry in roster
-        if not entry["anonymous"]
+        if not entry["anonymous"] and not entry["deactivated"]
     ]
 
 

@@ -109,6 +109,29 @@ class TestAnonymity:
         assert (await board_names(other))[student.id] == ANONYMOUS
 
 
+class TestDeactivation:
+    async def test_a_deactivated_student_leaves_the_leaderboard_but_still_signs_in(self, users, teacher, student):
+        await teacher.ok("PATCH", f"/users/students/{student.id}/deactivated", json={"deactivated": True})
+        other = await users.student("Маша")
+        assert student.id not in await board_names(other)
+        assert student.id not in await board_names(teacher)
+        assert (await board_names(student))[student.id] == "Петя"
+        assert (await teacher.ok("GET", "/users/students/deactivated"))["students"] == [{"id": student.id, "login": "Петя"}]
+        _, status = await sign_in(users, "Петя")
+        assert status == 204
+
+    async def test_activating_brings_the_student_back(self, users, teacher, student):
+        await teacher.ok("PATCH", f"/users/students/{student.id}/deactivated", json={"deactivated": True})
+        await teacher.ok("PATCH", f"/users/students/{student.id}/deactivated", json={"deactivated": False})
+        assert student.id in await board_names(teacher)
+        assert (await teacher.ok("GET", "/users/students/deactivated"))["students"] == []
+
+    async def test_only_students_can_be_deactivated(self, users, teacher, student):
+        other = await users.student("Маша")
+        assert (await teacher.patch(f"/users/students/{teacher.id}/deactivated", json={"deactivated": True})).status_code == 404
+        assert (await student.patch(f"/users/students/{other.id}/deactivated", json={"deactivated": True})).status_code == 403
+
+
 class TestAccounts:
     async def test_a_created_account_is_always_a_student(self, db, teacher):
         created = await teacher.ok("POST", "/users", json={"login": "Новый", "password": "пароль123", "role": "teacher"})
