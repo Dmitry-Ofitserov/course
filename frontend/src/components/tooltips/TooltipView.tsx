@@ -205,10 +205,10 @@ export default function TooltipView({
                         ) : (
                             <div
                                 key={i}
-                                className={`rounded-[12px] border-2 border-dashed p-[10px] ${block.locked ? 'border-amber-300' : 'border-gray-300'}`}
+                                className={`rounded-[12px] border-2 border-dashed ${block.format === 'board' ? 'overflow-hidden' : 'p-[10px]'} ${block.locked ? 'border-amber-300' : 'border-gray-300'}`}
                             >
                                 {(block.title || block.locked) && (
-                                    <div className="tooltip-block-title mb-[4px] flex items-center gap-[6px]">
+                                    <div className={`tooltip-block-title flex items-center gap-[6px] ${block.format === 'board' ? 'px-[10px] py-[6px]' : 'mb-[4px]'}`}>
                                         <span className="flex-1 min-w-0">{block.title}</span>
                                         {block.locked && (
                                             <Lock

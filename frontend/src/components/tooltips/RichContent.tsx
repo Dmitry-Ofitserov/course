@@ -15,7 +15,7 @@ export default function RichContent({ html }: { html: string }) {
             {segments.map((segment, i) =>
                 segment.kind === 'code' ? (
                     <div key={i} className="my-[6px] rounded-[8px] border border-gray-200 overflow-hidden">
-                        <CodeEditor value={segment.code} onChange={() => {}} readOnly height="auto" />
+                        <CodeEditor value={segment.code} onChange={() => {}} readOnly height="auto" wrap />
                     </div>
                 ) : (
                     <MathHtml key={i} html={segment.html} />

@@ -11,23 +11,28 @@ const gutterTheme = EditorView.theme({
     },
 });
 
+const PLAIN = [python(), gutterTheme];
+const WRAPPED = [...PLAIN, EditorView.lineWrapping];
+
 export default function CodeEditor({
     value,
     onChange,
     readOnly,
     height = '100%',
+    wrap,
 }: {
     value: string;
     onChange: (value: string) => void;
     readOnly: boolean;
     height?: string;
+    wrap?: boolean;
 }) {
     return (
         <CodeMirror
             value={value}
             height={height}
             theme="light"
-            extensions={[python(), gutterTheme]}
+            extensions={wrap ? WRAPPED : PLAIN}
             editable={!readOnly}
             readOnly={readOnly}
             onChange={onChange}

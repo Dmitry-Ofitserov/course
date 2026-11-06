@@ -63,9 +63,33 @@ function distToSeg(px: number, py: number, ax: number, ay: number, bx: number, b
     return Math.hypot(px - cx, py - cy);
 }
 
-function isEditable(target: EventTarget | null): boolean {
+const NOT_TYPED_INPUTS = ['color', 'range', 'checkbox', 'radio', 'file', 'button'];
+
+function isTyping(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) return false;
-    return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || !!target.closest('[data-widget]');
+    if (target instanceof HTMLInputElement) return !NOT_TYPED_INPUTS.includes(target.type);
+    return target.isContentEditable || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
+}
+
+function isEditable(target: EventTarget | null): boolean {
+    return isTyping(target) || (target instanceof HTMLElement && !!target.closest('[data-widget]'));
+}
+
+function textPickedInWidget(): boolean {
+    const picked = window.getSelection();
+    if (!picked || picked.isCollapsed || !picked.anchorNode) return false;
+    const node = picked.anchorNode;
+    return !!(node instanceof Element ? node : node.parentElement)?.closest('[data-widget]');
+}
+
+function widgetZ(widget: WidgetObj, widgets: WidgetObj[], layers: Record<string, number>, raised: string | null): number {
+    const own = layers[widget.id] ?? 0;
+    if (widget.id !== raised) return own * 2 + 1;
+    const covering = widgets
+        .filter((other) => other.id !== widget.id && intersects(other, widget))
+        .map((other) => layers[other.id] ?? 0);
+    const top = Math.max(-1, ...covering);
+    return top >= own ? top * 2 + 2 : own * 2 + 1;
 }
 
 function canScrollWithin(target: EventTarget | null, container: Element, dx: number, dy: number): boolean {
@@ -169,6 +193,10 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
     const [widgets, setWidgets] = useState<WidgetObj[]>([]);
     const [widgetMenu, setWidgetMenu] = useState(false);
     const [raisedWidget, setRaisedWidget] = useState<string | null>(null);
+    const [widgetLayers, setWidgetLayers] = useState<Record<string, number>>({});
+    const toolSettledRef = useRef(false);
+    const redrawRef = useRef<() => void>(() => {});
+    const widgetPressRef = useRef<(id: string, e: React.PointerEvent<HTMLElement>) => boolean>(() => false);
     const [lessonActive, setLessonActive] = useState(false);
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const [secretNew, setSecretNewState] = useState(false);
@@ -222,6 +250,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         commitText();
         if (next === 'region' && tool !== 'region') toolBeforeRegion.current = tool;
         setPendingRegion(null);
+        toolSettledRef.current = true;
         setTool(next);
     };
 
@@ -274,6 +303,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
     const patchWidget = useCallback((id: string, fields: WidgetPatch, publish = true) => {
         objectsRef.current = objectsRef.current.map((o) => (o.id === id ? { ...o, ...fields } as Obj : o));
         syncWidgets();
+        if ('x' in fields || 'y' in fields || 'w' in fields || 'h' in fields) redrawRef.current();
         if (publish) send({ type: 'patch', id, fields });
     }, [send, syncWidgets]);
 
@@ -310,8 +340,11 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         objectsRef.current = [...objectsRef.current, widget];
         syncWidgets();
         setRaisedWidget(widget.id);
+        toolSettledRef.current = true;
+        setTool('select');
         send({ type: 'add', object: widget });
         record({ kind: 'add', objects: [copy(widget)] });
+        redrawRef.current();
     }, [send, syncWidgets, record]);
 
     const deleteWidget = useCallback((id: string) => {
@@ -319,6 +352,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         if (widget) record({ kind: 'delete', objects: [snapshot(widget)] });
         objectsRef.current = objectsRef.current.filter((o) => o.id !== id);
         syncWidgets();
+        redrawRef.current();
         send({ type: 'delete', id });
     }, [send, syncWidgets, record, snapshot]);
 
@@ -395,8 +429,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             c.stroke();
         };
 
-        const drawn = objectsRef.current.filter((o): o is DrawObj => o.type !== 'widget');
-        const { layers, textLayer } = layoutLayers(drawn, {
+        const { layers, htmlLayer } = layoutLayers(objectsRef.current, {
             x: -x / scale, y: -y / scale, w: canvas.width / scale, h: canvas.height / scale,
         });
         layers.forEach((objects, index) => {
@@ -475,8 +508,14 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         textLayerRef.current?.(
             objectsRef.current.filter((o): o is TextObj => o.type === 'text'),
             viewRef.current,
-            textLayer,
+            htmlLayer,
         );
+        const placed = objectsRef.current.filter((o) => o.type === 'widget').map((o) => [o.id, htmlLayer[o.id] ?? 0] as const);
+        setWidgetLayers((previous) => (
+            placed.length === Object.keys(previous).length && placed.every(([id, layer]) => previous[id] === layer)
+                ? previous
+                : Object.fromEntries(placed)
+        ));
 
         if (textDragRef.current) {
             const r = normalRect(textDragRef.current);
@@ -498,6 +537,8 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             ctx.setLineDash([]);
         }
     };
+
+    redrawRef.current = redraw;
 
     // Canvas sizing
     useEffect(() => {
@@ -533,11 +574,14 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             switch (m.type) {
                 case 'state':
                     objectsRef.current = m.objects ?? [];
+                    if (!toolSettledRef.current && objectsRef.current.some((o) => o.type === 'widget')) setTool('select');
+                    toolSettledRef.current = true;
                     setLessonActive(!!m.lessonActive);
                     setConnected(true);
                     break;
                 case 'add':
                     objectsRef.current = [...objectsRef.current, m.object];
+                    if (m.object.type === 'widget' && useAuthStore.getState().user?.role !== 'teacher' && !drawingRef.current) setTool('select');
                     break;
                 case 'update':
                     objectsRef.current = objectsRef.current.map((o) => (o.id === m.object.id ? m.object : o));
@@ -958,6 +1002,20 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         }
     };
 
+    // Виджет перехватывает нажатие сам, поэтому то, что лежит над ним, выбирается отсюда.
+    widgetPressRef.current = (id, e) => {
+        if (e.button !== 0) return false;
+        const w = toWorld(e.clientX, e.clientY);
+        const box = selectionBBox();
+        const onHandle = !!textEdgeAt(w.x, w.y) || (!!box && !!handleAnchorAtBox(w.x, w.y, box));
+        const hit = hitObject(w.x, w.y);
+        const order = objectsRef.current;
+        if (!onHandle && !(hit && order.indexOf(hit) > order.findIndex((o) => o.id === id))) return false;
+        onPointerDown(e as unknown as React.PointerEvent<HTMLCanvasElement>);
+        return true;
+    };
+    const pressWidget = useCallback((id: string, e: React.PointerEvent<HTMLElement>) => widgetPressRef.current(id, e), []);
+
     const broadcastCursor = (e: React.PointerEvent) => {
         const now = performance.now();
         if (now - lastCursor.current <= 40) return;
@@ -1181,10 +1239,34 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         return filename ? `${API_URL}/uploads/board/${filename}` : null;
     };
 
-    const addImageFile = async (file: File) => {
+    const pastePoint = () => {
+        const canvas = canvasRef.current!;
+        const v = viewRef.current;
+        const pointer = pointerRef.current;
+        const center = pointer
+            ? toWorld(pointer.x, pointer.y)
+            : { x: (canvas.width / 2 - v.x) / v.scale, y: (canvas.height / 2 - v.y) / v.scale };
+        const previous = pasteRef.current;
+        const times = previous && previous.x === center.x && previous.y === center.y ? previous.times + 1 : 0;
+        pasteRef.current = { ...center, times };
+        const step = (PASTE_STEP * times) / v.scale;
+        return { x: center.x + step, y: center.y + step };
+    };
+
+    const showPasted = (objects: DrawObj[]) => {
+        setPendingRegion(null);
+        toolSettledRef.current = true;
+        setTool('select');
+        setSel(new Set(objects.map((o) => o.id)));
+    };
+
+    const addImageFile = async (file: File, pasted = false) => {
+        const failed = () => alert('Не удалось добавить изображение на доску.');
+        const place = pasted ? pastePoint() : null;
         const src = await uploadImage(file);
-        if (!src) return;
+        if (!src) { failed(); return; }
         const img = new Image();
+        img.onerror = failed;
         img.onload = () => {
             const max = 320;
             const scaleDown = Math.min(1, max / img.width, max / img.height);
@@ -1192,13 +1274,14 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             const h = img.height * scaleDown;
             const canvas = canvasRef.current!;
             const v = viewRef.current;
-            const cx = (canvas.width / 2 - v.x) / v.scale;
-            const cy = (canvas.height / 2 - v.y) / v.scale;
+            const cx = place ? place.x : (canvas.width / 2 - v.x) / v.scale;
+            const cy = place ? place.y : (canvas.height / 2 - v.y) / v.scale;
             const obj: ImageObj = { id: newId(), type: 'image', src, x: cx - w / 2, y: cy - h / 2, w, h };
             imgCache.current.set(src, img);
             objectsRef.current = [...objectsRef.current, obj];
             send({ type: 'add', object: obj });
             record({ kind: 'add', objects: [copy(obj)] });
+            if (pasted) showPasted([obj]);
             redraw();
         };
         img.src = src;
@@ -1218,8 +1301,11 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         );
         objectsRef.current = [...objectsRef.current, widget];
         syncWidgets();
+        toolSettledRef.current = true;
+        setTool('select');
         send({ type: 'add', object: widget });
         record({ kind: 'add', objects: [copy(widget)] });
+        redraw();
     };
 
     const deleteSelected = () => {
@@ -1240,14 +1326,14 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
     const shiftLayer = (where: LayerMove) => {
         if (drawingRef.current || dragRef.current || resizeRef.current || frameRef.current) return;
         const selected = selectedRef.current;
-        const list = objectsRef.current.filter((o): o is DrawObj => o.type !== 'widget');
-        const picked = list.filter((o) => selected.has(o.id));
+        const list = objectsRef.current;
+        const picked = list.filter((o): o is DrawObj => o.type !== 'widget' && selected.has(o.id));
         if (!picked.length) return;
         const first = list.indexOf(picked[0]);
         const last = list.indexOf(picked[picked.length - 1]);
         const boxes = picked.map(drawBBox);
-        const covers = (o: DrawObj) => {
-            const box = drawBBox(o);
+        const covers = (o: Obj) => {
+            const box = o.type === 'widget' ? o : drawBBox(o);
             return !!box && boxes.some((b) => b && intersects(b, box));
         };
         let before: string | null;
@@ -1280,7 +1366,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
     };
 
     const copySelection = (e: ClipboardEvent, cut: boolean) => {
-        if (isEditable(e.target) || !e.clipboardData) return;
+        if (isTyping(e.target) || textPickedInWidget() || !e.clipboardData) return;
         const objects = objectsRef.current
             .filter((o): o is DrawObj => o.type !== 'widget' && selectedRef.current.has(o.id))
             .map(copy);
@@ -1288,7 +1374,8 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         e.preventDefault();
         const clip: BoardClip = { origin: originRef.current, objects };
         e.clipboardData.setData(BOARD_CLIP_TYPE, JSON.stringify(clip));
-        e.clipboardData.setData('text/plain', clipText(objects));
+        const text = clipText(objects);
+        if (text) e.clipboardData.setData('text/plain', text);
         pasteRef.current = null;
         if (cut) deleteSelected();
     };
@@ -1337,17 +1424,8 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
 
     const pasteClip = async (clip: BoardClip) => {
         commitText();
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        const v = viewRef.current;
-        const pointer = pointerRef.current;
-        const center = pointer
-            ? toWorld(pointer.x, pointer.y)
-            : { x: (canvas.width / 2 - v.x) / v.scale, y: (canvas.height / 2 - v.y) / v.scale };
-        const previous = pasteRef.current;
-        const times = previous && previous.x === center.x && previous.y === center.y ? previous.times + 1 : 0;
-        pasteRef.current = { ...center, times };
-        const step = (PASTE_STEP * times) / v.scale;
+        if (!canvasRef.current) return;
+        const place = pastePoint();
 
         let source = clip.objects;
         if (clip.origin !== originRef.current) {
@@ -1355,14 +1433,12 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             source = objects;
             if (lost) alert('Не удалось перенести часть изображений на эту доску.');
         }
-        const fresh = recreateAt(source, center.x + step, center.y + step);
+        const fresh = recreateAt(source, place.x, place.y);
         if (!fresh.length) return;
         objectsRef.current = [...objectsRef.current, ...fresh];
         fresh.forEach((object) => send({ type: 'add', object }));
         record({ kind: 'add', objects: fresh.map(copy) });
-        setPendingRegion(null);
-        setTool('select');
-        setSel(new Set(fresh.map((o) => o.id)));
+        showPasted(fresh);
         redraw();
     };
 
@@ -1455,7 +1531,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             }
         };
         const onPaste = (e: ClipboardEvent) => {
-            if (isEditable(e.target)) return;
+            if (isTyping(e.target)) return;
             const raw = e.clipboardData?.getData(BOARD_CLIP_TYPE);
             const clip = raw ? parseClip(raw) : null;
             if (clip) {
@@ -1468,7 +1544,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             for (const it of items) {
                 if (it.type.startsWith('image/')) {
                     const f = it.getAsFile();
-                    if (f) { e.preventDefault(); addImageFile(f); }
+                    if (f) { e.preventDefault(); addImageFile(/\.\w+$/.test(f.name) ? f : new File([f], `image.${it.type.split('/')[1]}`, { type: it.type }), true); }
                     break;
                 }
             }
@@ -1639,19 +1715,37 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                     onContextMenu={(e) => e.preventDefault()}
                     className={`absolute inset-0 touch-none ${tool === 'pan' ? 'cursor-grab' : tool === 'select' ? 'cursor-default' : tool === 'text' ? 'cursor-text' : 'cursor-crosshair'}`}
                 />
-                <div ref={layerHostRef} className="absolute inset-0 pointer-events-none overflow-hidden isolate" style={TEXT_FONT}>
+                <div ref={layerHostRef} className="absolute inset-0 pointer-events-none overflow-hidden isolate">
                     <canvas ref={chromeRef} className="absolute inset-0 pointer-events-none" style={{ zIndex: BOARD_CHROME_Z }} />
-                    <TextLayer
-                        register={registerTextLayer}
-                        editingId={editingText}
-                        editorRef={textEditorRef}
-                        sanitize={!isLocal}
-                        onMeasure={measureText}
-                        onCommit={commitText}
-                        onFrame={frameText}
-                        onFont={setTextFont}
-                        onFontPress={keepSelectionForFont}
-                    />
+                    <div className="contents" style={TEXT_FONT}>
+                        <TextLayer
+                            register={registerTextLayer}
+                            editingId={editingText}
+                            editorRef={textEditorRef}
+                            sanitize={!isLocal}
+                            onMeasure={measureText}
+                            onCommit={commitText}
+                            onFrame={frameText}
+                            onFont={setTextFont}
+                            onFontPress={keepSelectionForFont}
+                        />
+                    </div>
+                    <BoardChannelContext.Provider value={channelValue}>
+                        {widgets.map((w) => (
+                            <BoardWidget
+                                key={w.id}
+                                widget={w}
+                                view={view}
+                                zIndex={widgetZ(w, widgets, widgetLayers, raisedWidget)}
+                                interactive={tool === 'select'}
+                                onPress={pressWidget}
+                                onPatch={patchWidget}
+                                onSpawn={spawnWidget}
+                                onDelete={deleteWidget}
+                                onRaise={setRaisedWidget}
+                            />
+                        ))}
+                    </BoardChannelContext.Provider>
                 </div>
                 {local?.overlay && <div className="absolute inset-0 pointer-events-none">{local.overlay(view)}</div>}
                 <div className="absolute inset-0 pointer-events-none">
@@ -1675,22 +1769,6 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                         />
                     )}
                 </div>
-                <BoardChannelContext.Provider value={channelValue}>
-                    <div className="absolute inset-0 pointer-events-none">
-                        {widgets.map((w) => (
-                            <BoardWidget
-                                key={w.id}
-                                widget={w}
-                                view={view}
-                                raised={w.id === raisedWidget}
-                                onPatch={patchWidget}
-                                onSpawn={spawnWidget}
-                                onDelete={deleteWidget}
-                                onRaise={setRaisedWidget}
-                            />
-                        ))}
-                    </div>
-                </BoardChannelContext.Provider>
                 {Object.entries(cursors).map(([id, c]) => (
                     <div
                         key={id}

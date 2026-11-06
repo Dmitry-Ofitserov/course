@@ -77,32 +77,34 @@ export function moveBefore<T extends { id: string }>(objects: T[], ids: string[]
 
 export interface BoardLayers {
     layers: Exclude<DrawObj, TextObj>[][];
-    textLayer: Record<string, number>;
+    htmlLayer: Record<string, number>;
 }
 
-// Текст — HTML над холстом, поэтому рисунок поверх текста нужен отдельный холст. Новый заводится, только когда
-// объект действительно ложится на видимый текст ниже него; иначе на длинной доске холстов стало бы сотни.
-export function layoutLayers(objects: DrawObj[], viewport: Rect): BoardLayers {
+export type BoardHtmlBox = Rect & { id: string; type: 'widget' };
+
+// Текст и виджеты — HTML над холстом, поэтому рисунок поверх них требует отдельного холста. Новый заводится, только
+// когда объект действительно ложится на видимый HTML ниже него; иначе на длинной доске холстов стало бы сотни.
+export function layoutLayers(objects: (DrawObj | BoardHtmlBox)[], viewport: Rect): BoardLayers {
     const layers: BoardLayers['layers'] = [[]];
-    const textLayer: Record<string, number> = {};
-    let texts: Rect[] = [];
+    const htmlLayer: Record<string, number> = {};
+    let html: Rect[] = [];
     for (const o of objects) {
-        if (o.type === 'text') {
-            textLayer[o.id] = layers.length - 1;
-            const box = drawBBox(o);
-            if (box && intersects(box, viewport)) texts.push(box);
+        if (o.type === 'text' || o.type === 'widget') {
+            htmlLayer[o.id] = layers.length - 1;
+            const box = o.type === 'widget' ? o : drawBBox(o);
+            if (box && intersects(box, viewport)) html.push(box);
             continue;
         }
-        if (texts.length) {
+        if (html.length) {
             const box = drawBBox(o);
-            if (box && texts.some((text) => intersects(text, box))) {
+            if (box && html.some((below) => intersects(below, box))) {
                 layers.push([]);
-                texts = [];
+                html = [];
             }
         }
         layers[layers.length - 1].push(o);
     }
-    return { layers, textLayer };
+    return { layers, htmlLayer };
 }
 
 export function isBoardHtml(html: string): boolean {
@@ -166,7 +168,7 @@ export function renderBoardHtml(board: Pick<SlideBoard, 'objects' | 'stage'>, wi
     return `<div ${BOARD_MARK} style="position:relative;width:${width}px;height:${height}px;overflow:hidden;background:#fff">${parts.join('')}</div>`;
 }
 
-export const TOOLTIP_BOARD_PX = 424;
+export const TOOLTIP_BOARD_PX = 444;
 
 export function blankTooltipBoard(): SlideBoard {
     return { v: 1, objects: [], stage: { x: 0, y: 0, w: TOOLTIP_BOARD_PX, h: 240 }, free: true };

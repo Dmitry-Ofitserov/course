@@ -27,7 +27,7 @@ export default function BoardContent({ html }: { html: string }) {
         return () => observer.disconnect();
     }, []);
 
-    const scale = size.width > 0 ? Math.min(1, size.width / natural) : 1;
+    const scale = size.width > 0 ? size.width / natural : 1;
 
     return (
         <div ref={outerRef} className="relative w-full overflow-hidden" style={{ height: size.height * scale || undefined }}>

@@ -60,7 +60,14 @@ describe('board layers', () => {
         expect(apart.layers).toHaveLength(1);
         const over = layoutLayers([line('under', 500), text('t', 0), line('over', 5), text('u', 400)], viewport);
         expect(over.layers.map((layer) => layer.map((o) => o.id))).toEqual([['under'], ['over']]);
-        expect(over.textLayer).toEqual({ t: 0, u: 1 });
+        expect(over.htmlLayer).toEqual({ t: 0, u: 1 });
+    });
+
+    it('treats a widget like a text: ink added after it goes on a canvas above it, earlier ink stays under it', () => {
+        const widget = { id: 'w', type: 'widget' as const, x: 0, y: 0, w: 100, h: 100 };
+        const { layers, htmlLayer } = layoutLayers([line('under', 5), widget, line('over', 5), line('far', 500)], viewport);
+        expect(layers.map((layer) => layer.map((o) => o.id))).toEqual([['under'], ['over', 'far']]);
+        expect(htmlLayer).toEqual({ w: 0 });
     });
 
     it('ignores a text outside the view', () => {

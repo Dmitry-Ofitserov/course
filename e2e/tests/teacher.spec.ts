@@ -410,7 +410,7 @@ test('a tag tooltip gets a section hidden until solved and a drawing made on its
         const [block] = tooltip.blocks;
         expect(block).toMatchObject({ title: 'Как решать', format: 'board', locked: true });
         expect(block.body).toContain('<path');
-        expect(block.body).toContain('width:424px');
+        expect(block.body).toContain('width:444px');
         expect(block.board.objects).toHaveLength(1);
     } finally {
         const records = (await (await page.request.get('/backend/api/tooltips', { headers: { 'X-Content-View': 'draft' } })).json()).tooltips;

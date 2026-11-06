@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { Eye, EyeOff, X } from 'lucide-react';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import ProblemWidget from './ProblemWidget';
@@ -46,7 +46,9 @@ const WidgetBody = memo(
 function BoardWidget({
     widget,
     view,
-    raised,
+    zIndex,
+    interactive,
+    onPress,
     onPatch,
     onSpawn,
     onDelete,
@@ -54,7 +56,9 @@ function BoardWidget({
 }: {
     widget: WidgetObj;
     view: View;
-    raised: boolean;
+    zIndex: number;
+    interactive: boolean;
+    onPress: (id: string, e: ReactPointerEvent<HTMLElement>) => boolean;
     onPatch: PatchFn;
     onSpawn: SpawnFn;
     onDelete: (id: string) => void;
@@ -63,6 +67,7 @@ function BoardWidget({
     const Icon = WIDGET_ICONS[widget.kind];
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const canBeSecret = isTeacher && SECRET_KINDS.includes(widget.kind);
+    const pressedBoard = useRef(false);
 
     const startDrag = (e: ReactPointerEvent<HTMLElement>, mode: 'move' | 'resize') => {
         if (e.button !== 0) return;
@@ -99,10 +104,23 @@ function BoardWidget({
     return (
         <div
             data-widget
-            onPointerDownCapture={() => { if (!raised) onRaise(widget.id); }}
-            className="absolute left-0 top-0 pointer-events-auto flex flex-col rounded-xl border border-gray-300 bg-white shadow-lg overflow-hidden"
+            onPointerDownCapture={(e) => {
+                pressedBoard.current = onPress(widget.id, e);
+                if (pressedBoard.current) {
+                    e.stopPropagation();
+                    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+                } else {
+                    onRaise(widget.id);
+                }
+            }}
+            onMouseDownCapture={(e) => {
+                if (!pressedBoard.current) return;
+                e.preventDefault();
+                e.stopPropagation();
+            }}
+            className={`absolute left-0 top-0 flex flex-col rounded-xl border border-gray-300 bg-white shadow-lg overflow-hidden ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
             style={{
-                zIndex: raised ? 1 : undefined,
+                zIndex,
                 width: widget.w,
                 height: widget.h,
                 transform: `translate(${view.x + widget.x * view.scale}px, ${view.y + widget.y * view.scale}px) scale(${view.scale})`,
