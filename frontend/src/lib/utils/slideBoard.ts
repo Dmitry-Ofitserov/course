@@ -61,8 +61,48 @@ export function tracePath(points: number[][], sink: PathSink) {
     sink.line(last[0], last[1]);
 }
 
-function intersects(a: Rect, b: Rect): boolean {
+export function intersects(a: Rect, b: Rect): boolean {
     return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+// Порядок в массиве — порядок слоёв: последний объект лежит сверху.
+export function moveBefore<T extends { id: string }>(objects: T[], ids: string[], before: string | null): T[] {
+    const moved = new Set(ids);
+    const picked = objects.filter((o) => moved.has(o.id));
+    const rest = objects.filter((o) => !moved.has(o.id));
+    const found = before == null ? -1 : rest.findIndex((o) => o.id === before);
+    const at = found < 0 ? rest.length : found;
+    return [...rest.slice(0, at), ...picked, ...rest.slice(at)];
+}
+
+export interface BoardLayers {
+    layers: Exclude<DrawObj, TextObj>[][];
+    textLayer: Record<string, number>;
+}
+
+// Текст — HTML над холстом, поэтому рисунок поверх текста нужен отдельный холст. Новый заводится, только когда
+// объект действительно ложится на видимый текст ниже него; иначе на длинной доске холстов стало бы сотни.
+export function layoutLayers(objects: DrawObj[], viewport: Rect): BoardLayers {
+    const layers: BoardLayers['layers'] = [[]];
+    const textLayer: Record<string, number> = {};
+    let texts: Rect[] = [];
+    for (const o of objects) {
+        if (o.type === 'text') {
+            textLayer[o.id] = layers.length - 1;
+            const box = drawBBox(o);
+            if (box && intersects(box, viewport)) texts.push(box);
+            continue;
+        }
+        if (texts.length) {
+            const box = drawBBox(o);
+            if (box && texts.some((text) => intersects(text, box))) {
+                layers.push([]);
+                texts = [];
+            }
+        }
+        layers[layers.length - 1].push(o);
+    }
+    return { layers, textLayer };
 }
 
 export function isBoardHtml(html: string): boolean {
@@ -114,16 +154,15 @@ export function renderBoardHtml(board: Pick<SlideBoard, 'objects' | 'stage'>, wi
             parts.push(
                 `<img src="${escapeAttribute(o.src)}" style="position:absolute;left:${px(o.x)}px;top:${py(o.y)}px;width:${n(o.w * k)}px;height:${n(o.h * k)}px;max-width:none" />`,
             );
+        } else if (!textIsEmpty(o.html)) {
+            flushLines();
+            const color = o.color ? `color:${escapeAttribute(o.color)};` : '';
+            parts.push(
+                `<div data-board-text class="rich-page" style="position:absolute;left:${px(o.x)}px;top:${py(o.y)}px;width:${n(o.w / o.scale)}px;transform:scale(${Math.round(o.scale * k * 10000) / 10000});transform-origin:0 0;${color}">${o.html}</div>`,
+            );
         }
     }
     flushLines();
-    for (const o of shown) {
-        if (o.type !== 'text' || textIsEmpty(o.html)) continue;
-        const color = o.color ? `color:${escapeAttribute(o.color)};` : '';
-        parts.push(
-            `<div data-board-text class="rich-page" style="position:absolute;left:${px(o.x)}px;top:${py(o.y)}px;width:${n(o.w / o.scale)}px;transform:scale(${Math.round(o.scale * k * 10000) / 10000});transform-origin:0 0;${color}">${o.html}</div>`,
-        );
-    }
     return `<div ${BOARD_MARK} style="position:relative;width:${width}px;height:${height}px;overflow:hidden;background:#fff">${parts.join('')}</div>`;
 }
 

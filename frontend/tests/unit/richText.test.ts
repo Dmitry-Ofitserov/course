@@ -6,6 +6,12 @@ import {
 import { renderMath } from '@/lib/utils/richMath';
 
 describe('sanitizeRichHtml', () => {
+    it('keeps a colour and a pixel size on a span, nothing else in its style', () => {
+        expect(sanitizeRichHtml('<span style="color: red; font-size: 24px; position: fixed" onclick="x">a</span>'))
+            .toBe('<span style="color:red;font-size:24px">a</span>');
+        expect(sanitizeRichHtml('<span style="font-size: calc(100vw); background: red">a</span>')).toBe('<span>a</span>');
+    });
+
     it('keeps allowed formatting and strips every attribute', () => {
         expect(sanitizeRichHtml('<p class="x" onclick="alert(1)">a <b style="color:red">b</b></p>'))
             .toBe('<p>a <b>b</b></p>');

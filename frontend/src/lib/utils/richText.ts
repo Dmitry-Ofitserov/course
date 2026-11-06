@@ -47,7 +47,11 @@ function cleanChildren(node: Node) {
         const span = tag === 'TD' || tag === 'TH'
             ? { colspan: element.getAttribute('colspan'), rowspan: element.getAttribute('rowspan') }
             : null;
+        const tint = tag === 'SPAN' ? element.style.color : '';
+        const size = tag === 'SPAN' ? /^\d+(\.\d+)?px$/.exec(element.style.fontSize)?.[0] : undefined;
         for (const attribute of Array.from(element.attributes)) element.removeAttribute(attribute.name);
+        const look = [tint && `color:${tint}`, size && `font-size:${size}`].filter(Boolean).join(';');
+        if (look) element.setAttribute('style', look);
         if (span?.colspan) element.setAttribute('colspan', span.colspan);
         if (span?.rowspan) element.setAttribute('rowspan', span.rowspan);
         if (columns) element.setAttribute('class', 'rich-columns');
@@ -78,7 +82,7 @@ export function sanitizeRichHtml(html: string): string {
     return parse(html)?.innerHTML ?? '';
 }
 
-function preText(pre: Element): string {
+export function preText(pre: Element): string {
     const clone = pre.cloneNode(true) as Element;
     clone.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
     clone.querySelectorAll('div, p').forEach((line) => line.before('\n'));

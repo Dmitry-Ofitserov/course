@@ -32,6 +32,15 @@ def _acceptable(obj) -> bool:
     return True
 
 
+def _move_before(objects: list, ids: list, before) -> list:
+    """Порядок объектов — порядок слоёв; перенос сохраняет относительный порядок переносимых."""
+    moved = set(ids)
+    picked = [o for o in objects if o.get("id") in moved]
+    rest = [o for o in objects if o.get("id") not in moved]
+    at = next((i for i, o in enumerate(rest) if o.get("id") == before), len(rest))
+    return rest[:at] + picked + rest[at:]
+
+
 def _keep_secret(new: dict, old: dict) -> dict:
     """Секретный режим виджета переключает только учитель."""
     kept = {k: v for k, v in new.items() if k != "secret"}
@@ -316,6 +325,14 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
                             break
                     await _persist(lesson_id, room.objects)
                 await room.broadcast({"type": "update", "object": obj}, exclude=websocket)
+
+            elif t == "move_layer" and isinstance(msg.get("ids"), list) and len(msg["ids"]) <= MAX_BOARD_OBJECTS:
+                ids = [i for i in msg["ids"] if isinstance(i, str)]
+                before = msg.get("before") if isinstance(msg.get("before"), str) else None
+                async with room.lock:
+                    room.objects = _move_before(room.objects, ids, before)
+                    await _persist(lesson_id, room.objects)
+                await room.broadcast({"type": "move_layer", "ids": ids, "before": before}, exclude=websocket)
 
             elif t == "patch" and msg.get("id") is not None and isinstance(msg.get("fields"), dict):
                 fields = {k: v for k, v in msg["fields"].items() if k not in ("id", "type", "code")}

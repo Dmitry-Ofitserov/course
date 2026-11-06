@@ -57,7 +57,7 @@ function ScaledPage({ html }: { html: string }) {
                     transformOrigin: 'top left',
                 }}
             >
-                <MathHtml html={html} className={isBoardHtml(html) ? undefined : PAGE_CLASS} pairImages />
+                <MathHtml html={html} className={isBoardHtml(html) ? undefined : PAGE_CLASS} pairImages highlightCode />
             </div>
         </div>
     );

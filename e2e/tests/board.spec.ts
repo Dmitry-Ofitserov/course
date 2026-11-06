@@ -175,6 +175,43 @@ test('a tutor opens problems side by side with «+» and keeps secret widgets an
     }
 });
 
+test('copying, pasting and layer moves on the lesson board reach the student and survive a reload', async ({ context, page, browser }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await signIn(page, TEACHER);
+    await openBoard(page);
+    const student = await browser.newPage();
+    try {
+        await signIn(student, ANYA);
+        await openBoard(student);
+        await page.getByRole('button', { name: 'Текст', exact: true }).click();
+        const box = (await page.locator('canvas').first().boundingBox())!;
+        await page.mouse.click(box.x + 500, box.y + 300);
+        await page.keyboard.type('Слой');
+        await page.keyboard.press('Escape');
+        const texts = student.locator('[data-board-text-box]', { hasText: 'Слой' });
+        await expect(texts).toHaveCount(1);
+
+        await page.getByTitle('Выбор / перемещение').click();
+        await page.mouse.click(box.x + 510, box.y + 310);
+        await page.keyboard.press('Control+c');
+        await page.mouse.move(box.x + 520, box.y + 305);
+        await page.keyboard.press('Control+v');
+        await expect(texts).toHaveCount(2);
+
+        await page.getByRole('button', { name: /^На задний план/ }).click();
+        await page.keyboard.press('Control+z');
+        await page.keyboard.press('Control+z');
+        await expect(texts).toHaveCount(1);
+        await student.reload();
+        await expect(student.getByText('● онлайн')).toBeVisible();
+        await expect(texts).toHaveCount(1);
+        await page.keyboard.press('Control+z');
+        await expect(texts).toHaveCount(0);
+    } finally {
+        await student.close();
+    }
+});
+
 test('text written on the lesson board reaches the student and undo takes it back', async ({ page, browser }) => {
     await signIn(page, TEACHER);
     await openBoard(page);

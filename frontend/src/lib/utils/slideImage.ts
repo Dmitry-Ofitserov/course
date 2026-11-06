@@ -16,6 +16,7 @@ async function renderSlideImage(html: string): Promise<Blob | null> {
     document.body.appendChild(host);
     pairImages(host);
     await renderMath(host);
+    if (host.querySelector('pre')) (await import('@/lib/utils/codeHighlight')).highlightBlocks(host);
     try {
         await Promise.all(
             Array.from(host.querySelectorAll('img')).map((img) =>

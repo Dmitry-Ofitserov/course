@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Eraser, Pen, Hand, MousePointer2, Image as ImageIcon, LayoutGrid, Slash, MoveUpRight, Square, SquareDashed, Circle, Triangle, Type, type LucideIcon } from 'lucide-react';
+import { Eraser, Pen, Hand, MousePointer2, Image as ImageIcon, LayoutGrid, Slash, MoveUpRight, Square, SquareDashed, Circle, Triangle, Type, BringToFront, SendToBack, ArrowUp, ArrowDown, type LucideIcon } from 'lucide-react';
 import {
     uploadBoardImage, fetchCustomProblems, createCustomProblem, updateCustomProblem, moveCustomProblem, deleteCustomProblem,
     type CustomProblem, type CustomRect,
@@ -15,10 +15,11 @@ import { BoardChannel, BoardChannelContext } from './boardChannel';
 import { WIDGET_ICONS, WIDGET_KINDS, WIDGET_LABELS, newWidget, type WidgetKind, type WidgetObj, type WidgetPatch } from './widgetTypes';
 import { newId } from '@/lib/utils/newId';
 import { shapePoints, snapDirection, type Point, type ShapeKind } from './shapes';
-import TextLayer, { TEXT_FONT, type TextLayerUpdate } from './BoardText';
+import TextLayer, { BOARD_CHROME_Z, FontSizePicker, TEXT_FONT, TEXT_MIN_WIDTH, fontPx, scaleForFont, type TextLayerUpdate } from './BoardText';
 import { editorHtml } from '@/components/editor/RichPageEditor';
 import { sanitizeRichHtml } from '@/lib/utils/richText';
-import { TEXT_DEFAULT_WIDTH, TEXT_MIN_HEIGHT, textIsEmpty, tracePath, type DrawObj, type LineObj, type ImageObj, type TextObj, type Rect } from '@/lib/utils/slideBoard';
+import { TEXT_DEFAULT_WIDTH, TEXT_MIN_HEIGHT, drawBBox, intersects, layoutLayers, moveBefore, textIsEmpty, tracePath, type DrawObj, type LineObj, type ImageObj, type TextObj, type Rect } from '@/lib/utils/slideBoard';
+import { BOARD_CLIP_TYPE, clipText, dropInlineColors, parseClip, recreateAt, touchesRect, withoutInlineColors, type BoardClip } from '@/lib/utils/boardClipboard';
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 const WS_URL = API_URL.replace(/^http/, 'ws');
@@ -96,7 +97,10 @@ const draws = (tool: Tool) => tool === 'pen' || isShape(tool);
 type HistoryEntry =
     | { kind: 'add'; objects: Obj[] }
     | { kind: 'delete'; objects: Obj[] }
-    | { kind: 'update'; before: Obj[]; after: Obj[] };
+    | { kind: 'update'; before: Obj[]; after: Obj[] }
+    | { kind: 'layer'; ids: string[]; before: string | null; back: { id: string; before: string | null }[] };
+
+type LayerMove = 'front' | 'forward' | 'backward' | 'back';
 
 const HISTORY_LIMIT = 100;
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -108,6 +112,7 @@ const SPAWN_GAP = 40;
 const REGION_MIN = 20;
 const FOCUS_PAD = 60;
 const HIGHLIGHT_MS = 2500;
+const PASTE_STEP = 24;
 
 function normalRect(m: { x0: number; y0: number; x1: number; y1: number }): CustomRect {
     return { x: Math.min(m.x0, m.x1), y: Math.min(m.y0, m.y1), w: Math.abs(m.x1 - m.x0), h: Math.abs(m.y1 - m.y0) };
@@ -138,10 +143,21 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
     const focusedRef = useRef<number | null>(null);
     const selectedRef = useRef<Set<string>>(new Set());
     const resizeRef = useRef<{ ax: number; ay: number; bw: number; bh: number; originals: Record<string, Obj> } | null>(null);
+    const frameRef = useRef<{ id: string; edge: 'left' | 'right'; startX: number; original: TextObj } | null>(null);
+    const fontEditRef = useRef<TextObj[] | null>(null);
     const imgCache = useRef<Map<string, HTMLImageElement>>(new Map());
     const lastCursor = useRef(0);
     const undoRef = useRef<HistoryEntry[]>([]);
     const redoRef = useRef<HistoryEntry[]>([]);
+    const chromeRef = useRef<HTMLCanvasElement>(null);
+    const layerHostRef = useRef<HTMLDivElement>(null);
+    const layerCanvases = useRef<HTMLCanvasElement[]>([]);
+    const fontRangeRef = useRef<Range | null>(null);
+    const colorInputRef = useRef<HTMLInputElement>(null);
+    const colorRangeRef = useRef<Range | null>(null);
+    const pointerRef = useRef<{ x: number; y: number } | null>(null);
+    const pasteRef = useRef<{ x: number; y: number; times: number } | null>(null);
+    const originRef = useRef(lessonId != null ? `lesson:${lessonId}` : `local:${newId()}`);
 
     const [view, setViewState] = useState<View>({ x: 0, y: 0, scale: 1 });
     const [tool, setTool] = useState<Tool>('pen');
@@ -241,7 +257,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         const board = localRef.current;
         if (board) {
             const type = (msg as { type?: string }).type;
-            if (type && ['add', 'update', 'patch', 'delete', 'clear'].includes(type)) {
+            if (type && ['add', 'update', 'patch', 'delete', 'clear', 'move_layer'].includes(type)) {
                 queueMicrotask(() => board.onChange(
                     objectsRef.current.filter((o): o is DrawObj => o.type !== 'widget'),
                 ));
@@ -330,49 +346,85 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         return any ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
     };
 
+    const soleSelectedText = (): TextObj | null => {
+        if (selectedRef.current.size !== 1) return null;
+        const [id] = selectedRef.current;
+        return objectsRef.current.find((o): o is TextObj => o.id === id && o.type === 'text') ?? null;
+    };
+
     const redraw = () => {
         const canvas = canvasRef.current;
-        const ctx = canvas?.getContext('2d');
-        if (!canvas || !ctx) return;
+        const base = canvas?.getContext('2d');
+        const chrome = chromeRef.current;
+        const ctx = chrome?.getContext('2d');
+        const host = layerHostRef.current;
+        if (!canvas || !base || !chrome || !ctx || !host) return;
         const { x, y, scale } = viewRef.current;
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.setTransform(scale, 0, 0, scale, x, y);
+        const prepare = (target: HTMLCanvasElement, context: CanvasRenderingContext2D) => {
+            if (target.width !== canvas.width) target.width = canvas.width;
+            if (target.height !== canvas.height) target.height = canvas.height;
+            context.setTransform(1, 0, 0, 1, 0, 0);
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            context.setTransform(scale, 0, 0, scale, x, y);
+        };
+        prepare(canvas, base);
 
         // grid background
         const grid = 40;
         const x0 = -x / scale, y0 = -y / scale;
         const x1 = (canvas.width - x) / scale, y1 = (canvas.height - y) / scale;
-        ctx.strokeStyle = '#eef0f3';
-        ctx.lineWidth = 1 / scale;
-        ctx.beginPath();
-        for (let gx = Math.floor(x0 / grid) * grid; gx <= x1; gx += grid) { ctx.moveTo(gx, y0); ctx.lineTo(gx, y1); }
-        for (let gy = Math.floor(y0 / grid) * grid; gy <= y1; gy += grid) { ctx.moveTo(x0, gy); ctx.lineTo(x1, gy); }
-        ctx.stroke();
+        base.strokeStyle = '#eef0f3';
+        base.lineWidth = 1 / scale;
+        base.beginPath();
+        for (let gx = Math.floor(x0 / grid) * grid; gx <= x1; gx += grid) { base.moveTo(gx, y0); base.lineTo(gx, y1); }
+        for (let gy = Math.floor(y0 / grid) * grid; gy <= y1; gy += grid) { base.moveTo(x0, gy); base.lineTo(x1, gy); }
+        base.stroke();
 
-        const drawLine = (o: LineObj) => {
+        const drawLine = (c: CanvasRenderingContext2D, o: LineObj) => {
             if (o.points.length === 0) return;
-            ctx.strokeStyle = o.color;
-            ctx.lineWidth = o.width;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.beginPath();
+            c.strokeStyle = o.color;
+            c.lineWidth = o.width;
+            c.lineCap = 'round';
+            c.lineJoin = 'round';
+            c.beginPath();
             tracePath(o.points, {
-                move: (px, py) => ctx.moveTo(px, py),
-                line: (px, py) => ctx.lineTo(px, py),
-                quad: (cx, cy, px, py) => ctx.quadraticCurveTo(cx, cy, px, py),
+                move: (px, py) => c.moveTo(px, py),
+                line: (px, py) => c.lineTo(px, py),
+                quad: (cx, cy, px, py) => c.quadraticCurveTo(cx, cy, px, py),
             });
-            ctx.stroke();
+            c.stroke();
         };
 
-        for (const o of objectsRef.current) {
-            if (o.type === 'line') drawLine(o);
-            else if (o.type === 'image') {
-                const img = getImg(o.src);
-                if (img) ctx.drawImage(img, o.x, o.y, o.w, o.h);
+        const drawn = objectsRef.current.filter((o): o is DrawObj => o.type !== 'widget');
+        const { layers, textLayer } = layoutLayers(drawn, {
+            x: -x / scale, y: -y / scale, w: canvas.width / scale, h: canvas.height / scale,
+        });
+        layers.forEach((objects, index) => {
+            let context = base;
+            if (index > 0) {
+                let layer = layerCanvases.current[index - 1];
+                if (!layer) {
+                    layer = document.createElement('canvas');
+                    layer.className = 'absolute inset-0 pointer-events-none';
+                    layer.style.zIndex = String(index * 2);
+                    host.appendChild(layer);
+                    layerCanvases.current[index - 1] = layer;
+                }
+                context = layer.getContext('2d')!;
+                prepare(layer, context);
             }
-        }
-        if (drawingRef.current) drawLine(drawingRef.current);
+            for (const o of objects) {
+                if (o.type === 'line') drawLine(context, o);
+                else {
+                    const img = getImg(o.src);
+                    if (img) context.drawImage(img, o.x, o.y, o.w, o.h);
+                }
+            }
+        });
+        layerCanvases.current.splice(layers.length - 1).forEach((layer) => layer.remove());
+
+        prepare(chrome, ctx);
+        if (drawingRef.current) drawLine(ctx, drawingRef.current);
 
         if (selectedRef.current.size) {
             ctx.strokeStyle = '#2563eb';
@@ -398,6 +450,14 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                     ctx.fillRect(cx - hs, cy - hs, hs * 2, hs * 2);
                     ctx.strokeRect(cx - hs, cy - hs, hs * 2, hs * 2);
                 }
+                const text = soleSelectedText();
+                if (text) {
+                    const bh = Math.min(gb.h / 2, 18 / scale);
+                    for (const ex of [gb.x, gb.x + gb.w]) {
+                        ctx.fillRect(ex - hs / 2, gb.y + gb.h / 2 - bh / 2, hs, bh);
+                        ctx.strokeRect(ex - hs / 2, gb.y + gb.h / 2 - bh / 2, hs, bh);
+                    }
+                }
             }
         }
 
@@ -415,6 +475,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         textLayerRef.current?.(
             objectsRef.current.filter((o): o is TextObj => o.type === 'text'),
             viewRef.current,
+            textLayer,
         );
 
         if (textDragRef.current) {
@@ -490,6 +551,9 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                 case 'clear':
                     objectsRef.current = [];
                     break;
+                case 'move_layer':
+                    objectsRef.current = moveBefore(objectsRef.current, m.ids, m.before ?? null);
+                    break;
                 case 'code_doc':
                 case 'code_updates':
                 case 'widget_event':
@@ -554,7 +618,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         if (!editing.before) {
             send({ type: 'add', object: next });
             record({ kind: 'add', objects: [copy(next)] });
-        } else if (editing.before.html !== next.html || editing.before.color !== next.color) {
+        } else if (['html', 'color', 'x', 'w', 'scale'].some((key) => editing.before![key as keyof TextObj] !== next[key as keyof TextObj])) {
             send({ type: 'update', object: next });
             record({ kind: 'update', before: [editing.before], after: [copy(next)] });
         }
@@ -567,18 +631,132 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         const text = objectsRef.current.find((o): o is TextObj => o.id === id && o.type === 'text');
         if (!text || Math.abs(text.h - height) < 0.5) return;
         text.h = height;
-        if (selectedRef.current.has(id)) redraw();
+        redraw();
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const frameText = useCallback((id: string, x: number, w: number) => {
+        objectsRef.current = objectsRef.current.map((o) => (o.id === id && o.type === 'text' ? { ...o, x, w } : o));
+        redraw();
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const textFontPx = (): number | null => {
+        const editing = editingRef.current;
+        const text = editing
+            ? objectsRef.current.find((o): o is TextObj => o.id === editing.id && o.type === 'text')
+            : objectsRef.current.find((o): o is TextObj => o.type === 'text' && selectedRef.current.has(o.id));
+        return text ? fontPx(text) : null;
+    };
+
+    const keepSelectionForFont = useCallback(() => {
+        fontRangeRef.current = editorSelection()?.cloneRange() ?? null;
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const sizeSelection = (range: Range, px: number) => {
+        const editor = textEditorRef.current;
+        const editing = editingRef.current;
+        const text = editing && objectsRef.current.find((o): o is TextObj => o.id === editing.id && o.type === 'text');
+        if (!editor || !text || !editor.contains(range.commonAncestorContainer)) return;
+        const start = range.startContainer;
+        const startElement = start instanceof Element ? start : start.parentElement;
+        const unchanged = startElement && Math.round(parseFloat(getComputedStyle(startElement).fontSize) * text.scale) === px;
+        if (unchanged && !editorSelection()) return;
+        editor.focus();
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        document.execCommand('styleWithCSS', false, 'false');
+        document.execCommand('fontSize', false, '7');
+        const size = `${Math.round((px / text.scale) * 100) / 100}px`;
+        const spans = Array.from(editor.querySelectorAll('font[size="7"]')).map((font) => {
+            const span = document.createElement('span');
+            span.style.fontSize = size;
+            span.append(...Array.from(font.childNodes));
+            span.querySelectorAll<HTMLElement>('[style]').forEach((inner) => {
+                inner.style.fontSize = '';
+                if (!inner.getAttribute('style')?.trim()) inner.removeAttribute('style');
+            });
+            font.replaceWith(span);
+            return span;
+        });
+        if (!spans.length) return;
+        const next = document.createRange();
+        const lastSpan = spans[spans.length - 1];
+        next.setStart(spans[0], 0);
+        next.setEnd(lastSpan, lastSpan.childNodes.length);
+        selection?.removeAllRanges();
+        selection?.addRange(next);
+    };
+
+    const setTextFont = useCallback((px: number, final: boolean) => {
+        const scale = scaleForFont(px);
+        const editing = editingRef.current;
+        if (editing) {
+            const range = editorSelection() ?? fontRangeRef.current;
+            if (range) {
+                if (!final) return;
+                fontRangeRef.current = null;
+                sizeSelection(range, px);
+                return;
+            }
+            objectsRef.current = objectsRef.current.map((o) => (o.id === editing.id && o.type === 'text' ? { ...o, scale } : o));
+            redraw();
+            return;
+        }
+        const texts = objectsRef.current.filter((o): o is TextObj => o.type === 'text' && selectedRef.current.has(o.id));
+        if (!texts.length) return;
+        if (!fontEditRef.current) fontEditRef.current = texts.map(copy);
+        if (texts.some((t) => t.scale !== scale)) {
+            const after = texts.map((t) => ({ ...t, scale }));
+            objectsRef.current = objectsRef.current.map((o) => after.find((t) => t.id === o.id) ?? o);
+            after.forEach((t) => send({ type: 'update', object: t }));
+            redraw();
+        }
+        if (!final) return;
+        const before = fontEditRef.current;
+        fontEditRef.current = null;
+        const after = objectsRef.current.filter((o): o is TextObj => before.some((t) => t.id === o.id)).map(copy);
+        if (JSON.stringify(before) !== JSON.stringify(after)) record({ kind: 'update', before, after });
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const textEdgeAt = (wx: number, wy: number): 'left' | 'right' | null => {
+        const text = soleSelectedText();
+        if (!text) return null;
+        const b = bbox(text)!;
+        const hs = 9 / viewRef.current.scale;
+        const corner = Math.min(hs, b.h / 3);
+        if (wy < b.y + corner || wy > b.y + b.h - corner) return null;
+        if (Math.abs(wx - b.x) <= hs) return 'left';
+        if (Math.abs(wx - (b.x + b.w)) <= hs) return 'right';
+        return null;
+    };
 
     const registerTextLayer = useCallback((update: TextLayerUpdate | null) => {
         textLayerRef.current = update;
         if (update) redraw();
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+    const editorSelection = (): Range | null => {
+        const editor = textEditorRef.current;
+        const selection = window.getSelection();
+        if (!editor || !selection?.rangeCount || selection.isCollapsed) return null;
+        if (!editor.contains(selection.anchorNode) || !editor.contains(selection.focusNode)) return null;
+        return selection.getRangeAt(0);
+    };
+
+    const tintSelection = (next: string) => {
+        document.execCommand('styleWithCSS', false, 'true');
+        document.execCommand('foreColor', false, next);
+    };
+
     const pickColor = (next: string) => {
         setColor(next);
         const editing = editingRef.current;
         if (editing) {
+            if (editorSelection()) {
+                tintSelection(next);
+                return;
+            }
+            if (textEditorRef.current) dropInlineColors(textEditorRef.current);
             objectsRef.current = objectsRef.current.map((o) => (o.id === editing.id && o.type === 'text' ? { ...o, color: next } : o));
             redraw();
             return;
@@ -586,7 +764,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         const texts = objectsRef.current.filter((o): o is TextObj => o.type === 'text' && selectedRef.current.has(o.id));
         if (texts.length) {
             const before = texts.map(copy);
-            const after = texts.map((t) => ({ ...t, color: next }));
+            const after = texts.map((t) => ({ ...t, color: next, html: withoutInlineColors(t.html) }));
             objectsRef.current = objectsRef.current.map((o) => after.find((t) => t.id === o.id) ?? o);
             after.forEach((t) => send({ type: 'update', object: t }));
             record({ kind: 'update', before, after: after.map(copy) });
@@ -595,6 +773,32 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         }
         if (!draws(tool)) chooseTool('pen');
     };
+
+    // Системная палитра забирает фокус: выделение запоминается заранее, а цвет ложится на него при её закрытии.
+    const keepSelectionForPalette = () => {
+        colorRangeRef.current = editorSelection()?.cloneRange() ?? null;
+    };
+
+    const pickColorRef = useRef(pickColor);
+    pickColorRef.current = pickColor;
+
+    useEffect(() => {
+        const input = colorInputRef.current;
+        if (!input) return;
+        const onPicked = () => {
+            const range = colorRangeRef.current;
+            colorRangeRef.current = null;
+            const editor = textEditorRef.current;
+            if (!range || !editor || !editor.contains(range.commonAncestorContainer)) return;
+            editor.focus();
+            const selection = window.getSelection();
+            selection?.removeAllRanges();
+            selection?.addRange(range);
+            pickColorRef.current(input.value);
+        };
+        input.addEventListener('change', onPicked);
+        return () => input.removeEventListener('change', onPicked);
+    }, []);
 
     useEffect(() => {
         if (focusRegion == null || focusedRef.current === focusRegion) return;
@@ -639,26 +843,31 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         return null;
     };
 
-    const hitObject = (wx: number, wy: number): Obj | null => {
-        const thresh = 6 / viewRef.current.scale;
+    const hitText = (wx: number, wy: number): TextObj | null => {
         for (let i = objectsRef.current.length - 1; i >= 0; i--) {
             const o = objectsRef.current[i];
             if (o.type !== 'text') continue;
             const b = bbox(o)!;
             if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) return o;
         }
+        return null;
+    };
+
+    const hitObject = (wx: number, wy: number): Obj | null => {
+        const thresh = 6 / viewRef.current.scale;
         for (let i = objectsRef.current.length - 1; i >= 0; i--) {
             const o = objectsRef.current[i];
-            if (o.type === 'widget' || o.type === 'text') continue;
-            if (o.type === 'image') {
-                if (wx >= o.x && wx <= o.x + o.w && wy >= o.y && wy <= o.y + o.h) return o;
-            } else {
-                const tol = Math.max(thresh, o.width / 2 + thresh);
-                for (let j = 1; j < o.points.length; j++) {
-                    const [ax, ay] = o.points[j - 1];
-                    const [bx, by] = o.points[j];
-                    if (distToSeg(wx, wy, ax, ay, bx, by) <= tol) return o;
-                }
+            if (o.type === 'widget') continue;
+            if (o.type !== 'line') {
+                const b = bbox(o)!;
+                if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) return o;
+                continue;
+            }
+            const tol = Math.max(thresh, o.width / 2 + thresh);
+            for (let j = 1; j < o.points.length; j++) {
+                const [ax, ay] = o.points[j - 1];
+                const [bx, by] = o.points[j];
+                if (distToSeg(wx, wy, ax, ay, bx, by) <= tol) return o;
             }
         }
         return null;
@@ -703,8 +912,8 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         }
         const w = toWorld(e.clientX, e.clientY);
         if (tool === 'text') {
-            const hit = hitObject(w.x, w.y);
-            if (hit?.type === 'text') startEditText(hit.id);
+            const hit = hitText(w.x, w.y);
+            if (hit) startEditText(hit.id);
             else textDragRef.current = { x0: w.x, y0: w.y, x1: w.x, y1: w.y };
         } else if (tool === 'region') {
             setPendingRegion(null);
@@ -713,6 +922,12 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             drawingRef.current = { id: newId(), type: 'line', points: [[w.x, w.y]], color, width: size };
             strokeRef.current = { tool: tool as 'pen' | ShapeKind, start: [w.x, w.y], last: [w.x, w.y], shift: e.shiftKey, follow: [w.x, w.y] };
         } else if (tool === 'select') {
+            const edge = textEdgeAt(w.x, w.y);
+            const framed = soleSelectedText();
+            if (edge && framed) {
+                frameRef.current = { id: framed.id, edge, startX: w.x, original: copy(framed) };
+                return;
+            }
             const gb = selectionBBox();
             if (gb) {
                 const anchor = handleAnchorAtBox(w.x, w.y, gb);
@@ -758,6 +973,20 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             return;
         }
         const w = toWorld(e.clientX, e.clientY);
+
+        if (frameRef.current) {
+            const { id, edge, startX, original } = frameRef.current;
+            const dx = w.x - startX;
+            if (edge === 'right') frameText(id, original.x, Math.max(TEXT_MIN_WIDTH, original.w + dx));
+            else {
+                const width = Math.max(TEXT_MIN_WIDTH, original.w - dx);
+                frameText(id, original.x + original.w - width, width);
+            }
+            return;
+        }
+        if (canvasRef.current && !dragRef.current && !resizeRef.current && !marqueeRef.current) {
+            canvasRef.current.style.cursor = tool === 'select' && textEdgeAt(w.x, w.y) ? 'ew-resize' : '';
+        }
 
         if (resizeRef.current) {
             const r = resizeRef.current;
@@ -867,6 +1096,15 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             }
             redraw();
         }
+        if (frameRef.current) {
+            const { id, original } = frameRef.current;
+            frameRef.current = null;
+            const obj = objectsRef.current.find((o) => o.id === id);
+            if (obj && JSON.stringify(original) !== JSON.stringify(obj)) {
+                send({ type: 'update', object: obj });
+                record({ kind: 'update', before: [original], after: [copy(obj)] });
+            }
+        }
         if (resizeRef.current) {
             const before = Object.values(resizeRef.current.originals);
             const after: Obj[] = [];
@@ -895,6 +1133,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             if (rx1 - rx0 > 2 || ry1 - ry0 > 2) {
                 const ids = objectsRef.current
                     .filter((o) => {
+                        if (o.type === 'line') return touchesRect(o.points, o.width, { x0: rx0, y0: ry0, x1: rx1, y1: ry1 });
                         const b = bbox(o);
                         return b && rx0 <= b.x + b.w && rx1 >= b.x && ry0 <= b.y + b.h && ry1 >= b.y;
                     })
@@ -993,6 +1232,140 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         redraw();
     };
 
+    const moveLayer = (ids: string[], before: string | null) => {
+        objectsRef.current = moveBefore(objectsRef.current, ids, before);
+        send({ type: 'move_layer', ids, before });
+    };
+
+    const shiftLayer = (where: LayerMove) => {
+        if (drawingRef.current || dragRef.current || resizeRef.current || frameRef.current) return;
+        const selected = selectedRef.current;
+        const list = objectsRef.current.filter((o): o is DrawObj => o.type !== 'widget');
+        const picked = list.filter((o) => selected.has(o.id));
+        if (!picked.length) return;
+        const first = list.indexOf(picked[0]);
+        const last = list.indexOf(picked[picked.length - 1]);
+        const boxes = picked.map(drawBBox);
+        const covers = (o: DrawObj) => {
+            const box = drawBBox(o);
+            return !!box && boxes.some((b) => b && intersects(b, box));
+        };
+        let before: string | null;
+        if (where === 'front') {
+            if (!list.slice(first).some((o) => !selected.has(o.id))) return;
+            before = null;
+        } else if (where === 'back') {
+            const lowest = list.slice(0, last + 1).find((o) => !selected.has(o.id));
+            if (!lowest) return;
+            before = lowest.id;
+        } else if (where === 'forward') {
+            const above = list.slice(last + 1);
+            const passed = above.find(covers) ?? above[0];
+            if (!passed) return;
+            before = above[above.indexOf(passed) + 1]?.id ?? null;
+        } else {
+            const below = list.slice(0, first);
+            const passed = [...below].reverse().find(covers) ?? below[below.length - 1];
+            if (!passed) return;
+            before = passed.id;
+        }
+        const back = picked.map((o) => {
+            const next = objectsRef.current.slice(objectsRef.current.indexOf(o) + 1).find((later) => !selected.has(later.id));
+            return { id: o.id, before: next?.id ?? null };
+        });
+        const ids = picked.map((o) => o.id);
+        moveLayer(ids, before);
+        record({ kind: 'layer', ids, before, back });
+        redraw();
+    };
+
+    const copySelection = (e: ClipboardEvent, cut: boolean) => {
+        if (isEditable(e.target) || !e.clipboardData) return;
+        const objects = objectsRef.current
+            .filter((o): o is DrawObj => o.type !== 'widget' && selectedRef.current.has(o.id))
+            .map(copy);
+        if (!objects.length) return;
+        e.preventDefault();
+        const clip: BoardClip = { origin: originRef.current, objects };
+        e.clipboardData.setData(BOARD_CLIP_TYPE, JSON.stringify(clip));
+        e.clipboardData.setData('text/plain', clipText(objects));
+        pasteRef.current = null;
+        if (cut) deleteSelected();
+    };
+
+    // Картинка чужой доски недоступна здешним ученикам (и не пройдёт сервер доски), поэтому загружается заново.
+    const rehost = async (src: string): Promise<string | null> => {
+        try {
+            const response = await fetch(src, { credentials: 'include' });
+            if (!response.ok) return null;
+            const blob = await response.blob();
+            const name = decodeURIComponent(new URL(src, window.location.href).pathname.split('/').pop() || 'image');
+            return await uploadImage(new File([blob], name, { type: blob.type }));
+        } catch {
+            return null;
+        }
+    };
+
+    const rehostImages = async (objects: DrawObj[]): Promise<{ objects: DrawObj[]; lost: boolean }> => {
+        const moved = new Map<string, string | null>();
+        const place = async (src: string) => {
+            if (!moved.has(src)) moved.set(src, await rehost(src));
+            return moved.get(src) ?? null;
+        };
+        const result: DrawObj[] = [];
+        let lost = false;
+        for (const o of objects) {
+            if (o.type === 'image') {
+                const src = await place(o.src);
+                if (src) result.push({ ...o, src });
+                else lost = true;
+            } else if (o.type === 'text' && /<img\b/i.test(o.html)) {
+                const template = document.createElement('template');
+                template.innerHTML = o.html;
+                for (const img of Array.from(template.content.querySelectorAll('img'))) {
+                    const src = await place(img.getAttribute('src') ?? '');
+                    if (src) img.setAttribute('src', src);
+                    else { img.remove(); lost = true; }
+                }
+                result.push({ ...o, html: template.innerHTML });
+            } else {
+                result.push(o);
+            }
+        }
+        return { objects: result, lost };
+    };
+
+    const pasteClip = async (clip: BoardClip) => {
+        commitText();
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const v = viewRef.current;
+        const pointer = pointerRef.current;
+        const center = pointer
+            ? toWorld(pointer.x, pointer.y)
+            : { x: (canvas.width / 2 - v.x) / v.scale, y: (canvas.height / 2 - v.y) / v.scale };
+        const previous = pasteRef.current;
+        const times = previous && previous.x === center.x && previous.y === center.y ? previous.times + 1 : 0;
+        pasteRef.current = { ...center, times };
+        const step = (PASTE_STEP * times) / v.scale;
+
+        let source = clip.objects;
+        if (clip.origin !== originRef.current) {
+            const { objects, lost } = await rehostImages(source);
+            source = objects;
+            if (lost) alert('Не удалось перенести часть изображений на эту доску.');
+        }
+        const fresh = recreateAt(source, center.x + step, center.y + step);
+        if (!fresh.length) return;
+        objectsRef.current = [...objectsRef.current, ...fresh];
+        fresh.forEach((object) => send({ type: 'add', object }));
+        record({ kind: 'add', objects: fresh.map(copy) });
+        setPendingRegion(null);
+        setTool('select');
+        setSel(new Set(fresh.map((o) => o.id)));
+        redraw();
+    };
+
     const restore = (objects: Obj[]) => {
         const present = new Set(objectsRef.current.map((o) => o.id));
         for (const o of objects) {
@@ -1023,7 +1396,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
     };
 
     const travel = (direction: 'undo' | 'redo') => {
-        if (drawingRef.current || dragRef.current || resizeRef.current) return;
+        if (drawingRef.current || dragRef.current || resizeRef.current || frameRef.current) return;
         const from = direction === 'undo' ? undoRef : redoRef;
         const to = direction === 'undo' ? redoRef : undoRef;
         const entry = from.current[from.current.length - 1];
@@ -1041,6 +1414,10 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         } else if (entry.kind === 'delete') {
             if (direction === 'undo') restore(entry.objects);
             else remove(entry.objects);
+            to.current = [...to.current, entry];
+        } else if (entry.kind === 'layer') {
+            if (direction === 'undo') entry.back.forEach((move) => moveLayer([move.id], move.before));
+            else moveLayer(entry.ids, entry.before);
             to.current = [...to.current, entry];
         } else {
             replace(direction === 'undo' ? entry.before : entry.after);
@@ -1061,6 +1438,10 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             onShift(e);
             if (isEditable(e.target)) return;
             if ((e.key === 'Delete' || e.key === 'Backspace') && selectedRef.current.size) deleteSelected();
+            if (selectedRef.current.size && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'PageUp' || e.key === 'PageDown')) {
+                e.preventDefault();
+                shiftLayer(e.key === 'PageUp' ? 'front' : 'back');
+            }
             if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
             if (e.code === 'KeyZ') {
                 e.preventDefault();
@@ -1068,10 +1449,20 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             } else if (e.code === 'KeyY') {
                 e.preventDefault();
                 travel('redo');
+            } else if ((e.code === 'BracketRight' || e.code === 'BracketLeft') && selectedRef.current.size) {
+                e.preventDefault();
+                shiftLayer(e.code === 'BracketRight' ? 'forward' : 'backward');
             }
         };
         const onPaste = (e: ClipboardEvent) => {
             if (isEditable(e.target)) return;
+            const raw = e.clipboardData?.getData(BOARD_CLIP_TYPE);
+            const clip = raw ? parseClip(raw) : null;
+            if (clip) {
+                e.preventDefault();
+                pasteClip(clip);
+                return;
+            }
             const items = e.clipboardData?.items;
             if (!items) return;
             for (const it of items) {
@@ -1085,18 +1476,26 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         window.addEventListener('keydown', onKey);
         window.addEventListener('keyup', onShift);
         window.addEventListener('paste', onPaste);
+        const onCopy = (e: ClipboardEvent) => copySelection(e, false);
+        const onCut = (e: ClipboardEvent) => copySelection(e, true);
+        window.addEventListener('copy', onCopy);
+        window.addEventListener('cut', onCut);
         return () => {
+            window.removeEventListener('copy', onCopy);
+            window.removeEventListener('cut', onCut);
             window.removeEventListener('keydown', onKey);
             window.removeEventListener('keyup', onShift);
             window.removeEventListener('paste', onPaste);
         };
     }, [lessonId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    const selectedFont = selectedIds.size > 0 && !editingText ? textFontPx() : null;
+
     const toolBtn = (active: boolean) => `p-2 rounded-lg ${active ? 'bg-gray-800 text-white' : 'bg-white border border-gray-300 text-gray-600'}`;
 
     return (
         <div className="h-full flex flex-col">
-            <div className="flex items-center gap-3 px-3 py-2 border-b border-gray-200 bg-gray-50">
+            <div className="flex flex-wrap items-center gap-3 px-3 py-2 border-b border-gray-200 bg-gray-50">
                 <button onClick={() => chooseTool('pen')} title="Перо (с Shift — прямая по горизонтали, вертикали или диагонали; Ctrl+Z — отменить, Ctrl+Shift+Z — вернуть)" className={toolBtn(tool === 'pen')}><Pen size={16} /></button>
                 <div className="flex items-center gap-1">
                     {SHAPE_TOOLS.map(({ kind, title, icon: Icon }) => (
@@ -1118,10 +1517,12 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
 
                 <div className="flex items-center gap-1.5 ml-1">
                     {COLORS.map((c) => (
-                        <button key={c} onClick={() => pickColor(c)} className="w-6 h-6 rounded-full border-2"
+                        <button key={c} onMouseDown={(e) => e.preventDefault()} onClick={() => pickColor(c)} className="w-6 h-6 rounded-full border-2"
+                            aria-label={`Цвет ${c}`}
                             style={{ backgroundColor: c, borderColor: color === c ? '#111827' : 'transparent' }} />
                     ))}
-                    <input type="color" value={color} onChange={(e) => pickColor(e.target.value)}
+                    <input ref={colorInputRef} type="color" value={color} onPointerDown={keepSelectionForPalette}
+                        onChange={(e) => { if (colorRangeRef.current) setColor(e.target.value); else pickColor(e.target.value); }}
                         className="w-6 h-6 rounded cursor-pointer border border-gray-300 bg-white" title="Свой цвет" />
                 </div>
 
@@ -1181,6 +1582,25 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                     </label>
                 )}
 
+                {selectedFont != null && (
+                    <FontSizePicker key={[...selectedIds].join()} value={selectedFont} onChange={setTextFont} />
+                )}
+
+                {selectedIds.size > 0 && (
+                    <div className="flex items-center gap-1">
+                        {([
+                            ['front', 'На передний план (PageUp)', BringToFront],
+                            ['forward', 'На слой выше (Ctrl+])', ArrowUp],
+                            ['backward', 'На слой ниже (Ctrl+[)', ArrowDown],
+                            ['back', 'На задний план (PageDown)', SendToBack],
+                        ] as const).map(([where, title, Icon]) => (
+                            <button key={where} onClick={() => shiftLayer(where)} title={title} aria-label={title} className="p-2 rounded-lg bg-white border border-gray-300 text-gray-600 hover:bg-gray-100">
+                                <Icon size={16} />
+                            </button>
+                        ))}
+                    </div>
+                )}
+
                 {selectedIds.size > 0 && (
                     <button onClick={deleteSelected} title="Удалить выбранное" className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600"><Eraser size={16} /></button>
                 )}
@@ -1198,7 +1618,12 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                 </span>
             </div>
 
-            <div ref={containerRef} onPointerMove={broadcastCursor} className="flex-1 min-h-0 relative bg-white overflow-hidden">
+            <div
+                ref={containerRef}
+                onPointerMove={(e) => { pointerRef.current = { x: e.clientX, y: e.clientY }; broadcastCursor(e); }}
+                onPointerLeave={() => { pointerRef.current = null; }}
+                className="flex-1 min-h-0 relative bg-white overflow-hidden"
+            >
                 <canvas
                     ref={canvasRef}
                     onPointerDown={onPointerDown}
@@ -1208,13 +1633,14 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                     onDoubleClick={(e) => {
                         if (draws(tool)) return;
                         const w = toWorld(e.clientX, e.clientY);
-                        const hit = hitObject(w.x, w.y);
-                        if (hit?.type === 'text') startEditText(hit.id);
+                        const hit = hitText(w.x, w.y);
+                        if (hit) startEditText(hit.id);
                     }}
                     onContextMenu={(e) => e.preventDefault()}
                     className={`absolute inset-0 touch-none ${tool === 'pan' ? 'cursor-grab' : tool === 'select' ? 'cursor-default' : tool === 'text' ? 'cursor-text' : 'cursor-crosshair'}`}
                 />
-                <div className="absolute inset-0 pointer-events-none overflow-hidden" style={TEXT_FONT}>
+                <div ref={layerHostRef} className="absolute inset-0 pointer-events-none overflow-hidden isolate" style={TEXT_FONT}>
+                    <canvas ref={chromeRef} className="absolute inset-0 pointer-events-none" style={{ zIndex: BOARD_CHROME_Z }} />
                     <TextLayer
                         register={registerTextLayer}
                         editingId={editingText}
@@ -1222,6 +1648,9 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                         sanitize={!isLocal}
                         onMeasure={measureText}
                         onCommit={commitText}
+                        onFrame={frameText}
+                        onFont={setTextFont}
+                        onFontPress={keepSelectionForFont}
                     />
                 </div>
                 {local?.overlay && <div className="absolute inset-0 pointer-events-none">{local.overlay(view)}</div>}

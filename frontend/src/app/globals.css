@@ -235,6 +235,35 @@ header {
     outline-offset: 2px;
 }
 
+.code-meta { color: #404740; }
+.code-keyword { color: #708; }
+.code-atom { color: #219; }
+.code-literal { color: #164; }
+.code-string { color: #a11; }
+.code-escape { color: #e40; }
+.code-definition { color: #00f; }
+.code-local { color: #30a; }
+.code-type { color: #085; }
+.code-class { color: #167; }
+.code-special { color: #256; }
+.code-property { color: #00c; }
+.code-comment { color: #940; }
+.code-invalid { color: #f00; }
+::highlight(code-meta) { color: #404740; }
+::highlight(code-keyword) { color: #708; }
+::highlight(code-atom) { color: #219; }
+::highlight(code-literal) { color: #164; }
+::highlight(code-string) { color: #a11; }
+::highlight(code-escape) { color: #e40; }
+::highlight(code-definition) { color: #00f; }
+::highlight(code-local) { color: #30a; }
+::highlight(code-type) { color: #085; }
+::highlight(code-class) { color: #167; }
+::highlight(code-special) { color: #256; }
+::highlight(code-property) { color: #00c; }
+::highlight(code-comment) { color: #940; }
+::highlight(code-invalid) { color: #f00; }
+
 .kege-content pre,
 .tooltip-rich pre {
     background: #f3f4f6;
