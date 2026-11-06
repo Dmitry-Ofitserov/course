@@ -13,6 +13,18 @@ type View = { x: number; y: number; scale: number };
 type PatchFn = (id: string, fields: WidgetPatch, publish?: boolean) => void;
 export type SpawnFn = (sourceId: string, state: WidgetObj['state']) => void;
 
+type Edges = { x: -1 | 0 | 1; y: -1 | 0 | 1 };
+
+const RESIZE_HANDLES: { edges: Edges; className: string }[] = [
+    { edges: { x: 0, y: -1 }, className: 'left-3 right-3 top-0 h-1.5 cursor-ns-resize' },
+    { edges: { x: 0, y: 1 }, className: 'left-3 right-4 bottom-0 h-1.5 cursor-ns-resize' },
+    { edges: { x: -1, y: 0 }, className: 'left-0 top-3 bottom-3 w-1.5 cursor-ew-resize' },
+    { edges: { x: 1, y: 0 }, className: 'right-0 top-3 bottom-4 w-1.5 cursor-ew-resize' },
+    { edges: { x: -1, y: -1 }, className: 'left-0 top-0 w-3 h-3 cursor-nwse-resize' },
+    { edges: { x: 1, y: -1 }, className: 'right-0 top-0 w-3 h-1.5 cursor-nesw-resize' },
+    { edges: { x: -1, y: 1 }, className: 'left-0 bottom-0 w-3 h-3 cursor-nesw-resize' },
+];
+
 const WidgetBody = memo(
     function WidgetBody({ widget, onPatch, onSpawn }: { widget: WidgetObj; onPatch: PatchFn; onSpawn: SpawnFn }) {
         if (widget.kind === 'python') return <PythonWidget widgetId={widget.id} />;
@@ -69,7 +81,7 @@ function BoardWidget({
     const canBeSecret = isTeacher && SECRET_KINDS.includes(widget.kind);
     const pressedBoard = useRef(false);
 
-    const startDrag = (e: ReactPointerEvent<HTMLElement>, mode: 'move' | 'resize') => {
+    const startDrag = (e: ReactPointerEvent<HTMLElement>, edges: Edges | null) => {
         if (e.button !== 0) return;
         e.preventDefault();
         e.stopPropagation();
@@ -84,9 +96,18 @@ function BoardWidget({
         const move = (ev: PointerEvent) => {
             const dx = (ev.clientX - sx) / scale;
             const dy = (ev.clientY - sy) / scale;
-            last = mode === 'move'
-                ? { ...start, x: start.x + dx, y: start.y + dy }
-                : { ...start, w: Math.max(WIDGET_MIN.w, start.w + dx), h: Math.max(WIDGET_MIN.h, start.h + dy) };
+            if (!edges) {
+                last = { ...start, x: start.x + dx, y: start.y + dy };
+            } else {
+                const w = Math.max(WIDGET_MIN.w, start.w + edges.x * dx);
+                const h = Math.max(WIDGET_MIN.h, start.h + edges.y * dy);
+                last = {
+                    w,
+                    h,
+                    x: edges.x < 0 ? start.x + start.w - w : start.x,
+                    y: edges.y < 0 ? start.y + start.h - h : start.y,
+                };
+            }
             onPatch(widget.id, last, false);
         };
         const up = () => {
@@ -128,7 +149,7 @@ function BoardWidget({
             }}
         >
             <div
-                onPointerDown={(e) => startDrag(e, 'move')}
+                onPointerDown={(e) => startDrag(e, null)}
                 className="h-8 shrink-0 flex items-center gap-2 pl-3 pr-1 bg-gray-100 border-b border-gray-200 text-sm text-gray-600 cursor-grab active:cursor-grabbing select-none touch-none"
             >
                 <Icon size={15} />
@@ -160,8 +181,15 @@ function BoardWidget({
             <div data-widget-body className="flex-1 min-h-0 relative">
                 <WidgetBody widget={widget} onPatch={onPatch} onSpawn={onSpawn} />
             </div>
+            {RESIZE_HANDLES.map(({ edges, className }) => (
+                <div
+                    key={className}
+                    onPointerDown={(e) => startDrag(e, edges)}
+                    className={`absolute z-20 touch-none ${className}`}
+                />
+            ))}
             <div
-                onPointerDown={(e) => startDrag(e, 'resize')}
+                onPointerDown={(e) => startDrag(e, { x: 1, y: 1 })}
                 title="Изменить размер"
                 className="absolute right-0 bottom-0 z-20 w-4 h-4 cursor-nwse-resize touch-none text-gray-400"
             >

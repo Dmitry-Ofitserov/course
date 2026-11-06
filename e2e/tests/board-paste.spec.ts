@@ -126,6 +126,76 @@ test('with a drawing tool the pen goes over a widget instead of into it, and the
     }
 });
 
+for (const label of ['Задача', 'Теория', 'Вариант ЕГЭ', 'Python']) {
+    test(`the pen draws over a «${label}» widget, on its body and its header`, async ({ page }) => {
+        await openBoard(page);
+        const widget = await addWidget(page, label);
+        await page.waitForLoadState('networkidle');
+        await page.waitForTimeout(500);
+        const box = (await widget.boundingBox())!;
+        const before = await widget.evaluate((el) => el.innerHTML.length);
+        try {
+            await page.getByTitle(/^Перо/).click();
+            await page.getByRole('button', { name: RED }).click();
+            for (const y of [box.y + 12, box.y + box.height / 2, box.y + box.height - 40]) {
+                await page.mouse.move(box.x + 60, y);
+                await page.mouse.down();
+                await page.mouse.move(box.x + box.width - 60, y, { steps: 8 });
+                await page.mouse.up();
+                await redAt(page, box.x + box.width / 2, y).toBe(true);
+            }
+            const after = (await widget.boundingBox())!;
+            expect([after.x, after.y]).toEqual([box.x, box.y]);
+            expect(await widget.evaluate((el) => el.innerHTML.length)).toBe(before);
+            for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
+            await redAt(page, box.x + box.width / 2, box.y + box.height / 2).toBe(false);
+        } finally {
+            await page.getByTitle('Выбор / перемещение').click();
+            await widget.getByTitle('Удалить виджет').click();
+        }
+    });
+}
+
+test('a widget is resized from its edges and corners while its content keeps its size', async ({ page }) => {
+    await openBoard(page);
+    const widget = await addWidget(page, 'Задача');
+    const content = widget.locator('[data-e2e="problem-content"]');
+    await expect(content).toBeVisible();
+    const look = () => content.evaluate((el) => getComputedStyle(el).fontSize);
+    const font = await look();
+    const start = (await widget.boundingBox())!;
+    const drag = async (fromX: number, fromY: number, dx: number, dy: number) => {
+        await page.mouse.move(fromX, fromY);
+        await page.mouse.down();
+        await page.mouse.move(fromX + dx, fromY + dy, { steps: 4 });
+        await page.mouse.up();
+    };
+    try {
+        await drag(start.x + 2, start.y + start.height / 2, -60, 0);
+        const left = (await widget.boundingBox())!;
+        expect(Math.abs(left.x - (start.x - 60))).toBeLessThanOrEqual(1);
+        expect(Math.abs(left.width - (start.width + 60))).toBeLessThanOrEqual(1);
+        expect(left.height).toBe(start.height);
+
+        await drag(left.x + left.width - 2, left.y + left.height / 2, 50, 0);
+        expect(Math.abs((await widget.boundingBox())!.width - (left.width + 50))).toBeLessThanOrEqual(1);
+
+        const wide = (await widget.boundingBox())!;
+        await drag(wide.x + wide.width / 2, wide.y + wide.height - 2, 0, -60);
+        const short = (await widget.boundingBox())!;
+        expect(Math.abs(short.height - (wide.height - 60))).toBeLessThanOrEqual(1);
+
+        await drag(short.x + 3, short.y + 3, 30, 30);
+        const corner = (await widget.boundingBox())!;
+        expect(Math.abs(corner.x - (short.x + 30))).toBeLessThanOrEqual(1);
+        expect(Math.abs(corner.y - (short.y + 30))).toBeLessThanOrEqual(1);
+        expect(Math.abs(corner.width - (short.width - 30))).toBeLessThanOrEqual(1);
+        expect(await look()).toBe(font);
+    } finally {
+        await widget.getByTitle('Удалить виджет').click();
+    }
+});
+
 test('a copied image pastes at the pointer even with the caret on a widget or focus on a toolbar control', async ({ context, page }) => {
     await openBoard(page);
     const widget = await addWidget(page, 'Задача');
