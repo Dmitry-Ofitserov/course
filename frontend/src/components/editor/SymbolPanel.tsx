@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import 'katex/dist/katex.min.css';
-import { Columns2, Sigma, Table2, Terminal } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, Columns2, Sigma, Table2, Terminal } from 'lucide-react';
 import { KEGE_SYMBOLS, renderTex } from '@/lib/utils/richMath';
 
 const BUTTON = 'h-7 min-w-[28px] px-1.5 rounded-md border border-gray-200 bg-white text-sm text-black hover:bg-gray-100';
@@ -34,6 +34,31 @@ function selectedElement(editor: HTMLElement | null): Element | null {
     return editor.querySelector('img.rich-selected');
 }
 
+type Align = 'left' | 'center' | 'right';
+type AlignScope = 'cell' | 'row' | 'column';
+const ALIGNS: { align: Align; title: string; Icon: typeof AlignLeft }[] = [
+    { align: 'left', title: 'По левому краю', Icon: AlignLeft },
+    { align: 'center', title: 'По центру', Icon: AlignCenter },
+    { align: 'right', title: 'По правому краю', Icon: AlignRight },
+];
+const SCOPES: { scope: AlignScope; label: string }[] = [
+    { scope: 'cell', label: 'Ячейка' },
+    { scope: 'row', label: 'Строка' },
+    { scope: 'column', label: 'Столбец' },
+];
+
+function alignOf(cell: HTMLTableCellElement | null): Align {
+    if (cell?.classList.contains('cell-left')) return 'left';
+    if (cell?.classList.contains('cell-right')) return 'right';
+    return 'center';
+}
+
+function setAlign(cell: HTMLTableCellElement, align: Align) {
+    cell.classList.remove('cell-left', 'cell-right');
+    if (align !== 'center') cell.classList.add(`cell-${align}`);
+    if (!cell.classList.length) cell.removeAttribute('class');
+}
+
 function columnsAt(editor: HTMLElement | null): HTMLElement | null {
     return selectedElement(editor)?.closest<HTMLElement>('.rich-columns') ?? null;
 }
@@ -62,6 +87,8 @@ export default function SymbolPanel({
     const [group, setGroup] = useState(0);
     const [formula, setFormula] = useState<string | null>(null);
     const [inTable, setInTable] = useState(false);
+    const [cellAlign, setCellAlign] = useState<Align>('center');
+    const [alignScope, setAlignScope] = useState<AlignScope>('cell');
     const [inColumns, setInColumns] = useState(false);
     const [styles, setStyles] = useState<Record<Style, boolean>>(NO_STYLES);
     const [preview, setPreview] = useState('');
@@ -76,7 +103,9 @@ export default function SymbolPanel({
 
     useEffect(() => {
         const onSelectionChange = () => {
-            setInTable(Boolean(cellAt(editorRef.current)));
+            const cell = cellAt(editorRef.current);
+            setInTable(Boolean(cell));
+            setCellAlign(alignOf(cell));
             setInColumns(Boolean(columnsAt(editorRef.current)));
             setStyles(activeStyles(editorRef.current));
         };
@@ -159,6 +188,19 @@ export default function SymbolPanel({
         const table = cellAt(editorRef.current)?.closest('table');
         if (!table) return;
         table.remove();
+        changed();
+    };
+
+    const alignCells = (align: Align) => {
+        const cell = cellAt(editorRef.current);
+        const table = cell?.closest('table');
+        if (!cell || !table) return;
+        const rows = Array.from(table.querySelectorAll('tr')) as HTMLTableRowElement[];
+        const cells = alignScope === 'cell' ? [cell]
+            : alignScope === 'row' ? Array.from((cell.parentElement as HTMLTableRowElement).cells)
+            : rows.map((row) => row.cells[cell.cellIndex]).filter(Boolean);
+        cells.forEach((target) => setAlign(target, align));
+        setCellAlign(align);
         changed();
     };
 
@@ -392,6 +434,33 @@ export default function SymbolPanel({
                     {action('+ столбец ←', 'Добавить столбец слева', () => addColumn(false))}
                     {action('− столбец', 'Удалить текущий столбец', () => removeColumn())}
                     {action('Удалить таблицу', 'Удалить таблицу целиком', () => removeTable())}
+                    <span className="ml-1 px-1 text-xs text-gray-500">Выровнять:</span>
+                    {SCOPES.map(({ scope, label }) => (
+                        <button
+                            key={scope}
+                            type="button"
+                            aria-pressed={alignScope === scope}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => setAlignScope(scope)}
+                            className={`${TAB} ${alignScope === scope ? 'bg-gray-800 text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100'}`}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                    {ALIGNS.map(({ align, title, Icon }) => (
+                        <button
+                            key={align}
+                            type="button"
+                            title={`${SCOPES.find((item) => item.scope === alignScope)?.label}: ${title.toLowerCase()}`}
+                            aria-label={title}
+                            aria-pressed={cellAlign === align}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => alignCells(align)}
+                            className={`${cellAlign === align ? ACTIVE_BUTTON : BUTTON} flex items-center justify-center`}
+                        >
+                            <Icon size={14} />
+                        </button>
+                    ))}
                 </div>
             )}
 

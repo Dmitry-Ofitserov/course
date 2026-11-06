@@ -2,12 +2,16 @@
 
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import dynamic from 'next/dynamic';
 import { ArrowDown, ArrowUp, Bold, Code2, ImagePlus, Italic, List, ListOrdered, Lock, LockOpen, PenLine, Trash2, X } from 'lucide-react';
 import SymbolPanel from '@/components/editor/SymbolPanel';
 import { PageBoardEditor } from '@/components/board/SlideBoardEditor';
 import { uploadTooltipImage } from '@/lib/utils/api';
+import { escapeHtml, preText } from '@/lib/utils/richText';
 import { TOOLTIP_BOARD_PX, blankTooltipBoard, type SlideBoard } from '@/lib/utils/slideBoard';
 import BoardContent from './BoardContent';
+
+const CodeEditor = dynamic(() => import('@/components/level-page/CodeEditor'), { ssr: false });
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 const IMAGE_MIN_WIDTH = 50;
@@ -21,6 +25,25 @@ export interface DraftBlock {
     format: 'html' | 'board';
     locked: boolean;
     board?: SlideBoard;
+}
+
+interface CodeIsland {
+    id: number;
+    element: HTMLElement;
+    code: string;
+    focus: boolean;
+}
+
+const ISLAND = 'tooltip-code';
+
+function serialize(editor: HTMLElement): string {
+    const clone = editor.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll<HTMLElement>(`.${ISLAND}`).forEach((island) => {
+        const pre = document.createElement('pre');
+        pre.textContent = island.dataset.code ?? '';
+        island.replaceWith(pre);
+    });
+    return clone.innerHTML;
 }
 
 type BlockPatch = Partial<Pick<DraftBlock, 'title' | 'body' | 'format' | 'locked' | 'board'>>;
@@ -113,16 +136,59 @@ export default function TooltipBlockEditor({
     const [selectedImage, setSelectedImage] = useState<HTMLImageElement | null>(null);
     const [imageWidth, setImageWidth] = useState(IMAGE_DEFAULT_WIDTH);
     const [uploading, setUploading] = useState(false);
+    const [islands, setIslands] = useState<CodeIsland[]>([]);
+    const islandsRef = useRef<CodeIsland[]>([]);
+    const nextIsland = useRef(0);
+
+    const mountIslands = (focusNew = false) => {
+        const editor = editorRef.current;
+        if (!editor) return;
+        const kept = islandsRef.current.filter((island) => editor.contains(island.element));
+        const fresh: CodeIsland[] = [];
+        editor.querySelectorAll<HTMLElement>(`pre, .${ISLAND}`).forEach((node) => {
+            if (node.closest(`.${ISLAND}`) && !node.classList.contains(ISLAND)) return;
+            if (kept.some((island) => island.element === node)) return;
+            let element = node;
+            if (node.tagName === 'PRE') {
+                element = document.createElement('div');
+                element.dataset.code = preText(node);
+                node.replaceWith(element);
+            }
+            element.replaceChildren();
+            element.className = `${ISLAND} relative my-[6px] rounded-[8px] border border-gray-200 overflow-hidden`;
+            element.contentEditable = 'false';
+            if (!element.nextElementSibling) element.after(Object.assign(document.createElement('p'), { innerHTML: '<br>' }));
+            fresh.push({ id: nextIsland.current++, element, code: element.dataset.code ?? '', focus: focusNew });
+        });
+        if (fresh.length === 0 && kept.length === islandsRef.current.length) return;
+        islandsRef.current = [...kept, ...fresh];
+        setIslands(islandsRef.current);
+    };
 
     useEffect(() => {
-        if (editorRef.current && block.format === 'html') editorRef.current.innerHTML = block.body;
+        if (!editorRef.current || block.format !== 'html') return;
+        editorRef.current.innerHTML = block.body;
+        islandsRef.current = [];
+        mountIslands();
     }, [block.format]);
 
-    const sync = () => {
+    const sync = (focusNew = false) => {
         const editor = editorRef.current;
         if (!editor) return;
         if (selectedImage && !editor.contains(selectedImage)) setSelectedImage(null);
-        onChange({ body: editor.innerHTML });
+        mountIslands(focusNew);
+        onChange({ body: serialize(editor) });
+    };
+
+    const changeCode = (island: CodeIsland, code: string) => {
+        island.element.dataset.code = code;
+        island.code = code;
+        if (editorRef.current) onChange({ body: serialize(editorRef.current) });
+    };
+
+    const removeCode = (island: CodeIsland) => {
+        island.element.remove();
+        sync();
     };
 
     const rememberSelection = () => {
@@ -154,11 +220,14 @@ export default function TooltipBlockEditor({
         sync();
     };
 
-    const toggleCode = () => {
-        const anchor = window.getSelection()?.anchorNode ?? null;
-        const element = anchor && (anchor.nodeType === Node.ELEMENT_NODE ? (anchor as Element) : anchor.parentElement);
-        const insidePre = Boolean(element?.closest('pre') && editorRef.current?.contains(element));
-        command('formatBlock', insidePre ? 'p' : 'pre');
+    const insertCode = () => {
+        const editor = editorRef.current;
+        if (!editor) return;
+        const selection = window.getSelection();
+        if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) restoreSelection();
+        const selected = window.getSelection()?.toString() ?? '';
+        document.execCommand('insertHTML', false, `<pre>${escapeHtml(selected)}</pre><p><br></p>`);
+        sync(true);
     };
 
     const insertImages = async (files: File[]) => {
@@ -179,6 +248,7 @@ export default function TooltipBlockEditor({
     };
 
     const handlePaste = (event: React.ClipboardEvent<HTMLDivElement>) => {
+        if ((event.target as Element).closest?.(`.${ISLAND}`)) return;
         const files = Array.from(event.clipboardData.files);
         event.preventDefault();
         if (files.some((file) => file.type.startsWith('image/'))) {
@@ -277,7 +347,7 @@ export default function TooltipBlockEditor({
                 <Tool title="Курсив (Ctrl+I)" onClick={() => command('italic')}><Italic size={15} /></Tool>
                 <Tool title="Список" onClick={() => command('insertUnorderedList')}><List size={15} /></Tool>
                 <Tool title="Нумерованный список" onClick={() => command('insertOrderedList')}><ListOrdered size={15} /></Tool>
-                <Tool title="Блок кода (Python)" onClick={toggleCode}><Code2 size={15} /></Tool>
+                <Tool title="Блок кода (Python): подсветка и отступы Tab, как в решениях" onClick={insertCode}><Code2 size={15} /></Tool>
                 <Tool
                     title="Изображение (или вставьте из буфера — Ctrl+V)"
                     onMouseDown={rememberSelection}
@@ -324,12 +394,33 @@ export default function TooltipBlockEditor({
                 contentEditable
                 suppressContentEditableWarning
                 data-placeholder="Описание: текст, списки, код, изображения (Ctrl+V)"
-                onInput={sync}
+                onInput={() => sync()}
                 onPaste={handlePaste}
                 onClick={handleClick}
                 onFocus={() => document.execCommand('defaultParagraphSeparator', false, 'p')}
                 className="tooltip-rich tooltip-rich-editor min-h-[60px] -mx-[4px] px-[4px] py-[2px] rounded-[6px] bg-gray-50 ring-1 ring-gray-200 outline-none focus:bg-white focus:ring-gray-400"
             />
+            {islands.map((island) => createPortal(
+                <>
+                    <CodeEditor
+                        value={island.code}
+                        onChange={(code) => changeCode(island, code)}
+                        readOnly={false}
+                        height="auto"
+                        autoFocus={island.focus}
+                    />
+                    <button
+                        type="button"
+                        title="Удалить блок кода"
+                        onClick={() => removeCode(island)}
+                        className="absolute top-[2px] right-[2px] z-10 p-[3px] rounded-[6px] bg-white/80 text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+                    >
+                        <X size={13} />
+                    </button>
+                </>,
+                island.element,
+                island.id,
+            ))}
             </>
             )}
         </div>

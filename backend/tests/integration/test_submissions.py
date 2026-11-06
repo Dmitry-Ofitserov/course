@@ -288,3 +288,28 @@ class TestLevelGate:
         variation = await content.variation()
         result = await submit(teacher, variation.problem(3, 1), student_id=student.id)
         assert result["isCorrect"] == 1
+
+
+async def set_answer(db, attempt_id: int, answer: list) -> None:
+    await db.execute(
+        "UPDATE problem_variations SET content = jsonb_set(content, '{answer}', $2::jsonb) WHERE id = $1",
+        attempt_id, answer,
+    )
+
+
+@pytest.mark.parametrize("answer, correct", [
+    (["7", "", "8", "9", "10", ""], 1),
+    (["7", "", "8", "9", "10"], 1),
+    (["7", "1", "8", "9", "10", ""], 0),
+    (["7", "", "8", "9", "", "10"], 0),
+])
+async def test_blank_cells_after_the_answer_are_ignored(db, content, student, answer, correct):
+    problem = (await content.variation(task=19, attempts=2)).problem(1, 1)
+    await set_answer(db, problem.attempts[0], [7, "", 8, 9, 10])
+    assert (await submit(student, problem, answer=answer))["isCorrect"] == correct
+
+
+async def test_a_blank_answer_never_matches_a_problem_with_no_answer(db, content, student):
+    problem = (await content.variation(attempts=2)).problem(1, 1)
+    await set_answer(db, problem.attempts[0], [])
+    assert (await submit(student, problem, answer=[""]))["isCorrect"] == 0

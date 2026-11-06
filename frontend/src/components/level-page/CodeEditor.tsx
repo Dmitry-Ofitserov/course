@@ -19,12 +19,14 @@ export default function CodeEditor({
     onChange,
     readOnly,
     height = '100%',
+    autoFocus,
     wrap,
 }: {
     value: string;
     onChange: (value: string) => void;
     readOnly: boolean;
     height?: string;
+    autoFocus?: boolean;
     wrap?: boolean;
 }) {
     return (
@@ -35,6 +37,7 @@ export default function CodeEditor({
             extensions={wrap ? WRAPPED : PLAIN}
             editable={!readOnly}
             readOnly={readOnly}
+            autoFocus={autoFocus}
             onChange={onChange}
             basicSetup={{ highlightActiveLine: !readOnly, highlightActiveLineGutter: !readOnly, autocompletion: false }}
             style={{ height: height === 'auto' ? undefined : height, fontSize: '14px' }}

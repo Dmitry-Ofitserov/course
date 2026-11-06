@@ -60,6 +60,11 @@ export default function ProblemNavigation({
         }
     };
 
+    const shownTry = (problem: { id: number }, value: number) => {
+        const total = attemptCounts?.[problem.id];
+        return total ? Math.min(value, total) : value;
+    };
+
     const canAssign = (problem: { id: number; progress: number }) => {
         const total = attemptCounts?.[problem.id];
         return total == null || problem.progress <= total;
@@ -250,7 +255,7 @@ export default function ProblemNavigation({
                 {normalProblems.map((problem, index) => {
                     const position = index + 1;
                     const solved = problem.solvedAttempt > 0;
-                    const tryNumber = solved ? problem.solvedAttempt : problem.progress;
+                    const tryNumber = shownTry(problem, solved ? problem.solvedAttempt : problem.progress);
                     const isCurrentProblem = currentProblemPosition === position.toString();
 
                     return (
@@ -288,7 +293,7 @@ export default function ProblemNavigation({
                 {controlProblems.map((problem, index) => {
                     const globalPosition = normalProblems.length + index + 1;
                     const solved = problem.solvedAttempt > 0;
-                    const tryNumber = solved ? problem.solvedAttempt : problem.progress;
+                    const tryNumber = shownTry(problem, solved ? problem.solvedAttempt : problem.progress);
                     const isCurrentProblem = currentProblemPosition === globalPosition.toString();
                     
                     return (

@@ -4,7 +4,7 @@ import { AttemptData, getLevelMedal, variationLayerShown, variationLetter } from
 import { useLevelLock } from "@/lib/stores/useLevelLock";
 import { problemClosed } from "@/lib/utils/topics";
 import { useTooltipStore } from "@/lib/stores/useTooltipStore";
-import { taskAnswersCount, taskIdOf, taskTypeOf } from "@/lib/utils/tasks";
+import { requiredAnswerCells, taskAnswersCount, taskIdOf, taskTypeOf } from "@/lib/utils/tasks";
 import { useProgressStore } from "@/lib/stores/useProgressStore";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
 import { useCodeStore } from "@/lib/stores/useCodeStore";
@@ -274,11 +274,9 @@ export default function ProblemInformation(
         />
     );
 
-    const requiredAnswers = answersCount || 0;
-    const isTask25 = taskId === 25;
-    const fieldsToCheck = isTask25 ? Math.min(2, requiredAnswers) : requiredAnswers;
-    const allFieldsFilled = fieldsToCheck > 0
-        ? Array.from({ length: fieldsToCheck }).every((_, i) => String(userAnswer[i] ?? '').trim() !== '')
+    const requiredCells = requiredAnswerCells(taskId, answersCount || 0);
+    const allFieldsFilled = requiredCells.length > 0
+        ? requiredCells.every((i) => String(userAnswer[i] ?? '').trim() !== '')
         : userAnswer.length > 0 && userAnswer.every(v => String(v ?? '').trim() !== '');
 
     const isSubmitDisabled = canActForStudent
@@ -298,15 +296,15 @@ export default function ProblemInformation(
     return (
         <aside className="common-container bg-[var(--bg-light)] w-[300px] h-full ml-[25px] rounded-[15px] flex flex-col">
             <ProblemPanelHeader taskId={taskId} variationOrder={variationOrder} />
-            <div className="flex-1 min-h-0 overflow-y-auto thin-scroll flex flex-col">
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden thin-scroll flex flex-col">
             <div 
-                className={`type-${taskType} m-[10px] p-[10px] flex justify-between items-center rounded-[10px]`}
+                className={`type-${taskType} m-[10px] p-[10px] flex flex-wrap justify-between items-center gap-y-[6px] rounded-[10px]`}
                 style={{
                     backgroundColor: "var(--type-color-light)",
                 }}
             >
                 <span>Попытка номер:</span>
-                <div className="flex gap-[10px] items-center">
+                <div className="ml-auto flex flex-wrap justify-end gap-[10px] items-center">
                     {viewOnly && currentAttemptData?.id && (
                         <>
                             {canReset && (

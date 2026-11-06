@@ -8,8 +8,14 @@ function normalizeValue(val: any) {
     return val;
 }
 
+function trimmed(values: unknown[]) {
+    let end = values.length;
+    while (end > 0 && (values[end - 1] == null || String(values[end - 1]).trim() === '')) end--;
+    return values.slice(0, end);
+}
+
 export function sameAnswerValues(a: unknown[], b: unknown[]): boolean {
-    return JSON.stringify(a.map(normalizeValue)) === JSON.stringify(b.map(normalizeValue));
+    return JSON.stringify(trimmed(a).map(normalizeValue)) === JSON.stringify(trimmed(b).map(normalizeValue));
 }
 
 export default function AnswerTable({

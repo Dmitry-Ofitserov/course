@@ -396,7 +396,14 @@ async def submit_problem_answer(
         raise HTTPException(status_code=403, detail="Не указан ученик")
 
     def compare_answers(user_answer: list[str], correct_answer: list) -> bool:
-        if len(user_answer) != len(correct_answer):
+        def trimmed(values: list) -> list:
+            values = list(values)
+            while values and isinstance(values[-1], str) and not values[-1].strip():
+                values.pop()
+            return values
+
+        user_answer, correct_answer = trimmed(user_answer), trimmed(correct_answer)
+        if not user_answer or len(user_answer) != len(correct_answer):
             return False
         
         for x, y in zip(user_answer, correct_answer):

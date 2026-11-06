@@ -5,7 +5,7 @@ import ProblemContent from '@/components/level-page/ProblemContent';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewStore, useViewedUserId } from '@/lib/stores/useViewStore';
-import { taskAnswersCount, taskIdOf, taskTypeOf } from '@/lib/utils/tasks';
+import { requiredAnswerCells, taskAnswersCount, taskIdOf, taskTypeOf } from '@/lib/utils/tasks';
 import {
     AttemptData,
     attemptLabels,
@@ -150,8 +150,7 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn 
     });
 
     const answersCount = taskAnswersCount(task, answerCounts);
-    const required = task === 25 ? Math.min(2, answersCount) : answersCount;
-    const filled = Array.from({ length: required }, (_, i) => answer[i] ?? '').every((v) => v.trim() !== '');
+    const filled = requiredAnswerCells(task, answersCount).every((i) => (answer[i] ?? '').trim() !== '');
     const homework = homeworkFlags.find({ task, variation, level, problem });
     const homeworkAttempt = homework && !homework.closed && (current?.solvedAttempt ?? 0) > 0 && studentProgress <= attempts.length
         ? studentProgress
@@ -264,7 +263,7 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn 
                 </div>
                 <aside className="w-[300px] shrink-0 border-l border-gray-200 bg-[var(--bg-light)] flex flex-col min-h-0">
                     {!hidden && <ProblemPanelHeader taskId={task} variationOrder={variation} rounded={false} />}
-                    <div className="flex-1 min-h-0 overflow-y-auto thin-scroll flex flex-col">
+                    <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden thin-scroll flex flex-col">
                     {!hidden && (attempts.length > 0 && attemptIndex >= 0 || isControl) && (
                         <div className="shrink-0 px-3 pt-3 flex flex-col gap-3">
                             {attempts.length > 0 && attemptIndex >= 0 && (
@@ -446,7 +445,7 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn 
                                         opacity: p.is_hidden ? 0.5 : 1,
                                     }}
                                 >
-                                    {solved ? p.solvedAttempt : p.progress}
+                                    {Math.min(solved ? p.solvedAttempt : p.progress, problemsMap[p.id]?.length || Infinity)}
                                 </button>
                                 {isTeacher && onSpawn && <SpawnButton onClick={() => onSpawn({ ...state, problem: i + 1, attempt: null })} />}
                                 </span>

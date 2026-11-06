@@ -56,6 +56,12 @@ export function taskAnswersCount(
     return TASK_ANSWERS_COUNT_BY_ID[id] ?? counts[taskRangeOf(id)[0]] ?? 1;
 }
 
+export function requiredAnswerCells(task: string | number, count: number): number[] {
+    if (taskIdOf(task) === '25') return Array.from({ length: Math.min(2, count) }, (_, i) => i);
+    if (taskIdOf(task) === '19-21' && count === 6) return [0, 2, 3, 4];
+    return Array.from({ length: count }, (_, i) => i);
+}
+
 export function adjacentTaskId(task: string | number, offset: 1 | -1): string | null {
     const index = TASK_IDS.indexOf(taskIdOf(task));
     if (index === -1) return null;

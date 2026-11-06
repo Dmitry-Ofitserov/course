@@ -11,6 +11,8 @@ const DROPPED_TAGS = new Set([
     'TEMPLATE', 'NOSCRIPT', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'VIDEO', 'AUDIO',
 ]);
 
+const CELL_ALIGNS = ['cell-left', 'cell-right'];
+
 export type RichSegment = { kind: 'html'; html: string } | { kind: 'code'; code: string };
 
 export function escapeHtml(text: string): string {
@@ -47,11 +49,13 @@ function cleanChildren(node: Node) {
         const span = tag === 'TD' || tag === 'TH'
             ? { colspan: element.getAttribute('colspan'), rowspan: element.getAttribute('rowspan') }
             : null;
+        const align = span && CELL_ALIGNS.find((name) => element.classList.contains(name));
         const tint = tag === 'SPAN' ? element.style.color : '';
         const size = tag === 'SPAN' ? /^\d+(\.\d+)?px$/.exec(element.style.fontSize)?.[0] : undefined;
         for (const attribute of Array.from(element.attributes)) element.removeAttribute(attribute.name);
         const look = [tint && `color:${tint}`, size && `font-size:${size}`].filter(Boolean).join(';');
         if (look) element.setAttribute('style', look);
+        if (align) element.setAttribute('class', align);
         if (span?.colspan) element.setAttribute('colspan', span.colspan);
         if (span?.rowspan) element.setAttribute('rowspan', span.rowspan);
         if (columns) element.setAttribute('class', 'rich-columns');

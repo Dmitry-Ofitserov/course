@@ -1,7 +1,7 @@
 'use client'
 
 import { AttemptData, ConditionFile } from "@/lib/utils/level"
-import { taskAnswersCount, taskTypeOf } from "@/lib/utils/tasks";
+import { requiredAnswerCells, taskAnswersCount, taskTypeOf } from "@/lib/utils/tasks";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
 import { useStagingStore } from "@/lib/stores/useStagingStore";
 import { saveVariationContent, uploadContentFile, uploadConditionFile, cleanupContentFiles, type CorrectSolutions, type SpreadsheetEntry, type VariationContent } from "@/lib/utils/api";
@@ -285,9 +285,7 @@ export default function ProblemContent({
     const hiddenDraft = !!currentAttemptData?.hasDraft && contentViewMode === 'live' && !editing;
 
     const answersCount = taskAnswersCount(taskId, answerCounts);
-    const isTask25 = taskId === 25;
-    const fieldsToCheck = isTask25 ? Math.min(2, answersCount) : answersCount;
-    const answerFieldsFilled = Array.from({ length: fieldsToCheck }).every((_, i) => String(answer[i] ?? '').trim() !== '');
+    const answerFieldsFilled = requiredAnswerCells(taskId, answersCount).every((i) => String(answer[i] ?? '').trim() !== '');
 
     const actionButton = 'h-6 px-2 rounded-md text-sm font-semibold flex items-center gap-1 disabled:opacity-60 whitespace-nowrap';
     const saveButton = (dirty: boolean, onSave: () => void, onRevert: () => void) => (

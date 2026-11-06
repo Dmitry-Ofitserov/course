@@ -1180,9 +1180,9 @@ function ActivityColumn({ title, editable, lessonId, column, dragging, boxes, ex
     })();
 
     const grid = (columns: Cell[][]) => (
-        <div className="flex gap-1.5">
+        <div className="w-max grid grid-flow-col auto-cols-fr gap-1.5">
             {columns.map((column, i) => (
-                <div key={i} className="flex-1 min-w-max flex flex-col gap-1.5">
+                <div key={i} className="flex flex-col gap-1.5">
                     {column.map((item) => item.node)}
                 </div>
             ))}
