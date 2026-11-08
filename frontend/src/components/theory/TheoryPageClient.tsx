@@ -200,7 +200,7 @@ export default function TheoryPageClient({
                 <div className="text-gray-400">Пока нет теоретических материалов.</div>
             ) : (
                 <>
-                    {showBasic && section(BASIC_THEORY_TASK, 'Базовая теория', 'Общие темы, не привязанные к заданиям. Видны только на этой странице.')}
+                    {showBasic && section(BASIC_THEORY_TASK, 'Базовая теория', 'Общие темы, не привязанные к заданиям. Видны на этой странице и в виджете «Теория» на доске.')}
                     {tasksToShow.map(({ id: taskId, title }) =>
                         section(
                             taskId,

@@ -1,4 +1,5 @@
 import asyncio
+import math
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect
@@ -21,6 +22,16 @@ MAX_BOARD_OBJECTS = 5000
 MAX_OBJECT_BYTES = 256 * 1024
 BOARD_MESSAGES_PER_SECOND = 200
 BOARD_IMAGE_PREFIX = f"{PUBLIC_URL}/backend/uploads/board/"
+
+
+def _viewport(msg: dict) -> dict | None:
+    rect = {}
+    for key in ("x", "y", "w", "h"):
+        value = msg.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            return None
+        rect[key] = value
+    return rect if rect["w"] > 0 and rect["h"] > 0 else None
 
 
 def _acceptable(obj) -> bool:
@@ -302,6 +313,15 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
                      "x": msg.get("x"), "y": msg.get("y")},
                     exclude=websocket,
                 )
+                continue
+
+            if t == "viewport":
+                rect = _viewport(msg)
+                if rect is not None and not is_teacher:
+                    await room.broadcast(
+                        {"type": "viewport", "clientId": client_id, "color": color, **rect},
+                        exclude=websocket,
+                    )
                 continue
 
             if t == "add" and isinstance(msg.get("object"), dict):

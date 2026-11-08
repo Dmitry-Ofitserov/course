@@ -279,3 +279,78 @@ test('a problem widget shows progress and topics, and the tutor answers in it fo
         await api(page, 'DELETE', `/api/lessons/${lessonId}`);
     }
 });
+
+test('arrows next to «Урок N» switch between the boards of different lessons', async ({ page }) => {
+    await signIn(page, ANYA);
+    await openBoard(page);
+    const nav = page.locator('[data-e2e="board-lesson-nav"]');
+    const label = nav.getByText(/^Урок \d+$/);
+    const number = Number((await label.textContent())!.replace(/\D/g, ''));
+    expect(number).toBeGreaterThan(1);
+    await expect(nav.getByRole('link', { name: 'Доска следующего урока' })).toHaveCount(0);
+
+    await nav.getByRole('link', { name: 'Доска предыдущего урока' }).click();
+    await expect(label).toHaveText(`Урок ${number - 1}`);
+    await expect(page).toHaveURL(/\/board\?lesson=\d+$/);
+    await expect(page.getByText('доска прошлого урока')).toBeVisible();
+    await expect(page.getByText('● онлайн')).toBeVisible();
+
+    await nav.getByRole('link', { name: 'Доска следующего урока' }).click();
+    await expect(label).toHaveText(`Урок ${number}`);
+    await expect(page.getByText('доска прошлого урока')).toHaveCount(0);
+});
+
+test('the tutor sees the part of the board the student is looking at as a bare outline', async ({ page, browser }) => {
+    await signIn(page, TEACHER);
+    await openBoard(page);
+    const student = await browser.newPage();
+    try {
+        await signIn(student, ANYA);
+        await openBoard(student);
+        const frame = page.locator('[data-e2e="peer-viewport"]');
+        await expect(frame).toHaveCount(1);
+        await expect(frame).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(student.locator('[data-e2e="peer-viewport"]'), 'the student never sees the tutor\'s frame').toHaveCount(0);
+
+        const seen = (await student.locator('canvas').first().boundingBox())!;
+        const box = async () => (await frame.boundingBox())!;
+        await expect.poll(async () => Math.round((await box()).width / (await box()).height * 100))
+            .toBe(Math.round(seen.width / seen.height * 100));
+
+        const before = (await box()).width;
+        await student.mouse.move(seen.x + seen.width / 2, seen.y + seen.height / 2);
+        await student.keyboard.down('Control');
+        await student.mouse.wheel(0, -300);
+        await student.keyboard.up('Control');
+        await expect.poll(async () => (await box()).width, 'zooming in shrinks the frame').toBeLessThan(before - 2);
+    } finally {
+        await student.close();
+    }
+    await expect(page.locator('[data-e2e="peer-viewport"]'), 'the frame goes away with the student').toHaveCount(0);
+});
+
+test('the theory widget shows basic theory first and steps through each slide once', async ({ page }) => {
+    await signIn(page, ANYA);
+    await openBoard(page);
+    const widgets = page.locator('[data-widget]');
+    const before = await widgets.count();
+    await page.getByTitle('Добавить виджет').click();
+    await page.getByRole('button', { name: 'Теория' }).click();
+    await expect(widgets).toHaveCount(before + 1);
+    const widget = widgets.nth(before);
+    try {
+        await expect(widget.locator('h3').first()).toHaveText('Базовая теория');
+        await expect(widget.getByText('Системы счисления')).toBeVisible();
+
+        await widget.getByText('Системы счисления').click();
+        await expect(widget.getByText('1/3'), 'the slide placed in two tasks is stepped through once').toBeVisible();
+        await widget.getByRole('button', { name: 'Все слайды' }).click();
+
+        await widget.locator('select').selectOption({ label: 'Базовая теория' });
+        await expect(widget.getByRole('button').filter({ hasText: 'Системы счисления' })).toHaveCount(1);
+        await expect(widget.getByText('Дороги', { exact: true })).toHaveCount(0);
+    } finally {
+        await page.getByTitle('Удалить виджет').last().click();
+        await expect(widgets).toHaveCount(before);
+    }
+});

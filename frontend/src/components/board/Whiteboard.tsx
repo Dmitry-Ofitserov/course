@@ -130,6 +130,7 @@ const HISTORY_LIMIT = 100;
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 type View = { x: number; y: number; scale: number };
 type Cursor = { x: number; y: number; name: string; color: string };
+type Viewport = { x: number; y: number; w: number; h: number; color: string };
 
 const SECRET_NEW_KEY = 'board-secret-new-widgets';
 const SPAWN_GAP = 40;
@@ -137,6 +138,7 @@ const REGION_MIN = 20;
 const FOCUS_PAD = 60;
 const HIGHLIGHT_MS = 2500;
 const PASTE_STEP = 24;
+const VIEWPORT_MS = 80;
 
 function normalRect(m: { x0: number; y0: number; x1: number; y1: number }): CustomRect {
     return { x: Math.min(m.x0, m.x1), y: Math.min(m.y0, m.y1), w: Math.abs(m.x1 - m.x0), h: Math.abs(m.y1 - m.y0) };
@@ -189,6 +191,9 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
     const [size, setSize] = useState(3);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [cursors, setCursors] = useState<Record<string, Cursor>>({});
+    const [viewports, setViewports] = useState<Record<string, Viewport>>({});
+    const viewportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const lastViewport = useRef(0);
     const [connected, setConnected] = useState(false);
     const [widgets, setWidgets] = useState<WidgetObj[]>([]);
     const [widgetMenu, setWidgetMenu] = useState(false);
@@ -296,6 +301,24 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         const ws = wsRef.current;
         if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
     }, []);
+
+    const sendViewport = useCallback(() => {
+        const container = containerRef.current;
+        if (localRef.current || !container || useAuthStore.getState().user?.role === 'teacher') return;
+        const flush = () => {
+            viewportTimer.current = null;
+            lastViewport.current = performance.now();
+            const { x, y, scale } = viewRef.current;
+            send({ type: 'viewport', x: -x / scale, y: -y / scale, w: container.clientWidth / scale, h: container.clientHeight / scale });
+        };
+        if (viewportTimer.current) return;
+        const wait = VIEWPORT_MS - (performance.now() - lastViewport.current);
+        if (wait <= 0) flush();
+        else viewportTimer.current = setTimeout(flush, wait);
+    }, [send]);
+
+    useEffect(() => { sendViewport(); }, [view, sendViewport]);
+    useEffect(() => () => { if (viewportTimer.current) clearTimeout(viewportTimer.current); }, []);
 
     const channel = useMemo(() => new BoardChannel(send), [send]);
     const channelValue = useMemo(() => ({ channel, connected, lessonActive }), [channel, connected, lessonActive]);
@@ -549,6 +572,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
             canvas.width = container.clientWidth;
             canvas.height = container.clientHeight;
             redraw();
+            sendViewport();
         };
         resize();
         const ro = new ResizeObserver(resize);
@@ -578,6 +602,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                     toolSettledRef.current = true;
                     setLessonActive(!!m.lessonActive);
                     setConnected(true);
+                    sendViewport();
                     break;
                 case 'add':
                     objectsRef.current = [...objectsRef.current, m.object];
@@ -609,8 +634,15 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                 case 'cursor':
                     setCursors((p) => ({ ...p, [m.clientId]: { x: m.x, y: m.y, name: m.name, color: m.color } }));
                     return;
+                case 'viewport':
+                    setViewports((p) => ({ ...p, [m.clientId]: { x: m.x, y: m.y, w: m.w, h: m.h, color: m.color } }));
+                    return;
+                case 'peer_join':
+                    sendViewport();
+                    return;
                 case 'peer_leave':
                     setCursors((p) => { const n = { ...p }; delete n[m.clientId]; return n; });
+                    setViewports((p) => { const n = { ...p }; delete n[m.clientId]; return n; });
                     return;
                 default:
                     return;
@@ -1769,6 +1801,21 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                         />
                     )}
                 </div>
+                {Object.entries(viewports).map(([id, r]) => (
+                    <div
+                        key={id}
+                        data-e2e="peer-viewport"
+                        className="absolute pointer-events-none z-10 rounded-sm"
+                        style={{
+                            left: r.x * view.scale + view.x,
+                            top: r.y * view.scale + view.y,
+                            width: r.w * view.scale,
+                            height: r.h * view.scale,
+                            border: `1.5px solid ${r.color}`,
+                            opacity: 0.45,
+                        }}
+                    />
+                ))}
                 {Object.entries(cursors).map(([id, c]) => (
                     <div
                         key={id}

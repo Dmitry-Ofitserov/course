@@ -22,7 +22,7 @@ export default function TheoryWidget({ state, onState }: WidgetProps<'theory'>) 
     useEffect(() => {
         fetchTheory().then((data) => {
             setGroups(data.groups);
-            setSlides(sortSlides(data.slides.filter((s) => s.task_id !== BASIC_THEORY_TASK)));
+            setSlides(sortSlides(data.slides));
         });
     }, []);
 
@@ -31,11 +31,15 @@ export default function TheoryWidget({ state, onState }: WidgetProps<'theory'>) 
         [slides],
     );
     const shown = (slides ?? []).filter((s) => state.taskId == null || s.task_id === state.taskId);
-    const openIndex = shown.findIndex((s) => s.id === state.slide);
-    const open = openIndex >= 0 ? shown[openIndex] : null;
+    const sequence = shown.filter((s, i) => shown.findIndex((other) => other.id === s.id) === i);
+    const openIndex = sequence.findIndex((s) => s.id === state.slide);
+    const open = openIndex >= 0 ? sequence[openIndex] : null;
     const taskTitle = (taskId: number) => completionData?.tasks?.[taskId]?.title || '';
+    const sectionName = (taskId: number) => (taskId === BASIC_THEORY_TASK
+        ? 'Базовая теория'
+        : `Задание ${taskIdOf(taskId)}${taskTitle(taskId) ? ` — ${taskTitle(taskId)}` : ''}`);
     const openSlide = (id: number | null) => onState({ ...state, slide: id });
-    const step = (delta: number) => openSlide(shown[(openIndex + delta + shown.length) % shown.length].id);
+    const step = (delta: number) => openSlide(sequence[(openIndex + delta + sequence.length) % sequence.length].id);
 
     const tile = (slide: TheorySlide) => (
         <div
@@ -56,8 +60,10 @@ export default function TheoryWidget({ state, onState }: WidgetProps<'theory'>) 
         return taskIds.map((taskId) => (
             <section key={taskId} className="mb-5">
                 <h3 className="text-base font-semibold mb-2">
-                    Задание {taskIdOf(taskId)}
-                    {taskTitle(taskId) ? <span className="text-gray-500 font-normal"> — {taskTitle(taskId)}</span> : null}
+                    {taskId === BASIC_THEORY_TASK ? 'Базовая теория' : <>
+                        Задание {taskIdOf(taskId)}
+                        {taskTitle(taskId) ? <span className="text-gray-500 font-normal"> — {taskTitle(taskId)}</span> : null}
+                    </>}
                 </h3>
                 <FrameGrid>{shown.filter((s) => s.task_id === taskId).map(tile)}</FrameGrid>
             </section>
@@ -74,9 +80,7 @@ export default function TheoryWidget({ state, onState }: WidgetProps<'theory'>) 
                 >
                     <option value="">Вся теория</option>
                     {taskIds.map((taskId) => (
-                        <option key={taskId} value={taskId}>
-                            Задание {taskIdOf(taskId)}{taskTitle(taskId) ? ` — ${taskTitle(taskId)}` : ''}
-                        </option>
+                        <option key={taskId} value={taskId}>{sectionName(taskId)}</option>
                     ))}
                 </select>
                 {open && (
@@ -88,11 +92,11 @@ export default function TheoryWidget({ state, onState }: WidgetProps<'theory'>) 
                             <LayoutGrid size={14} /> Все слайды
                         </button>
                         <div className="ml-auto flex items-center gap-1 text-sm text-gray-700">
-                            <button onClick={() => step(-1)} disabled={shown.length < 2} className={WIDGET_NAV_BUTTON}>
+                            <button onClick={() => step(-1)} disabled={sequence.length < 2} className={WIDGET_NAV_BUTTON}>
                                 <ChevronLeft size={16} />
                             </button>
-                            <span className="tabular-nums min-w-[3rem] text-center">{openIndex + 1}/{shown.length}</span>
-                            <button onClick={() => step(1)} disabled={shown.length < 2} className={WIDGET_NAV_BUTTON}>
+                            <span className="tabular-nums min-w-[3rem] text-center">{openIndex + 1}/{sequence.length}</span>
+                            <button onClick={() => step(1)} disabled={sequence.length < 2} className={WIDGET_NAV_BUTTON}>
                                 <ChevronRight size={16} />
                             </button>
                         </div>
