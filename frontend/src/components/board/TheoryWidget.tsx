@@ -9,10 +9,12 @@ import ScaledSlide, { SlidePreview } from '@/components/theory/ScaledSlide';
 import { groupOf, slideOutlineStyle, sortSlides } from '@/lib/utils/slideGroups';
 import { WidgetEmpty } from './WidgetParts';
 import { taskIdOf } from '@/lib/utils/tasks';
-import { WIDGET_NAV_BUTTON, WIDGET_SELECT, type WidgetProps } from './widgetTypes';
+import { WIDGET_SELECT, type WidgetProps } from './widgetTypes';
 
 const GRID_STYLE = { '--frame-max-h': '22rem' } as CSSProperties;
 const OPEN_FRAME_STYLE: CSSProperties = { width: 'min(100cqw, 100cqh * 4 / 3)', aspectRatio: '4 / 3' };
+const OVERLAY = 'z-10 opacity-0 transition-opacity duration-150 group-hover/slide:opacity-100 focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
+const OVERLAY_SURFACE = 'bg-white/90 border border-gray-300 shadow-sm';
 
 export default function TheoryWidget({ state, onState }: WidgetProps<'theory'>) {
     const completionData = useProgressStore((s) => s.completionData);
@@ -70,53 +72,64 @@ export default function TheoryWidget({ state, onState }: WidgetProps<'theory'>) 
         ));
     };
 
-    return (
-        <div className="h-full flex flex-col bg-white text-black">
-            <div className="shrink-0 flex flex-wrap items-center gap-2 px-2 py-1.5 border-b border-gray-200">
-                <select
-                    className={WIDGET_SELECT}
-                    value={state.taskId ?? ''}
-                    onChange={(e) => onState({ taskId: e.target.value ? Number(e.target.value) : null, slide: null })}
-                >
-                    <option value="">Вся теория</option>
-                    {taskIds.map((taskId) => (
-                        <option key={taskId} value={taskId}>{sectionName(taskId)}</option>
-                    ))}
-                </select>
-                {open && (
-                    <>
-                        <button
-                            onClick={() => openSlide(null)}
-                            className="h-7 px-2 rounded-md border border-gray-300 bg-white text-sm text-gray-700 flex items-center gap-1 hover:bg-gray-100"
-                        >
-                            <LayoutGrid size={14} /> Все слайды
-                        </button>
-                        <div className="ml-auto flex items-center gap-1 text-sm text-gray-700">
-                            <button onClick={() => step(-1)} disabled={sequence.length < 2} className={WIDGET_NAV_BUTTON}>
-                                <ChevronLeft size={16} />
-                            </button>
-                            <span className="tabular-nums min-w-[3rem] text-center">{openIndex + 1}/{sequence.length}</span>
-                            <button onClick={() => step(1)} disabled={sequence.length < 2} className={WIDGET_NAV_BUTTON}>
-                                <ChevronRight size={16} />
-                            </button>
-                        </div>
-                    </>
-                )}
-            </div>
-            {open ? (
-                <div className="flex-1 min-h-0 p-3 flex items-center justify-center" style={{ containerType: 'size' }}>
-                    <div
-                        className="relative rounded-[10px] border border-gray-200 bg-gray-50 overflow-hidden flex items-center justify-center"
-                        style={{ ...OPEN_FRAME_STYLE, ...FRAME_STRIPES }}
-                    >
+    const taskSelect = (
+        <select
+            className={WIDGET_SELECT}
+            value={state.taskId ?? ''}
+            onChange={(e) => onState({ taskId: e.target.value ? Number(e.target.value) : null, slide: null })}
+        >
+            <option value="">Вся теория</option>
+            {taskIds.map((taskId) => (
+                <option key={taskId} value={taskId}>{sectionName(taskId)}</option>
+            ))}
+        </select>
+    );
+
+    if (open) {
+        return (
+            <div className="group/slide h-full relative bg-white text-black" style={{ containerType: 'size' }} data-e2e="theory-open">
+                <div className="absolute inset-0 flex items-center justify-center bg-gray-50" style={FRAME_STRIPES}>
+                    <div className="relative bg-white overflow-hidden flex items-center justify-center" style={OPEN_FRAME_STYLE}>
                         {open.content?.text?.trim() ? <ScaledSlide html={open.content.text} /> : <WidgetEmpty text="Пустой слайд" />}
                     </div>
                 </div>
-            ) : (
-                <div className="flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable] p-3" style={GRID_STYLE}>
-                    {renderGrid()}
+                <div className={`absolute left-2 top-2 flex items-center gap-2 ${OVERLAY}`}>
+                    <button onClick={() => openSlide(null)} className={`h-7 px-2 rounded-md text-sm text-gray-700 flex items-center gap-1 hover:bg-gray-100 ${OVERLAY_SURFACE}`}>
+                        <LayoutGrid size={14} /> Все слайды
+                    </button>
+                    {taskSelect}
                 </div>
-            )}
+                {sequence.length > 1 && <>
+                    <button
+                        onClick={() => step(-1)}
+                        aria-label="Предыдущий слайд"
+                        className={`absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-gray-700 hover:bg-gray-100 ${OVERLAY_SURFACE} ${OVERLAY}`}
+                    >
+                        <ChevronLeft size={20} />
+                    </button>
+                    <button
+                        onClick={() => step(1)}
+                        aria-label="Следующий слайд"
+                        className={`absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-gray-700 hover:bg-gray-100 ${OVERLAY_SURFACE} ${OVERLAY}`}
+                    >
+                        <ChevronRight size={20} />
+                    </button>
+                </>}
+                <span className={`absolute left-1/2 bottom-2 -translate-x-1/2 px-2 py-0.5 rounded-md text-sm text-gray-700 tabular-nums ${OVERLAY_SURFACE} ${OVERLAY}`}>
+                    {openIndex + 1}/{sequence.length}
+                </span>
+            </div>
+        );
+    }
+
+    return (
+        <div className="h-full flex flex-col bg-white text-black">
+            <div className="shrink-0 flex flex-wrap items-center gap-2 px-2 py-1.5 border-b border-gray-200">
+                {taskSelect}
+            </div>
+            <div className="flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable] p-3" style={GRID_STYLE}>
+                {renderGrid()}
+            </div>
         </div>
     );
 }

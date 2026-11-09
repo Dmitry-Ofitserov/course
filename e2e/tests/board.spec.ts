@@ -343,7 +343,16 @@ test('the theory widget shows basic theory first and steps through each slide on
         await expect(widget.getByText('Системы счисления')).toBeVisible();
 
         await widget.getByText('Системы счисления').click();
-        await expect(widget.getByText('1/3'), 'the slide placed in two tasks is stepped through once').toBeVisible();
+        await expect(widget.getByText('1/3'), 'the slide placed in two tasks is stepped through once').toBeAttached();
+        const body = (await widget.locator('[data-widget-body]').boundingBox())!;
+        expect([Math.round(body.width), Math.round(body.height)], 'a new widget holds exactly one 720×540 slide').toEqual([720, 540]);
+        const slide = (await widget.locator('[data-e2e="theory-open"] > div > div').boundingBox())!;
+        expect([Math.round(slide.width), Math.round(slide.height)], 'the slide fills the body, no strips at the sides').toEqual([720, 540]);
+        const controls = widget.getByRole('button', { name: 'Следующий слайд' });
+        await expect(controls, 'the controls appear only on hover (always on a touch screen, as headless reports)')
+            .toHaveClass(/(^| )opacity-0( |$).*group-hover\/slide:opacity-100.*\[@media\(hover:none\)\]:opacity-100/);
+        await controls.click();
+        await expect(widget.getByText('2/3')).toBeAttached();
         await widget.getByRole('button', { name: 'Все слайды' }).click();
 
         await widget.locator('select').selectOption({ label: 'Базовая теория' });

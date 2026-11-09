@@ -77,9 +77,13 @@ export const WIDGET_ICONS: Record<WidgetKind, LucideIcon> = {
     python: SquareTerminal,
 };
 
+const WIDGET_HEADER_H = 32;
+const WIDGET_BORDER = 1;
+const SLIDE = { w: 720, h: 540 };
+
 export const WIDGET_SIZES: Record<WidgetKind, { w: number; h: number }> = {
     problem: { w: 860, h: 600 },
-    theory: { w: 860, h: 600 },
+    theory: { w: SLIDE.w + 2 * WIDGET_BORDER, h: WIDGET_HEADER_H + SLIDE.h + 2 * WIDGET_BORDER },
     test: { w: 860, h: 600 },
     python: { w: 760, h: 560 },
 };
