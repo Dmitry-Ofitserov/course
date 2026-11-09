@@ -9,6 +9,16 @@ The tutor fills the site task by task in four stages. **Every stage ends with a 
 
 Talk to the tutor in the language they write in; everything that lands on the site (titles, conditions, tags, tooltips) is Russian.
 
+## How to show a proposal: always as an artifact (tutor's rule, 09.11.2026)
+
+The tutor cannot review plain-text lists and tables in chat. **Every proposal at the end of a step (stage 1 structure, stage 2 outline, stage 3 conditions, stage 4 slides/tooltips, and every revision after feedback) is published as an Artifact that looks exactly like the real task page**, and the chat message only says what changed and what to decide. Details:
+
+- Reproduce `VariationGrid.tsx` (`frontend/src/components/task-page/VariationGrid.tsx`): page background `#ededed`, per variation a `rounded-[25px]` block in the task type's `--type-color` (`type-code` / `type-analytical` / `type-spreadsheet` from `TASKS_TYPES`), the darker strip with the variation letter and title (strip only when there are ≥ 2 variations), a progress bar at 0 %, a grid `220px + 3 level columns` with the three level medals as column heads, **topics as rows** (`--type-color-dark` cells) and **conditions as chips in the cell of their home level** (white, dashed grey border, 2-column grid in the cell), same shadows and hover scale. Copy tokens from `globals.css`; use `tools/content/task_page_preview.html` as the template (data is the `VARS` array at the top of its script) and, for a task that already has an artifact, update that one in place with `url` (find it in the log's «Статус» or with `Artifact list`) so the link stays the same.
+- **Hover tooltips** look like `TooltipView` (label tab, coloured title bar, dashed-border blocks, 480 px wide). For a variation, topic and condition fill: a short description of what it is, **an example of a task for it** (in the style of the real exam condition; in stage 3 the actual drafted condition), and the kompege statistics (all / ЕГЭ / ФИПИ / author / unsigned, latest real appearance, or «в реальных не встречалось»).
+- Mark conditions that never appeared in a real exam (dotted amber border) so the tutor can see level-3 candidates at a glance.
+- Later stages add to the same page: stage 2 puts the planned problems into the tooltip/cell (number, control or not, tags it combines); stage 3 the real conditions and answers; always keep it a faithful copy of the site.
+- Publishing an artifact is private by default; give the tutor the link. Still write the approved decisions into the log, and record the artifact URL in the log's «Статус».
+
 ## 0. Catch up (every session)
 
 1. The task number is the ЕГЭ number (card `19-21` is stored at 19 — see CLAUDE.md «Card 19-21»).
@@ -75,6 +85,15 @@ The site's constraints (CLAUDE.md «Domain model», «Topics and tags»):
 - **Topic** belongs to one variation; **tag** to one topic; tag titles are unique per variation. A problem carries any number of tags (each brings its topic). A topic with no tags is learned when all its problems are solved.
 - **Levels** 1–3 per variation, each with ordinary problems and controls (a level is passed when all its controls are solved; a level without controls is pass-through). Level weights 0.4/0.35/0.25 of the task.
 - A tag's **home level** is the lowest level of the problems carrying it — so «which level introduces this aspect» is the decision; the task page draws topics as rows × levels as columns, tags in their home level.
+
+### 1c′. The tutor's rules for structure (settled on task 8, 10.11.2026 — apply to every task)
+
+- **One condition (tag) = one new line of code the student adds.** Don't split by wording (start vs end of a word is one condition; a group of letters via a sum of `count` is still «Количество»); do split when the code changes (generator `sum(... for c in s)`, `len(set(s))`, `sorted`, `int(s, b)`).
+- **No topic with a single condition.** Group conditions by what the student checks, not by surface features. Variations of one task share the same condition topic(s), with similarly named conditions in the same order; a variation adds a topic only for something that exists only there.
+- **A topic for «what is asked»** exists only where the question varies (e.g. first/last/count/sum of numbers in a list); if the answer is always the same kind (always a count), there is no such topic.
+- **«Базовая теория»**: one topic per variation, level 1 only, a few generalized conditions (never one per problem) for concepts taught before real tasks (how to enumerate, what by hand); it never imitates a real exam task. It is drawn in the light shade of the task-type colour.
+- **Levels**: 1 = tests, problems by hand, then controls on the bare code pattern; 2 = anything seen in a real ЕГЭ/ФИПИ even once; 3 = not seen in exams but plausible, building on what was learned. Decide which Python tools each level introduces and put a «Новое в Python» line in every condition's tooltip.
+- Before proposing level 3 conditions, list the distinct conditions of author/unsigned kompege tasks — the tutor picks from those.
 
 ### 1d. Proposal to the tutor (end of stage 1)
 

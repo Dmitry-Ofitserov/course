@@ -1,0 +1,391 @@
+<title>Структура задания 8</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Макет страницы задания: вариации — крупные блоки, внутри таблица «темы × уровни», в ячейках условия. Цвета и тени взяты из globals.css сайта. */
+:root {
+    --page: #ededed;
+    --bg-dark: hsl(0, 0%, 90%);
+    --bg-super-dark: hsl(0, 0%, 70%);
+    --text: hsl(0, 0%, 15%);
+    --text-muted: hsl(0, 0%, 40%);
+    --type-color: hsl(223, 100%, 88%);
+    --type-color-dark: hsl(223, 100%, 80%);
+    --type-color-light: hsl(223, 100%, 95%);
+    --success: hsl(146, 79%, 75%);
+    --success-dark: hsl(146, 79%, 50%);
+    --success-text: hsl(146, 72%, 32%);
+    --gold: #FFE794; --gold-dark: #F5BF03;
+    --silver: #ECF9EE; --silver-dark: #6B8FBF;
+    --bronze: #FDF2D6; --bronze-dark: #CB7640;
+    --card: #ffffff;
+    --card-border: #e5e7eb;
+    --dashed: #d1d5db;
+    --chip-dash: #9a9a9a;
+    --chip-text: #404040;
+    --amber: #d97706;
+    --shadow-s: inset 0 4px 8px #ffffff30, 0 1.5px 3px #00000030, 0 3px 6px #00000015;
+    --shadow-m: inset 0 4px 8px #ffffff30, 0 2px 4px #00000030, 0 4px 8px #00000015;
+    color-scheme: light;
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text);
+    font: 500 14px/1.25 'Inter', Arial, Helvetica, sans-serif;
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 24px 60px;
+}
+.wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.note { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 13px; color: var(--text-muted); line-height: 1.4; padding: 0 4px; }
+.note b { color: var(--text); font-weight: 600; }
+.legend { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 22px; height: 14px; border-radius: 5px; background: #fff; border: 1.5px dashed var(--chip-dash); }
+.legend i.never { border-style: dotted; border-color: var(--amber); }
+
+section.var { background: var(--type-color); border-radius: 25px; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 8px; }
+.strip { background: var(--type-color-dark); border-radius: 14px; padding: 8px 16px; display: flex; align-items: center; gap: 16px; min-height: 40px; }
+.strip h2 { margin: 0; font-size: 16px; font-weight: 700; flex: 0 1 auto; min-width: 0; max-width: 50%; }
+.bar { flex: 1; min-width: 80px; height: 8px; border-radius: 9999px; background: var(--bg-dark); box-shadow: inset 0 1px 2px hsl(0 0% 0% / 0.16); }
+.pct { flex: none; min-width: 6.5ch; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--success-text); }
+.strip .spacer { flex: none; }
+
+.grid { display: grid; grid-template-columns: 220px repeat(3, minmax(0, 1fr)); gap: 8px; }
+.inter { box-shadow: var(--shadow-s); transition: transform .15s cubic-bezier(.4,0,.2,1), box-shadow .15s cubic-bezier(.4,0,.2,1); }
+.inter:hover { transform: scale(1.01); box-shadow: var(--shadow-m); }
+.level { display: flex; align-items: center; gap: 10px; padding: 6px 14px; border-radius: 14px; background: #fff; color: #111827; border: 2px solid transparent; }
+.level svg { flex: none; }
+.level .t { flex: 1; font-size: 15px; font-weight: 600; }
+.level .n { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.row { display: contents; }
+.topic { display: flex; align-items: center; background: var(--type-color-dark); border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 600; line-height: 1.3; color: #111827; }
+.cell { border-radius: 10px; padding: 7px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-content: start; border: 1.5px solid transparent; background: rgba(255,255,255,.65); }
+.cell.empty { background: transparent; }
+.chip { min-width: 0; background: #fff; border: 1.5px dashed var(--chip-dash); color: var(--chip-text); border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; cursor: default; }
+.chip.never { border-style: dotted; border-color: var(--amber); }
+.sw { cursor: default; }
+.topic.theory { background: var(--type-color-light); color: #111827; }
+.cell.theory { background: color-mix(in srgb, var(--type-color-light) 55%, transparent); }
+.chip.basic { background: #fff; border: 1.5px dashed var(--type-color-dark); color: #111827; }
+.legend i.basic { background: var(--type-color-light); border: 1.5px dashed var(--type-color-dark); }
+
+/* всплывающая подсказка — как TooltipView на сайте */
+#tip { position: fixed; z-index: 50; width: min(480px, calc(100vw - 24px)); pointer-events: none; opacity: 0; transition: opacity .1s; left: 0; top: 0; }
+#tip.on { opacity: 1; }
+.tcard { background: #fff; border: 2px solid var(--card-border); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1); }
+.thead { display: flex; flex-direction: column; align-items: center; }
+.tlabel { background: var(--type-color-dark); padding: 5px 24px 4px; border-radius: 12px 12px 0 0; }
+.ttitle { width: 100%; background: var(--type-color); border-radius: 14px; padding: 10px 14px; font-size: 16px; font-weight: 600; line-height: 1.2; display: flex; align-items: center; gap: 12px; justify-content: center; text-align: center; }
+.ttitle.pr { justify-content: flex-start; text-align: left; }
+.ttitle .tt { flex: 1; min-width: 0; }
+.chk { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--text-muted); }
+.chk b { width: 20px; height: 20px; border-radius: 5px; border: 2px solid var(--bg-super-dark); background: #fff; display: inline-block; }
+.pbar { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--success-text); }
+.pbar span.b { width: 110px; height: 10px; border-radius: 9999px; background: var(--bg-dark); box-shadow: inset 0 1px 2px hsl(0 0% 0% / 0.16); display: inline-block; }
+.blk { border: 2px dashed var(--dashed); border-radius: 12px; padding: 10px; }
+.blk.sample { border-color: var(--type-color-dark); background: var(--type-color-light); }
+.btitle { font: 600 15px/1.3 'Inter', sans-serif; text-align: center; margin-bottom: 4px; }
+.rich { font: 500 12px/1.45 'Inter', sans-serif; color: var(--text); overflow-wrap: anywhere; }
+.rich p { margin: 4px 0; }
+.rich ol { margin: 4px 0; padding-left: 18px; }
+.rich .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .02em; }
+.rich .dim { color: var(--text-muted); }
+.stat { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; line-height: 1.4; }
+.stat span { white-space: nowrap; }
+.stat b { font-weight: 700; }
+.tag-real { color: var(--success-text); font-weight: 600; }
+.tag-basic { color: var(--muted, #555); font-weight: 600; }
+.tag-never { color: var(--amber); font-weight: 600; }
+
+@media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+    .row { display: block; }
+    .row > * { margin-bottom: 6px; }
+    .lvl-head { display: none; }
+    .cell.empty { display: none; }
+    .strip h2 { max-width: none; }
+}
+</style>
+
+<div class="wrap">
+    <div class="note">
+        <span><b>Задание 8, так оно выглядело бы на сайте.</b> Наведите на вариацию, тему или условие: в подсказке описание, пример задачи и статистика банка kompege.</span>
+        <span class="legend"><i></i> условие встречалось в реальном ЕГЭ или ФИПИ</span>
+        <span class="legend"><i class="basic"></i> «Базовая теория»: общие приёмы, не реальные задачи (только уровень 1)</span>
+        <span class="legend"><i class="never"></i> в реальных не встречалось (идёт в уровень 3)</span>
+    </div>
+    <div id="app" style="display:flex;flex-direction:column;gap:16px"></div>
+</div>
+<div id="tip" aria-hidden="true"></div>
+
+<script>
+// ---------- данные ----------
+// s = [всего, ЕГЭ, ФИПИ, авторских, без подписи], last = последнее реальное появление
+const VARS = [
+  {
+    letter: 'а', title: 'Номер слова в списке',
+    desc: 'Слова из заданного алфавита записаны по алфавиту и пронумерованы. Нужно найти номер слова или посчитать слова с условием. Решение: вложенные циклы по буквам, сборка слова, проверка, счётчик. С 2026 года это единственный вид задания 8 на ЕГЭ.',
+    sample: 'Все пятибуквенные слова, составленные из букв А, К, Ц, Е, Н, Т, записаны в алфавитном порядке и пронумерованы. Определите, под каким номером стоит первое слово с чётным номером, которое не начинается с букв А, Е или К и при этом содержит не менее одной буквы Т.',
+    real: 23,
+    topics: [
+      { title: 'Базовая теория', theory: true, desc: 'Азы перед реальными заданиями: как перебираются слова и как устроен список. Таких вопросов в экзамене не бывает.', sample: 'Сколько всего трёхбуквенных слов можно составить из букв А, Б, В?' },
+      { title: 'Что нужно в ответе', desc: 'Какое число нужно получить из списка: номер первого или последнего подходящего слова, их количество, разность или сумму номеров.', sample: 'Под каким номером стоит последнее слово с нечётным номером, которое …?' },
+      { title: 'Проверка слова', desc: 'Как проверить, подходит ли слово. Условия различаются способом проверки: буква по индексу, есть ли буква, сколько раз, соседние буквы, сравнения.', sample: 'не начинается с букв А, Е или К и содержит ровно две буквы Т' },
+    ],
+    tags: [
+      { t: 0, l: 1, basic: true, n: 'Перебор букв', fn: 'вложенные циклы for по строке, сборка слова',
+        s: [0,0,0,0,0], last: null,
+        d: 'Как перебираются все слова: вручную на бумаге и вложенными циклами в Python. Вопросы о том, как записать перебор и сколько всего слов получится.',
+        ex: ['Условие', 'Из букв А, Б, В составляют трёхбуквенные слова.<br>1) Сколько всего слов можно составить?<br>2) Какой цикл перебирает все буквы?<br><span class="mono">1) for c in "АБВ":<br>2) for c in range("АБВ"):</span>'] },
+      { t: 0, l: 1, basic: true, n: 'Номер конкретного слова в списке', fn: 'счётчик номера n',
+        s: [0,0,0,0,0], last: null,
+        d: 'Дано конкретное слово: найти, под каким номером оно стоит в списке. Вручную, как число в системе счисления, или перебором со счётчиком. На реальном экзамене такой проверки не бывает.',
+        ex: ['Условие', 'Все трёхбуквенные слова из букв А, Б, В записаны в алфавитном порядке и пронумерованы с 1: ААА, ААБ, ААВ, АБА …<br>Под каким номером стоит слово БВА?'] },
+      { t: 1, l: 1, n: 'Номер первого подходящего слова', fn: 'print и break на первом совпадении',
+        s: [22,6,4,7,5], last: 'Демоверсия 2027',
+        d: 'При любом условии нужно найти первое подходящее слово: выводим его номер и выходим из цикла через break.',
+        ex: ['Условие', 'Все четырёхбуквенные слова из букв Л, Е, М, У, Р записаны в алфавитном порядке и пронумерованы с 1. Под каким номером идёт первое слово, которое начинается с буквы Л?'] },
+      { t: 1, l: 2, n: 'Номер последнего подходящего слова', fn: 'переменная max_n',
+        s: [36,8,3,10,15], last: 'Демоверсия 2026',
+        d: 'То же, но нужно последнее подходящее слово. Можно пролистать вывод в консоли до конца, а можно завести max_n и записывать в неё номер каждого подходящего слова.',
+        ex: ['Условие', 'Все 5-буквенные слова из букв Ф, О, К, У, С записаны в алфавитном порядке и пронумерованы. Под каким номером идёт последнее слово, которое не содержит букв Ф и содержит ровно две буквы У?'] },
+      { t: 1, l: 2, n: 'Чётный или нечётный номер слова', fn: 'n % 2',
+        s: [34,9,2,6,17], last: 'Демоверсия 2027',
+        d: 'Идёт вместе с другим условием: проверять нужно ещё и сам номер n.',
+        ex: ['Условие', 'Все шестибуквенные слова из букв Т, Е, О, Р, И, Я записаны в алфавитном порядке и пронумерованы. Определите, под каким номером стоит последнее слово с нечётным номером, которое не начинается с букв Р, Т или Я и содержит не менее двух букв И.'] },
+      { t: 1, l: 2, n: 'Количество подходящих слов', fn: 'счётчик подходящих слов',
+        s: [12,1,0,2,9], last: 'Резерв 22.06.26',
+        d: 'Вопрос с подвохом: слова всё равно нужно перебирать по алфавиту, чтобы проверять номер n, но в ответе нужен не номер, а количество подходящих слов.',
+        ex: ['Условие', 'Все шестибуквенные слова из букв Ц, В, Е, Т, О, К записаны в алфавитном порядке и пронумерованы. Определите количество слов с нечётными номерами, в которых нет букв В, Е и К, ровно две буквы Т и ровно одна буква Ц.'] },
+      { t: 1, l: 3, n: 'Разность номеров последнего и первого подходящих', fn: 'min_n и max_n одновременно',
+        s: [1,0,0,0,1], last: null,
+        d: 'Два вопроса в одном: нужны и первый, и последний номер. Удобнее всего завести min_n и max_n; запоминать оба числа по выводу в консоли неудобно.',
+        ex: ['Условие', 'Все пятибуквенные слова из букв А, К, Л, М, Н, Я записаны в алфавитном порядке и пронумерованы. Найдите разность номеров последнего и первого слов, начинающихся на МН.'] },
+      { t: 1, l: 3, n: 'Сумма номеров подходящих', fn: 'переменная-накопитель sm',
+        s: [1,0,0,0,1], last: null,
+        d: 'Нужна сумма номеров всех подходящих слов: заводим переменную sm и прибавляем к ней номер каждого подходящего слова.',
+        ex: ['Условие', 'Все шестибуквенные слова из букв С, Д, А, Й, Е, Г, Э записаны в алфавитном порядке и пронумерованы. Найдите сумму номеров всех слов, которые содержат сочетание букв «ЕГЭ».'] },
+      { t: 2, l: 1, n: 'Буква по индексу', fn: 'w[0], w[-1], w[i] и ==',
+        s: [27,5,1,7,14], last: 'Основная волна 20.06.23',
+        d: 'Буква на заданном месте равна или не равна заданной: начинается на Л, не начинается с У, заканчивается на Ь. Проверка вида w[0] == "Л".',
+        ex: ['Условие', '… первое слово, которое начинается с буквы Л?'] },
+      { t: 2, l: 2, n: 'Буква по индексу из набора', fn: 'w[0] in "АЕК"',
+        s: [17,6,2,4,5], last: 'Демоверсия 2027',
+        d: 'Буква на заданном месте входит или не входит в набор: не начинается с букв А, Е или К; начинается на согласную. Вместо == пишем in.',
+        ex: ['Условие', '… первое слово с чётным номером, которое не начинается с букв А, Е или К и при этом содержит не менее одной буквы Т.'] },
+      { t: 2, l: 2, n: 'Наличие или отсутствие буквы', fn: 'in / not in',
+        s: [21,4,5,6,6], last: 'Демоверсия 2027',
+        d: 'Буква есть или её нет в слове. «Не встречаются согласные» — то же условие: несколько not in подряд.',
+        ex: ['Условие', '… слово с нечётным номером, в записи которого не содержится ни одной из букв П или Р.'] },
+      { t: 2, l: 2, n: 'Количество букв', fn: 'count',
+        s: [40,12,6,7,15], last: 'Демоверсия 2027',
+        d: 'Сколько раз буква встречается в слове: ровно k, не менее, не более. Для группы букв (гласные, согласные) — сумма count по её буквам, условие то же.',
+        ex: ['Условие', '… последнее слово, которое содержит ровно две буквы А и ровно одну букву Н.'] },
+      { t: 2, l: 2, n: 'Соседние буквы', fn: 'цикл по индексам: w[i] и w[i + 1]',
+        s: [20,2,2,8,8], last: 'Апробация 04.03.26',
+        d: 'Условие на буквы, стоящие рядом: две одинаковые буквы не стоят рядом, заданная пара букв не встречается рядом, никакая согласная не стоит рядом с буквой Б. На уровне 3 то же условие в более сложной формулировке: «гласные и согласные чередуются».',
+        ex: ['Условие', '… последнее слово, которое содержит ровно две буквы И и в котором никакая согласная буква не стоит рядом с буквой И.'] },
+      { t: 2, l: 3, n: 'Сравнение количества букв', fn: 'сравнение двух count (или сумм count)',
+        s: [2,0,0,0,2], last: null,
+        d: 'Сравниваются количества разных букв или групп букв: Ц столько же, сколько Ф; согласных не меньше, чем гласных.',
+        ex: ['Условие', 'Все четырёхбуквенные слова из букв М, И, Н, У, С записаны в алфавитном порядке и пронумерованы. Под каким номером идёт последнее слово, в котором согласных букв не меньше, чем гласных?'] },
+      { t: 2, l: 3, n: 'Количество различных букв', fn: 'len(set(w))',
+        s: [9,0,0,4,5], last: null,
+        d: 'Условия на число разных букв в слове: все буквы различны (len(set(w)) == len(w)), ровно k различных букв, одна буква повторяется, а остальные нет (len(set(w)) == len(w) − 1). Через count такое пришлось бы проверять для каждой буквы алфавита.',
+        ex: ['Условие', '… под каким последним номером идёт слово, в котором не более трёх согласных и только одна буква повторяется дважды, а остальные не повторяются?'] },
+      { t: 2, l: 3, n: 'Количество букв как в слове', fn: 'sorted(w) == sorted(слово)',
+        s: [2,0,0,0,2], last: null,
+        d: 'Перестановка в маскировке: каждая буква встречается столько же раз, сколько в заданном слове или наборе. Ловушка: itertools.permutations даёт повторы и ломает нумерацию.',
+        ex: ['Условие', 'Все семибуквенные слова из букв Н, Е, А, Т, О, К записаны в алфавитном порядке и пронумерованы. Под каким номером стоит последнее слово с нечётным номером, которое можно составить перестановкой букв набора Е, К, К, Н, О, О, Т?'] },
+      { t: 2, l: 3, n: 'Буквы в алфавитном порядке', fn: 'сравнение строк: w[i] <= w[i + 1]',
+        s: [1,0,0,0,1], last: null,
+        d: 'Буквы слова идут слева направо по алфавиту. Нужно знать, что строки в Python сравниваются знаками < и >.',
+        ex: ['Условие', 'Все четырёхбуквенные слова из букв А, Р, Г, У, М, Е, Н, Т записаны в алфавитном порядке и пронумерованы. Под каким номером идёт последнее слово, в котором все буквы различны и расположены в алфавитном порядке?'] },
+    ],
+  },
+  {
+    letter: 'б', title: 'Количество чисел и слов',
+    desc: 'Нужно посчитать, сколько чисел заданной длины в системе счисления с основанием b или сколько кодовых слов из заданных букв подходят под условия. Решение: перебор всех записей (itertools.product), проверка, счётчик.',
+    sample: 'Определите количество 15-ричных пятизначных чисел, в записи которых ровно одна цифра 8 и не менее двух цифр с числовым значением, превышающим 9.',
+    real: 21,
+    topics: [
+      { title: 'Базовая теория', theory: true, desc: 'Азы перед реальными заданиями: как перебрать все записи и как устроены цифры в системе счисления. Таких вопросов в экзамене не бывает.', sample: 'Сколько всего пятизначных чисел в семеричной системе счисления?' },
+      { title: 'Проверка записи', desc: 'Как проверить, подходит ли число или слово: символ по индексу, есть ли символ, сколько раз, соседние символы, сравнения, порядок. Условия те же, что в вариации а. Вопрос в этой вариации всегда один — сколько записей подходит, поэтому темы «Что нужно в ответе» здесь нет.', sample: 'не начинаются с нечётных цифр и содержат не более двух цифр 7' },
+      { title: 'Значения цифр', desc: 'Условия не на сами символы, а на значения цифр: чётность и порог для цифр-букв, количество цифр со свойством, сумма цифр, делимость числа. Инструменты: int(c, b), int(s, b) и генераторы sum(… for c in s).', sample: 'не менее двух цифр с числовым значением, превышающим 9' },
+    ],
+    tags: [
+      { t: 0, l: 1, basic: true, n: 'Перебор чисел', fn: 'itertools.product по строке цифр',
+        s: [0,0,0,0,0], last: null,
+        d: 'Как перебрать все записи длины k (числа или кодовые слова из букв): вручную (первая цифра не 0, остальные любые, всего (b − 1) · b<sup>k−1</sup>) и в Python через product. Вопросы о том, как записать перебор и сколько всего чисел получится.',
+        ex: ['Условие', '1) Сколько всего пятизначных чисел в семеричной системе счисления?<br>2) Что перебирает цикл?<br><span class="mono">for s in product("0123456", repeat=5):</span>'] },
+      { t: 0, l: 1, basic: true, n: 'Запись числа в системе счисления', fn: 'строка цифр "0123456789ABCDEF"[:b]',
+        s: [0,0,0,0,0], last: null,
+        d: 'Какие цифры есть в системе с основанием b, как цифры больше 9 обозначаются буквами (A = 10, B = 11 …) и чему они равны. Нужно для заданий с основанием больше 10. На реальном экзамене такой проверки не бывает.',
+        ex: ['Тест', 'Какие цифры используются в двенадцатеричной системе счисления? Чему равна цифра B?'] },
+      { t: 1, l: 1, n: 'Символ по индексу', fn: 's[0], s[-1] и ==',
+        s: [55,5,4,11,35], last: 'Досрочная волна 2025',
+        d: 'Цифра или буква на заданном месте равна или не равна заданной: не начинается с цифры 1, не может начинаться на букву А.',
+        ex: ['Условие', 'Определите количество шестизначных чисел в пятеричной системе счисления, которые не оканчиваются цифрой 4 и не начинаются с цифры 1.'] },
+      { t: 1, l: 2, n: 'Символ по индексу из набора', fn: 's[0] in "1357"',
+        s: [49,5,4,12,28], last: 'Досрочная волна 2025',
+        d: 'Символ на заданном месте входит или не входит в набор: не начинается с нечётных цифр, не оканчивается цифрами 2 или 6, не начинается с гласной.',
+        ex: ['Условие', 'Определите количество восьмеричных пятизначных чисел, которые не начинаются с нечётных цифр, не оканчиваются цифрами 2 или 6, а также содержат не более двух цифр 7.'] },
+      { t: 1, l: 2, n: 'Наличие или отсутствие символа', fn: 'in / not in',
+        s: [10,0,1,3,6], last: 'Демоверсия 2024',
+        d: 'Цифра (буква, сочетание) есть или её нет в записи. «Не содержит цифру 1», «содержит хотя бы одну гласную».',
+        ex: ['Условие', 'Сколько существует восьмеричных пятизначных чисел, не содержащих в своей записи цифру 1, в которых все цифры различны и никакие две чётные или две нечётные цифры не стоят рядом?'] },
+      { t: 1, l: 2, n: 'Количество символов', fn: 'count, для нескольких цифр — сумма count',
+        s: [105,7,8,19,71], last: 'Апробация 04.03.26',
+        d: 'Сколько раз заданная цифра (буква) или несколько заданных цифр встречаются в записи: ровно k, не менее, не более. Для нескольких — сумма их count. «Все цифры различны» тоже можно решить здесь несколькими count; короткий способ через set — на уровне 3 («Количество различных символов»).',
+        ex: ['Условие', 'Определите, сколько пятизначных чисел, записанных в семеричной системе счисления, содержат ровно одну цифру 0 и не более двух цифр 1.'] },
+      { t: 1, l: 2, n: 'Соседние символы', fn: 'цикл по индексам: s[i] и s[i + 1]',
+        s: [115,3,6,28,78], last: 'Апробация 05.03.25',
+        d: 'Условие на символы, стоящие рядом: одинаковые цифры не стоят подряд, никакая нечётная цифра не стоит рядом с 6, чётные и нечётные чередуются, нет сочетания 22.',
+        ex: ['Условие', 'Определите количество пятизначных чисел, записанных в восьмеричной системе счисления, в записи которых ровно одна цифра 6, при этом никакая нечётная цифра не стоит рядом с цифрой 6.'] },
+      { t: 1, l: 3, n: 'Сравнение количества символов', fn: 'сравнение двух count или двух генераторов sum(…)',
+        s: [8,0,0,1,7], last: null,
+        d: 'Сравниваются количества разных цифр или групп: поровну чётных и нечётных цифр, согласных больше, чем гласных.',
+        ex: ['Условие', 'Определите количество 12-ричных шестизначных чисел, в записи которых содержится ровно одна цифра B и равное количество чётных и нечётных цифр.'] },
+      { t: 1, l: 3, n: 'Количество различных символов', fn: 'len(set(s))',
+        s: [21,1,1,6,13], last: 'Демоверсия 2024',
+        d: 'Условия на число разных цифр (букв): все различны (len(set(s)) == len(s)), ровно k различных цифр, хотя бы k различных, одна цифра повторяется, а остальные нет, каждая цифра встречается не более k раз (max(s.count(c) for c in set(s)) <= k). «Все цифры различны» можно решить и несколькими count на уровне 2, здесь — короткий способ.',
+        ex: ['Условие', 'Алексей составляет пятизначные числа в четырнадцатеричной системе счисления. Числа должны содержать ровно две различные цифры, при этом число должно оканчиваться на 0 или на 3. Сколько различных чисел может составить Алексей?'] },
+      { t: 1, l: 3, n: 'Количество символов как в строке', fn: 'sorted(s) == sorted(строка) или set(permutations(слово))',
+        s: [32,0,0,11,21], last: null,
+        d: 'Перестановка в маскировке, как в вариации а: каждая буква встречается столько же раз, сколько в заданной строке («слова из перестановки букв слова ПРОСТО», «числа из цифр 1, 1, 2, 3»). При повторяющихся буквах одинаковые перестановки нужно отбросить.',
+        ex: ['Условие', 'Петя составляет слова путём перестановки букв в слове ПРОСТО. Сколько он сможет составить слов, если запрещено ставить рядом две одинаковые буквы?'] },
+      { t: 1, l: 3, n: 'Символы по порядку', fn: 'сравнение строк: s[i] > s[i + 1]',
+        s: [9,0,0,2,7], last: null,
+        d: 'Цифры идут слева направо по возрастанию или убыванию. Строки сравниваются знаками < и >; для цифр 0–9 и букв A–F порядок символов совпадает с порядком значений.',
+        ex: ['Условие', 'Сколько существует различных трёхзначных и пятизначных чисел, записанных в шестнадцатеричной системе счисления, в записи которых цифры следуют слева направо в строго убывающем порядке?'] },
+      { t: 2, l: 2, n: 'Основание больше 10', fn: 'int(c, b) для цифр-букв',
+        s: [36,2,2,5,27], last: 'Демоверсия 2025',
+        d: 'Цифры больше 9 записываются буквами. Любое условие на значение цифры — «чётная», «больше 9», «меньше 3» — нужно проверять по значению int(c, 16), а не по самому символу: например, A и C — чётные цифры.',
+        ex: ['Условие', 'Определите количество 12-ричных пятизначных чисел, в записи которых ровно одна цифра 7 и не более трёх цифр с числовым значением, превышающим 8.'] },
+      { t: 2, l: 2, n: 'Количество цифр со свойством', fn: 'sum(int(c, b) > 9 for c in s)',
+        s: [14,1,1,1,11], last: 'Демоверсия 2025',
+        d: 'Сколько в записи цифр с заданным свойством: со значением больше (меньше) порога, чётных, нечётных. Перечислять все такие цифры через count долго, поэтому считаем генератором: sum(условие for c in s). Значение цифры — через int(c, b).',
+        ex: ['Условие', 'Определите количество 15-ричных пятизначных чисел, в записи которых ровно одна цифра 8 и не менее двух цифр с числовым значением, превышающим 9.'] },
+      { t: 2, l: 3, n: 'Делимость числа', fn: 'int(s, b) % k',
+        s: [7,0,0,4,3], last: null,
+        d: 'Условие на само число: оно делится на 4 или на 5. Запись переводится в число через int(s, b), и здесь порядок цифр уже важен.',
+        ex: ['Условие', 'Сколько существует восьмеричных шестизначных чисел, в которых все цифры различны, никакие две чётные или две нечётные цифры не стоят рядом и десятичная запись которых делится на 5?'] },
+      { t: 2, l: 3, n: 'Сумма цифр', fn: 'sum(int(c, b) for c in s)',
+        s: [5,0,0,1,4], last: null,
+        d: 'Условие на сумму значений цифр: сумма чётных цифр меньше суммы нечётных, сумма цифр кратна 3. Порядок цифр не важен.',
+        ex: ['Условие', 'Определите количество пятизначных чисел в семеричной системе счисления, в записи которых только одна цифра 6 и сумма чётных цифр меньше суммы нечётных цифр.'] },
+    ],
+  },
+];
+
+// ---------- отрисовка ----------
+const LEVEL_FILL = { 1: ['var(--bronze)', 'var(--bronze-dark)'], 2: ['var(--silver)', 'var(--silver-dark)'], 3: ['var(--gold)', 'var(--gold-dark)'] };
+const medal = (n) => `<svg width="28" height="28" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="${LEVEL_FILL[n][0]}" stroke="${LEVEL_FILL[n][1]}" stroke-width="3"/></svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const registry = [];
+const reg = (obj) => { registry.push(obj); return registry.length - 1; };
+
+function statsHtml(tag) {
+    const [all, ege, fipi, auth, unk] = tag.s;
+    const real = ege + fipi;
+    if (tag.basic) return '<div class="stat"><span class="tag-basic">Базовая теория: к реальным задачам не относится</span></div><div class="stat" style="margin-top:2px"><span>Закрывает несколько тренировочных задач уровня 1</span></div>';
+    const head = real > 0
+        ? `<span class="tag-real">В реальных ЕГЭ и ФИПИ: ${real}${tag.last ? `, последний раз: ${esc(tag.last)}` : ''}</span>`
+        : `<span class="tag-never">В реальных ЕГЭ и ФИПИ не встречалось</span>`;
+    const nums = all > 0
+        ? `<span>всего <b>${all}</b></span><span>ЕГЭ <b>${ege}</b></span><span>ФИПИ <b>${fipi}</b></span><span>авторские <b>${auth}</b></span><span>без подписи <b>${unk}</b></span>`
+        : '<span>В банке kompege таких задач нет: условие придумано для сайта</span>';
+    return `<div class="stat">${head}</div><div class="stat" style="margin-top:2px">${nums}</div>`;
+}
+
+function tipHtml(o) {
+    const progress = o.kind === 'tag'
+        ? '<div class="chk"><b></b><span>не освоен</span></div>'
+        : o.kind === 'topic'
+            ? `<div class="pbar"><span class="b"></span><span>0 из ${o.count}</span></div>`
+            : o.kind === 'var'
+                ? '<div class="pbar"><span class="b"></span><span>0,0%</span></div>'
+                : '';
+    const label = { var: 'Вариация', topic: 'Тема', tag: 'Условие' }[o.kind];
+    const blocks = [];
+    blocks.push(`<div class="blk"><div class="btitle">О чём это ${o.kind === 'tag' ? 'условие' : o.kind === 'topic' ? 'тема' : 'вариация'}</div><div class="rich"><p>${o.desc}</p>${o.fn ? `<p><b>Новое в Python:</b> <span class="mono">${esc(o.fn)}</span></p>` : ''}</div></div>`);
+    if (o.kind === 'tag') {
+        blocks.push(`<div class="blk sample"><div class="btitle">Пример задачи${o.ex[0] === 'Тест' ? ' (тест)' : ''}</div><div class="rich"><p>${o.ex[1]}</p></div></div>`);
+        blocks.push(`<div class="blk"><div class="btitle">Уровень ${o.l}, банк kompege</div>${statsHtml(o)}</div>`);
+    } else {
+        blocks.push(`<div class="blk sample"><div class="btitle">Пример задачи</div><div class="rich"><p>${o.sample}</p></div></div>`);
+        if (o.kind === 'var') blocks.push(`<div class="blk"><div class="btitle">Банк kompege</div><div class="stat"><span class="tag-real">В реальных ЕГЭ и ФИПИ: ${o.real}</span></div></div>`);
+    }
+    return `<div class="tcard type-code">
+        <div class="thead"><span class="tlabel">${label}</span>
+        <div class="ttitle ${progress ? 'pr' : ''}"><span class="tt">${esc(o.title)}</span>${progress}</div></div>
+        ${blocks.join('')}</div>`;
+}
+
+function build() {
+    const app = document.getElementById('app');
+    VARS.forEach((v) => {
+        const vi = reg({ kind: 'var', title: `${v.letter}) ${v.title}`, desc: v.desc, sample: v.sample, real: v.real });
+        const topicRows = v.topics.map((tp, ti) => {
+            const tags = v.tags.filter((g) => g.t === ti);
+            const ti_id = reg({ kind: 'topic', title: tp.title, desc: tp.desc, sample: tp.sample, count: tags.length });
+            const cells = [1, 2, 3].map((lvl) => {
+                const here = tags.filter((g) => g.l === lvl);
+                const chips = here.map((g) => {
+                    const id = reg({ kind: 'tag', title: g.n, desc: g.d, ex: g.ex, s: g.s, last: g.last, l: g.l, basic: g.basic, fn: g.fn });
+                    const never = !g.basic && g.s[1] + g.s[2] === 0;
+                    return `<div class="chip inter sw ${never ? 'never' : ''} ${g.basic ? 'basic' : ''}" data-tip="${id}">${esc(g.n)}</div>`;
+                }).join('');
+                return `<div class="cell ${here.length ? '' : 'empty'} ${tp.theory ? 'theory' : ''}">${chips}</div>`;
+            }).join('');
+            return `<div class="row"><div class="topic ${tp.theory ? 'theory' : ''} inter sw" data-tip="${ti_id}">${esc(tp.title)}</div>${cells}</div>`;
+        }).join('');
+        const levels = [1, 2, 3].map((n) => `<div class="level inter lvl-head">${medal(n)}<span class="t">Уровень ${n}</span><span class="n"></span></div>`).join('');
+        app.insertAdjacentHTML('beforeend', `
+        <section class="var" aria-label="Вариация ${v.letter}">
+            <div class="strip sw" data-tip="${vi}">
+                <h2>${v.letter}) ${esc(v.title)}</h2>
+                <div class="bar"></div><div class="pct">0,0%</div>
+            </div>
+            <div class="grid">
+                <div></div>${levels}
+                ${topicRows}
+            </div>
+        </section>`);
+    });
+}
+build();
+
+// ---------- подсказки ----------
+const tip = document.getElementById('tip');
+let current = null;
+function place(x, y) {
+    const w = tip.offsetWidth, h = tip.offsetHeight, m = 12;
+    let left = x + 18, top = y + 18;
+    if (left + w > innerWidth - m) left = Math.max(m, x - w - 18);
+    if (top + h > innerHeight - m) top = Math.max(m, innerHeight - h - m);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+}
+document.addEventListener('pointerover', (e) => {
+    const el = e.target.closest('[data-tip]');
+    if (!el) return;
+    if (el === current) return;
+    current = el;
+    tip.innerHTML = tipHtml(registry[+el.dataset.tip]);
+    tip.classList.add('on');
+    place(e.clientX, e.clientY);
+});
+document.addEventListener('pointermove', (e) => { if (current) place(e.clientX, e.clientY); });
+document.addEventListener('pointerout', (e) => {
+    if (!current) return;
+    const to = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('[data-tip]') : null;
+    if (to === current) return;
+    if (to) return;
+    current = null;
+    tip.classList.remove('on');
+});
+</script>
