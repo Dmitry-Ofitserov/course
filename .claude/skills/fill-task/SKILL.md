@@ -16,7 +16,7 @@ The tutor cannot review plain-text lists and tables in chat. **Every proposal at
 - Reproduce `VariationGrid.tsx` (`frontend/src/components/task-page/VariationGrid.tsx`): page background `#ededed`, per variation a `rounded-[25px]` block in the task type's `--type-color` (`type-code` / `type-analytical` / `type-spreadsheet` from `TASKS_TYPES`), the darker strip with the variation letter and title (strip only when there are ≥ 2 variations), a progress bar at 0 %, a grid `220px + 3 level columns` with the three level medals as column heads, **topics as rows** (`--type-color-dark` cells) and **conditions as chips in the cell of their home level** (white, dashed grey border, 2-column grid in the cell), same shadows and hover scale. Copy tokens from `globals.css`; use `tools/content/task_page_preview.html` as the template (data is the `VARS` array at the top of its script) and, for a task that already has an artifact, update that one in place with `url` (find it in the log's «Статус» or with `Artifact list`) so the link stays the same.
 - **Hover tooltips** look like `TooltipView` (label tab, coloured title bar, dashed-border blocks, 480 px wide). For a variation, topic and condition fill: a short description of what it is, **an example of a task for it** (in the style of the real exam condition; in stage 3 the actual drafted condition), and the kompege statistics (all / ЕГЭ / ФИПИ / author / unsigned, latest real appearance, or «в реальных не встречалось»).
 - Mark conditions that never appeared in a real exam (dotted amber border) so the tutor can see level-3 candidates at a glance.
-- Later stages add to the same page: stage 2 puts the planned problems into the tooltip/cell (number, control or not, tags it combines); stage 3 the real conditions and answers; always keep it a faithful copy of the site.
+- Stage 2 (problem outline) has its own artifact built from `tools/content/problem_plan_preview.html` — see «Stage 2». Keep both pages faithful to the site's look.
 - Publishing an artifact is private by default; give the tutor the link. Still write the approved decisions into the log, and record the artifact URL in the log's «Статус».
 
 ## 0. Catch up (every session)
@@ -114,6 +114,17 @@ Per variation, per level, a numbered list of problems in **plain spoken language
 - controls check the level's tags without introducing new ones;
 - every tag has at least one problem; say which tags appear in which problems (a small tag × problem table helps).
 
+**Show the outline as an artifact, never as chat text** (tutor's rule, 10.11.2026). The template is `tools/content/problem_plan_preview.html`; all task data sits at the top of its script, the rendering code below stays untouched:
+- `TASK` — task number and attempts per problem;
+- `PLAN` — per variation (title, id, one-line summary) per level (`n`, a short subtitle like «6 задач + 2 контрольные: …») a list of problems `[номер, контрольная 0/1, статус, id на сайте или null, описание простыми словами, условия[], условия, впервые появляющиеся здесь[], правка?]`. Status is `keep` (задача с сайта без изменений текста), `move` (переезжает на другой уровень), `edit` (меняется текст) or `new`. Condition names must match the structure exactly; «Базовая теория» names go into `BASIC` so they get the theory colour;
+- `NOTES` — side panel: fixes to existing problems, which students solved what / have it as homework, open questions.
+
+Workflow:
+1. **First proposal for a task**: copy the template into the scratchpad as `task-NN-plan.html`, replace `TASK`, `PLAN`, `BASIC`, `NOTES`, publish, and write the URL into the log's «Статус».
+2. **Every revision**: edit only the changed entries of that same scratchpad file (`Edit`, not a rewrite) and publish it again to the same URL — the link stays the same. If the scratchpad file is gone (new session), `Artifact read` the URL from the log, save the page to the scratchpad and continue editing that copy.
+3. Before proposing, read the existing problems on the site (full texts, answers, reference code) and who submitted or has homework on which problem (`submission_log`, `lesson_tasks`): keep good problems as they are, never rewrite a problem a student has answered, and list every fix in `NOTES`.
+4. The chat message only says what changed since the last version and what to decide.
+
 Iterate with the tutor until they approve; record the approved outline in the log; status → stage 3.
 
 ## Stage 3 — generate and write the problems
@@ -125,7 +136,8 @@ Work variation by variation (or level by level for big ones); show the tutor the
 For every attempt:
 - Write the condition in the HTML style of the task's existing conditions — read one with `show(NN, text=None)` or `batch([...])` first (`<div>` lines or `<br>`, `&gt;`/`&lt;`, `<sub>`/`<sup>`, `$…$` for formulas, tables with `colspan`/`rowspan` only).
 - Work out the answer **by brute force**, independently of the reference solution, and check the two agree.
-- Run the exact reference code you will store. Code style: whatever the log's «Решения» says (ask the tutor once if empty).
+- Run the exact reference code you will store. Code style: whatever the log's «Решения» says (ask the tutor once if empty). The first solution is the way the tutor teaches (e.g. nested `for` loops); shortcuts such as `itertools.product` only ever go in as a **second** solution (tutor's rule, 10.11.2026). Keep the tutor's existing code as the first solution when it is correct.
+- The tutor's stored answers may be wrong: recompute every existing answer by brute force and, when they differ, use yours and list the change in the log.
 - For «find the smallest/largest A»-type problems check A−1 fails and A passes. Design traps (wrong range, A or x from 0, off-by-one, ≥ vs >) so they give **different** answers from the right one.
 - Answers are lists; ints where the task's stored answers are ints, strings where leading zeros or letters matter. Two-column answers follow the task's answer count (CLAUDE.md «Поля ответа»).
 - Data files: generate them locally, check the answer against the file, keep a copy next to the step script.
