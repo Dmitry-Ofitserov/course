@@ -93,6 +93,7 @@ The site's constraints (CLAUDE.md «Domain model», «Topics and tags»):
 - **A topic for «what is asked»** exists only where the question varies (e.g. first/last/count/sum of numbers in a list); if the answer is always the same kind (always a count), there is no such topic.
 - **«Базовая теория»**: one topic per variation, level 1 only, a few generalized conditions (never one per problem) for concepts taught before real tasks (how to enumerate, what by hand); it never imitates a real exam task. It is drawn in the light shade of the task-type colour.
 - **Levels**: 1 = tests, problems by hand, then controls on the bare code pattern; 2 = anything seen in a real ЕГЭ/ФИПИ even once; 3 = not seen in exams but plausible, building on what was learned. Decide which Python tools each level introduces and put a «Новое в Python» line in every condition's tooltip.
+- **Shared names across tasks** (task 5, 10.11.2026): the answer topic is «Что нужно в ответе»; a topic of branch checks is «Что проверяется в if»; «наибольшее или наименьшее» is always written «мин / макс» (e.g. «Мин / макс R с ограничением»). Conditions that differ only in a constant (`% 2` vs `% 3`, left vs right edge) are one condition.
 - Before proposing level 3 conditions, list the distinct conditions of author/unsigned kompege tasks — the tutor picks from those.
 
 ### 1d. Proposal to the tutor (end of stage 1)
