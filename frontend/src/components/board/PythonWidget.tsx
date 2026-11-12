@@ -67,9 +67,15 @@ function describe(result: RunResult): string {
 }
 
 export default function PythonWidget({ widgetId }: { widgetId: string }) {
+    return <PythonPanel docId={widgetId} />;
+}
+
+// docId — общий документ на доске: id виджета Python или `<виджет>#<задача>:<попытка>` для кода ученика в виджете задачи.
+export function PythonPanel({ docId: widgetId, readOnly = false }: { docId: string; readOnly?: boolean }) {
     const { channel, connected, lessonActive } = useBoardChannel();
     const isTeacher = useAuthStore((state) => state.user?.role === 'teacher');
-    const locked = !isTeacher && !lessonActive;
+    const lessonLocked = !isTeacher && !lessonActive;
+    const locked = lessonLocked || readOnly;
     const [engine, setEngine] = useState<'loading' | 'ready' | 'error'>('loading');
     const [running, setRunning] = useState<{ local: boolean; by?: string } | null>(null);
     const [awaitingInput, setAwaitingInput] = useState(false);
@@ -284,7 +290,7 @@ export default function PythonWidget({ widgetId }: { widgetId: string }) {
         if (el && stickRef.current) el.scrollTop = el.scrollHeight;
     }, [terminal, awaitingInput, remoteAwaiting]);
 
-    const statusText = locked && !running
+    const statusText = lessonLocked && !running
         ? 'Урок не идёт: код можно запускать, но не изменять и не копировать'
         : running && !running.local
         ? `Выполняет: ${running.by}`

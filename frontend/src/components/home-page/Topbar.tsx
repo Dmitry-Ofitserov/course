@@ -11,6 +11,7 @@ import { useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
 import { GoalProgress, StatBox } from '@/components/lessons/LessonStats';
 import { useLessonTarget } from '@/lib/stores/useLessonTarget';
 import { useConversion } from '@/lib/stores/useConversion';
+import HomeworkPopover from '@/components/home-page/HomeworkPopover';
 
 interface TopbarProps {
   children?: ReactNode;
@@ -27,15 +28,14 @@ function CurrentLessonBox() {
   const solved = tasks.filter((task) => task.solved).length;
   return (
     <div data-e2e="current-lesson" className="flex items-stretch gap-1.5">
-      <StatBox className="w-[54px] h-[38px]">
-        <span className="text-[11px] leading-none text-gray-500">дз</span>
-        <span
-          title="Решено задач домашнего задания / задано"
-          className="text-[13px] leading-none font-semibold tabular-nums text-gray-800"
-        >
-          {tasks.length ? `${solved}/${tasks.length}` : '—'}
-        </span>
-      </StatBox>
+      <HomeworkPopover tasks={all}>
+        <StatBox className="w-[54px] h-[38px]">
+          <span className="text-[11px] leading-none text-gray-500">дз</span>
+          <span className="text-[13px] leading-none font-semibold tabular-nums text-gray-800">
+            {tasks.length ? `${solved}/${tasks.length}` : '—'}
+          </span>
+        </StatBox>
+      </HomeworkPopover>
       <StatBox className="w-[86px] h-[38px] px-1.5">
         {target ? (
           <GoalProgress gained={target.gainedSecondary} target={target.targetSecondary} size="sm" />

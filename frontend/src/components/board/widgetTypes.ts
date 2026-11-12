@@ -12,6 +12,8 @@ export interface ProblemWidgetState {
     problem: number;
     attempt: number | null;
     rev?: number;
+    tab?: 'theory' | 'code' | 'analytical' | 'spreadsheet';
+    collapsed?: 'top' | 'bottom' | null;
 }
 
 export interface TheoryWidgetState {
@@ -82,7 +84,7 @@ const WIDGET_BORDER = 1;
 const SLIDE = { w: 720, h: 540 };
 
 export const WIDGET_SIZES: Record<WidgetKind, { w: number; h: number }> = {
-    problem: { w: 860, h: 600 },
+    problem: { w: 1200, h: 800 },
     theory: { w: SLIDE.w + 2 * WIDGET_BORDER, h: WIDGET_HEADER_H + SLIDE.h + 2 * WIDGET_BORDER },
     test: { w: 860, h: 600 },
     python: { w: 760, h: 560 },

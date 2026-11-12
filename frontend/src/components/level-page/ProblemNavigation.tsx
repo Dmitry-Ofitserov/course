@@ -4,14 +4,14 @@ import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
 import { setNodeHidden, createProblem, moveProblem, deleteProblem } from '@/lib/utils/api';
 import { useHomeworkStore, useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, Plus, BookmarkPlus, BookmarkX, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import Medal from '../Medal';
 import { getLevelMedal } from '@/lib/utils/level';
 import { confirmLeave } from '@/lib/utils/leaveGuard';
-import QueryLink from '../QueryLink';
-import { navigate } from '@/lib/utils/softNavigation';
+import { ProblemLink, useProblemPlace } from './problemLocation';
+import SpawnButton from '@/components/board/SpawnButton';
 
 
 const STRIP_MARGIN = 24;
@@ -31,8 +31,11 @@ export default function ProblemNavigation({
 }) {
     const router = useRouter();
     const stripRef = useRef<HTMLDivElement>(null);
-    const searchParams = useSearchParams();
-    const currentProblemPosition = searchParams.get('problem');
+    const place = useProblemPlace();
+    const currentProblemPosition = String(place.loc.problem);
+    const [pickerOpen, setPickerOpen] = useState(false);
+    const placeKey = `${place.loc.task}:${place.loc.variation}:${place.loc.level}`;
+    useEffect(() => { setPickerOpen(false); }, [placeKey]);
     const { completionData, initializeProgress } = useProgressStore();
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const effectiveUserId = useViewedUserId();
@@ -42,8 +45,8 @@ export default function ProblemNavigation({
     const [pending, setPending] = useState<number | null>(null);
 
     useEffect(() => {
-        router.prefetch(`/tasks/${taskId}`);
-    }, [router, taskId]);
+        if (!place.embedded) router.prefetch(`/tasks/${taskId}`);
+    }, [router, taskId, place.embedded]);
 
     const homeworkOf = (position: number) =>
         find({ task: taskId, variation: variationOrder, level: levelNum, problem: position });
@@ -104,12 +107,14 @@ export default function ProblemNavigation({
     const toggleProblemHidden = async (problemId: number, is_hidden: boolean) => {
         await setNodeHidden(problemId, !is_hidden);
         if (effectiveUserId != null) await initializeProgress(effectiveUserId);
+        place.changed();
     };
 
     const handleCreateProblem = async (nodeId: number, before: boolean) => {
         await createProblem(nodeId, before);
         if (effectiveUserId != null) await initializeProgress(effectiveUserId);
         onReload();
+        place.changed();
     };
 
     const refreshAfterEdit = async () => {
@@ -118,6 +123,7 @@ export default function ProblemNavigation({
             await loadHomework(effectiveUserId);
         }
         onReload();
+        place.changed();
     };
 
     const handleMoveProblem = async (problemId: number, direction: 'up' | 'down') => {
@@ -131,7 +137,7 @@ export default function ProblemNavigation({
             return;
         }
         await refreshAfterEdit();
-        navigate(router, `/tasks/${taskId}/variations/${variationOrder}/levels/${result.data.level}?problem=${result.data.problem}`, true);
+        place.go({ level: result.data.level, problem: result.data.problem }, true);
     };
 
     const handleDeleteProblem = async (problemId: number, position: number) => {
@@ -143,7 +149,7 @@ export default function ProblemNavigation({
             return;
         }
         await refreshAfterEdit();
-        navigate(router, `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${Math.max(1, position - 1)}`, true);
+        place.go({ problem: Math.max(1, position - 1) }, true);
     };
 
     const editButtonClass = 'absolute z-20 w-4 h-4 flex items-center justify-center rounded-full bg-white border border-gray-300 text-gray-600';
@@ -210,7 +216,6 @@ export default function ProblemNavigation({
     const normalProblems = levelData?.problems || [];
     const controlProblems = levelData?.controls || [];
     const medalType = getLevelMedal(levelNum);
-    const baseUrl = `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}`;
 
     useEffect(() => {
         const strip = stripRef.current;
@@ -230,14 +235,27 @@ export default function ProblemNavigation({
 
     return (
         <div className="h-[60px] flex items-center gap-4 mb-[15px]">
-            <button
-                onClick={() => confirmLeave() && router.push(`/tasks/${taskId}`)}
-                className="interactable-element w-[60px] h-[60px] p-[10px] rounded-[50px] bg-[color:var(--bg-light)] flex-shrink-0"
-            >
-                <svg xmlns="http://www.w3.org/2000/svg" height="40px" viewBox="0 -960 960 960" width="40px" fill="#999">
-                    <path d="M360-240 120-480l240-240 56 56-144 144h488v-160h80v240H272l144 144-56 56Z"/>
-                </svg>
-            </button>
+            <div className="relative flex-shrink-0">
+                <button
+                    onClick={() => (place.picker ? setPickerOpen((open) => !open) : confirmLeave() && router.push(`/tasks/${taskId}`))}
+                    title={place.picker ? 'Выбрать задание, вариацию и уровень' : undefined}
+                    className="interactable-element w-[60px] h-[60px] p-[10px] rounded-[50px] bg-[color:var(--bg-light)]"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" height="40px" viewBox="0 -960 960 960" width="40px" fill="#999">
+                        <path d="M360-240 120-480l240-240 56 56-144 144h488v-160h80v240H272l144 144-56 56Z"/>
+                    </svg>
+                </button>
+                {pickerOpen && place.picker && (
+                    <>
+                        <div className="fixed inset-0 z-30" onClick={() => setPickerOpen(false)} />
+                        <div
+                            className="absolute left-0 top-[66px] z-40 w-[320px] p-3 rounded-xl bg-white shadow-xl ring-1 ring-black/10"
+                        >
+                            {place.picker}
+                        </div>
+                    </>
+                )}
+            </div>
 
             <div
                 ref={stripRef}
@@ -259,10 +277,11 @@ export default function ProblemNavigation({
                     const isCurrentProblem = currentProblemPosition === position.toString();
 
                     return (
-                        <div key={problem.id} data-current-problem={isCurrentProblem || undefined} className="interactable-element rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
+                        <div key={problem.id} data-current-problem={isCurrentProblem || undefined} className="interactable-element group/nav rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
                             {isCurrentProblem && <CurrentProblemIndicator />}
-                            <QueryLink
-                                href={`${baseUrl}?problem=${position}`}
+                            <ProblemLink
+                                to={{ problem: position }}
+                                label={`Задача ${position}`}
                                 className="w-[40px] h-[40px] flex items-center justify-center rounded-[6px] border-2 text-sm font-medium hover:scale-110 transition-transform"
                                 style={{
                                     backgroundColor: solved ? 'var(--success-light)' : 'var(--bg-light)',
@@ -271,10 +290,11 @@ export default function ProblemNavigation({
                                 }}
                             >
                                 {tryNumber}
-                            </QueryLink>
+                            </ProblemLink>
                             <HomeworkMark position={position} />
                             {isTeacher && <HomeworkToggle position={position} assignable={canAssign(problem)} />}
                             {isTeacher && <HiddenToggle id={problem.id} is_hidden={!!problem.is_hidden} />}
+                            {isTeacher && place.spawn && <SpawnButton className="-bottom-2 left-1/2 -translate-x-1/2 z-30" onClick={() => place.spawn?.({ problem: position })} />}
                             {isTeacher && isCurrentProblem && <EditControls id={problem.id} position={position} />}
                             {isTeacher && index === 0 && <AddProblemButton nodeId={problem.id} before />}
                             {isTeacher && <AddProblemButton nodeId={problem.id} />}
@@ -297,10 +317,11 @@ export default function ProblemNavigation({
                     const isCurrentProblem = currentProblemPosition === globalPosition.toString();
                     
                     return (
-                        <div key={problem.id} data-current-problem={isCurrentProblem || undefined} className="interactable-element rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
+                        <div key={problem.id} data-current-problem={isCurrentProblem || undefined} className="interactable-element group/nav rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
                             {isCurrentProblem && <CurrentProblemIndicator />}
-                            <QueryLink
-                                href={`${baseUrl}?problem=${globalPosition}`}
+                            <ProblemLink
+                                to={{ problem: globalPosition }}
+                                label={`Задача ${globalPosition}`}
                                 className="w-[40px] h-[40px] flex items-center justify-center rounded-[6px] border-2 text-sm font-medium hover:scale-110 transition-transform"
                                 style={{
                                     backgroundColor: solved ? 'var(--success-light)' : `var(--${medalType}-light)`,
@@ -309,10 +330,11 @@ export default function ProblemNavigation({
                                 }}
                             >
                                 {tryNumber}
-                            </QueryLink>
+                            </ProblemLink>
                             <HomeworkMark position={globalPosition} />
                             {isTeacher && <HomeworkToggle position={globalPosition} assignable={canAssign(problem)} />}
                             {isTeacher && <HiddenToggle id={problem.id} is_hidden={!!problem.is_hidden} />}
+                            {isTeacher && place.spawn && <SpawnButton className="-bottom-2 left-1/2 -translate-x-1/2 z-30" onClick={() => place.spawn?.({ problem: globalPosition })} />}
                             {isTeacher && isCurrentProblem && <EditControls id={problem.id} position={globalPosition} />}
                             {isTeacher && index === 0 && <AddProblemButton nodeId={problem.id} before />}
                             {isTeacher && <AddProblemButton nodeId={problem.id} />}

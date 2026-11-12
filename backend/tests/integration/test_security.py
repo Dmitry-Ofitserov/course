@@ -1,3 +1,5 @@
+import time
+
 import pytest
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -334,6 +336,79 @@ class TestPythonWidgetOutsideLessons:
         import asyncio
         reply = await asyncio.to_thread(self.push, lesson_id, cookie)
         assert reply["type"] == "code_updates"
+
+
+class TestProblemWidgetCode:
+    """Код ученика в виджете задачи — общий документ доски, который сохраняется в его решение."""
+
+    @pytest.fixture
+    async def board(self, db, users, content):
+        from app.routes import board
+        board.rooms.clear()
+        student = await users.create("student", "Кодер")
+        variation = await content.variation(attempts=2)
+        problem = variation.problem(1, 1)
+        widget = {"id": "w", "type": "widget", "kind": "problem", "x": 0, "y": 0, "w": 400, "h": 300,
+                  "state": {"task": 17, "variation": variation.position, "level": 1, "problem": 1, "attempt": None}}
+        lesson_id = await db.fetchval(
+            "INSERT INTO lessons (student_id, position, board, started_at) VALUES ($1, 1, $2, now()) RETURNING id",
+            student["id"], {"objects": [widget]},
+        )
+        await db.execute(
+            "INSERT INTO user_solutions (user_id, attempt_id, code) VALUES ($1, $2, 'print(1)')",
+            student["id"], problem.attempts[1],
+        )
+        cookie = {"course_auth": await get_jwt_strategy().write_token(_TokenUser(student["id"]))}
+        yield lesson_id, cookie, student["id"], problem
+        board.rooms.clear()
+
+    def push(self, lesson_id: int, cookie: dict, doc_id: str, linger: float = 0) -> tuple[dict, dict]:
+        client = TestClient(app, cookies=cookie)
+        with client.websocket_connect(f"/ws/board/{lesson_id}", headers={"Origin": security.PUBLIC_URL}) as socket:
+            assert socket.receive_json()["type"] == "state"
+            socket.send_json({"type": "code_join", "id": doc_id})
+            joined = socket.receive_json()
+            assert joined["type"] == "code_doc"
+            socket.send_json({"type": "code_push", "id": doc_id, "version": joined["version"],
+                              "updates": [{"clientID": "x", "changes": [len(joined["doc"]), [0, "", "#"]]}]})
+            while True:
+                reply = socket.receive_json()
+                if reply.get("id") == doc_id:
+                    time.sleep(linger)
+                    return joined, reply
+
+    async def test_the_student_code_is_shared_and_saved(self, db, board):
+        import asyncio
+        lesson_id, cookie, student_id, problem = board
+        joined, reply = await asyncio.to_thread(self.push, lesson_id, cookie, f"w#{problem.id}:2", 2.5)
+        assert joined["doc"] == "print(1)" and reply["type"] == "code_updates"
+        for _ in range(50):
+            code = await db.fetchval(
+                "SELECT code FROM user_solutions WHERE user_id = $1 AND attempt_id = $2", student_id, problem.attempts[1],
+            )
+            if code != "print(1)":
+                break
+            await asyncio.sleep(0.1)
+        assert code == "print(1)\n#"
+
+    async def test_a_hidden_problem_stays_read_only(self, db, board):
+        import asyncio
+        lesson_id, cookie, student_id, problem = board
+        await db.execute("UPDATE task_tree SET is_hidden = true WHERE id = $1", problem.id)
+        joined, reply = await asyncio.to_thread(self.push, lesson_id, cookie, f"w#{problem.id}:1")
+        assert reply["type"] == "code_doc" and reply["doc"] == ""
+        assert await db.fetchval("SELECT count(*) FROM user_solutions WHERE attempt_id = $1", problem.attempts[0]) == 0
+
+    def test_a_doc_needs_a_problem_widget(self, board):
+        lesson_id, cookie, _, problem = board
+        client = TestClient(app, cookies=cookie)
+        with client.websocket_connect(f"/ws/board/{lesson_id}", headers={"Origin": security.PUBLIC_URL}) as socket:
+            assert socket.receive_json()["type"] == "state"
+            socket.send_json({"type": "code_join", "id": f"nope#{problem.id}:1"})
+            socket.send_json({"type": "code_join", "id": "w"})
+            socket.send_json({"type": "cursor", "x": 1, "y": 1})
+            socket.send_json({"type": "code_join", "id": f"w#{problem.id}:1"})
+            assert socket.receive_json()["id"] == f"w#{problem.id}:1"
 
 
 class TestSecretBoardWidgets:

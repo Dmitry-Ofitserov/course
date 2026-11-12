@@ -4,16 +4,15 @@ import { AttemptData, getLevelMedal, variationLayerShown, variationLetter } from
 import { useLevelLock } from "@/lib/stores/useLevelLock";
 import { problemClosed } from "@/lib/utils/topics";
 import { useTooltipStore } from "@/lib/stores/useTooltipStore";
-import { requiredAnswerCells, taskAnswersCount, taskIdOf, taskTypeOf } from "@/lib/utils/tasks";
+import { requiredAnswerCells, taskAnswersCount, taskIdOf } from "@/lib/utils/tasks";
 import { useProgressStore } from "@/lib/stores/useProgressStore";
 import { useAuthStore } from "@/lib/stores/useAuthStore";
 import { useCodeStore } from "@/lib/stores/useCodeStore";
 import { setVariationHidden, createAttempt, moveAttempt, deleteAttempt, resetProblemAttempt, submitProblemAnswer } from "@/lib/utils/api";
 import { useViewedUserId } from "@/lib/stores/useViewStore";
 import { Eye, EyeOff, Plus, ChevronsLeft, ChevronsRight, RotateCcw, Trash2, Lock, House } from "lucide-react";
-import { useRouter } from "next/navigation";
-import QueryLink from "@/components/QueryLink";
-import { navigate } from "@/lib/utils/softNavigation";
+import { ProblemLink, typeClassOf, useProblemPlace } from "./problemLocation";
+import { HoldButton, useHold } from "@/components/board/WidgetParts";
 import { useEffect, useState } from "react";
 import { Tooltip } from 'react-tooltip';
 import ProblemTopics from "./ProblemTopics";
@@ -75,22 +74,27 @@ export default function ProblemInformation(
     const viewedUserId = useViewedUserId();
     const actingFor = viewOnly ? viewedUserId : null;
     const [wrongShake, setWrongShake] = useState(false);
-    const router = useRouter();
+    const place = useProblemPlace();
+    const hold = useHold();
+    const hidden = place.secret;
 
     const handleToggleAttemptHidden = async () => {
         if (!currentAttemptData?.id) return;
         await setVariationHidden(currentAttemptData.id, !currentAttemptData.is_hidden);
         onReloadProblems();
+        place.changed();
     };
 
-    const attemptUrl = (position: number) =>
-        `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${problemPosition}&attempt=${position}`;
+    const goAttempt = (position: number) => {
+        place.go({ attempt: position }, true);
+        place.changed();
+    };
 
     const handleCreateAttempt = async () => {
         if (!problemId || !confirmLeave()) return;
         await createAttempt(problemId);
         onReloadProblems();
-        navigate(router, attemptUrl(currentLastAttempt + 1), true);
+        goAttempt(currentLastAttempt + 1);
     };
 
     const handleMoveAttempt = async (direction: 'up' | 'down') => {
@@ -101,7 +105,7 @@ export default function ProblemInformation(
             return;
         }
         onReloadProblems();
-        navigate(router, attemptUrl(result.data.position), true);
+        goAttempt(result.data.position);
     };
 
     const handleDeleteAttempt = async () => {
@@ -113,9 +117,9 @@ export default function ProblemInformation(
             return;
         }
         onReloadProblems();
-        navigate(router, attemptUrl(Math.max(1, Math.min(attempt, currentLastAttempt - 1))), true);
+        goAttempt(Math.max(1, Math.min(attempt, currentLastAttempt - 1)));
     };
-    const taskType = taskTypeOf(taskId);
+    const typeClass = typeClassOf(place, taskId);
     const taskLabel = taskIdOf(taskId);
     const taskVariations = completionData?.tasks?.[taskId]?.variations;
     const variationData = taskVariations?.[variationOrder];
@@ -160,6 +164,7 @@ export default function ProblemInformation(
         }
         await initializeProgress(actingFor);
         onReloadProblems();
+        place.changed();
     };
 
     useEffect(() => {
@@ -181,6 +186,8 @@ export default function ProblemInformation(
     }, [submissionTime, isSolved, viewOnly, cooldownLimit]);
 
     const isCorrectlySolved = isSolved && sameAnswerValues(userAnswer, correctAnswer);
+    const holdToReveal = place.embedded && viewOnly && isSolved;
+    const correctShown = isSolved && (!holdToReveal || hold.held);
 
     const handleSubmitAnswer = async () => {
         if (!canSubmit || !allFieldsFilled || isSubmitting) return;
@@ -190,7 +197,7 @@ export default function ProblemInformation(
         setSubmitNotice(null);
 
         try {
-            await useCodeStore.getState().save();
+            if (!place.embedded) await useCodeStore.getState().save();
 
             const result = await submitProblemAnswer(problemId, userAnswer, attempt, actingFor);
 
@@ -202,6 +209,7 @@ export default function ProblemInformation(
                 setSubmitNotice('Эта попытка уже отправлена — возможно, в другом окне');
                 if (viewedUserId != null) initializeProgress(viewedUserId);
                 onReloadProblems();
+                place.changed();
                 return;
             }
 
@@ -251,7 +259,7 @@ export default function ProblemInformation(
 
             if (result.isCorrect !== -1) {
                 updateProgressAfterSubmit(taskId, variationOrder, `lvl${levelNum}`, problemId, result.isCorrect, result);
-                navigate(router, `/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${problemPosition}&attempt=${attempt}`, true);
+                goAttempt(attempt);
             }
 
         } catch (error) {
@@ -295,10 +303,10 @@ export default function ProblemInformation(
 
     return (
         <aside className="common-container bg-[var(--bg-light)] w-[300px] h-full ml-[25px] rounded-[15px] flex flex-col">
-            <ProblemPanelHeader taskId={taskId} variationOrder={variationOrder} />
+            {!hidden && <ProblemPanelHeader taskId={taskId} variationOrder={variationOrder} />}
             <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden thin-scroll flex flex-col">
-            <div 
-                className={`type-${taskType} m-[10px] p-[10px] flex flex-wrap justify-between items-center gap-y-[6px] rounded-[10px]`}
+            {!hidden && <div 
+                className={`${typeClass} m-[10px] p-[10px] flex flex-wrap justify-between items-center gap-y-[6px] rounded-[10px]`}
                 style={{
                     backgroundColor: "var(--type-color-light)",
                 }}
@@ -350,13 +358,14 @@ export default function ProblemInformation(
                             </button>
                         </>
                     )}
-                    <QueryLink
-                        className={`${attempt > 1 ? "" : "invisible"}`}
-                        href={`/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${problemPosition}&attempt=${attempt-1}`}
+                    <ProblemLink
+                        className={`flex ${attempt > 1 ? "" : "invisible"}`}
+                        to={{ problem: problemPosition, attempt: attempt - 1 }}
+                        label="Предыдущая попытка"
                     >
                         <svg
                             width="24" height="24" viewBox="0 0 42 46"
-                            className={`type-${taskType}`}
+                            className={typeClass}
                             style={{
                                 fill: "var(--type-color)",
                                 stroke: "var(--type-color-dark)",
@@ -364,32 +373,33 @@ export default function ProblemInformation(
                         >
                             <path d="M6.25 29.0674C1.25004 26.1806 1.25004 18.9639 6.25 16.0771L28 3.51953C32.9999 0.632905 39.2498 4.24132 39.25 10.0146V35.1299C39.2498 40.9032 32.9999 44.5116 28 41.625L6.25 29.0674Z" strokeWidth="5"/>
                         </svg>
-                    </QueryLink>
+                    </ProblemLink>
                     <span className="tabular-nums">{attemptLabel}</span>
-                    {viewOnly && attempt >= currentLastAttempt ? (
+                    {viewOnly && attempt >= currentLastAttempt && (!place.embedded || attempt >= totalAttempts) ? (
                         <button onClick={handleCreateAttempt} title="Добавить попытку" className="flex items-center justify-center w-6 h-6">
                             <Plus size={22} style={{ color: "var(--type-color-dark)" }} />
                         </button>
                     ) : (
-                        <QueryLink
-                            className={`${attempt < currentLastAttempt ? "" : "invisible"}`}
-                            href={`/tasks/${taskId}/variations/${variationOrder}/levels/${levelNum}?problem=${problemPosition}&attempt=${attempt+1}`}
+                        <ProblemLink
+                            className={`flex ${attempt < currentLastAttempt ? "" : "invisible"}`}
+                            to={{ problem: problemPosition, attempt: attempt + 1 }}
+                            label="Следующая попытка"
                         >
                             <svg
                                 width="24" height="24" viewBox="0 0 42 46"
-                                className={`type-${taskType} transition-all duration-150 ease-in-out will-change-transform [transform:scaleX(-1)] hover:[transform:scaleX(-1)_scale(1.1)]`} style={{
+                                className={`${typeClass} transition-all duration-150 ease-in-out will-change-transform [transform:scaleX(-1)] hover:[transform:scaleX(-1)_scale(1.1)]`} style={{
                                     fill: "var(--type-color)",
                                     stroke: "var(--type-color-dark)",
                                 }}
                             >
                                 <path d="M6.25 29.0674C1.25004 26.1806 1.25004 18.9639 6.25 16.0771L28 3.51953C32.9999 0.632905 39.2498 4.24132 39.25 10.0146V35.1299C39.2498 40.9032 32.9999 44.5116 28 41.625L6.25 29.0674Z" strokeWidth="5"/>
                             </svg>
-                        </QueryLink>
+                        </ProblemLink>
                     )}
                 </div>
-            </div>
+            </div>}
 
-            {levelData?.controls.some(control => control.id === problemId) && (
+            {!hidden && levelData?.controls.some(control => control.id === problemId) && (
                 <div 
                     className="box-border m-[10px] p-[8px] border-[2px] rounded-[10px] font-content flex justify-between items-center"
                     style={{
@@ -407,7 +417,7 @@ export default function ProblemInformation(
                 </div>
             )}
 
-            <div className="shrink-0 pb-[10px]">
+            {!hidden && <div className="shrink-0 pb-[10px]">
                 <ProblemTopics
                     taskId={taskId}
                     variationOrder={variationOrder}
@@ -416,13 +426,16 @@ export default function ProblemInformation(
                     closed={problemClosed(currentProblem)}
                     isTeacher={viewOnly}
                 />
-            </div>
+            </div>}
 
             <div className="shrink-0 mt-auto">
                 <div className="mt-auto p-[10px]">
                     <div className="mb-4">
-                        <h4 className={`font-content text-sm mb-2 ${isSolved ? '' : 'text-[var(--text-muted)]'}`}>Правильный ответ:</h4>
-                        {isSolved
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                            <h4 className={`font-content text-sm ${correctShown ? '' : 'text-[var(--text-muted)]'}`}>Правильный ответ:</h4>
+                            {holdToReveal && <HoldButton hold={hold} />}
+                        </div>
+                        {correctShown
                             ? renderAnswerTable(correctAnswer, true, true)
                             : <div aria-hidden className="opacity-40 pointer-events-none">{renderAnswerTable([], true, false)}</div>}
                     </div>
@@ -435,7 +448,7 @@ export default function ProblemInformation(
                         {(!viewOnly || canSubmit) && (
                         <button
                             onClick={handleSubmitAnswer}
-                            className={`type-${taskType} ${!isSubmitDisabled ? "interactable-element" : ""} w-[150px] p-[8px] rounded-[10px] transition-all`}
+                            className={`${typeClass} ${!isSubmitDisabled ? "interactable-element" : ""} w-[150px] p-[8px] rounded-[10px] transition-all`}
                             style={{ 
                                 backgroundColor: isSolved ? 
                                     (isCorrectlySolved ? "var(--success-light)" : "var(--warning-light)") :
@@ -453,7 +466,14 @@ export default function ProblemInformation(
                         )}
                     </div>
 
-                    {levelLock.locked && !isSolved && (
+                    {levelLock.locked && !isSolved && hidden && (
+                        <div className="mb-2 flex items-center gap-[6px] rounded-[8px] border-2 px-2 py-1.5 text-xs font-content" style={{ backgroundColor: 'var(--warning-light)', borderColor: 'var(--warning)', color: 'var(--text)' }}>
+                            <Lock size={14} className="shrink-0" style={{ color: 'var(--warning)' }} />
+                            <span>Эта задача пока закрыта</span>
+                        </div>
+                    )}
+
+                    {levelLock.locked && !isSolved && !hidden && (
                         <div
                             data-tooltip-id="level-lock-tooltip"
                             data-tooltip-content={
@@ -487,9 +507,9 @@ export default function ProblemInformation(
                         {renderAnswerTable(userAnswer, (viewOnly && !answerEditable) || levelLock.locked || waitsForHomework, false)}
                     </div>
 
-                    <div className="font-muted flex justify-center items-center">
+                    {!hidden && <div className="font-muted flex justify-center items-center">
                         { submissionTime && isSolved && "Решено по мск:" } { submissionTime && !isSolved && (attempt === totalAttempts ? `Последняя попытка №${currentProblem?.lastAttempts}:` : 'Неверный ответ, отправлен по мск:') } {formatSubmissionTime(submissionTime)}
-                    </div>
+                    </div>}
                 </div>
             </div>
             </div>

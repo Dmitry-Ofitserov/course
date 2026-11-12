@@ -1,5 +1,8 @@
 import asyncio
 import math
+import re
+from datetime import datetime, timezone
+from types import SimpleNamespace
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect
@@ -15,7 +18,9 @@ from ..security import PUBLIC_URL, origin_allowed
 from ..auth.backend import current_active_user
 from ..auth.models import User
 from .lessons import teacher_joined_board, teacher_left_board, lesson_is_active, on_lesson_state
-from .. import guests
+from .. import guests, notify
+from ..levels import require_level_open
+from .problems import _resolve_attempt_id, _visible_problem_ids
 
 MAX_ROOM_CLIENTS = 20
 MAX_BOARD_OBJECTS = 5000
@@ -97,9 +102,12 @@ def _apply_changes(text: str, changes) -> str:
 
 
 class CodeDoc:
-    def __init__(self, text: str):
+    def __init__(self, text: str, target: tuple[int, int, int] | None = None, student_writable: bool = True):
         self.text = text
         self.updates: list = []
+        self.target = target
+        self.student_writable = student_writable
+        self.dirty = False
 
     @property
     def version(self) -> int:
@@ -179,12 +187,70 @@ async def _persist(lesson_id: int, objects: list):
         )
 
 
+PROBLEM_DOC = re.compile(r"(?P<widget>[^#]+)#(?P<problem>\d{1,9}):(?P<attempt>\d{1,4})")
+
+
+async def _problem_doc(room: Room, student_id: int, doc_id: str) -> CodeDoc | None:
+    # Код ученика в виджете задачи: документ `<виджет>#<задача>:<попытка>`, сохраняется в его решение.
+    if doc_id in room.docs:
+        return room.docs[doc_id]
+    match = PROBLEM_DOC.fullmatch(doc_id)
+    if match is None:
+        return None
+    widget = room.widget(match["widget"])
+    if widget is None or widget.get("kind") != "problem":
+        return None
+    problem_id, position = int(match["problem"]), int(match["attempt"])
+    async with connection() as conn:
+        attempt_id = await _resolve_attempt_id(conn, problem_id, position)
+        if attempt_id is None:
+            return None
+        code = await conn.fetchval(
+            "SELECT code FROM user_solutions WHERE user_id = $1 AND attempt_id = $2", student_id, attempt_id,
+        )
+        writable = bool(await _visible_problem_ids(conn, [problem_id]))
+        if writable:
+            try:
+                await require_level_open(conn, SimpleNamespace(role="student"), student_id, problem_id)
+            except HTTPException:
+                writable = False
+    if doc_id in room.docs:
+        return room.docs[doc_id]
+    doc = CodeDoc(code or "", (student_id, problem_id, attempt_id), writable)
+    room.docs[doc_id] = doc
+    return doc
+
+
+async def _doc(room: Room, student_id: int, doc_id: str) -> CodeDoc | None:
+    return await _problem_doc(room, student_id, doc_id) if "#" in doc_id else room.doc(doc_id)
+
+
+async def _save_problem_docs(room: Room, prefix: str | None = None):
+    saved = []
+    for doc_id, doc in list(room.docs.items()):
+        if doc.target is None or not doc.dirty or (prefix is not None and not doc_id.startswith(prefix)):
+            continue
+        doc.dirty = False
+        student_id, problem_id, attempt_id = doc.target
+        async with connection() as conn:
+            await conn.execute("""
+                INSERT INTO user_solutions (user_id, attempt_id, code, code_updated_at)
+                VALUES ($1, $2, $3, $4)
+                ON CONFLICT (user_id, attempt_id)
+                DO UPDATE SET code = $3, code_updated_at = $4
+            """, student_id, attempt_id, doc.text, datetime.now(timezone.utc))
+        saved.append((student_id, problem_id))
+    for student_id, problem_id in saved:
+        await notify.invalidate(student_id, "solution", problemId=problem_id)
+
+
 async def _flush_code(lesson_id: int, room: Room):
     if not room.code_dirty:
         return
     room.code_dirty = False
     async with room.lock:
         await _persist(lesson_id, room.objects)
+    await _save_problem_docs(room)
 
 
 async def _persist_code_later(lesson_id: int, room: Room):
@@ -370,14 +436,14 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
                 await room.broadcast({"type": "patch", "id": msg["id"], "fields": fields}, exclude=websocket)
 
             elif t == "code_join" and isinstance(msg.get("id"), str):
-                doc = room.doc(msg["id"])
+                doc = await _doc(room, lesson["student_id"], msg["id"])
                 if doc is not None:
                     await websocket.send_json(
                         {"type": "code_doc", "id": msg["id"], "version": doc.version, "doc": doc.text}
                     )
 
             elif t == "code_pull" and isinstance(msg.get("id"), str) and isinstance(msg.get("version"), int):
-                doc = room.doc(msg["id"])
+                doc = await _doc(room, lesson["student_id"], msg["id"])
                 if doc is not None and 0 <= msg["version"] <= doc.version:
                     await websocket.send_json({
                         "type": "code_updates", "id": msg["id"], "version": msg["version"],
@@ -386,11 +452,11 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
 
             elif t == "code_push" and isinstance(msg.get("id"), str) and isinstance(msg.get("updates"), list):
                 widget_id = msg["id"]
-                doc = room.doc(widget_id)
+                doc = await _doc(room, lesson["student_id"], widget_id)
                 version = msg.get("version")
                 if doc is None or not isinstance(version, int):
                     continue
-                if not is_teacher and not room.lesson_active:
+                if not is_teacher and (not room.lesson_active or not doc.student_writable):
                     await websocket.send_json(
                         {"type": "code_doc", "id": widget_id, "version": doc.version, "doc": doc.text}
                     )
@@ -415,7 +481,8 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
                 start = doc.version
                 doc.text = text
                 doc.updates.extend(updates)
-                obj = room.widget(widget_id)
+                doc.dirty = True
+                obj = room.widget(widget_id) if doc.target is None else None
                 if obj is not None:
                     obj["code"] = text
                 _schedule_code_persist(lesson_id, room)
@@ -429,6 +496,10 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
                 )
 
             elif t == "delete" and msg.get("id") is not None:
+                if isinstance(msg["id"], str):
+                    await _save_problem_docs(room, f"{msg['id']}#")
+                    for doc_id in [d for d in room.docs if d.startswith(f"{msg['id']}#")]:
+                        room.docs.pop(doc_id, None)
                 async with room.lock:
                     room.objects = [o for o in room.objects if o.get("id") != msg["id"]]
                     room.docs.pop(msg["id"], None)
@@ -436,6 +507,7 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
                 await room.broadcast({"type": "delete", "id": msg["id"]}, exclude=websocket)
 
             elif t == "clear":
+                await _save_problem_docs(room)
                 async with room.lock:
                     room.objects = []
                     room.docs.clear()

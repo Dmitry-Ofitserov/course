@@ -203,7 +203,7 @@ test('a copied image pastes at the pointer even with the caret on a widget or fo
     await page.bringToFront();
 
     const canvas = (await page.locator('canvas').first().boundingBox())!;
-    await content.click({ position: { x: 60, y: 60 } });
+    await content.click();
     await page.mouse.move(canvas.x + 150, canvas.y + 150);
     const upload = page.waitForResponse((r) => r.url().includes('/image'));
     await page.keyboard.press('Control+v');
@@ -234,7 +234,7 @@ test('a selection copied with the caret on a widget pastes as copies in this win
     await redAt(page, canvas.x + 150, canvas.y + 150).toBe(true);
 
     await page.mouse.click(canvas.x + 150, canvas.y + 150);
-    await widget.locator('[data-e2e="problem-content"]').click({ position: { x: 60, y: 60 } });
+    await widget.locator('[data-e2e="problem-content"]').click();
     await page.keyboard.press('Control+c');
     await page.mouse.move(canvas.x + 150, canvas.y + 450);
     await page.keyboard.press('Control+v');

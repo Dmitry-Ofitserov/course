@@ -35,7 +35,7 @@ import {
     type WidgetTab,
 } from './WidgetParts';
 import { WIDGET_NAV_BUTTON, WIDGET_SELECT, secretFiles, type WidgetProps } from './widgetTypes';
-import { SpawnButton } from './ProblemWidget';
+import SpawnButton from './SpawnButton';
 import { useAnswerCounts } from '@/lib/stores/useAnswerCounts';
 
 const NAVY = '#16345b';

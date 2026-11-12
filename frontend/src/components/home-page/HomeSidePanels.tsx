@@ -1230,8 +1230,8 @@ function LessonStatRow({ lesson, editable, onPatch }: {
     useConversion();
     const shifted = lesson.week_offset !== 0;
     return (
-        <div data-e2e="lesson-stats" className="flex gap-1.5">
-            <StatBox className="flex-[1.4]">
+        <div data-e2e="lesson-stats" className="flex justify-center gap-1.5">
+            <StatBox className="w-[96px] shrink-0">
                 <span className="w-full text-center text-[13px] leading-none font-semibold text-gray-800 whitespace-nowrap">
                     <LessonDateField value={lesson.lesson_date} editable={editable} onChange={(lesson_date) => onPatch({ lesson_date })} />
                 </span>
@@ -1242,7 +1242,7 @@ function LessonStatRow({ lesson, editable, onPatch }: {
                     {lessonLabel(lesson)}
                 </span>
             </StatBox>
-            <StatBox className="flex-1">
+            <StatBox className="w-[56px] shrink-0">
                 <div className="flex flex-col items-end gap-1">
                     <GradeBadge label="дз" value={lesson.grade} editable={editable} onChange={(grade) => onPatch({ grade })} />
                     <GradeBadge label="урок" value={lesson.grade_lesson} editable={editable} onChange={(grade_lesson) => onPatch({ grade_lesson })} />
@@ -1251,7 +1251,7 @@ function LessonStatRow({ lesson, editable, onPatch }: {
             <GoalBox
                 gained={lesson.points.gainedSecondary}
                 target={lesson.points.targetSecondary}
-                className="flex-[1.2]"
+                className="w-[66px] shrink-0"
                 size="sm"
             />
         </div>

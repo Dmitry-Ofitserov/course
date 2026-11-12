@@ -12,7 +12,11 @@ import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import BoardWidget, { type SpawnFn } from './BoardWidget';
 import { BoardChannel, BoardChannelContext } from './boardChannel';
-import { WIDGET_ICONS, WIDGET_KINDS, WIDGET_LABELS, newWidget, type WidgetKind, type WidgetObj, type WidgetPatch } from './widgetTypes';
+import { WIDGET_ICONS, WIDGET_KINDS, WIDGET_LABELS, WIDGET_SIZES, newWidget, type WidgetKind, type WidgetObj, type WidgetPatch } from './widgetTypes';
+import { useBoardSpawn } from '@/lib/stores/useBoardSpawn';
+import { useHomeworkFlags, type Coords } from '@/lib/stores/useHomeworkStore';
+import { useViewedUserId } from '@/lib/stores/useViewStore';
+import { unsolvedHomework } from '@/components/home-page/HomeworkPopover';
 import { newId } from '@/lib/utils/newId';
 import { shapePoints, snapDirection, type Point, type ShapeKind } from './shapes';
 import TextLayer, { BOARD_CHROME_Z, FontSizePicker, TEXT_FONT, TEXT_MIN_WIDTH, fontPx, scaleForFont, type TextLayerUpdate } from './BoardText';
@@ -210,6 +214,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
     const [pendingRegion, setPendingRegion] = useState<CustomRect | null>(null);
     const [highlight, setHighlight] = useState<number | null>(null);
     const homeworkPulse = useSyncStore((s) => s.homework);
+    const homework = useHomeworkFlags(useViewedUserId());
     const [editingText, setEditingText] = useState<string | null>(null);
 
     const loadRegions = useCallback(() => {
@@ -606,7 +611,10 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                     break;
                 case 'add':
                     objectsRef.current = [...objectsRef.current, m.object];
-                    if (m.object.type === 'widget' && useAuthStore.getState().user?.role !== 'teacher' && !drawingRef.current) setTool('select');
+                    if (m.object.type === 'widget' && useAuthStore.getState().user?.role !== 'teacher' && !drawingRef.current) {
+                        setTool('select');
+                        revealRectRef.current(m.object);
+                    }
                     break;
                 case 'update':
                     objectsRef.current = objectsRef.current.map((o) => (o.id === m.object.id ? m.object : o));
@@ -1319,6 +1327,20 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         img.src = src;
     };
 
+    const revealRectRef = useRef<(rect: Rect) => void>(() => {});
+    const revealRect = (rect: Rect) => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const v = viewRef.current;
+        const margin = 40;
+        const inside = rect.x * v.scale + v.x >= 0 && rect.y * v.scale + v.y >= 0
+            && (rect.x + rect.w) * v.scale + v.x <= canvas.width && (rect.y + rect.h) * v.scale + v.y <= canvas.height;
+        if (inside) return;
+        const scale = Math.min(v.scale, (canvas.width - 2 * margin) / rect.w, (canvas.height - 2 * margin) / rect.h);
+        setView({ scale, x: canvas.width / 2 - (rect.x + rect.w / 2) * scale, y: canvas.height / 2 - (rect.y + rect.h / 2) * scale });
+    };
+    revealRectRef.current = revealRect;
+
     const addWidget = (kind: WidgetKind) => {
         setWidgetMenu(false);
         const canvas = canvasRef.current;
@@ -1337,8 +1359,49 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         setTool('select');
         send({ type: 'add', object: widget });
         record({ kind: 'add', objects: [copy(widget)] });
+        revealRect(widget);
         redraw();
     };
+
+    const spawnProblems = (problems: Coords[]) => {
+        const canvas = canvasRef.current;
+        if (!canvas || !problems.length) return;
+        const v = viewRef.current;
+        const completion = useProgressStore.getState().completionData;
+        const { w, h } = WIDGET_SIZES.problem;
+        const others = objectsRef.current.filter((o): o is WidgetObj => o.type === 'widget');
+        const rowWidth = problems.length * w + (problems.length - 1) * SPAWN_GAP;
+        const y = (canvas.height / 2 - v.y) / v.scale - h / 2;
+        const overlaps = (x: number) => others.some((o) => x < o.x + o.w && o.x < x + rowWidth && y < o.y + o.h && o.y < y + h);
+        let x = (canvas.width / 2 - v.x) / v.scale - (problems.length === 1 ? w / 2 : 0);
+        for (let i = 0; i < 40 && overlaps(x); i++) x += w + SPAWN_GAP;
+        const widgets = problems.map((coords, i) => {
+            const widget = newWidget('problem', x + i * (w + SPAWN_GAP) + w / 2, y + h / 2, completion, secretNewRef.current);
+            return {
+                ...widget,
+                state: { task: coords.task, variation: coords.variation, level: coords.level, problem: coords.problem, attempt: null },
+            } as WidgetObj;
+        });
+        objectsRef.current = [...objectsRef.current, ...widgets];
+        syncWidgets();
+        toolSettledRef.current = true;
+        setTool('select');
+        widgets.forEach((widget) => send({ type: 'add', object: widget }));
+        record({ kind: 'add', objects: widgets.map((widget) => copy(widget)) });
+        revealRect({ x, y, w: rowWidth, h });
+        redraw();
+    };
+    const spawnProblemsRef = useRef(spawnProblems);
+    spawnProblemsRef.current = spawnProblems;
+
+    useEffect(() => {
+        if (isLocal || !isTeacher) return;
+        const spawn = (problems: Coords[]) => spawnProblemsRef.current(problems);
+        useBoardSpawn.setState({ spawn });
+        return () => {
+            if (useBoardSpawn.getState().spawn === spawn) useBoardSpawn.setState({ spawn: null });
+        };
+    }, [isLocal, isTeacher]);
 
     const deleteSelected = () => {
         const ids = [...selectedRef.current];
@@ -1668,6 +1731,17 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                         </>
                     )}
                 </div>}
+
+                {isTeacher && !isLocal && (
+                    <button
+                        onClick={() => spawnProblems(unsolvedHomework(homework.tasks))}
+                        disabled={!unsolvedHomework(homework.tasks).length}
+                        title="Поставить на доску все нерешённые задачи домашнего задания рядом друг с другом"
+                        className="h-[34px] px-2 flex items-center gap-1 rounded-lg bg-white border border-gray-300 text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:pointer-events-none"
+                    >
+                        <LayoutGrid size={14} /> Дз · {unsolvedHomework(homework.tasks).length}
+                    </button>
+                )}
 
                 {isTeacher && !isLocal && (
                     <button

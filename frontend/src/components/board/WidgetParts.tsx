@@ -26,11 +26,6 @@ export function normalizeAnswer(value: unknown): string {
     return text !== '' && !Number.isNaN(number) ? String(number) : text;
 }
 
-export function sameAnswers(a: unknown[], b: unknown[]): boolean {
-    const length = Math.max(a.length, b.length);
-    return Array.from({ length }).every((_, i) => normalizeAnswer(a[i]) === normalizeAnswer(b[i]));
-}
-
 export function hasAnswer(answer: unknown[] | undefined): boolean {
     return (answer ?? []).some((v) => String(v ?? '').trim() !== '');
 }
@@ -79,19 +74,6 @@ export function AnswerFields({
                 />
             ))}
         </div>
-    );
-}
-
-export function AttemptArrow({ flipped = false }: { flipped?: boolean }) {
-    return (
-        <svg
-            width="24"
-            height="24"
-            viewBox="0 0 42 46"
-            style={{ fill: 'var(--type-color)', stroke: 'var(--type-color-dark)', transform: flipped ? 'scaleX(-1)' : undefined }}
-        >
-            <path d="M6.25 29.0674C1.25004 26.1806 1.25004 18.9639 6.25 16.0771L28 3.51953C32.9999 0.632905 39.2498 4.24132 39.25 10.0146V35.1299C39.2498 40.9032 32.9999 44.5116 28 41.625L6.25 29.0674Z" strokeWidth="5" />
-        </svg>
     );
 }
 

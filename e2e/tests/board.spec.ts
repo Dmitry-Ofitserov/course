@@ -138,17 +138,15 @@ test('a tutor opens problems side by side with «+» and keeps secret widgets an
         const first = widgets.nth(before);
         await expect(first.getByText('секретно')).toBeVisible();
 
-        const nav = first.getByTitle('Задача 2');
-        const navBox = (await nav.boundingBox())!;
-        expect([navBox.width, navBox.height]).toEqual([28, 28]);
-        expect((await nav.locator('..').boundingBox())!.width).toBe(28);
+        const nav = first.getByLabel('Задача 2', { exact: true });
+        await expect(nav, 'the widget carries the solve page strip').toBeVisible();
         await nav.locator('..').getByRole('button', { name: 'Открыть в новом виджете рядом' }).click();
         await expect(widgets).toHaveCount(before + 2);
         const second = widgets.nth(before + 1);
         const [a, b] = [(await first.boundingBox())!, (await second.boundingBox())!];
         expect(b.x).toBeGreaterThan(a.x + a.width);
         expect(Math.round(b.y)).toBe(Math.round(a.y));
-        await expect(second.getByTitle('Задача 2')).toHaveCSS('border-color', 'rgb(17, 24, 39)');
+        await expect(second.locator('[data-current-problem]').getByLabel('Задача 2', { exact: true })).toBeVisible();
         await expect(second.getByText('секретно')).toBeVisible();
 
         await signIn(student, ANYA);
@@ -157,17 +155,17 @@ test('a tutor opens problems side by side with «+» and keeps secret widgets an
         await expect(seen).toHaveCount(before + 2);
         for (const widget of [seen.nth(before), seen.nth(before + 1)]) {
             await expect(widget.locator('[data-e2e="problem-content"]')).toBeVisible();
-            await expect(widget.locator('select')).toHaveCount(0);
-            await expect(widget.getByTitle(/^Задача \d/)).toHaveCount(0);
-            await expect(widget.getByTitle('Предыдущая попытка')).toHaveCount(0);
+            await expect(widget.locator('[data-e2e="problem-strip"]')).toHaveCount(0);
+            await expect(widget.getByLabel(/^Задача \d/)).toHaveCount(0);
+            await expect(widget.getByLabel('Предыдущая попытка')).toHaveCount(0);
             await expect(widget.getByText('секретно')).toHaveCount(0);
             await expect(widget.locator('.type-secret').first()).toBeVisible();
         }
         await expect(student.getByLabel('Секретно')).toHaveCount(0);
 
         await first.getByRole('button', { name: 'Секретный режим' }).click();
-        await expect(seen.nth(before).locator('select[title="Задание"]')).toBeVisible();
-        await expect(seen.nth(before + 1).locator('select')).toHaveCount(0);
+        await expect(seen.nth(before).locator('[data-e2e="problem-strip"]')).toBeVisible();
+        await expect(seen.nth(before + 1).locator('[data-e2e="problem-strip"]')).toHaveCount(0);
     } finally {
         await student.close();
         while ((await widgets.count()) > before) await page.getByTitle('Удалить виджет').last().click();
@@ -257,13 +255,13 @@ test('a problem widget shows progress and topics, and the tutor answers in it fo
         await page.getByRole('button', { name: 'Задача', exact: true }).click();
         const widget = page.locator('[data-widget]').last();
 
-        await widget.getByTitle('Задача 1').click();
+        await widget.getByLabel('Задача 1', { exact: true }).click();
         const aside = widget.locator('aside');
         await expect(aside.getByText('Дороги', { exact: true })).toBeVisible();
         await expect(aside.getByText('Сумма дорог')).toBeVisible();
-        expect((await aside.locator('.h-\\[80px\\]').boundingBox())!.height, 'the same header as on the solve page').toBe(80);
+        expect(await aside.locator('.h-\\[80px\\]').evaluate((el) => el.offsetHeight), 'the same header as on the solve page').toBe(80);
 
-        await widget.getByTitle(`Задача ${position}`).click();
+        await widget.getByLabel(`Задача ${position}`, { exact: true }).click();
         const field = aside.getByPlaceholder('Введите ответ');
         await field.fill(ANSWER);
         const fieldBox = (await field.boundingBox())!;
@@ -361,5 +359,77 @@ test('the theory widget shows basic theory first and steps through each slide on
     } finally {
         await page.getByTitle('Удалить виджет').last().click();
         await expect(widgets).toHaveCount(before);
+    }
+});
+
+test('the problem widget is the solve page, stays in step for tutor and student and runs the shared code', async ({ page, browser }) => {
+    test.setTimeout(150_000);
+    await signIn(page, TEACHER);
+    const { students } = await api(page, 'GET', '/users/students');
+    const boris = students.find((s: { login: string }) => s.login === BORIS.login);
+    const { id: lessonId } = await api(page, 'POST', '/api/lessons', { student_id: boris.id });
+    await api(page, 'POST', '/api/lessons/homework', { student_id: boris.id, task: 2, variation: 1, level: 1, problem: 1 });
+    const problemId = (await api(page, 'GET', `/users/${boris.id}/progress`))
+        .userProgress.tasks['2'].variations['1'].levels.lvl1.problems[0].id as number;
+    const student = await browser.newPage();
+
+    try {
+        await open(page, '/');
+        await page.getByTitle('Выбрать ученика').click();
+        await page.getByRole('button', { name: BORIS.login, exact: true }).click();
+        await page.locator('aside a[href="/board"]').click();
+        await expect(page.getByText('● онлайн')).toBeVisible();
+        const widgets = page.locator('[data-widget]');
+        const before = await widgets.count();
+
+        await page.getByTitle('Домашнее задание: открыть список задач').click();
+        const popover = page.locator('[data-e2e="homework-popover"]');
+        await popover.getByRole('button', { name: '2.а.1.1' }).click();
+        await expect(popover).toHaveCount(0);
+        await expect(widgets).toHaveCount(before + 1);
+        const widget = widgets.nth(before);
+
+        await expect(widget.locator('[data-e2e="problem-strip"]')).toBeVisible();
+        await expect(widget.locator('[data-e2e="problem-content"]')).toBeVisible();
+        const aside = widget.locator('aside');
+        expect(await aside.locator('.h-\\[80px\\]').evaluate((el) => el.offsetHeight), 'the same header as on the solve page').toBe(80);
+        await expect(aside.getByText('Попытка номер:')).toBeVisible();
+        await expect(aside.locator('.tabular-nums').filter({ hasText: /^1(\/\d+)?$/ }), 'the tutor starts on the student\'s attempt, not the last one').toBeVisible();
+        await expect(aside.getByLabel('Следующая попытка'), 'no attempt past the student\'s frontier').toBeHidden();
+        await expect(aside.getByRole('button', { name: 'Показать' }), 'the correct answer is held back on the board').toBeVisible();
+
+        await signIn(student, BORIS);
+        await openBoard(student);
+        const seen = student.locator('[data-widget]').nth(before);
+        await expect(seen.locator('[data-e2e="problem-strip"]')).toBeVisible();
+
+        await widget.getByTitle('Аналитическое решение', { exact: true }).click();
+        await expect(seen.getByTitle('Добавить файл'), 'the solution tab follows the tutor').toBeVisible();
+        await seen.getByTitle('Код', { exact: true }).click();
+        await expect(widget.locator('.cm-content'), 'and back for the student').toBeVisible();
+
+        await widget.locator('.cm-content').click();
+        await page.keyboard.type('print(6 * 7)');
+        await expect(seen.locator('.cm-content')).toHaveText('print(6 * 7)');
+        await seen.getByRole('button', { name: 'Запустить' }).click();
+        await expect(seen.getByText('42', { exact: true })).toBeVisible({ timeout: 90_000 });
+        await expect(widget.getByText('42', { exact: true }), 'the output reaches the tutor too').toBeVisible();
+        await expect.poll(async () => {
+            const { problems } = await api(page, 'POST', '/api/problems/batch', { problem_ids: [problemId], user_id: boris.id });
+            return problems[problemId][0].content.userSolutions.code;
+        }, { timeout: 10_000 }).toBe('print(6 * 7)');
+
+        await widget.getByTitle('Выбрать задание, вариацию и уровень').click();
+        await widget.locator('select').first().selectOption({ label: '1. Дороги' });
+        await expect(seen.getByLabel('Задача 2', { exact: true })).toBeVisible();
+        await seen.getByLabel('Задача 2', { exact: true }).click();
+        await expect(widget.locator('[data-current-problem]').getByLabel('Задача 2', { exact: true }), 'the problem follows the student').toBeVisible();
+    } finally {
+        await student.close();
+        const { problems } = await api(page, 'POST', '/api/problems/batch', { problem_ids: [problemId], user_id: boris.id });
+        const stamp = problems[problemId]?.[0]?.content?.userSolutions?.codeUpdatedAt;
+        if (stamp) await api(page, 'POST', `/api/problems/${problemId}/code?student_id=${boris.id}`, { attempt_position: 1, code: '', base_updated_at: stamp });
+        while ((await page.locator('[data-widget]').count()) > 0) await page.getByTitle('Удалить виджет').last().click();
+        await api(page, 'DELETE', `/api/lessons/${lessonId}`);
     }
 });

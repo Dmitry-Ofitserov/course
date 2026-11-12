@@ -32,6 +32,7 @@ const WidgetBody = memo(
         if (widget.kind === 'problem') {
             return (
                 <ProblemWidget
+                    widgetId={widget.id}
                     state={widget.state}
                     onState={(state) => onPatch(widget.id, { state })}
                     secret={secret}

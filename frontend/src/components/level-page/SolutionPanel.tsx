@@ -6,7 +6,7 @@ import { useCodeStore } from '@/lib/stores/useCodeStore';
 import { registerPendingWork } from '@/lib/utils/pendingWork';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewStore, useViewedUserId } from '@/lib/stores/useViewStore';
-import { taskTypeOf } from '@/lib/utils/tasks';
+import { typeClassOf, useProblemPlace, type SolutionTab } from './problemLocation';
 import { uploadSolutionFile, updateSolutionFiles, SolutionFileParams } from '@/lib/utils/api';
 import { useLevelLock } from '@/lib/stores/useLevelLock';
 import { AttemptData } from '@/lib/utils/level';
@@ -15,7 +15,7 @@ import TheorySlides from '@/components/theory/TheorySlides';
 const CodeEditor = dynamic(() => import('./CodeEditor'), { ssr: false });
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
-type Tab = 'theory' | 'code' | 'analytical' | 'spreadsheet';
+type Tab = SolutionTab;
 
 const TABS: { key: Tab; Icon: typeof BookOpen; label: string }[] = [
     { key: 'theory', Icon: BookOpen, label: 'Теория' },
@@ -143,8 +143,12 @@ export default function SolutionPanel({
     problemId: number;
     currentAttemptData: AttemptData;
 }) {
-    const [tab, setTab] = useState<Tab>('code');
-    const taskType = taskTypeOf(taskId);
+    const place = useProblemPlace();
+    const [ownTab, setOwnTab] = useState<Tab>('code');
+    const tab = place.setTab ? (place.tab ?? 'code') : ownTab;
+    const setTab = place.setTab ?? setOwnTab;
+    const sharedCode = !!place.codePanel;
+    const tabs = place.secret ? TABS.filter(({ key }) => key !== 'theory') : TABS;
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const authLogin = useAuthStore((s) => s.user?.login);
     const viewedLogin = useViewStore((s) => s.viewedLogin);
@@ -171,22 +175,23 @@ export default function SolutionPanel({
     useEffect(
         () =>
             registerPendingWork({
-                flush: () => (readOnly ? undefined : useCodeStore.getState().save()),
+                flush: () => (readOnly || sharedCode ? undefined : useCodeStore.getState().save()),
                 busy: () => uploadingRef.current > 0,
             }),
-        [readOnly],
+        [readOnly, sharedCode],
     );
 
     useEffect(() => {
-        if (readOnly) return;
+        if (readOnly || sharedCode) return;
         return () => {
             useCodeStore.getState().save();
         };
-    }, [readOnly]);
+    }, [readOnly, sharedCode]);
 
     useEffect(() => {
+        if (sharedCode) return;
         setContext(problemId, attempt, initialCode, studentId, initialCodeStamp);
-    }, [problemId, attempt, initialCode, studentId, initialCodeStamp, setContext]);
+    }, [problemId, attempt, initialCode, studentId, initialCodeStamp, setContext, sharedCode]);
 
     useEffect(() => {
         setAnalyticalFiles(userSolutions?.analytical ?? []);
@@ -194,7 +199,7 @@ export default function SolutionPanel({
     }, [problemId, attempt, userSolutions]);
 
     useEffect(() => {
-        if (readOnly || !dirty) {
+        if (readOnly || !dirty || sharedCode) {
             setSecondsLeft(0);
             return;
         }
@@ -202,7 +207,7 @@ export default function SolutionPanel({
         const interval = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
         const timeout = setTimeout(() => { save(); }, 10000);
         return () => { clearInterval(interval); clearTimeout(timeout); };
-    }, [code, savedCode, readOnly, dirty, save]);
+    }, [code, savedCode, readOnly, dirty, save, sharedCode]);
 
     const handleFiles = async (files: FileList | null, type: 'analytical' | 'spreadsheet') => {
         if (!files || readOnly) return;
@@ -259,8 +264,8 @@ export default function SolutionPanel({
     return (
         <div className="h-full flex flex-col bg-[var(--bg-light)] text-black rounded-[10px] overflow-hidden" style={{ boxShadow: 'var(--shadow-s)' }}>
             <div className="flex items-start justify-between">
-                <div className={`type-${taskType} flex h-[34px] w-fit rounded-br-[20px] overflow-hidden`}>
-                    {TABS.map(({ key, Icon, label }) => (
+                <div className={`${typeClassOf(place, taskId)} flex h-[34px] w-fit rounded-br-[20px] overflow-hidden`}>
+                    {tabs.map(({ key, Icon, label }) => (
                         <button
                             key={key}
                             onClick={() => setTab(key)}
@@ -276,7 +281,7 @@ export default function SolutionPanel({
                         </button>
                     ))}
                 </div>
-                {tab === 'code' && !readOnly && (
+                {tab === 'code' && !readOnly && !sharedCode && (
                     <button
                         onClick={save}
                         disabled={!dirty}
@@ -293,13 +298,15 @@ export default function SolutionPanel({
             </div>
 
             <div className="flex-1 min-h-0">
-                {tab === 'theory' && (
+                {tab === 'theory' && !place.secret && (
                     <div className="h-full overflow-auto [scrollbar-gutter:stable] p-4">
                         <TheorySlides taskId={taskId} isTeacher={viewOnly} heading="" />
                     </div>
                 )}
 
-                {tab === 'code' && (
+                {tab === 'code' && place.codePanel?.(problemId, attempt, levelLock.locked)}
+
+                {tab === 'code' && !sharedCode && (
                     <div className="h-full flex flex-col">
                         {conflict && (
                             <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border-b border-red-200 text-xs text-red-700">
