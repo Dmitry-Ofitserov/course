@@ -18,7 +18,7 @@ import { Eye, EyeOff, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import FitText from '@/components/FitText';
 
-function TagChip({ tag, learned, basic, subject, href }: { tag: TagInfo; learned: boolean; basic: boolean; subject: ReturnType<typeof tagSubject>; href: string }) {
+function TagChip({ tag, learned, subject, href }: { tag: TagInfo; learned: boolean; subject: ReturnType<typeof tagSubject>; href: string }) {
     const fresh = useFreshStyle(`tag:${tag.id}`);
     return (
         <TooltipTarget as="div" subject={subject} className="min-w-0 flex rounded-[8px]">
@@ -28,10 +28,8 @@ function TagChip({ tag, learned, basic, subject, href }: { tag: TagInfo; learned
                 style={{
                     ...fresh.style,
                     backgroundColor: learned ? 'var(--success)' : 'white',
-                    border: learned
-                        ? '1.5px solid var(--success-dark)'
-                        : `1.5px dashed ${basic ? 'var(--type-color-dark)' : '#9a9a9a'}`,
-                    color: learned ? 'var(--text)' : basic ? '#111827' : '#404040',
+                    border: `1.5px solid ${learned ? 'var(--success-dark)' : 'transparent'}`,
+                    color: learned ? 'var(--text)' : '#404040',
                 }}
             >
                 {tag.title}
@@ -83,7 +81,6 @@ function TopicCellBox({
                     key={tag.id}
                     tag={tag}
                     learned={tagLearned(tag, solved)}
-                    basic={Boolean(topic.basic)}
                     subject={tagSubject(tag.id, taskId, variationKey, tag.title, variations)}
                     href={problemHref(taskId, variationKey, markedPosition(variation, cell.level, tag.problems))}
                 />

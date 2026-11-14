@@ -169,7 +169,7 @@ export default function TooltipView({
             {subject.basic && (
                 <div
                     className="rounded-[10px] px-[10px] py-[5px] font-content text-center text-[var(--text)]"
-                    style={{ backgroundColor: 'var(--type-color-light)', border: '1.5px dashed var(--type-color-dark)' }}
+                    style={{ backgroundColor: 'var(--type-color-light)' }}
                 >
                     Базовая теория: к реальным задачам экзамена не относится
                 </div>

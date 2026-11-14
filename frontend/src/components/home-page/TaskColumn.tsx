@@ -75,7 +75,7 @@ export default function TaskColumn({
         </div>
       ) : (
         <div
-          className="flex h-[25px] items-center justify-center rounded-t-[15px] bg-[var(--type-color-dark)] text-[11px] font-semibold"
+          className="flex h-[25px] items-center justify-center rounded-t-[15px] bg-[var(--type-color-dark)] text-[11px] font-semibold [--tip-gap:0px]"
           {...groupHover}
         >
           {group.title}

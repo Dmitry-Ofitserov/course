@@ -50,7 +50,10 @@ export default function TaskCard({ id, title, progress, medals = [], editing, on
         <div className="relative rounded-md w-[180px]">
 
             <CardLink href={`/tasks/${id}`} label={`Task ${id}: ${title}`} disabled={inert}>
-                <div className={`${readOnly ? "" : "interactable-element "}h-[45px] bg-white rounded-[6px] flex flex-1 border-2 border-gray-200`}>
+                <div
+                    className={`${readOnly ? "" : "interactable-element "}h-[45px] bg-white rounded-[6px] flex flex-1 border-2 border-gray-200`}
+                    {...(editing ? {} : taskHover)}
+                >
                     <div
                             className="flex items-center justify-center w-[44px] border-r-2 border-gray-200 rounded-l-[8px]"
                             style={{ '--char-count': id.toString().length } as React.CSSProperties}
@@ -78,10 +81,8 @@ export default function TaskCard({ id, title, progress, medals = [], editing, on
                                 </span>
                             </div>
                         ) : (
-                            <div className="rounded-[6px]" {...taskHover}>
-                                <div className="flex items-center justify-center h-[32px] px-1 text-[12px] font-medium text-center leading-[14px] overflow-hidden break-words text-ellipsis text-black">
-                                    {title}
-                                </div>
+                            <div className="flex items-center justify-center h-[32px] px-1 text-[12px] font-medium text-center leading-[14px] overflow-hidden break-words text-ellipsis text-black">
+                                {title}
                             </div>
                         )}
                         <div className="flex justify-center">
@@ -106,7 +107,7 @@ export default function TaskCard({ id, title, progress, medals = [], editing, on
                         return (
                             <TooltipTarget
                                 key={variationOrder}
-                                className="relative inline-flex rounded-full"
+                                className="relative inline-flex rounded-full transition-transform duration-150 hover:scale-125 hover:z-10"
                                 subject={variation.id != null
                                     ? variationSubject(variation.id, id, variationOrder, variation.title, variations)
                                     : null}
@@ -115,7 +116,7 @@ export default function TaskCard({ id, title, progress, medals = [], editing, on
                                     href={`/tasks/${id}/variations/${variationOrder}/levels/${level}?problem=${position}`}
                                     label={`Задание ${id}, вариация ${variationOrder}, уровень ${level}`}
                                     disabled={inert}
-                                    className="block transition-transform duration-150 hover:scale-125"
+                                    className="block"
                                 >
                                     <img
                                         src={`/medals/${variation.curlvl}.svg`}

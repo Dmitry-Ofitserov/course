@@ -455,15 +455,18 @@ header {
   from {
     background-color: var(--gold);
     border-color: var(--gold-dark);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 80%, transparent);
+    box-shadow: 0 0 0 3px var(--fresh-ring);
   }
   35% {
     background-color: var(--gold);
     border-color: var(--gold-dark);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 80%, transparent);
+    box-shadow: 0 0 0 3px var(--fresh-ring);
   }
 }
-.mark-fresh { animation: mark-fresh 6s ease-in-out both; }
+.mark-fresh {
+  --fresh-ring: color-mix(in srgb, var(--gold) 80%, transparent);
+  animation: mark-fresh 6s ease-in-out both;
+}
 
 @layer base {
   [data-tip] { position: relative; }
@@ -471,7 +474,7 @@ header {
 [data-tip] {
   --tip-ink: color-mix(in srgb, var(--type-color-dark, #9a9a9a), black 35%);
   outline: 1.5px solid transparent;
-  outline-offset: 1px;
+  outline-offset: var(--tip-gap, 2px);
 }
 [data-tip]:hover { outline-color: var(--tip-ink); }
 [data-tip]::before,
@@ -483,8 +486,8 @@ header {
   pointer-events: none;
 }
 @keyframes tip-sonar {
-  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tip-ink) 60%, transparent); }
-  to { box-shadow: 0 0 0 11px color-mix(in srgb, var(--tip-ink) 0%, transparent); }
+  from { box-shadow: 0 0 0 0 var(--tip-ink); opacity: 0.7; }
+  to { box-shadow: 0 0 0 11px var(--tip-ink); opacity: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-tip]:hover::after { animation: tip-sonar 2s ease-out infinite; }

@@ -11,7 +11,7 @@ import { problemMarks, solvedSet, tagLearned, topicComplete, useFreshStyle } fro
 import { variationLayerShown, variationLetter } from '@/lib/utils/level';
 import { typeClassOf, useProblemPlace } from './problemLocation';
 
-function TagRow({ tag, learned, basic, subject }: { tag: TagInfo; learned: boolean; basic: boolean; subject: ReturnType<typeof tagSubject> }) {
+function TagRow({ tag, learned, subject }: { tag: TagInfo; learned: boolean; subject: ReturnType<typeof tagSubject> }) {
     const fresh = useFreshStyle(`tag:${tag.id}`);
     return (
         <TooltipTarget
@@ -21,10 +21,8 @@ function TagRow({ tag, learned, basic, subject }: { tag: TagInfo; learned: boole
             style={{
                 ...(learned ? fresh.style : {}),
                 backgroundColor: 'white',
-                border: learned
-                    ? '1.5px solid var(--success-dark)'
-                    : `1.5px dashed ${basic ? 'var(--type-color-dark)' : '#8c8c8c'}`,
-                color: learned ? 'var(--success-text)' : basic ? '#111827' : '#404040',
+                border: `1.5px solid ${learned ? 'var(--success-dark)' : 'transparent'}`,
+                color: learned ? 'var(--success-text)' : '#404040',
             }}
         >
             {learned && <Check size={13} strokeWidth={3} className="shrink-0" />}
@@ -67,7 +65,7 @@ function TopicBox({
             {tags.length > 0 && (
                 <div className="flex flex-col gap-1.5 p-2">
                     {tags.map((tag) => (
-                        <TagRow key={tag.id} tag={tag} learned={tagLearned(tag, solved)} basic={Boolean(topic.basic)} subject={subjects.tag(tag)} />
+                        <TagRow key={tag.id} tag={tag} learned={tagLearned(tag, solved)} subject={subjects.tag(tag)} />
                     ))}
                 </div>
             )}
