@@ -465,4 +465,30 @@ header {
 }
 .mark-fresh { animation: mark-fresh 6s ease-in-out both; }
 
+@layer base {
+  [data-tip] { position: relative; }
+}
+[data-tip] {
+  --tip-ink: color-mix(in srgb, var(--type-color-dark, #9a9a9a), black 35%);
+  outline: 1.5px solid transparent;
+  outline-offset: 1px;
+}
+[data-tip]:hover { outline-color: var(--tip-ink); }
+[data-tip]::before,
+[data-tip]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+@keyframes tip-sonar {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tip-ink) 60%, transparent); }
+  to { box-shadow: 0 0 0 11px color-mix(in srgb, var(--tip-ink) 0%, transparent); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-tip]:hover::after { animation: tip-sonar 2s ease-out infinite; }
+  [data-tip]:hover::before { animation: tip-sonar 2s ease-out 1s infinite; }
+}
+
 .thin-scroll { scrollbar-width: thin; scrollbar-color: var(--bg-super-dark) transparent; }

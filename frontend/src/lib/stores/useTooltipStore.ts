@@ -31,6 +31,7 @@ export interface TooltipSubject {
     title: string;
     taskType: TooltipTaskType;
     progress?: TooltipProgress;
+    basic?: boolean;
 }
 
 export interface TooltipEntry {
@@ -136,18 +137,9 @@ export const useTooltipStore = create<TooltipStore>((set, get) => ({
     setPinned: (pinned) => set({ pinned }),
 }));
 
-let openTimer: ReturnType<typeof setTimeout> | null = null;
 let closeTimer: ReturnType<typeof setTimeout> | null = null;
 
-const OPEN_DELAY_MS = 250;
 const CLOSE_DELAY_MS = 200;
-
-function clearOpenTimer() {
-    if (openTimer) {
-        clearTimeout(openTimer);
-        openTimer = null;
-    }
-}
 
 export function keepTooltip() {
     if (closeTimer) {
@@ -160,17 +152,11 @@ export function requestTooltip(subject: TooltipSubject, side: 'left' | 'right') 
     const { active, editing, pinned } = useTooltipStore.getState();
     if (editing || pinned) return;
     keepTooltip();
-    clearOpenTimer();
     if (active && active.type === subject.type && active.key === subject.key) return;
-    const delay = active ? 0 : OPEN_DELAY_MS;
-    openTimer = setTimeout(() => {
-        openTimer = null;
-        useTooltipStore.getState().show(subject, side);
-    }, delay);
+    useTooltipStore.getState().show(subject, side);
 }
 
 export function releaseTooltip() {
-    clearOpenTimer();
     keepTooltip();
     closeTimer = setTimeout(() => {
         closeTimer = null;
@@ -179,7 +165,6 @@ export function releaseTooltip() {
 }
 
 export function closeTooltipNow() {
-    clearOpenTimer();
     keepTooltip();
     useTooltipStore.setState({ active: null, editing: false, pinned: false });
 }

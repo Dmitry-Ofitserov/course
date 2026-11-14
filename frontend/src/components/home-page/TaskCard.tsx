@@ -78,11 +78,10 @@ export default function TaskCard({ id, title, progress, medals = [], editing, on
                                 </span>
                             </div>
                         ) : (
-                            <div
-                                className="flex items-center justify-center h-[32px] px-1 text-[12px] font-medium text-center leading-[14px] overflow-hidden break-words text-ellipsis text-black"
-                                {...taskHover}
-                            >
-                                {title}
+                            <div className="rounded-[6px]" {...taskHover}>
+                                <div className="flex items-center justify-center h-[32px] px-1 text-[12px] font-medium text-center leading-[14px] overflow-hidden break-words text-ellipsis text-black">
+                                    {title}
+                                </div>
                             </div>
                         )}
                         <div className="flex justify-center">
@@ -107,7 +106,7 @@ export default function TaskCard({ id, title, progress, medals = [], editing, on
                         return (
                             <TooltipTarget
                                 key={variationOrder}
-                                className="relative inline-flex"
+                                className="relative inline-flex rounded-full"
                                 subject={variation.id != null
                                     ? variationSubject(variation.id, id, variationOrder, variation.title, variations)
                                     : null}

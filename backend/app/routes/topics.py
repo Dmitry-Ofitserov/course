@@ -18,6 +18,11 @@ class TitlePayload(BaseModel):
     title: str
 
 
+class TopicUpdate(BaseModel):
+    title: Optional[str] = None
+    is_basic: Optional[bool] = None
+
+
 class TagUpdate(BaseModel):
     title: Optional[str] = None
     topic_id: Optional[int] = None
@@ -50,7 +55,7 @@ async def _require_variation(conn, variation_id: int) -> None:
 
 
 async def _topic(conn, topic_id: int):
-    row = await conn.fetchrow("SELECT id, title, variation_id, position FROM topics WHERE id = $1", topic_id)
+    row = await conn.fetchrow("SELECT id, title, variation_id, position, is_basic FROM topics WHERE id = $1", topic_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Тема не найдена")
     return row
@@ -154,6 +159,7 @@ async def variation_topics(
         result.append({
             "id": topic["id"],
             "title": topic["title"] or "",
+            "basic": topic["is_basic"],
             "problems": sorted(set(data["topic_problems"].get(topic["id"], []))),
             "tags": [
                 {
@@ -194,18 +200,21 @@ async def create_topic(
 
 
 @router.patch("/{topic_id}")
-async def rename_topic(
+async def update_topic(
     topic_id: int,
-    payload: TitlePayload,
+    payload: TopicUpdate,
     teacher: User = Depends(current_teacher),
     conn: asyncpg.Connection = Depends(get_db),
 ):
     topic = await _topic(conn, topic_id)
-    title = _clean_title(payload.title, "темы")
-    await _assert_free_topic_title(conn, topic["variation_id"], title, topic_id)
-    await conn.execute("UPDATE topics SET title = $1 WHERE id = $2", title, topic_id)
+    title = topic["title"] or ""
+    if payload.title is not None:
+        title = _clean_title(payload.title, "темы")
+        await _assert_free_topic_title(conn, topic["variation_id"], title, topic_id)
+    basic = topic["is_basic"] if payload.is_basic is None else payload.is_basic
+    await conn.execute("UPDATE topics SET title = $1, is_basic = $2 WHERE id = $3", title, basic, topic_id)
     await staging.bump_version(conn)
-    return {"id": topic_id, "title": title}
+    return {"id": topic_id, "title": title, "basic": basic}
 
 
 @router.delete("/{topic_id}")

@@ -166,6 +166,15 @@ export default function TooltipView({
                 <LevelStats medal={subject.progress.medal ?? 0} levels={subject.progress.levels} />
             )}
 
+            {subject.basic && (
+                <div
+                    className="rounded-[10px] px-[10px] py-[5px] font-content text-center text-[var(--text)]"
+                    style={{ backgroundColor: 'var(--type-color-light)', border: '1.5px dashed var(--type-color-dark)' }}
+                >
+                    Базовая теория: к реальным задачам экзамена не относится
+                </div>
+            )}
+
             {isHidden && (
                 <div className="font-muted text-center text-[var(--text-muted)]">
                     Скрыта от учеников

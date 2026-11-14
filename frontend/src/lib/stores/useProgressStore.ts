@@ -49,6 +49,7 @@ export interface TagInfo {
 export interface TopicInfo {
     id: number;
     title: string;
+    basic?: boolean;
     level: number | null;
     total: number;
     problems: number[];

@@ -181,6 +181,10 @@ def create_topic(variation_id, title):
     return call("POST", f"/api/topics/variations/{variation_id}", {"title": title})["id"]
 
 
+def set_topic_basic(topic_id, basic=True):
+    return call("PATCH", f"/api/topics/{topic_id}", {"is_basic": basic})
+
+
 def create_tag(topic_id, title):
     return call("POST", f"/api/topics/{topic_id}/tags", {"title": title})["id"]
 

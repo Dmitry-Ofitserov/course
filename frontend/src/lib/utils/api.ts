@@ -1847,6 +1847,7 @@ export interface EditableTag {
 export interface EditableTopic {
     id: number;
     title: string;
+    basic: boolean;
     problems: number[];
     tags: EditableTag[];
 }
@@ -1880,6 +1881,8 @@ export const createTopic = (variationId: number, title: string) =>
     topicCall<{ id: number; title: string }>(`/variations/${variationId}`, 'POST', { title });
 export const renameTopic = (topicId: number, title: string) =>
     topicCall<{ id: number; title: string }>(`/${topicId}`, 'PATCH', { title });
+export const setTopicBasic = (topicId: number, basic: boolean) =>
+    topicCall<{ id: number; title: string; basic: boolean }>(`/${topicId}`, 'PATCH', { is_basic: basic });
 export const deleteTopic = (topicId: number) => topicCall<{ status: string }>(`/${topicId}`, 'DELETE');
 export const moveTopic = (topicId: number, direction: 'up' | 'down') =>
     topicCall<{ status: string }>(`/${topicId}/move?direction=${direction}`, 'POST');

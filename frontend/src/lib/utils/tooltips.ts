@@ -254,6 +254,21 @@ export function subjectProgress(
     return undefined;
 }
 
+export function subjectBasic(subject: TooltipSubject, completionData: CompletionData | null): boolean {
+    if (subject.type !== 'topic' && subject.type !== 'tag') return false;
+    for (const task of Object.values(completionData?.tasks || {})) {
+        for (const variation of Object.values(task.variations || {})) {
+            for (const topic of variation.topics ?? []) {
+                const found = subject.type === 'topic'
+                    ? String(topic.id) === subject.key
+                    : topic.tags.some((tag) => String(tag.id) === subject.key);
+                if (found) return Boolean(topic.basic);
+            }
+        }
+    }
+    return false;
+}
+
 export function soleVariationTaskKey(completionData: CompletionData | null, variationId: string): string | null {
     for (const [taskId, task] of Object.entries(completionData?.tasks || {})) {
         const variations = Object.values(task.variations || {});

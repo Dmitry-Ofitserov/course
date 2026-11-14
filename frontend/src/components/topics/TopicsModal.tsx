@@ -17,6 +17,7 @@ import {
     moveTopic,
     renameTopic,
     setProblemMarks,
+    setTopicBasic,
     updateTag,
 } from '@/lib/utils/api';
 import { useTooltipStore } from '@/lib/stores/useTooltipStore';
@@ -207,10 +208,10 @@ export default function TopicsModal({
         });
     };
 
-    const openTooltip = (kind: 'topic' | 'tag', id: number, name: string) => {
+    const openTooltip = (kind: 'topic' | 'tag', id: number, name: string, basic: boolean) => {
         const make = kind === 'topic' ? topicSubject : tagSubject;
         useTooltipStore.setState({
-            active: make(id, taskId, variationOrder, name, variations),
+            active: { ...make(id, taskId, variationOrder, name, variations), basic },
             side: 'left',
             editing: true,
             pinned: true,
@@ -277,7 +278,7 @@ export default function TopicsModal({
                         {problemLinks(tag.problems)}
                     </div>
                     <div className="flex flex-wrap gap-2 pt-1">
-                        <button type="button" onClick={() => openTooltip('tag', tag.id, tag.title)} className="h-8 px-2.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-[13px] font-semibold flex items-center gap-1">
+                        <button type="button" onClick={() => openTooltip('tag', tag.id, tag.title, topic.basic)} className="h-8 px-2.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-[13px] font-semibold flex items-center gap-1">
                             <Info size={14} /> Подсказка
                         </button>
                         <button type="button" disabled={index <= 0 || busy} onClick={() => run(() => moveTag(tag.id, 'up'))} className="h-8 px-2 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-40" title="Раньше в теме">
@@ -309,6 +310,20 @@ export default function TopicsModal({
                         value={selectedTopic.title}
                         onSave={(name) => run(() => renameTopic(selectedTopic.id, name))}
                     />
+                    <label className="flex items-start gap-2 text-[13px] text-gray-700 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            className="mt-[3px]"
+                            checked={selectedTopic.basic}
+                            disabled={busy}
+                            onChange={(e) => run(() => setTopicBasic(selectedTopic.id, e.target.checked))}
+                        />
+                        <span>
+                            <span className="font-semibold text-gray-900">Базовая теория</span>
+                            <br />
+                            Общие приёмы перед реальными заданиями. Тема и её условия рисуются светлым оттенком цвета задания.
+                        </span>
+                    </label>
                     <div className="flex flex-col gap-1.5">
                         <div className="text-[12.5px] font-semibold text-gray-700">Задачи с этой темой</div>
                         {problemLinks(selectedTopic.problems)}
@@ -319,7 +334,7 @@ export default function TopicsModal({
                         </p>
                     )}
                     <div className="flex flex-wrap gap-2 pt-1">
-                        <button type="button" onClick={() => openTooltip('topic', selectedTopic.id, selectedTopic.title)} className="h-8 px-2.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-[13px] font-semibold flex items-center gap-1">
+                        <button type="button" onClick={() => openTooltip('topic', selectedTopic.id, selectedTopic.title, selectedTopic.basic)} className="h-8 px-2.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-[13px] font-semibold flex items-center gap-1">
                             <Info size={14} /> Подсказка
                         </button>
                         <div className="flex-1" />
@@ -399,6 +414,11 @@ export default function TopicsModal({
                                     >
                                         {topic.title}
                                     </button>
+                                    {topic.basic && (
+                                        <span className="shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--type-code-light)] border border-dashed border-[var(--type-code-dark)]">
+                                            базовая теория
+                                        </span>
+                                    )}
                                     {problemId != null && (
                                         <label className="shrink-0 flex items-center gap-1.5 text-[12.5px] font-semibold px-2 cursor-pointer">
                                             <input type="checkbox" checked={marked(topic)} disabled={busy} onChange={() => toggleTopic(topic)} />

@@ -30,6 +30,16 @@ class TestEditing:
         await topic(teacher, second, "Работа с разрядами")
         assert [t["title"] for t in await teacher_topics(teacher, first)] == ["Работа с разрядами"]
 
+    async def test_a_topic_can_be_marked_as_basic_theory(self, content, teacher):
+        variation = await content.variation(task=5)
+        basics = await topic(teacher, variation, "Базовая теория")
+        assert (await teacher_topics(teacher, variation))[0]["basic"] is False
+        changed = await teacher.ok("PATCH", f"/api/topics/{basics}", json={"is_basic": True})
+        assert changed == {"id": basics, "title": "Базовая теория", "basic": True}
+        await teacher.ok("PATCH", f"/api/topics/{basics}", json={"title": "Азы"})
+        assert [(t["title"], t["basic"]) for t in await teacher_topics(teacher, variation)] == [("Азы", True)]
+        assert (await my_variation(teacher, 5, variation.position))["topics"][0]["basic"] is True
+
     async def test_tags_are_unique_across_the_variations_topics(self, content, teacher):
         variation = await content.variation(task=5)
         digits = await topic(teacher, variation, "Разряды")

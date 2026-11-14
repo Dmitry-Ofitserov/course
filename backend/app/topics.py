@@ -18,7 +18,7 @@ def problem_closed(progress, solved_attempt, reopened) -> bool:
 
 
 async def load(conn) -> dict:
-    topics = await conn.fetch("SELECT id, title, variation_id, position FROM topics ORDER BY position, id")
+    topics = await conn.fetch("SELECT id, title, variation_id, position, is_basic FROM topics ORDER BY position, id")
     tags = await conn.fetch("SELECT id, topic_id, title, position FROM tags ORDER BY position, id")
     topic_links = await conn.fetch("SELECT topic_id, task_tree_id FROM topics_has_task_tree")
     tag_links = await conn.fetch("SELECT tag_id, task_tree_id FROM tags_has_task_tree")
@@ -72,6 +72,7 @@ def variation_topics(data: dict, variation_id: int, problems: dict, reveal_all: 
         result.append({
             "id": topic["id"],
             "title": topic["title"] or "",
+            "basic": topic["is_basic"],
             "level": min(problems[p].level for p in members) if members else None,
             "total": len(members),
             "problems": [p for p in members if reveal_all or problems[p].closed],

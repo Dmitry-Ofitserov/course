@@ -18,18 +18,20 @@ import { Eye, EyeOff, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import FitText from '@/components/FitText';
 
-function TagChip({ tag, learned, subject, href }: { tag: TagInfo; learned: boolean; subject: ReturnType<typeof tagSubject>; href: string }) {
+function TagChip({ tag, learned, basic, subject, href }: { tag: TagInfo; learned: boolean; basic: boolean; subject: ReturnType<typeof tagSubject>; href: string }) {
     const fresh = useFreshStyle(`tag:${tag.id}`);
     return (
-        <TooltipTarget as="div" subject={subject} className="min-w-0 flex">
+        <TooltipTarget as="div" subject={subject} className="min-w-0 flex rounded-[8px]">
             <Link
                 href={href}
                 className={`interactable-element flex-1 min-w-0 rounded-[8px] px-2.5 py-1.5 text-[13px] font-medium leading-[1.3] no-underline ${fresh.className}`}
                 style={{
                     ...fresh.style,
                     backgroundColor: learned ? 'var(--success)' : 'white',
-                    border: learned ? '1.5px solid var(--success-dark)' : '1.5px dashed #9a9a9a',
-                    color: learned ? 'var(--text)' : '#404040',
+                    border: learned
+                        ? '1.5px solid var(--success-dark)'
+                        : `1.5px dashed ${basic ? 'var(--type-color-dark)' : '#9a9a9a'}`,
+                    color: learned ? 'var(--text)' : basic ? '#111827' : '#404040',
                 }}
             >
                 {tag.title}
@@ -66,7 +68,13 @@ function TopicCellBox({
             className={`rounded-[10px] p-[7px] grid grid-cols-2 gap-1.5 content-start ${cell.complete ? fresh.className : ''}`}
             style={{
                 ...(cell.complete ? fresh.style : {}),
-                backgroundColor: empty ? 'transparent' : cell.complete ? 'var(--success-light)' : 'rgba(255,255,255,0.65)',
+                backgroundColor: empty
+                    ? 'transparent'
+                    : cell.complete
+                        ? 'var(--success-light)'
+                        : topic.basic
+                            ? 'color-mix(in srgb, var(--type-color-light) 55%, transparent)'
+                            : 'rgba(255,255,255,0.65)',
                 border: '1.5px solid transparent',
             }}
         >
@@ -75,6 +83,7 @@ function TopicCellBox({
                     key={tag.id}
                     tag={tag}
                     learned={tagLearned(tag, solved)}
+                    basic={Boolean(topic.basic)}
                     subject={tagSubject(tag.id, taskId, variationKey, tag.title, variations)}
                     href={problemHref(taskId, variationKey, markedPosition(variation, cell.level, tag.problems))}
                 />
@@ -334,12 +343,12 @@ export default function VariationGrid({
                                     <TooltipTarget
                                         as="div"
                                         subject={topicSubject(topic.id, taskId, variationKey, topic.title, variations)}
-                                        className="flex"
+                                        className="flex rounded-[10px]"
                                     >
                                         <Link
                                             href={problemHref(taskId, variationKey, markedPosition(variation, topic.level, topic.problems))}
                                             className="interactable-element flex-1 rounded-[10px] px-3.5 py-2.5 text-[14px] font-semibold leading-[1.3] text-gray-900 no-underline"
-                                            style={{ backgroundColor: 'var(--type-color-dark)' }}
+                                            style={{ backgroundColor: topic.basic ? 'var(--type-color-light)' : 'var(--type-color-dark)' }}
                                         >
                                             {topic.title}
                                         </Link>

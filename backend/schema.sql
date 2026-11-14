@@ -34,7 +34,8 @@ CREATE TABLE topics (
     title text,
     id serial PRIMARY KEY,
     variation_id integer NOT NULL REFERENCES task_tree(id),
-    position integer NOT NULL DEFAULT 0
+    position integer NOT NULL DEFAULT 0,
+    is_basic boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE topics_has_task_tree (

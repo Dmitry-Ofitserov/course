@@ -9,8 +9,9 @@ import { useViewedUserId } from '@/lib/stores/useViewStore';
 import { tagSubject, topicSubject } from '@/lib/utils/tooltips';
 import { problemMarks, solvedSet, tagLearned, topicComplete, useFreshStyle } from '@/lib/utils/topics';
 import { variationLayerShown, variationLetter } from '@/lib/utils/level';
+import { typeClassOf, useProblemPlace } from './problemLocation';
 
-function TagRow({ tag, learned, subject }: { tag: TagInfo; learned: boolean; subject: ReturnType<typeof tagSubject> }) {
+function TagRow({ tag, learned, basic, subject }: { tag: TagInfo; learned: boolean; basic: boolean; subject: ReturnType<typeof tagSubject> }) {
     const fresh = useFreshStyle(`tag:${tag.id}`);
     return (
         <TooltipTarget
@@ -20,8 +21,10 @@ function TagRow({ tag, learned, subject }: { tag: TagInfo; learned: boolean; sub
             style={{
                 ...(learned ? fresh.style : {}),
                 backgroundColor: 'white',
-                border: learned ? '1.5px solid var(--success-dark)' : '1.5px dashed #8c8c8c',
-                color: learned ? 'var(--success-text)' : '#404040',
+                border: learned
+                    ? '1.5px solid var(--success-dark)'
+                    : `1.5px dashed ${basic ? 'var(--type-color-dark)' : '#8c8c8c'}`,
+                color: learned ? 'var(--success-text)' : basic ? '#111827' : '#404040',
             }}
         >
             {learned && <Check size={13} strokeWidth={3} className="shrink-0" />}
@@ -46,7 +49,7 @@ function TopicBox({
     const fresh = useFreshStyle(`topic:${topic.id}`);
     return (
         <div
-            className={`shrink-0 rounded-[10px] overflow-hidden ${complete ? fresh.className : ''}`}
+            className={`shrink-0 rounded-[10px] ${complete ? fresh.className : ''}`}
             style={{
                 ...(complete ? fresh.style : {}),
                 backgroundColor: complete ? 'var(--success-light)' : 'color-mix(in srgb, var(--bg-dark) 50%, white)',
@@ -56,15 +59,15 @@ function TopicBox({
             <TooltipTarget
                 as="div"
                 subject={subjects.topic}
-                className="px-2.5 py-1.5 text-[13.5px] font-semibold leading-[1.25]"
-                style={{ backgroundColor: complete ? 'var(--success)' : 'var(--bg-dark)' }}
+                className={`px-2.5 py-1.5 text-[13.5px] font-semibold leading-[1.25] ${tags.length > 0 ? 'rounded-t-[8.5px]' : 'rounded-[8.5px]'}`}
+                style={{ backgroundColor: complete ? 'var(--success)' : topic.basic ? 'var(--type-color)' : 'var(--bg-dark)' }}
             >
                 {topic.title}
             </TooltipTarget>
             {tags.length > 0 && (
                 <div className="flex flex-col gap-1.5 p-2">
                     {tags.map((tag) => (
-                        <TagRow key={tag.id} tag={tag} learned={tagLearned(tag, solved)} subject={subjects.tag(tag)} />
+                        <TagRow key={tag.id} tag={tag} learned={tagLearned(tag, solved)} basic={Boolean(topic.basic)} subject={subjects.tag(tag)} />
                     ))}
                 </div>
             )}
@@ -93,6 +96,7 @@ export default function ProblemTopics({
     const viewedUserId = useViewedUserId();
     const [editing, setEditing] = useState(false);
     const variation = variations?.[variationOrder];
+    const typeClass = typeClassOf(useProblemPlace(), taskId);
 
     if (!isTeacher && !closed) {
         return (
@@ -112,7 +116,7 @@ export default function ProblemTopics({
     });
 
     return (
-        <div className="px-[10px] flex flex-col gap-2">
+        <div className={`${typeClass} px-[10px] flex flex-col gap-2`}>
             {isTeacher && variation?.id != null && (
                 <button
                     type="button"
