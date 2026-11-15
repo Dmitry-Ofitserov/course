@@ -70,18 +70,18 @@ test('the shape tools draw rectangles, squares, ellipses, circles, triangles, li
 
     await pick(/^Прямоугольник/);
     await drag(page, [500, 300], [620, 360]);
-    for (const [x, y] of [[500, 330], [620, 330], [560, 300], [560, 360]]) expect(await inkAt(page, x, y), `rectangle edge ${x},${y}`).toBe(true);
+    for (const [x, y] of [[502, 330], [618, 330], [560, 302], [560, 358]]) expect(await inkAt(page, x, y), `rectangle edge ${x},${y}`).toBe(true);
     expect(await inkAt(page, 560, 330), 'a rectangle is an outline').toBe(false);
     await drag(page, [700, 300], [820, 340], true);
-    expect(await inkAt(page, 760, 420), 'shift makes it a square').toBe(true);
+    expect(await inkAt(page, 760, 418), 'shift makes it a square').toBe(true);
 
     await pick(/^Эллипс/);
     await drag(page, [500, 450], [620, 510]);
-    expect(await inkAt(page, 560, 450)).toBe(true);
-    expect(await inkAt(page, 620, 480)).toBe(true);
+    expect(await inkAt(page, 560, 452)).toBe(true);
+    expect(await inkAt(page, 618, 480)).toBe(true);
     expect(await inkAt(page, 500, 450), 'an ellipse misses its box corner').toBe(false);
     await drag(page, [700, 450], [820, 470], true);
-    expect(await inkAt(page, 760, 570), 'shift makes it a circle').toBe(true);
+    expect(await inkAt(page, 760, 568), 'shift makes it a circle').toBe(true);
 
     await pick(/^Треугольник/);
     await drag(page, [900, 300], [1000, 380]);

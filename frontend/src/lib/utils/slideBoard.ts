@@ -1,13 +1,27 @@
 import { escapeAttribute, pairImages, soleImageSrc } from '@/lib/utils/richPage';
 import { renderMath } from '@/lib/utils/richMath';
 import { newId } from '@/lib/utils/newId';
+import { fontFamily, rotatedBox, shapeHtml, vectorHtml } from '@/lib/utils/boardShapes';
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
-export type LineObj = { id: string; type: 'line'; points: number[][]; color: string; width: number };
-export type ImageObj = { id: string; type: 'image'; src: string; x: number; y: number; w: number; h: number };
-export type TextObj = { id: string; type: 'text'; x: number; y: number; w: number; h: number; scale: number; html: string; color?: string };
-export type DrawObj = LineObj | ImageObj | TextObj;
+export type LineObj = { id: string; type: 'line'; points: number[][]; color: string; width: number; dash?: boolean; group?: string };
+export type ImageObj = { id: string; type: 'image'; src: string; x: number; y: number; w: number; h: number; group?: string };
+export type TextObj = { id: string; type: 'text'; x: number; y: number; w: number; h: number; scale: number; html: string; color?: string; font?: string; group?: string };
+export type ShapeObj = {
+    id: string; type: 'shape'; kind: 'rect' | 'ellipse' | 'brace'; x: number; y: number; w: number; h: number;
+    fill?: string; stroke?: string; strokeWidth?: number; radius?: number; opacity?: number; rotation?: number;
+    shadow?: number; shadowColor?: string;
+    text?: string; textColor?: string; font?: string; fontSize?: number; bold?: boolean;
+    title?: string; titleFill?: string; titleColor?: string;
+    group?: string;
+};
+export type VectorPath = { d: string; stroke?: string; fill?: string; width?: number; m?: number[] };
+export type VectorObj = {
+    id: string; type: 'vector'; x: number; y: number; w: number; h: number; vw: number; vh: number;
+    paths: VectorPath[]; rotation?: number; group?: string;
+};
+export type DrawObj = LineObj | ImageObj | TextObj | ShapeObj | VectorObj;
 
 export interface SlideBoard {
     v: 1;
@@ -26,6 +40,7 @@ const BOARD_MARK = 'data-board-slide';
 export function drawBBox(o: DrawObj): Rect | null {
     if (o.type === 'image') return { x: o.x, y: o.y, w: o.w, h: o.h };
     if (o.type === 'text') return { x: o.x, y: o.y, w: o.w, h: Math.max(o.h, TEXT_MIN_HEIGHT) };
+    if (o.type === 'shape' || o.type === 'vector') return rotatedBox(o);
     if (o.points.length === 0) return null;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const [px, py] of o.points) {
@@ -150,15 +165,22 @@ export function renderBoardHtml(board: Pick<SlideBoard, 'objects' | 'stage'>, wi
                 line: (x, y) => { d += `L${px(x)} ${py(y)}`; },
                 quad: (cx, cy, x, y) => { d += `Q${px(cx)} ${py(cy)} ${px(x)} ${py(y)}`; },
             });
-            lines.push(`<path d="${d}" fill="none" stroke="${escapeAttribute(o.color)}" stroke-width="${n(o.width * k)}" stroke-linecap="round" stroke-linejoin="round"/>`);
+            const dash = o.dash ? ` stroke-dasharray="${n(o.width * k * 2)} ${n(o.width * k * 2.5)}"` : '';
+            lines.push(`<path d="${d}" fill="none" stroke="${escapeAttribute(o.color)}" stroke-width="${n(o.width * k)}" stroke-linecap="round" stroke-linejoin="round"${dash}/>`);
         } else if (o.type === 'image') {
             flushLines();
             parts.push(
                 `<img src="${escapeAttribute(o.src)}" style="position:absolute;left:${px(o.x)}px;top:${py(o.y)}px;width:${n(o.w * k)}px;height:${n(o.h * k)}px;max-width:none" />`,
             );
+        } else if (o.type === 'shape') {
+            flushLines();
+            parts.push(shapeHtml(o, px(o.x), py(o.y), k));
+        } else if (o.type === 'vector') {
+            flushLines();
+            parts.push(vectorHtml(o, px(o.x), py(o.y), k));
         } else if (!textIsEmpty(o.html)) {
             flushLines();
-            const color = o.color ? `color:${escapeAttribute(o.color)};` : '';
+            const color = (o.color ? `color:${escapeAttribute(o.color)};` : '') + (o.font ? `font-family:${fontFamily(o.font)};` : '');
             parts.push(
                 `<div data-board-text class="rich-page" style="position:absolute;left:${px(o.x)}px;top:${py(o.y)}px;width:${n(o.w / o.scale)}px;transform:scale(${Math.round(o.scale * k * 10000) / 10000});transform-origin:0 0;${color}">${o.html}</div>`,
             );

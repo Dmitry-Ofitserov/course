@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import 'katex/dist/katex.min.css';
-import { AlignCenter, AlignLeft, AlignRight, Columns2, Sigma, Table2, Terminal } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, Columns2, Highlighter, Sigma, Table2, Terminal } from 'lucide-react';
 import { KEGE_SYMBOLS, renderTex } from '@/lib/utils/richMath';
+import { CELL_FILLS } from '@/lib/utils/richText';
 
 const BUTTON = 'h-7 min-w-[28px] px-1.5 rounded-md border border-gray-200 bg-white text-sm text-black hover:bg-gray-100';
 const ACTIVE_BUTTON = 'h-7 min-w-[28px] px-1.5 rounded-md border border-gray-800 bg-gray-800 text-sm text-white hover:bg-gray-700';
@@ -46,6 +47,10 @@ const SCOPES: { scope: AlignScope; label: string }[] = [
     { scope: 'row', label: 'Строка' },
     { scope: 'column', label: 'Столбец' },
 ];
+
+const FILL_TITLES: Record<string, string> = {
+    'cell-fill-green': 'Зелёная', 'cell-fill-red': 'Красная', 'cell-fill-yellow': 'Жёлтая', 'cell-fill-blue': 'Синяя', 'cell-fill-dark': 'Тёмная (шапка)',
+};
 
 function alignOf(cell: HTMLTableCellElement | null): Align {
     if (cell?.classList.contains('cell-left')) return 'left';
@@ -191,17 +196,61 @@ export default function SymbolPanel({
         changed();
     };
 
-    const alignCells = (align: Align) => {
+    const scopedCells = (): HTMLTableCellElement[] => {
         const cell = cellAt(editorRef.current);
         const table = cell?.closest('table');
-        if (!cell || !table) return;
+        if (!cell || !table) return [];
         const rows = Array.from(table.querySelectorAll('tr')) as HTMLTableRowElement[];
-        const cells = alignScope === 'cell' ? [cell]
+        return alignScope === 'cell' ? [cell]
             : alignScope === 'row' ? Array.from((cell.parentElement as HTMLTableRowElement).cells)
             : rows.map((row) => row.cells[cell.cellIndex]).filter(Boolean);
+    };
+
+    const alignCells = (align: Align) => {
+        const cells = scopedCells();
+        if (!cells.length) return;
         cells.forEach((target) => setAlign(target, align));
         setCellAlign(align);
         changed();
+    };
+
+    const fillCells = (fill: string | null) => {
+        const cells = scopedCells();
+        if (!cells.length) return;
+        cells.forEach((target) => {
+            target.classList.remove(...CELL_FILLS);
+            if (fill) target.classList.add(fill);
+            if (!target.classList.length) target.removeAttribute('class');
+        });
+        changed();
+    };
+
+    const toggleMarker = () => {
+        const editor = editorRef.current;
+        if (!editor) return;
+        editor.focus();
+        const selection = window.getSelection();
+        const kept = savedRange.current;
+        if (kept && editor.contains(kept.commonAncestorContainer)) {
+            selection?.removeAllRanges();
+            selection?.addRange(kept);
+        }
+        savedRange.current = null;
+        if (!selection?.rangeCount) return;
+        const range = selection.getRangeAt(0);
+        const node = range.commonAncestorContainer;
+        const inside = (node instanceof Element ? node : node.parentElement)?.closest('mark');
+        if (inside && editor.contains(inside)) {
+            inside.replaceWith(...Array.from(inside.childNodes));
+            changed();
+            return;
+        }
+        if (range.collapsed) return;
+        const holder = document.createElement('div');
+        holder.append(range.cloneContents());
+        holder.querySelectorAll('mark').forEach((mark) => mark.replaceWith(...Array.from(mark.childNodes)));
+        document.execCommand('insertHTML', false, `<mark>${holder.innerHTML}</mark>`);
+        onInsert?.();
     };
 
     const placeSideBySide = () => {
@@ -389,6 +438,16 @@ export default function SymbolPanel({
                 {styleButton('italic', 'К', 'Курсив', 'italic')}
                 <button
                     type="button"
+                    title="Маркер: выделить фрагмент цветом; в блоке кода — подсветить строку. Повторное нажатие внутри выделенного снимает его"
+                    aria-label="Маркер"
+                    onMouseDown={(event) => { event.preventDefault(); saveSelection(); }}
+                    onClick={toggleMarker}
+                    className={`${BUTTON} flex items-center justify-center`}
+                >
+                    <Highlighter size={14} />
+                </button>
+                <button
+                    type="button"
                     title="Блок данных: моноширинный шрифт, пробелы и столбцы сохраняются — для таблиц чисел из условия"
                     onMouseDown={(event) => { event.preventDefault(); saveSelection(); }}
                     onClick={insertMonospace}
@@ -460,6 +519,19 @@ export default function SymbolPanel({
                         >
                             <Icon size={14} />
                         </button>
+                    ))}
+                    <span className="ml-1 px-1 text-xs text-gray-500">Заливка:</span>
+                    {action('нет', 'Убрать заливку', () => fillCells(null))}
+                    {CELL_FILLS.map((fill) => (
+                        <button
+                            key={fill}
+                            type="button"
+                            title={`${SCOPES.find((item) => item.scope === alignScope)?.label}: ${FILL_TITLES[fill].toLowerCase()} заливка`}
+                            aria-label={`${FILL_TITLES[fill]} заливка`}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => fillCells(fill)}
+                            className={`h-7 w-7 rounded-md border border-gray-300 ${fill}`}
+                        />
                     ))}
                 </div>
             )}

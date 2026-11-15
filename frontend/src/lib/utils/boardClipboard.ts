@@ -1,6 +1,7 @@
 import { newId } from '@/lib/utils/newId';
 import { sanitizeRichHtml } from '@/lib/utils/richText';
 import { drawBBox, type DrawObj, type Rect } from '@/lib/utils/slideBoard';
+import { validPathData } from '@/lib/utils/boardShapes';
 
 export const BOARD_CLIP_TYPE = 'application/x-course-board';
 
@@ -19,14 +20,37 @@ function sameSite(src: unknown): src is string {
     }
 }
 
+const isLabel = (value: unknown) => value === undefined || (typeof value === 'string' && value.length <= 64);
+const isOptionalNumber = (value: unknown) => value === undefined || isNumber(value);
+const isOptionalColor = (value: unknown) => value === undefined || isColor(value);
+
+function acceptableShape(o: Record<string, unknown>): boolean {
+    return ['rect', 'ellipse', 'brace'].includes(o.kind as string)
+        && ['fill', 'stroke', 'shadowColor', 'textColor', 'titleFill', 'titleColor'].every((key) => isOptionalColor(o[key]))
+        && ['strokeWidth', 'radius', 'opacity', 'rotation', 'shadow', 'fontSize'].every((key) => isOptionalNumber(o[key]))
+        && (o.text === undefined || (typeof o.text === 'string' && o.text.length <= 2000))
+        && (o.title === undefined || (typeof o.title === 'string' && o.title.length <= 80))
+        && isLabel(o.font) && (o.bold === undefined || typeof o.bold === 'boolean');
+}
+
+function acceptableVector(o: Record<string, unknown>): boolean {
+    return isNumber(o.vw) && o.vw > 0 && isNumber(o.vh) && o.vh > 0 && isOptionalNumber(o.rotation)
+        && Array.isArray(o.paths) && o.paths.length <= 400
+        && o.paths.every((path) => path && validPathData(path.d) && isOptionalColor(path.stroke) && isOptionalColor(path.fill)
+            && isOptionalNumber(path.width) && (path.m === undefined || (Array.isArray(path.m) && path.m.length === 6 && path.m.every(isNumber))));
+}
+
 function acceptable(o: Record<string, unknown>): boolean {
+    if (!isLabel(o.group)) return false;
     if (o.type === 'line') {
         return isColor(o.color) && isNumber(o.width) && Array.isArray(o.points)
             && o.points.every((p) => Array.isArray(p) && p.length === 2 && p.every(isNumber));
     }
     const box = isNumber(o.x) && isNumber(o.y) && isNumber(o.w) && isNumber(o.h);
     if (o.type === 'image') return box && sameSite(o.src);
-    if (o.type === 'text') return box && isNumber(o.scale) && o.scale > 0 && typeof o.html === 'string' && (o.color === undefined || isColor(o.color));
+    if (o.type === 'text') return box && isNumber(o.scale) && o.scale > 0 && typeof o.html === 'string' && (o.color === undefined || isColor(o.color)) && isLabel(o.font);
+    if (o.type === 'shape') return box && acceptableShape(o);
+    if (o.type === 'vector') return box && acceptableVector(o);
     return false;
 }
 
@@ -73,9 +97,15 @@ export function recreateAt(objects: DrawObj[], cx: number, cy: number): DrawObj[
     if (!box) return [];
     const dx = cx - (box.x + box.w / 2);
     const dy = cy - (box.y + box.h / 2);
+    const groups = new Map<string, string>();
+    const regroup = (group?: string) => {
+        if (!group) return {};
+        if (!groups.has(group)) groups.set(group, newId());
+        return { group: groups.get(group) };
+    };
     return objects.map((o) => (o.type === 'line'
-        ? { ...o, id: newId(), points: o.points.map(([x, y]) => [x + dx, y + dy]) }
-        : { ...o, id: newId(), x: o.x + dx, y: o.y + dy }));
+        ? { ...o, id: newId(), ...regroup(o.group), points: o.points.map(([x, y]) => [x + dx, y + dy]) }
+        : { ...o, id: newId(), ...regroup(o.group), x: o.x + dx, y: o.y + dy }));
 }
 
 export function dropInlineColors(root: ParentNode) {

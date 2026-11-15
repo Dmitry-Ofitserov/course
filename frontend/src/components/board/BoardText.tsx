@@ -6,6 +6,7 @@ import MathHtml from '@/components/MathHtml';
 import SymbolPanel from '@/components/editor/SymbolPanel';
 import { sanitizeRichHtml } from '@/lib/utils/richText';
 import type { TextObj } from '@/lib/utils/slideBoard';
+import { fontFamily } from '@/lib/utils/boardShapes';
 
 type View = { x: number; y: number; scale: number };
 
@@ -262,6 +263,7 @@ function TextBox({ text, view, layer, editing, editorRef, sanitize, onMeasure, o
                 transformOrigin: '0 0',
                 color: text.color,
                 ...TEXT_FONT,
+                ...(text.font ? { fontFamily: fontFamily(text.font) } : {}),
                 pointerEvents: editing ? 'auto' : 'none',
                 zIndex: editing ? BOARD_CHROME_Z + 1 : layer * 2 + 1,
             }}

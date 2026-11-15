@@ -3,7 +3,7 @@ import { TooltipBlock } from '@/lib/utils/api';
 const ALLOWED_TAGS = new Set([
     'P', 'DIV', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'UL', 'OL', 'LI',
     'PRE', 'CODE', 'IMG', 'A', 'SPAN', 'BLOCKQUOTE', 'H3',
-    'SUP', 'SUB', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'CAPTION',
+    'SUP', 'SUB', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'CAPTION', 'MARK',
 ]);
 
 const DROPPED_TAGS = new Set([
@@ -12,6 +12,7 @@ const DROPPED_TAGS = new Set([
 ]);
 
 const CELL_ALIGNS = ['cell-left', 'cell-right'];
+export const CELL_FILLS = ['cell-fill-green', 'cell-fill-red', 'cell-fill-yellow', 'cell-fill-blue', 'cell-fill-dark'];
 
 export type RichSegment = { kind: 'html'; html: string } | { kind: 'code'; code: string };
 
@@ -49,7 +50,7 @@ function cleanChildren(node: Node) {
         const span = tag === 'TD' || tag === 'TH'
             ? { colspan: element.getAttribute('colspan'), rowspan: element.getAttribute('rowspan') }
             : null;
-        const align = span && CELL_ALIGNS.find((name) => element.classList.contains(name));
+        const align = span && [CELL_ALIGNS, CELL_FILLS].map((names) => names.find((name) => element.classList.contains(name))).filter(Boolean).join(' ');
         const tint = tag === 'SPAN' ? element.style.color : '';
         const size = tag === 'SPAN' ? /^\d+(\.\d+)?px$/.exec(element.style.fontSize)?.[0] : undefined;
         for (const attribute of Array.from(element.attributes)) element.removeAttribute(attribute.name);

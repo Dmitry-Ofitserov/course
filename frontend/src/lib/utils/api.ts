@@ -2242,3 +2242,21 @@ export async function saveAnswerCooldown(value: AnswerCooldown): Promise<Result<
     });
     return jsonResult<AnswerCooldown>(res);
 }
+
+export type BoardElement = { id: string; name: string; objects: Record<string, unknown>[] };
+
+export async function fetchBoardElements(): Promise<BoardElement[]> {
+    const res = await apiFetch(`${API_BASE_URL}/api/board-elements`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data.elements) ? data.elements : [];
+}
+
+export async function saveBoardElements(elements: BoardElement[]): Promise<Result<{ elements: BoardElement[] }>> {
+    const res = await apiFetch(`${API_BASE_URL}/api/board-elements`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ elements }),
+    });
+    return jsonResult<{ elements: BoardElement[] }>(res);
+}

@@ -37,9 +37,46 @@ export function codeTokens(code: string): CodeToken[] {
 
 const ownColors = (pre: Element) => pre.querySelector('[style], font, img') !== null;
 
+function markedLines(pre: Element): Set<number> {
+    const lines = new Set<number>();
+    if (!pre.querySelector('mark')) return lines;
+    const { pieces, code } = editorPieces(pre);
+    const shift = code.startsWith('\n') ? 1 : 0;
+    for (const { node, start } of pieces) {
+        if (!node.parentElement?.closest('mark')) continue;
+        const first = code.slice(0, start).split('\n').length - 1 - shift;
+        const span = (node.nodeValue ?? '').replace(/\n$/, '').split('\n').length;
+        for (let i = 0; i < span; i++) lines.add(first + i);
+    }
+    return lines;
+}
+
+function wrapMarkedLines(parts: Node[], marked: Set<number>): Node[] {
+    const lines: Node[][] = [[]];
+    for (const part of parts) {
+        const chunks = (part.textContent ?? '').split('\n');
+        chunks.forEach((chunk, i) => {
+            if (i > 0) lines.push([]);
+            if (!chunk) return;
+            const piece = part.cloneNode(false);
+            piece.textContent = chunk;
+            lines[lines.length - 1].push(piece);
+        });
+    }
+    return lines.flatMap((line, i) => {
+        const tail = i < lines.length - 1 ? [document.createTextNode('\n')] : [];
+        if (!marked.has(i)) return [...line, ...tail];
+        const wrap = document.createElement('span');
+        wrap.className = 'code-mark';
+        wrap.append(...(line.length ? line : [document.createTextNode('\u200b')]));
+        return [wrap, ...tail];
+    });
+}
+
 export function highlightBlocks(container: HTMLElement) {
     container.querySelectorAll('pre').forEach((pre) => {
         if (ownColors(pre)) return;
+        const marked = markedLines(pre);
         const code = preText(pre);
         const parts: Node[] = [];
         let at = 0;
@@ -52,7 +89,7 @@ export function highlightBlocks(container: HTMLElement) {
             at = to;
         }
         if (at < code.length) parts.push(document.createTextNode(code.slice(at)));
-        pre.replaceChildren(...parts);
+        pre.replaceChildren(...(marked.size ? wrapMarkedLines(parts, marked) : parts));
     });
 }
 

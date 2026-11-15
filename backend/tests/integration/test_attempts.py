@@ -197,3 +197,19 @@ class TestCooldownSetting:
 
         await teacher.ok("POST", "/api/lessons/toggle", params={"student_id": student.id})
         assert (await submit(student, problem, 1, WRONG))["isCorrect"] == 2
+
+
+class TestBoardElements:
+    ELEMENT = {"id": "e1", "name": "Карточка", "objects": [{"id": "a", "type": "shape", "kind": "rect", "x": 0, "y": 0, "w": 10, "h": 10}]}
+
+    async def test_the_teacher_saves_and_reads_own_elements(self, teacher, student):
+        assert (await teacher.ok("GET", "/api/board-elements")) == {"elements": []}
+        assert (await student.get("/api/board-elements")).status_code == 403
+        assert (await student.put("/api/board-elements", json={"elements": [self.ELEMENT]})).status_code == 403
+        assert (await teacher.ok("PUT", "/api/board-elements", json={"elements": [self.ELEMENT]})) == {"elements": [self.ELEMENT]}
+        assert (await teacher.ok("GET", "/api/board-elements")) == {"elements": [self.ELEMENT]}
+
+    async def test_rubbish_is_refused(self, teacher):
+        assert (await teacher.put("/api/board-elements", json={"elements": [{**self.ELEMENT, "name": ""}]})).status_code == 422
+        assert (await teacher.put("/api/board-elements", json={"elements": [{**self.ELEMENT, "objects": []}]})).status_code == 422
+        assert (await teacher.put("/api/board-elements", json={"elements": [self.ELEMENT, self.ELEMENT]})).status_code == 400
