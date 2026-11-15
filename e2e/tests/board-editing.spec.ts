@@ -161,14 +161,15 @@ test('code on a slide board is coloured in the editor without touching what is s
     await expect(pre).toHaveText('for i in range(3): # счёт');
     await expect.poll(() => page.evaluate(() => {
         const registry = CSS.highlights;
-        return Boolean(registry?.get('code-keyword')?.size && registry?.get('code-comment')?.size);
+        return Boolean(registry?.get('code-control')?.size && registry?.get('code-comment')?.size);
     })).toBe(true);
     await expect(pre.locator('span')).toHaveCount(0);
 
     await page.keyboard.press('Escape');
-    const keyword = editor.locator('[data-board-text-box] pre .code-keyword').first();
+    const keyword = editor.locator('[data-board-text-box] pre .code-control').first();
     await expect(keyword).toHaveText('for');
-    await expect(keyword).toHaveCSS('color', 'rgb(119, 0, 136)');
+    await expect(keyword).toHaveCSS('color', 'rgb(197, 134, 192)');
+    await expect(editor.locator('[data-board-text-box] pre')).toHaveCSS('background-color', 'rgb(31, 31, 31)');
     await expect(editor.locator('[data-board-text-box] pre .code-comment')).toHaveText('# счёт');
     expect(await page.evaluate(() => CSS.highlights?.size ?? 0)).toBe(0);
 });

@@ -2,16 +2,9 @@
 import CodeMirror from '@uiw/react-codemirror';
 import { python } from '@codemirror/lang-python';
 import { EditorView } from '@codemirror/view';
+import { codeDark } from '@/lib/utils/codeTheme';
 
-const gutterTheme = EditorView.theme({
-    '.cm-gutters': {
-        backgroundColor: '#e5e7eb',
-        borderRight: '1px solid #d1d5db',
-        color: '#6b7280',
-    },
-});
-
-const PLAIN = [python(), gutterTheme];
+const PLAIN = [python(), codeDark];
 const WRAPPED = [...PLAIN, EditorView.lineWrapping];
 
 export default function CodeEditor({
@@ -33,7 +26,7 @@ export default function CodeEditor({
         <CodeMirror
             value={value}
             height={height}
-            theme="light"
+            theme="none"
             extensions={wrap ? WRAPPED : PLAIN}
             editable={!readOnly}
             readOnly={readOnly}

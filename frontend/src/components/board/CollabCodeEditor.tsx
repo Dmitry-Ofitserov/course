@@ -22,13 +22,13 @@ import { python } from '@codemirror/lang-python';
 import { collab, getSyncedVersion, receiveUpdates, sendableUpdates } from '@codemirror/collab';
 import { useBoardChannel } from './boardChannel';
 import { newId } from '@/lib/utils/newId';
+import { codeDark } from '@/lib/utils/codeTheme';
 
 const PUSH_RETRY_MS = 1500;
 
 const editorTheme = EditorView.theme({
     '&': { height: '100%', fontSize: '14px' },
     '.cm-scroller': { overflow: 'auto' },
-    '.cm-gutters': { backgroundColor: '#e5e7eb', borderRight: '1px solid #d1d5db', color: '#6b7280' },
 });
 
 const editorSetup = [
@@ -42,6 +42,7 @@ const editorSetup = [
     EditorState.allowMultipleSelections.of(true),
     indentOnInput(),
     syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+    codeDark,
     bracketMatching(),
     rectangularSelection(),
     crosshairCursor(),

@@ -6,6 +6,9 @@ import { preText } from '@/lib/utils/richText';
 const highlighter = tagHighlighter([
     { tag: tags.meta, class: 'code-meta' },
     { tag: tags.keyword, class: 'code-keyword' },
+    { tag: [tags.controlKeyword, tags.moduleKeyword], class: 'code-control' },
+    { tag: [tags.variableName, tags.propertyName], class: 'code-variable' },
+    { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], class: 'code-call' },
     { tag: [tags.atom, tags.bool, tags.labelName], class: 'code-atom' },
     { tag: tags.literal, class: 'code-literal' },
     { tag: tags.string, class: 'code-string' },
@@ -23,6 +26,7 @@ const highlighter = tagHighlighter([
 export const CODE_CLASSES = [
     'code-meta', 'code-keyword', 'code-atom', 'code-literal', 'code-string', 'code-escape', 'code-definition',
     'code-local', 'code-type', 'code-class', 'code-special', 'code-property', 'code-comment', 'code-invalid',
+    'code-control', 'code-variable', 'code-call',
 ];
 
 export type CodeToken = { from: number; to: number; name: string };

@@ -49,7 +49,7 @@ const SCOPES: { scope: AlignScope; label: string }[] = [
 ];
 
 const FILL_TITLES: Record<string, string> = {
-    'cell-fill-green': 'Зелёная', 'cell-fill-red': 'Красная', 'cell-fill-yellow': 'Жёлтая', 'cell-fill-blue': 'Синяя', 'cell-fill-dark': 'Тёмная (шапка)',
+    'cell-fill-green': 'Зелёная', 'cell-fill-red': 'Красная', 'cell-fill-yellow': 'Жёлтая', 'cell-fill-blue': 'Синяя', 'cell-fill-dark': 'Инверсия: белый текст на тёмном —',
 };
 
 function alignOf(cell: HTMLTableCellElement | null): Align {

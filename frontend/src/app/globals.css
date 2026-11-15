@@ -241,34 +241,41 @@ header {
     outline-offset: 2px;
 }
 
-.code-meta { color: #404740; }
-.code-keyword { color: #708; }
-.code-atom { color: #219; }
-.code-literal { color: #164; }
-.code-string { color: #a11; }
-.code-escape { color: #e40; }
-.code-definition { color: #00f; }
-.code-local { color: #30a; }
-.code-type { color: #085; }
-.code-class { color: #167; }
-.code-special { color: #256; }
-.code-property { color: #00c; }
-.code-comment { color: #940; }
-.code-invalid { color: #f00; }
-::highlight(code-meta) { color: #404740; }
-::highlight(code-keyword) { color: #708; }
-::highlight(code-atom) { color: #219; }
-::highlight(code-literal) { color: #164; }
-::highlight(code-string) { color: #a11; }
-::highlight(code-escape) { color: #e40; }
-::highlight(code-definition) { color: #00f; }
-::highlight(code-local) { color: #30a; }
-::highlight(code-type) { color: #085; }
-::highlight(code-class) { color: #167; }
-::highlight(code-special) { color: #256; }
-::highlight(code-property) { color: #00c; }
-::highlight(code-comment) { color: #940; }
-::highlight(code-invalid) { color: #f00; }
+/* Код везде в цветах тёмной темы VS Code (Dark Modern); те же значения — в codeTheme.ts. */
+.code-meta { color: #d4d4d4; }
+.code-keyword { color: #569cd6; }
+.code-control { color: #c586c0; }
+.code-atom { color: #569cd6; }
+.code-literal { color: #b5cea8; }
+.code-string { color: #ce9178; }
+.code-escape { color: #d7ba7d; }
+.code-definition { color: #dcdcaa; }
+.code-call { color: #dcdcaa; }
+.code-variable { color: #9cdcfe; }
+.code-local { color: #9cdcfe; }
+.code-type { color: #4ec9b0; }
+.code-class { color: #4ec9b0; }
+.code-special { color: #569cd6; }
+.code-property { color: #9cdcfe; }
+.code-comment { color: #6a9955; }
+.code-invalid { color: #f44747; }
+::highlight(code-meta) { color: #d4d4d4; }
+::highlight(code-keyword) { color: #569cd6; }
+::highlight(code-control) { color: #c586c0; }
+::highlight(code-atom) { color: #569cd6; }
+::highlight(code-literal) { color: #b5cea8; }
+::highlight(code-string) { color: #ce9178; }
+::highlight(code-escape) { color: #d7ba7d; }
+::highlight(code-definition) { color: #dcdcaa; }
+::highlight(code-call) { color: #dcdcaa; }
+::highlight(code-variable) { color: #9cdcfe; }
+::highlight(code-local) { color: #9cdcfe; }
+::highlight(code-type) { color: #4ec9b0; }
+::highlight(code-class) { color: #4ec9b0; }
+::highlight(code-special) { color: #569cd6; }
+::highlight(code-property) { color: #9cdcfe; }
+::highlight(code-comment) { color: #6a9955; }
+::highlight(code-invalid) { color: #f44747; }
 
 .kege-content pre,
 .tooltip-rich pre {
@@ -505,8 +512,8 @@ header {
 @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 100 800; font-display: swap; src: url('/fonts/jetbrains-mono-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 .kege-content mark, .tooltip-rich mark { background: #fde68a; color: inherit; border-radius: 4px; padding: 0 2px; }
-.kege-content pre mark, .tooltip-rich pre mark { background: #dbe5ff; padding: 0; border-radius: 3px; }
-.code-mark { display: inline-block; min-width: 100%; background: #dbe5ff; border-radius: 3px; }
+.kege-content pre mark, .tooltip-rich pre mark { background: #264f78; color: inherit; padding: 0; border-radius: 3px; }
+.code-mark { display: inline-block; min-width: 100%; background: #264f78; border-radius: 3px; }
 .cell-fill-green { background: #bdeccd; }
 .cell-fill-red { background: #ffd0d9; }
 .cell-fill-yellow { background: #fde68a; }
@@ -519,3 +526,23 @@ header {
 .kege-content th.cell-fill-dark, .tooltip-rich th.cell-fill-dark { background: #141a2a; }
 /* JetBrains Mono склеивает <= и == в ≤ и ═: на слайде про Python это вводит в заблуждение. */
 [data-board-text], [data-board-text] *, [data-board-shape], [data-board-shape] *, [data-board-text-box], [data-board-text-box] * { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; }
+
+/* Таблицы на досках и слайдах: тёмная сетка, скруглённая рамка с тенью, тёмная шапка. Условия задач выглядят по-прежнему. */
+[data-board-text] table, [data-board-text-box] table {
+    border-collapse: separate; border-spacing: 0; border: 2px solid #141a2a; border-radius: 10px;
+    box-shadow: 4px 4px 0 #141a2a; background: #fff; margin: 8px 6px 12px 0;
+}
+[data-board-text] td, [data-board-text] th, [data-board-text-box] td, [data-board-text-box] th {
+    border: 0; border-right: 1.5px solid #141a2a; border-bottom: 1.5px solid #141a2a;
+}
+[data-board-text] tr > :last-child, [data-board-text-box] tr > :last-child { border-right: 0; }
+[data-board-text] tbody:last-child > tr:last-child > *, [data-board-text-box] tbody:last-child > tr:last-child > * { border-bottom: 0; }
+[data-board-text] th, [data-board-text-box] th { background: #141a2a; color: #fff; }
+[data-board-text] tr:first-child > :first-child, [data-board-text-box] tr:first-child > :first-child { border-top-left-radius: 8px; }
+[data-board-text] tr:first-child > :last-child, [data-board-text-box] tr:first-child > :last-child { border-top-right-radius: 8px; }
+[data-board-text] tbody:last-child > tr:last-child > :first-child, [data-board-text-box] tbody:last-child > tr:last-child > :first-child { border-bottom-left-radius: 8px; }
+[data-board-text] tbody:last-child > tr:last-child > :last-child, [data-board-text-box] tbody:last-child > tr:last-child > :last-child { border-bottom-right-radius: 8px; }
+
+/* Блоки кода и данных — на тёмном фоне, как в редакторе. */
+.kege-content pre, .tooltip-rich pre { background: #1f1f1f; color: #d4d4d4; border-radius: 8px; font-variant-ligatures: none; }
+.tooltip-rich pre code { color: inherit; }
