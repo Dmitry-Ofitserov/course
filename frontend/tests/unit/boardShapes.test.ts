@@ -23,6 +23,13 @@ describe('shapes in slide HTML', () => {
         expect(html).toContain('>ЗАДАЧА</div>');
     });
 
+    it('marks every piece so the stylesheet can switch off code ligatures', () => {
+        const html = renderBoardHtml({ objects: [card, { id: 't', type: 'text', x: 0, y: 0, w: 50, h: 20, scale: 1, html: '<p>x &lt;= y</p>', font: 'mono' }], stage });
+        expect(html).toContain('data-board-shape');
+        expect(html).toContain('data-board-text');
+        expect(html).toContain('x &lt;= y');
+    });
+
     it('keeps the order of shapes, lines and text', () => {
         const objects: DrawObj[] = [
             card,

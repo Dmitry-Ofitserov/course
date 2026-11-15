@@ -180,7 +180,7 @@ export function renderBoardHtml(board: Pick<SlideBoard, 'objects' | 'stage'>, wi
             parts.push(vectorHtml(o, px(o.x), py(o.y), k));
         } else if (!textIsEmpty(o.html)) {
             flushLines();
-            const color = (o.color ? `color:${escapeAttribute(o.color)};` : '') + (o.font ? `font-family:${fontFamily(o.font)};` : '');
+            const color = (o.color ? `color:${escapeAttribute(o.color)};` : '') + (o.font ? `font-family:${fontFamily(o.font)};font-variant-ligatures:none;` : '');
             parts.push(
                 `<div data-board-text class="rich-page" style="position:absolute;left:${px(o.x)}px;top:${py(o.y)}px;width:${n(o.w / o.scale)}px;transform:scale(${Math.round(o.scale * k * 10000) / 10000});transform-origin:0 0;${color}">${o.html}</div>`,
             );

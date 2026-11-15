@@ -517,3 +517,5 @@ header {
 .kege-content th.cell-fill-yellow, .tooltip-rich th.cell-fill-yellow { background: #fde68a; }
 .kege-content th.cell-fill-blue, .tooltip-rich th.cell-fill-blue { background: #dbe5ff; }
 .kege-content th.cell-fill-dark, .tooltip-rich th.cell-fill-dark { background: #141a2a; }
+/* JetBrains Mono склеивает <= и == в ≤ и ═: на слайде про Python это вводит в заблуждение. */
+[data-board-text], [data-board-text] *, [data-board-shape], [data-board-shape] *, [data-board-text-box], [data-board-text-box] * { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; }

@@ -155,6 +155,7 @@ export function drawShape(ctx: CanvasRenderingContext2D, o: ShapeObj) {
         ctx.lineWidth = look.sw;
         ctx.stroke();
     }
+    if ('textRendering' in ctx) ctx.textRendering = 'optimizeSpeed';
     if (look.lines.length) {
         ctx.font = `${look.weight} ${look.fontSize}px ${look.family}`;
         ctx.fillStyle = look.textColor;
@@ -208,13 +209,13 @@ export function shapeHtml(o: ShapeObj, left: string, top: string, k: number): st
     }
     const border = look.sw ? `border:${num(look.sw)}px solid ${escapeAttribute(look.stroke)};` : '';
     const fill = look.fill ? `background:${escapeAttribute(look.fill)};` : '';
-    const font = `font:${look.weight} ${num(look.fontSize)}px/${LINE_HEIGHT} ${escapeAttribute(look.family)};color:${escapeAttribute(look.textColor)};`;
+    const font = `font-family:${escapeAttribute(look.family)};font-size:${num(look.fontSize)}px;font-weight:${look.weight};line-height:${LINE_HEIGHT};font-variant-ligatures:none;color:${escapeAttribute(look.textColor)};`;
     inner += `<div style="position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box;border-radius:${round};${fill}${border}`
         + `display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre;${font}">${escapeHtml(look.lines.join('\n'))}</div>`;
     if (look.title) {
         inner += `<div style="position:absolute;left:${TITLE_LEFT}px;top:${-TITLE_HEIGHT / 2}px;height:${TITLE_HEIGHT}px;box-sizing:border-box;padding:0 ${TITLE_PAD - (look.sw || 2)}px;`
             + `border-radius:${TITLE_RADIUS}px;background:${escapeAttribute(look.titleFill)};border:${num(look.sw || 2)}px solid ${escapeAttribute(look.stroke || INK)};`
-            + `display:flex;align-items:center;white-space:nowrap;font:700 ${TITLE_FONT_PX}px/1 ${escapeAttribute(BOARD_FONTS.mono)};color:${escapeAttribute(look.titleColor)}">${escapeHtml(look.title)}</div>`;
+            + `display:flex;align-items:center;white-space:nowrap;font-family:${escapeAttribute(BOARD_FONTS.mono)};font-size:${TITLE_FONT_PX}px;font-weight:700;line-height:1;font-variant-ligatures:none;color:${escapeAttribute(look.titleColor)}">${escapeHtml(look.title)}</div>`;
     }
     return frame('data-board-shape', o, left, top, k, look.rotation, look.opacity, inner);
 }
