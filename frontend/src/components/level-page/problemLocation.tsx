@@ -32,6 +32,15 @@ export interface ProblemPlace {
     setTab?: (tab: SolutionTab) => void;
     collapsed?: CollapsedPanel;
     setCollapsed?: (value: CollapsedPanel) => void;
+    filter?: PlaceFilter;
+}
+
+// Виджет, открытый по теме или условию: остальные задачи уровня видны, но перейти к ним нельзя.
+export interface PlaceFilter {
+    kind: 'topic' | 'tag';
+    title: string;
+    allowed: Set<number>;
+    clear: () => void;
 }
 
 export const ProblemPlaceContext = createContext<ProblemPlace | null>(null);

@@ -1,17 +1,92 @@
 'use client'
 
-import { memo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
-import { Eye, EyeOff, X } from 'lucide-react';
+import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { Eye, EyeOff, Info, X } from 'lucide-react';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
+import type { TooltipSubject } from '@/lib/stores/useTooltipStore';
+import { TooltipSinkContext, type TooltipSink } from '@/components/tooltips/useInfoTooltip';
+import TooltipCard from '@/components/tooltips/TooltipCard';
+import { TOOLTIP_WIDTH } from '@/lib/utils/tooltips';
+import TaskWidget from './TaskWidget';
+import { useBoardChannel } from './boardChannel';
+import { BOARD_CHROME_Z } from './BoardText';
 import ProblemWidget from './ProblemWidget';
 import TheoryWidget from './TheoryWidget';
 import TestWidget from './TestWidget';
 import PythonWidget from './PythonWidget';
-import { SECRET_KINDS, WIDGET_ICONS, WIDGET_LABELS, WIDGET_MIN, type WidgetObj, type WidgetPatch, type WidgetRect } from './widgetTypes';
+import { SECRET_KINDS, TIP_GAP, WIDGET_ICONS, WIDGET_LABELS, WIDGET_MIN, type WidgetKind, type WidgetObj, type WidgetPatch, type WidgetRect } from './widgetTypes';
 
 type View = { x: number; y: number; scale: number };
 type PatchFn = (id: string, fields: WidgetPatch, publish?: boolean) => void;
-export type SpawnFn = (sourceId: string, state: WidgetObj['state']) => void;
+export type SpawnFn = (sourceId: string, state: WidgetObj['state'], kind?: WidgetKind) => void;
+
+const TIP_CLOSE_MS = 200;
+const TIP_TYPES = new Set(['task', 'variation', 'topic', 'tag']);
+
+function tipFromPeer(value: unknown): TooltipSubject | null {
+    if (!value || typeof value !== 'object') return null;
+    const subject = value as TooltipSubject;
+    return TIP_TYPES.has(subject.type) && typeof subject.key === 'string' && typeof subject.title === 'string'
+        && typeof subject.label === 'string' && typeof subject.taskType === 'string'
+        ? subject
+        : null;
+}
+
+// Подсказка виджета задания — соседний виджет справа; её видят все на доске, пока курсор на цели или на ней.
+function useWidgetTip(widgetId: string, enabled: boolean) {
+    const { channel } = useBoardChannel();
+    const [own, setOwn] = useState<TooltipSubject | null>(null);
+    const [peer, setPeer] = useState<TooltipSubject | null>(null);
+    const [editing, setEditingState] = useState(false);
+    const editingRef = useRef(false);
+    const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const sink = useMemo(() => {
+        const publish = (tip: TooltipSubject | null) =>
+            channel?.send({ type: 'widget_event', id: widgetId, event: { tip } });
+        const keep = () => {
+            if (timer.current) clearTimeout(timer.current);
+            timer.current = null;
+        };
+        const close = () => {
+            timer.current = null;
+            if (editingRef.current) return;
+            setOwn(null);
+            publish(null);
+        };
+        const value: TooltipSink & { keep: () => void } = {
+            request: (subject) => {
+                keep();
+                setOwn(subject);
+                publish(subject);
+            },
+            release: () => {
+                keep();
+                timer.current = setTimeout(close, TIP_CLOSE_MS);
+            },
+            keep,
+        };
+        return value;
+    }, [channel, widgetId]);
+
+    useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+    useEffect(() => {
+        if (!channel || !enabled) return;
+        return channel.subscribe(widgetId, (message) => {
+            if (message.type !== 'widget_event' || !message.event || typeof message.event !== 'object' || !('tip' in message.event)) return;
+            setPeer(tipFromPeer(message.event.tip));
+        });
+    }, [channel, widgetId, enabled]);
+
+    const setEditing = (value: boolean) => {
+        editingRef.current = value;
+        setEditingState(value);
+        if (!value) sink.release();
+    };
+
+    return { tip: own ?? peer, editing: editing && !!own, setEditing, sink };
+}
 
 type Edges = { x: -1 | 0 | 1; y: -1 | 0 | 1 };
 
@@ -28,6 +103,15 @@ const RESIZE_HANDLES: { edges: Edges; className: string }[] = [
 const WidgetBody = memo(
     function WidgetBody({ widget, onPatch, onSpawn }: { widget: WidgetObj; onPatch: PatchFn; onSpawn: SpawnFn }) {
         if (widget.kind === 'python') return <PythonWidget widgetId={widget.id} />;
+        if (widget.kind === 'task') {
+            return (
+                <TaskWidget
+                    state={widget.state}
+                    onState={(state) => onPatch(widget.id, { state })}
+                    onOpen={(state) => onSpawn(widget.id, state, 'problem')}
+                />
+            );
+        }
         const secret = !!widget.secret;
         if (widget.kind === 'problem') {
             return (
@@ -81,6 +165,8 @@ function BoardWidget({
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const canBeSecret = isTeacher && SECRET_KINDS.includes(widget.kind);
     const pressedBoard = useRef(false);
+    const isTask = widget.kind === 'task';
+    const { tip, editing: tipEditing, setEditing: setTipEditing, sink } = useWidgetTip(widget.id, isTask);
 
     const startDrag = (e: ReactPointerEvent<HTMLElement>, edges: Edges | null) => {
         if (e.button !== 0) return;
@@ -123,7 +209,7 @@ function BoardWidget({
         handle.addEventListener('pointercancel', up);
     };
 
-    return (
+    const frame = (
         <div
             data-widget
             onPointerDownCapture={(e) => {
@@ -180,7 +266,13 @@ function BoardWidget({
                 </button>
             </div>
             <div data-widget-body className="flex-1 min-h-0 relative">
-                <WidgetBody widget={widget} onPatch={onPatch} onSpawn={onSpawn} />
+                {isTask ? (
+                    <TooltipSinkContext.Provider value={sink}>
+                        <WidgetBody widget={widget} onPatch={onPatch} onSpawn={onSpawn} />
+                    </TooltipSinkContext.Provider>
+                ) : (
+                    <WidgetBody widget={widget} onPatch={onPatch} onSpawn={onSpawn} />
+                )}
             </div>
             {RESIZE_HANDLES.map(({ edges, className }) => (
                 <div
@@ -199,6 +291,34 @@ function BoardWidget({
                 </svg>
             </div>
         </div>
+    );
+
+    if (!isTask || !tip) return frame;
+    return (
+        <>
+            {frame}
+            <div
+                data-widget-tip
+                onPointerEnter={sink.keep}
+                onPointerLeave={sink.release}
+                className={`absolute left-0 top-0 flex flex-col rounded-xl border border-gray-300 bg-gray-100 shadow-lg overflow-hidden ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
+                style={{
+                    zIndex: BOARD_CHROME_Z - 1,
+                    width: TOOLTIP_WIDTH + 24,
+                    maxHeight: Math.max(widget.h, 420),
+                    transform: `translate(${view.x + (widget.x + widget.w + TIP_GAP) * view.scale}px, ${view.y + widget.y * view.scale}px) scale(${view.scale})`,
+                    transformOrigin: '0 0',
+                }}
+            >
+                <div className="h-8 shrink-0 flex items-center gap-2 pl-3 pr-1 bg-gray-100 border-b border-gray-200 text-sm text-gray-600 select-none">
+                    <Info size={15} />
+                    <span className="font-medium">Подсказка</span>
+                </div>
+                <div data-widget-body className="min-h-0 overflow-y-auto thin-scroll p-3">
+                    <TooltipCard subject={tip} editing={tipEditing} onEditingChange={setTipEditing} />
+                </div>
+            </div>
+        </>
     );
 }
 

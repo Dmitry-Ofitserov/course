@@ -37,6 +37,24 @@ export function markedPosition(variation: VariationCompletion | undefined, level
     return { level: shown, position: (open ?? marked[0]).index + 1 };
 }
 
+// Задачи уровня, которые остаются доступными в виджете, открытом по теме или условию.
+// Ученику известны только закрытые задачи темы, поэтому все незакрытые для него остаются доступными.
+export function markedFilter(
+    variation: VariationCompletion | undefined,
+    level: number,
+    ids: number[],
+    knowsAll: boolean,
+): { problems: number[]; position: number } {
+    const data = variation?.levels?.[`lvl${level}`];
+    const items = [...(data?.problems ?? []), ...(data?.controls ?? [])];
+    const allowed = items.filter((item) => ids.includes(item.id) || (!knowsAll && !problemClosed(item)));
+    const first = allowed.find((item) => !(item.solvedAttempt > 0)) ?? allowed[0];
+    return {
+        problems: allowed.map((item) => item.id),
+        position: first ? items.indexOf(first) + 1 : firstUnsolvedPosition(data),
+    };
+}
+
 export function tagLearned(tag: TagInfo, solved: Set<number>): boolean {
     return tag.problems.some((id) => solved.has(id));
 }

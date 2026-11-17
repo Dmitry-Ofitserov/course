@@ -12,18 +12,48 @@ import { levelComplete } from '@/lib/utils/progressCalculator';
 import { firstUnsolvedPosition, variationLayerShown, variationLetter, type LetteredVariations } from '@/lib/utils/level';
 import TooltipTarget from '@/components/tooltips/TooltipTarget';
 import { tagSubject, topicSubject, variationSubject } from '@/lib/utils/tooltips';
-import { LEVELS, markedPosition, solvedSet, tagLearned, topicActive, topicCells, useFreshStyle, type TopicCell } from '@/lib/utils/topics';
+import { LEVELS, markedFilter, markedPosition, solvedSet, tagLearned, topicActive, topicCells, useFreshStyle, type TopicCell } from '@/lib/utils/topics';
 import TopicsModal from '@/components/topics/TopicsModal';
 import { Eye, EyeOff, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import FitText from '@/components/FitText';
+import type { ProblemFilter } from '@/components/board/widgetTypes';
 
-function TagChip({ tag, learned, subject, href }: { tag: TagInfo; learned: boolean; subject: ReturnType<typeof tagSubject>; href: string }) {
+export interface GridTarget {
+    variation: number;
+    level: number;
+    problem: number;
+    filter?: ProblemFilter;
+}
+
+export type GridOpen = (target: GridTarget) => void;
+
+// На странице — ссылка, в виджете доски — кнопка, открывающая задачу рядом.
+function GridLink({ href, onOpen, className, style, label, children }: {
+    href: string;
+    onOpen?: () => void;
+    className: string;
+    style?: React.CSSProperties;
+    label?: string;
+    children: React.ReactNode;
+}) {
+    if (onOpen) {
+        return (
+            <button type="button" onClick={onOpen} className={`${className} text-left`} style={style} aria-label={label}>
+                {children}
+            </button>
+        );
+    }
+    return <Link href={href} className={className} style={style} aria-label={label}>{children}</Link>;
+}
+
+function TagChip({ tag, learned, subject, href, onOpen }: { tag: TagInfo; learned: boolean; subject: ReturnType<typeof tagSubject>; href: string; onOpen?: () => void }) {
     const fresh = useFreshStyle(`tag:${tag.id}`);
     return (
         <TooltipTarget as="div" subject={subject} className="min-w-0 flex rounded-[8px]">
-            <Link
+            <GridLink
                 href={href}
+                onOpen={onOpen}
                 className={`interactable-element flex-1 min-w-0 rounded-[8px] px-2.5 py-1.5 text-[13px] font-medium leading-[1.3] no-underline ${fresh.className}`}
                 style={{
                     ...fresh.style,
@@ -33,7 +63,7 @@ function TagChip({ tag, learned, subject, href }: { tag: TagInfo; learned: boole
                 }}
             >
                 {tag.title}
-            </Link>
+            </GridLink>
         </TooltipTarget>
     );
 }
@@ -50,7 +80,9 @@ function TopicCellBox({
     variationKey,
     variations,
     variation,
+    open,
 }: {
+    open?: (kind: 'topic' | 'tag', item: TagInfo | TopicInfo, level: number) => void;
     topic: TopicInfo;
     cell: TopicCell;
     solved: Set<number>;
@@ -83,6 +115,7 @@ function TopicCellBox({
                     learned={tagLearned(tag, solved)}
                     subject={tagSubject(tag.id, taskId, variationKey, tag.title, variations)}
                     href={problemHref(taskId, variationKey, markedPosition(variation, cell.level, tag.problems))}
+                    onOpen={open ? () => open('tag', tag, cell.level) : undefined}
                 />
             ))}
         </div>
@@ -117,10 +150,12 @@ export default function VariationGrid({
     taskId,
     taskType,
     taskTitle,
+    onOpen,
 }: {
     taskId: number,
     taskType: string,
     taskTitle?: string,
+    onOpen?: GridOpen,
 }) {
     const { completionData, progressData, initializeProgress } = useProgressStore();
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
@@ -191,6 +226,17 @@ export default function VariationGrid({
                 const solved = solvedSet(variation);
                 const topics = (variation?.topics ?? []).filter(topicActive);
                 const variationNumber = parseInt(variationKey);
+                const openMarked = onOpen
+                    ? (kind: 'topic' | 'tag', item: TagInfo | TopicInfo, level: number) => {
+                        const { problems, position } = markedFilter(variation, level, item.problems, isTeacher);
+                        onOpen({
+                            variation: variationNumber,
+                            level,
+                            problem: position,
+                            filter: { kind, id: item.id, title: item.title, problems },
+                        });
+                    }
+                    : undefined;
 
                 const teacherTools = isTeacher && (
                     <div className="flex items-center gap-0.5">
@@ -296,10 +342,11 @@ export default function VariationGrid({
                                 const pending = variation?.pendingControls?.find((item) => item.level === levelNum);
                                 const position = firstUnsolvedPosition(level);
                                 return (
-                                    <Link
+                                    <GridLink
                                         key={levelNum}
                                         href={`/tasks/${taskId}/variations/${variationKey}/levels/${levelNum}?problem=${position}`}
-                                        aria-label={`task ${taskId} variation ${variationKey} level ${levelNum} problem ${position}`}
+                                        onOpen={onOpen ? () => onOpen({ variation: variationNumber, level: levelNum, problem: position }) : undefined}
+                                        label={`task ${taskId} variation ${variationKey} level ${levelNum} problem ${position}`}
                                         className="interactable-element relative flex items-center gap-2.5 px-3.5 py-1.5 rounded-[14px] text-gray-900 no-underline"
                                         style={{
                                             backgroundColor: isLevelSolved ? 'var(--success)' : 'white',
@@ -331,7 +378,7 @@ export default function VariationGrid({
                                                 </>
                                             )}
                                         </span>
-                                    </Link>
+                                    </GridLink>
                                 );
                             })}
 
@@ -342,13 +389,14 @@ export default function VariationGrid({
                                         subject={topicSubject(topic.id, taskId, variationKey, topic.title, variations)}
                                         className="flex rounded-[10px]"
                                     >
-                                        <Link
+                                        <GridLink
                                             href={problemHref(taskId, variationKey, markedPosition(variation, topic.level, topic.problems))}
+                                            onOpen={openMarked ? () => openMarked('topic', topic, topic.level ?? 1) : undefined}
                                             className="interactable-element flex-1 rounded-[10px] px-3.5 py-2.5 text-[14px] font-semibold leading-[1.3] text-gray-900 no-underline"
                                             style={{ backgroundColor: topic.basic ? 'var(--type-color-light)' : 'var(--type-color-dark)' }}
                                         >
                                             {topic.title}
-                                        </Link>
+                                        </GridLink>
                                     </TooltipTarget>
                                     {topicCells(topic, solved).map((cell) => (
                                         <TopicCellBox
@@ -360,6 +408,7 @@ export default function VariationGrid({
                                             variationKey={variationKey}
                                             variations={variations}
                                             variation={variation}
+                                            open={openMarked}
                                         />
                                     ))}
                                 </div>

@@ -125,6 +125,8 @@ class Room:
         self.code_dirty = False
         self.persist_task: asyncio.Task | None = None
         self.lesson_active = False
+        self.view_lock: dict | None = None
+        self.view_lock_owner: str | None = None
 
     def peers(self, exclude: WebSocket | None = None):
         return [
@@ -351,6 +353,7 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
         "objects": room.objects,
         "peers": room.peers(exclude=websocket),
         "lessonActive": lesson_active,
+        "viewLock": room.view_lock,
     })
     await room.broadcast({"type": "peer_join", **info}, exclude=websocket)
 
@@ -388,6 +391,23 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
                         {"type": "viewport", "clientId": client_id, "color": color, **rect},
                         exclude=websocket,
                     )
+                continue
+
+            if t in ("view_bring", "view_lock"):
+                # Учитель переносит ученика к своему виду или держит его там, пока не отпустит.
+                if not is_teacher:
+                    continue
+                rect = _viewport(msg)
+                if t == "view_bring":
+                    if rect is not None:
+                        await room.broadcast({"type": "view_bring", **rect}, exclude=websocket)
+                    continue
+                if msg.get("active") is True and rect is not None:
+                    room.view_lock, room.view_lock_owner = rect, client_id
+                    await room.broadcast({"type": "view_lock", "active": True, **rect}, exclude=websocket)
+                elif msg.get("active") is False:
+                    room.view_lock = room.view_lock_owner = None
+                    await room.broadcast({"type": "view_lock", "active": False}, exclude=websocket)
                 continue
 
             if t == "add" and isinstance(msg.get("object"), dict):
@@ -521,6 +541,9 @@ async def board_ws(websocket: WebSocket, lesson_id: int):
             teacher_left_board(lesson_id)
         room.clients.pop(websocket, None)
         await room.broadcast({"type": "peer_leave", "clientId": client_id})
+        if room.view_lock_owner == client_id:
+            room.view_lock = room.view_lock_owner = None
+            await room.broadcast({"type": "view_lock", "active": False})
         if not room.clients:
             await _flush_code(lesson_id, room)
             if not room.clients:

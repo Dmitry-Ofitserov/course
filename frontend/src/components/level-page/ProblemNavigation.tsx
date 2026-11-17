@@ -6,7 +6,7 @@ import { setNodeHidden, createProblem, moveProblem, deleteProblem } from '@/lib/
 import { useHomeworkStore, useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Eye, EyeOff, Plus, BookmarkPlus, BookmarkX, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Plus, BookmarkPlus, BookmarkX, ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react';
 import Medal from '../Medal';
 import { getLevelMedal } from '@/lib/utils/level';
 import { confirmLeave } from '@/lib/utils/leaveGuard';
@@ -233,6 +233,26 @@ export default function ProblemNavigation({
         </svg>
     );
 
+    const filter = place.filter;
+    const filteredOut = (id: number) => !!filter && !filter.allowed.has(id);
+
+    const FilteredOut = ({ value, solved, current }: { value: number; solved: boolean; current: boolean }) => (
+        <div
+            data-current-problem={current || undefined}
+            data-e2e="filtered-out"
+            title={`Не относится к ${filter?.kind === 'tag' ? 'условию' : 'теме'} «${filter?.title}»`}
+            className="relative w-[40px] h-[40px] flex items-center justify-center rounded-[6px] border-2 text-sm font-medium opacity-35 grayscale cursor-not-allowed select-none"
+            style={{
+                backgroundColor: solved ? 'var(--success-light)' : 'var(--bg-light)',
+                borderColor: solved ? 'var(--success-dark)' : 'var(--bg-dark)',
+                color: solved ? 'var(--success-dark)' : 'var(--text)',
+            }}
+        >
+            {current && <CurrentProblemIndicator />}
+            {value}
+        </div>
+    );
+
     return (
         <div className="h-[60px] flex items-center gap-4 mb-[15px]">
             <div className="relative flex-shrink-0">
@@ -263,6 +283,27 @@ export default function ProblemNavigation({
                 className="thin-scroll-x self-start flex-1 min-w-0 h-[95px] -mt-[20px] -ml-1 pl-1 pr-1 pt-[20px] pb-[15px] overflow-x-auto overflow-y-hidden"
             >
             <div className="flex gap-4 w-max h-[60px]">
+            {filter && (
+                <div
+                    data-e2e="problem-filter"
+                    className="h-[60px] max-w-[220px] flex items-center gap-2 pl-3 pr-1.5 rounded-lg border-2 text-[13px] leading-tight"
+                    style={{ backgroundColor: 'var(--bg-light)', borderColor: 'var(--bg-dark)' }}
+                >
+                    <span className="min-w-0">
+                        <span className="block text-[11px] text-gray-500">{filter.kind === 'tag' ? 'Условие' : 'Тема'}</span>
+                        <span className="block font-semibold line-clamp-2">{filter.title}</span>
+                    </span>
+                    <button
+                        type="button"
+                        onClick={filter.clear}
+                        title="Показать все задачи уровня"
+                        aria-label="Снять отбор"
+                        className="shrink-0 w-6 h-6 flex items-center justify-center rounded-md text-gray-500 hover:bg-white hover:text-black"
+                    >
+                        <X size={14} />
+                    </button>
+                </div>
+            )}
             <div
                 className="flex gap-[8px] p-[8px] rounded-lg border-2 h-[60px] flex items-center justify-center relative"
                 style={{
@@ -275,6 +316,9 @@ export default function ProblemNavigation({
                     const solved = problem.solvedAttempt > 0;
                     const tryNumber = shownTry(problem, solved ? problem.solvedAttempt : problem.progress);
                     const isCurrentProblem = currentProblemPosition === position.toString();
+                    if (filteredOut(problem.id)) {
+                        return <FilteredOut key={problem.id} value={tryNumber} solved={solved} current={isCurrentProblem} />;
+                    }
 
                     return (
                         <div key={problem.id} data-current-problem={isCurrentProblem || undefined} className="interactable-element group/nav rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
@@ -315,7 +359,10 @@ export default function ProblemNavigation({
                     const solved = problem.solvedAttempt > 0;
                     const tryNumber = shownTry(problem, solved ? problem.solvedAttempt : problem.progress);
                     const isCurrentProblem = currentProblemPosition === globalPosition.toString();
-                    
+                    if (filteredOut(problem.id)) {
+                        return <FilteredOut key={problem.id} value={tryNumber} solved={solved} current={isCurrentProblem} />;
+                    }
+
                     return (
                         <div key={problem.id} data-current-problem={isCurrentProblem || undefined} className="interactable-element group/nav rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
                             {isCurrentProblem && <CurrentProblemIndicator />}

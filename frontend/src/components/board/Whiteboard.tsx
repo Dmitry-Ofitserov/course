@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Eraser, Pen, Hand, MousePointer2, Image as ImageIcon, LayoutGrid, Slash, MoveUpRight, Square, SquareDashed, Circle, Triangle, Type, BringToFront, SendToBack, ArrowUp, ArrowDown, Shapes, Group, Ungroup, type LucideIcon } from 'lucide-react';
+import { Eraser, Pen, Hand, MousePointer2, Image as ImageIcon, LayoutGrid, Slash, MoveUpRight, Square, SquareDashed, Circle, Triangle, Type, BringToFront, SendToBack, ArrowUp, ArrowDown, Shapes, Group, Ungroup, Magnet, Lock, LockOpen, type LucideIcon } from 'lucide-react';
 import {
     uploadBoardImage, fetchCustomProblems, createCustomProblem, updateCustomProblem, moveCustomProblem, deleteCustomProblem,
     fetchBoardElements, saveBoardElements,
@@ -13,7 +13,7 @@ import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import BoardWidget, { type SpawnFn } from './BoardWidget';
 import { BoardChannel, BoardChannelContext } from './boardChannel';
-import { WIDGET_ICONS, WIDGET_KINDS, WIDGET_LABELS, WIDGET_SIZES, newWidget, type WidgetKind, type WidgetObj, type WidgetPatch } from './widgetTypes';
+import { SECRET_KINDS, WIDGET_ICONS, WIDGET_KINDS, WIDGET_LABELS, WIDGET_SIZES, newWidget, type WidgetKind, type WidgetObj, type WidgetPatch } from './widgetTypes';
 import { useBoardSpawn } from '@/lib/stores/useBoardSpawn';
 import { useHomeworkFlags, type Coords } from '@/lib/stores/useHomeworkStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
@@ -81,14 +81,14 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 function isEditable(target: EventTarget | null): boolean {
-    return isTyping(target) || (target instanceof HTMLElement && !!target.closest('[data-widget]'));
+    return isTyping(target) || (target instanceof HTMLElement && !!target.closest('[data-widget], [data-widget-tip]'));
 }
 
 function textPickedInWidget(): boolean {
     const picked = window.getSelection();
     if (!picked || picked.isCollapsed || !picked.anchorNode) return false;
     const node = picked.anchorNode;
-    return !!(node instanceof Element ? node : node.parentElement)?.closest('[data-widget]');
+    return !!(node instanceof Element ? node : node.parentElement)?.closest('[data-widget], [data-widget-tip]');
 }
 
 function widgetZ(widget: WidgetObj, widgets: WidgetObj[], layers: Record<string, number>, raised: string | null): number {
@@ -141,6 +141,23 @@ const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 type View = { x: number; y: number; scale: number };
 type Cursor = { x: number; y: number; name: string; color: string };
 type Viewport = { x: number; y: number; w: number; h: number; color: string };
+type ViewRect = { x: number; y: number; w: number; h: number };
+
+const EDGE_MARGIN = 22;
+
+// Курсор за краем экрана: метка на краю по лучу из центра, стрелка смотрит на курсор.
+function edgeMarker(sx: number, sy: number, w: number, h: number): { x: number; y: number; angle: number } | null {
+    if (sx >= 0 && sy >= 0 && sx <= w && sy <= h) return null;
+    const cx = w / 2;
+    const cy = h / 2;
+    const dx = sx - cx;
+    const dy = sy - cy;
+    const t = Math.min(
+        dx ? Math.max(0, cx - EDGE_MARGIN) / Math.abs(dx) : Infinity,
+        dy ? Math.max(0, cy - EDGE_MARGIN) / Math.abs(dy) : Infinity,
+    );
+    return { x: cx + dx * t, y: cy + dy * t, angle: Math.atan2(dy, dx) };
+}
 
 const SECRET_NEW_KEY = 'board-secret-new-widgets';
 const SPAWN_GAP = 40;
@@ -209,6 +226,11 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
     const [viewports, setViewports] = useState<Record<string, Viewport>>({});
     const viewportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const lastViewport = useRef(0);
+    const [boxSize, setBoxSize] = useState({ w: 0, h: 0 });
+    const lockRef = useRef<ViewRect | null>(null);
+    const [viewLocked, setViewLocked] = useState(false);
+    const holdingRef = useRef(false);
+    const [holding, setHolding] = useState(false);
     const [connected, setConnected] = useState(false);
     const [widgets, setWidgets] = useState<WidgetObj[]>([]);
     const [widgetMenu, setWidgetMenu] = useState(false);
@@ -302,7 +324,34 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         }
     };
 
-    const setView = (v: View) => { viewRef.current = v; setViewState(v); redraw(); };
+    // Пока учитель держит вид ученика, сам ученик вид не меняет.
+    const setView = (v: View, force = false) => {
+        if (lockRef.current && !force) return;
+        viewRef.current = v;
+        setViewState(v);
+        redraw();
+    };
+
+    const fitView = (rect: ViewRect) => {
+        const container = containerRef.current;
+        if (!container || !container.clientWidth || !container.clientHeight) return;
+        const scale = Math.min(8, Math.max(0.1, Math.min(container.clientWidth / rect.w, container.clientHeight / rect.h)));
+        setView({
+            scale,
+            x: container.clientWidth / 2 - (rect.x + rect.w / 2) * scale,
+            y: container.clientHeight / 2 - (rect.y + rect.h / 2) * scale,
+        }, true);
+    };
+    const fitViewRef = useRef(fitView);
+    fitViewRef.current = fitView;
+
+    const applyLock = (rect: ViewRect | null) => {
+        lockRef.current = rect;
+        setViewLocked(!!rect);
+        if (rect) fitViewRef.current(rect);
+    };
+    const applyLockRef = useRef(applyLock);
+    applyLockRef.current = applyLock;
     const setSel = (s: Set<string>) => { flushPropEdit(); selectedRef.current = s; setSelectedIds(s); };
 
     const syncWidgets = useCallback(() => {
@@ -325,14 +374,24 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
     }, []);
 
+    const ownRect = useCallback((): ViewRect | null => {
+        const container = containerRef.current;
+        if (!container || !container.clientWidth || !container.clientHeight) return null;
+        const { x, y, scale } = viewRef.current;
+        return { x: -x / scale, y: -y / scale, w: container.clientWidth / scale, h: container.clientHeight / scale };
+    }, []);
+
     const sendViewport = useCallback(() => {
         const container = containerRef.current;
-        if (localRef.current || !container || useAuthStore.getState().user?.role === 'teacher') return;
+        const teacher = useAuthStore.getState().user?.role === 'teacher';
+        if (localRef.current || !container || (teacher && !holdingRef.current)) return;
         const flush = () => {
             viewportTimer.current = null;
             lastViewport.current = performance.now();
-            const { x, y, scale } = viewRef.current;
-            send({ type: 'viewport', x: -x / scale, y: -y / scale, w: container.clientWidth / scale, h: container.clientHeight / scale });
+            const rect = ownRect();
+            if (!rect) return;
+            if (!teacher) send({ type: 'viewport', ...rect });
+            else if (holdingRef.current) send({ type: 'view_lock', active: true, ...rect });
         };
         if (viewportTimer.current) return;
         const wait = VIEWPORT_MS - (performance.now() - lastViewport.current);
@@ -341,6 +400,20 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
     }, [send]);
 
     useEffect(() => { sendViewport(); }, [view, sendViewport]);
+
+    const bringStudent = () => {
+        const rect = ownRect();
+        if (rect) send({ type: 'view_bring', ...rect });
+    };
+
+    const toggleHolding = () => {
+        const next = !holdingRef.current;
+        holdingRef.current = next;
+        setHolding(next);
+        const rect = ownRect();
+        if (next && rect) send({ type: 'view_lock', active: true, ...rect });
+        else send({ type: 'view_lock', active: false });
+    };
     useEffect(() => () => { if (viewportTimer.current) clearTimeout(viewportTimer.current); }, []);
 
     const channel = useMemo(() => new BoardChannel(send), [send]);
@@ -364,24 +437,26 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         return copy(code === undefined ? o : { ...o, code } as Obj);
     }, [channel]);
 
-    const spawnWidget = useCallback<SpawnFn>((sourceId, state) => {
+    const spawnWidget = useCallback<SpawnFn>((sourceId, state, spawnKind) => {
         const source = objectsRef.current.find((o): o is WidgetObj => o.id === sourceId && o.type === 'widget');
         if (!source) return;
+        const kind = spawnKind ?? source.kind;
+        const { w, h } = kind === source.kind ? source : WIDGET_SIZES[kind];
         const others = objectsRef.current.filter((o): o is WidgetObj => o.type === 'widget');
         const overlaps = (x: number) => others.some((o) =>
-            x < o.x + o.w && o.x < x + source.w && source.y < o.y + o.h && o.y < source.y + source.h);
+            x < o.x + o.w && o.x < x + w && source.y < o.y + o.h && o.y < source.y + h);
         let x = source.x + source.w + SPAWN_GAP;
-        for (let i = 0; i < 20 && overlaps(x); i++) x += source.w + SPAWN_GAP;
+        for (let i = 0; i < 20 && overlaps(x); i++) x += w + SPAWN_GAP;
         const widget = {
             id: newId(),
             type: 'widget',
-            kind: source.kind,
+            kind,
             x,
             y: source.y,
-            w: source.w,
-            h: source.h,
+            w,
+            h,
             state: { ...state, rev: undefined },
-            ...(secretNewRef.current ? { secret: true } : {}),
+            ...(secretNewRef.current && SECRET_KINDS.includes(kind) ? { secret: true } : {}),
         } as WidgetObj;
         objectsRef.current = [...objectsRef.current, widget];
         syncWidgets();
@@ -390,6 +465,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         setTool('select');
         send({ type: 'add', object: widget });
         record({ kind: 'add', objects: [copy(widget)] });
+        if (kind !== source.kind) revealRectRef.current(widget);
         redrawRef.current();
     }, [send, syncWidgets, record]);
 
@@ -600,6 +676,8 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         const resize = () => {
             canvas.width = container.clientWidth;
             canvas.height = container.clientHeight;
+            setBoxSize({ w: container.clientWidth, h: container.clientHeight });
+            if (lockRef.current) fitViewRef.current(lockRef.current);
             redraw();
             sendViewport();
         };
@@ -626,7 +704,10 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         }
         const ws = new WebSocket(`${WS_URL}/ws/board/${lessonId}`);
         wsRef.current = ws;
-        ws.onclose = () => setConnected(false);
+        ws.onclose = () => {
+            setConnected(false);
+            if (lockRef.current) applyLockRef.current(null);
+        };
         ws.onmessage = (e) => {
             const m = JSON.parse(e.data);
             switch (m.type) {
@@ -636,6 +717,11 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                     toolSettledRef.current = true;
                     setLessonActive(!!m.lessonActive);
                     setConnected(true);
+                    if (useAuthStore.getState().user?.role === 'teacher') {
+                        if (holdingRef.current) sendViewport();
+                    } else {
+                        applyLockRef.current(m.viewLock ?? null);
+                    }
                     sendViewport();
                     break;
                 case 'add':
@@ -667,6 +753,12 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                     return;
                 case 'lesson_state':
                     setLessonActive(!!m.active);
+                    return;
+                case 'view_bring':
+                    fitViewRef.current(m);
+                    return;
+                case 'view_lock':
+                    applyLockRef.current(m.active ? { x: m.x, y: m.y, w: m.w, h: m.h } : null);
                     return;
                 case 'cursor':
                     setCursors((p) => ({ ...p, [m.clientId]: { x: m.x, y: m.y, name: m.name, color: m.color } }));
@@ -2141,16 +2233,81 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                         }}
                     />
                 ))}
-                {Object.entries(cursors).map(([id, c]) => (
-                    <div
-                        key={id}
-                        className="absolute pointer-events-none z-10 flex flex-col items-start"
-                        style={{ left: c.x * view.scale + view.x, top: c.y * view.scale + view.y }}
-                    >
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill={c.color}><path d="M0 0l5 12 2-5 5-2z" /></svg>
-                        <span className="text-[10px] text-white px-1 rounded" style={{ backgroundColor: c.color }}>{c.name}</span>
+                {Object.entries(cursors).map(([id, c]) => {
+                    const sx = c.x * view.scale + view.x;
+                    const sy = c.y * view.scale + view.y;
+                    const edge = boxSize.w && boxSize.h ? edgeMarker(sx, sy, boxSize.w, boxSize.h) : null;
+                    if (!edge) {
+                        return (
+                            <div
+                                key={id}
+                                data-e2e="peer-cursor"
+                                className="absolute pointer-events-none z-10 flex flex-col items-start"
+                                style={{ left: sx, top: sy }}
+                            >
+                                <svg width="16" height="16" viewBox="0 0 16 16" fill={c.color}><path d="M0 0l5 12 2-5 5-2z" /></svg>
+                                <span className="text-[10px] text-white px-1 rounded" style={{ backgroundColor: c.color }}>{c.name}</span>
+                            </div>
+                        );
+                    }
+                    const right = edge.x > boxSize.w / 2;
+                    return (
+                        <button
+                            key={id}
+                            type="button"
+                            data-e2e="peer-cursor-edge"
+                            disabled={viewLocked}
+                            onClick={() => setView({ ...viewRef.current, x: boxSize.w / 2 - c.x * view.scale, y: boxSize.h / 2 - c.y * view.scale })}
+                            title={viewLocked ? `Курсор: ${c.name}` : `Курсор: ${c.name}. Нажмите, чтобы перейти к нему`}
+                            className="absolute z-30 -ml-3 -mt-3 w-6 h-6 flex items-center justify-center rounded-full shadow-md ring-2 ring-white disabled:cursor-default"
+                            style={{ left: edge.x, top: edge.y, backgroundColor: c.color }}
+                        >
+                            <svg width="12" height="12" viewBox="0 0 12 12" style={{ transform: `rotate(${edge.angle}rad)` }}>
+                                <path d="M2 2l9 4-9 4 2-4z" fill="white" />
+                            </svg>
+                            <span
+                                className="absolute whitespace-nowrap text-[11px] font-medium text-white px-1.5 py-px rounded shadow"
+                                style={{
+                                    backgroundColor: c.color,
+                                    top: 3,
+                                    [right ? 'right' : 'left']: 28,
+                                }}
+                            >
+                                {c.name}
+                            </span>
+                        </button>
+                    );
+                })}
+                {isTeacher && !isLocal && (
+                    <div className="absolute top-2 right-2 z-30 flex items-center gap-1 p-1 rounded-lg bg-white/90 border border-gray-200 shadow-sm">
+                        <button
+                            onClick={bringStudent}
+                            disabled={holding}
+                            title="Перенести ученика к себе: его доска сразу покажет то же, что видите вы, в том же масштабе"
+                            aria-label="Перенести ученика к себе"
+                            className="h-7 px-2 flex items-center gap-1 rounded-md bg-white border border-gray-300 text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:pointer-events-none"
+                        >
+                            <Magnet size={14} /> Ко мне
+                        </button>
+                        <button
+                            onClick={toggleHolding}
+                            aria-pressed={holding}
+                            data-e2e="hold-view"
+                            title={holding
+                                ? 'Ученик следует за вашим видом и сам двигать и масштабировать доску не может. Нажмите, чтобы отпустить'
+                                : 'Держать ученика рядом: его вид всё время повторяет ваш, а сам он двигать и масштабировать доску не может'}
+                            className={`h-7 px-2 flex items-center gap-1 rounded-md border text-sm ${holding ? 'border-amber-400 bg-amber-50 text-amber-800' : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-100'}`}
+                        >
+                            {holding ? <Lock size={14} /> : <LockOpen size={14} />} {holding ? 'Держу вид' : 'Держать'}
+                        </button>
                     </div>
-                ))}
+                )}
+
+                {viewLocked && (
+                    <div data-e2e="view-held" className="absolute top-2 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs shadow-sm">
+                        Учитель ведёт доску: вид следует за ним
+                    </div>
+                )}
             </div>
         </div>
     );

@@ -24,8 +24,17 @@ interface HoverHandlers {
 
 export const TooltipTapContext = createContext(false);
 
+// Виджет на доске показывает подсказку своим соседним виджетом, а не общей панелью.
+export interface TooltipSink {
+    request: (subject: TooltipSubject) => void;
+    release: () => void;
+}
+
+export const TooltipSinkContext = createContext<TooltipSink | null>(null);
+
 export function useInfoTooltip(subject: TooltipSubject | null): HoverHandlers {
     const tapMode = useContext(TooltipTapContext);
+    const sink = useContext(TooltipSinkContext);
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher') && !tapMode;
     const hasEntry = useTooltipStore((s) =>
         subject ? Boolean(s.entries[entryKey(subject.type, subject.key)]) : false,
@@ -54,6 +63,14 @@ export function useInfoTooltip(subject: TooltipSubject | null): HoverHandlers {
                 event.stopPropagation();
                 useTooltipStore.setState({ active: withData(), editing: false, pinned: true });
             },
+        };
+    }
+
+    if (sink) {
+        return {
+            'data-tip': '',
+            onMouseEnter: () => sink.request(withData()),
+            onMouseLeave: sink.release,
         };
     }
 

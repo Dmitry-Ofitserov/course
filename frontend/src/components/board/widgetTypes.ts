@@ -1,9 +1,17 @@
-import { BookOpen, ClipboardList, ListChecks, SquareTerminal, type LucideIcon } from 'lucide-react';
+import { BookOpen, ClipboardList, LayoutList, ListChecks, SquareTerminal, type LucideIcon } from 'lucide-react';
 import type { CompletionData } from '@/lib/stores/useProgressStore';
 import { medalTarget } from '@/lib/utils/level';
 import { newId } from '@/lib/utils/newId';
 
-export type WidgetKind = 'problem' | 'theory' | 'test' | 'python';
+export type WidgetKind = 'problem' | 'theory' | 'test' | 'python' | 'task';
+
+// Задачи уровня с выбранной темой или условием; остальные видны, но недоступны.
+export interface ProblemFilter {
+    kind: 'topic' | 'tag';
+    id: number;
+    title: string;
+    problems: number[];
+}
 
 export interface ProblemWidgetState {
     task: number;
@@ -14,6 +22,11 @@ export interface ProblemWidgetState {
     rev?: number;
     tab?: 'theory' | 'code' | 'analytical' | 'spreadsheet';
     collapsed?: 'top' | 'bottom' | null;
+    filter?: ProblemFilter;
+}
+
+export interface TaskWidgetState {
+    task: number;
 }
 
 export interface TheoryWidgetState {
@@ -34,6 +47,7 @@ export interface WidgetStates {
     theory: TheoryWidgetState;
     test: TestWidgetState;
     python: PythonWidgetState;
+    task: TaskWidgetState;
 }
 
 export type WidgetRect = { x: number; y: number; w: number; h: number };
@@ -63,13 +77,14 @@ export function secretFiles<F extends { name: string }>(files: F[] | undefined):
     });
 }
 
-export const WIDGET_KINDS: WidgetKind[] = ['problem', 'theory', 'test', 'python'];
+export const WIDGET_KINDS: WidgetKind[] = ['problem', 'task', 'theory', 'test', 'python'];
 
 export const WIDGET_LABELS: Record<WidgetKind, string> = {
     problem: 'Задача',
     theory: 'Теория',
     test: 'Вариант ЕГЭ',
     python: 'Python',
+    task: 'Задание',
 };
 
 export const WIDGET_ICONS: Record<WidgetKind, LucideIcon> = {
@@ -77,6 +92,7 @@ export const WIDGET_ICONS: Record<WidgetKind, LucideIcon> = {
     theory: BookOpen,
     test: ClipboardList,
     python: SquareTerminal,
+    task: LayoutList,
 };
 
 const WIDGET_HEADER_H = 32;
@@ -88,7 +104,10 @@ export const WIDGET_SIZES: Record<WidgetKind, { w: number; h: number }> = {
     theory: { w: SLIDE.w + 2 * WIDGET_BORDER, h: WIDGET_HEADER_H + SLIDE.h + 2 * WIDGET_BORDER },
     test: { w: 860, h: 600 },
     python: { w: 760, h: 560 },
+    task: { w: 1240, h: 760 },
 };
+
+export const TIP_GAP = 24;
 
 export const WIDGET_MIN = { w: 360, h: 260 };
 
@@ -119,5 +138,6 @@ export function newWidget(kind: WidgetKind, cx: number, cy: number, completion: 
     if (kind === 'theory') return { ...base, kind, state: { taskId: null, slide: null } };
     if (kind === 'test') return { ...base, kind, state: { testId: null, task: 1 } };
     if (kind === 'python') return { ...base, kind, state: {}, code: '' };
+    if (kind === 'task') return { ...base, kind, state: { task: problemStart(completion).task } };
     return { ...base, kind, state: problemStart(completion) };
 }

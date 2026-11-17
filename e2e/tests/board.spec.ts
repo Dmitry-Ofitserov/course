@@ -433,3 +433,111 @@ test('the problem widget is the solve page, stays in step for tutor and student 
         await api(page, 'DELETE', `/api/lessons/${lessonId}`);
     }
 });
+
+test('the tutor brings the student to their view and can hold them there', async ({ page, browser }) => {
+    await signIn(page, TEACHER);
+    await openBoard(page);
+    const student = await browser.newPage();
+    const zoom = async (p: Page) => Number((await p.getByTitle('Текущий масштаб (зум) холста').textContent())!.replace('%', ''));
+    // Рабочие области учителя и ученика чуть разные, поэтому масштаб совпадает с точностью до вписывания.
+    const ratio = async () => Math.abs(Math.log((await zoom(student)) / (await zoom(page))));
+    const zoomBy = async (p: Page, dy: number) => {
+        const box = (await p.locator('canvas').first().boundingBox())!;
+        await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await p.keyboard.down('Control');
+        await p.mouse.wheel(0, dy);
+        await p.keyboard.up('Control');
+    };
+    try {
+        await signIn(student, ANYA);
+        await openBoard(student);
+        await expect(student.getByRole('button', { name: 'Перенести ученика к себе' }), 'only the tutor has the buttons').toHaveCount(0);
+
+        await zoomBy(page, -200);
+        await expect.poll(ratio).toBeGreaterThan(1);
+        await page.getByRole('button', { name: 'Перенести ученика к себе' }).click();
+        await expect.poll(ratio, 'the student sees what the tutor sees').toBeLessThan(0.15);
+        await zoomBy(student, 200);
+        await expect.poll(ratio, 'after a bring the student moves freely').toBeGreaterThan(1);
+
+        await page.locator('[data-e2e="hold-view"]').click();
+        await expect(student.locator('[data-e2e="view-held"]')).toBeVisible();
+        await expect.poll(ratio).toBeLessThan(0.15);
+        await zoomBy(student, 300);
+        await expect.poll(ratio, 'a held student cannot zoom').toBeLessThan(0.15);
+        await zoomBy(page, 300);
+        await expect.poll(async () => (await zoom(page)) < 60).toBe(true);
+        await expect.poll(ratio, 'the held view follows the tutor').toBeLessThan(0.15);
+
+        await page.locator('[data-e2e="hold-view"]').click();
+        await expect(student.locator('[data-e2e="view-held"]')).toHaveCount(0);
+        await zoomBy(student, -300);
+        await expect.poll(ratio, 'released, the student zooms again').toBeGreaterThan(1);
+    } finally {
+        await student.close();
+    }
+});
+
+test('a cursor off the screen shows at the edge and a click goes to it', async ({ page, browser }) => {
+    await signIn(page, TEACHER);
+    await openBoard(page);
+    const student = await browser.newPage();
+    try {
+        await signIn(student, ANYA);
+        await openBoard(student);
+        const seen = (await student.locator('canvas').first().boundingBox())!;
+        await student.mouse.move(seen.x + 300, seen.y + 300);
+        await student.mouse.move(seen.x + 310, seen.y + 310);
+        const edge = page.locator('[data-e2e="peer-cursor-edge"]');
+        await expect(page.locator('[data-e2e="peer-cursor"]')).toHaveCount(1);
+        await expect(edge).toHaveCount(0);
+
+        const box = (await page.locator('canvas').first().boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        for (let i = 0; i < 6; i++) await page.mouse.wheel(1000, 0);
+        await expect(edge).toHaveCount(1);
+        const marker = (await edge.boundingBox())!;
+        expect(marker.x, 'the student is to the left, so the marker sits on the left edge').toBeLessThan(box.x + 40);
+        await edge.click();
+        await expect(edge).toHaveCount(0);
+        await expect(page.locator('[data-e2e="peer-cursor"]')).toHaveCount(1);
+    } finally {
+        await student.close();
+    }
+});
+
+test('the task widget is the task page: tooltips open beside it and a condition opens its problems', async ({ page }) => {
+    await signIn(page, TEACHER);
+    await openBoard(page);
+    const widgets = page.locator('[data-widget]');
+    const before = await widgets.count();
+    try {
+        await page.getByTitle('Добавить виджет').click();
+        await page.getByRole('button', { name: 'Задание', exact: true }).click();
+        await expect(widgets).toHaveCount(before + 1);
+        const widget = widgets.nth(before);
+        await expect(widget.getByText('Дороги', { exact: true })).toBeVisible();
+        await expect(page.locator('[data-widget-tip]')).toHaveCount(0);
+
+        await widget.getByRole('button', { name: 'Графы', exact: true }).hover();
+        const tip = page.locator('[data-widget-tip]');
+        await expect(tip).toBeVisible();
+        await expect(tip.getByText('Графы').first()).toBeVisible();
+        const [w, t] = [(await widget.boundingBox())!, (await tip.boundingBox())!];
+        expect(t.x, 'the tooltip is a widget to the right').toBeGreaterThan(w.x + w.width);
+        await page.mouse.move(5, 5);
+        await expect(tip).toHaveCount(0);
+
+        await widget.getByRole('button', { name: 'Сумма дорог', exact: true }).click();
+        await expect(widgets).toHaveCount(before + 2);
+        const problem = widgets.nth(before + 1);
+        await expect(problem.locator('[data-e2e="problem-filter"]')).toContainText('Сумма дорог');
+        await expect(problem.locator('[data-e2e="filtered-out"]'), 'the other two problems of level 1 are greyed out').toHaveCount(2);
+        await expect(problem.getByLabel('Задача 1', { exact: true }), 'the tagged problem stays reachable').toBeVisible();
+
+        await problem.getByRole('button', { name: 'Снять отбор' }).click();
+        await expect(problem.locator('[data-e2e="filtered-out"]')).toHaveCount(0);
+    } finally {
+        while ((await widgets.count()) > before) await page.getByTitle('Удалить виджет').last().click();
+    }
+});

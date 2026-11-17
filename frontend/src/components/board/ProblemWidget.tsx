@@ -29,7 +29,10 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn,
     const place = useMemo<ProblemPlace>(() => {
         // Несколько изменений подряд (переход + «изменилось») не должны затирать друг друга.
         const apply = (patch: Partial<ProblemWidgetState>, bump = false) => {
-            const next = { ...latest.current, ...patch, ...(bump ? { rev: (latest.current.rev ?? 0) + 1 } : {}) };
+            const prev = latest.current;
+            const next = { ...prev, ...patch, ...(bump ? { rev: (prev.rev ?? 0) + 1 } : {}) };
+            // Отбор по теме относится к одному уровню.
+            if (next.task !== prev.task || next.variation !== prev.variation || next.level !== prev.level) delete next.filter;
             latest.current = next;
             onState(next);
         };
@@ -47,7 +50,7 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn,
             href: () => '#',
             go: (target) => apply({ attempt: null, ...target }),
             changed: () => apply({}, true),
-            spawn: onSpawn ? (target) => onSpawn({ ...state, attempt: null, ...target }) : undefined,
+            spawn: onSpawn ? (target) => onSpawn({ ...state, attempt: null, filter: undefined, ...target }) : undefined,
             picker: <ProblemPicker state={state} onPick={(target) => apply(target)} />,
             codePanel: (problemId, attempt, readOnly) => (
                 <PythonPanel key={`${problemId}:${attempt}`} docId={`${widgetId}#${problemId}:${attempt}`} readOnly={readOnly} />
@@ -56,6 +59,14 @@ export default function ProblemWidget({ state, onState, secret = false, onSpawn,
             setTab: (tab) => apply({ tab }),
             collapsed: state.collapsed ?? null,
             setCollapsed: (collapsed) => apply({ collapsed }),
+            filter: state.filter
+                ? {
+                    kind: state.filter.kind,
+                    title: state.filter.title,
+                    allowed: new Set(state.filter.problems),
+                    clear: () => apply({ filter: undefined }),
+                }
+                : undefined,
         };
     }, [state, onState, secret, isTeacher, onSpawn, widgetId]);
 
