@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Eraser, Pen, Hand, MousePointer2, Image as ImageIcon, LayoutGrid, Slash, MoveUpRight, Square, SquareDashed, Circle, Triangle, Type, BringToFront, SendToBack, ArrowUp, ArrowDown, Shapes, Group, Ungroup, Magnet, Lock, LockOpen, type LucideIcon } from 'lucide-react';
 import {
     uploadBoardImage, fetchCustomProblems, createCustomProblem, updateCustomProblem, moveCustomProblem, deleteCustomProblem,
@@ -11,7 +12,7 @@ import { useSyncStore } from '@/lib/stores/useSyncStore';
 import CustomRegions, { RegionNamer } from './CustomRegions';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
-import BoardWidget, { type SpawnFn } from './BoardWidget';
+import BoardWidget, { placement, type PlaceFn, type SpawnFn } from './BoardWidget';
 import { BoardChannel, BoardChannelContext } from './boardChannel';
 import { SECRET_KINDS, WIDGET_ICONS, WIDGET_KINDS, WIDGET_LABELS, WIDGET_SIZES, newWidget, type ProblemWidgetState, type WidgetKind, type WidgetObj, type WidgetPatch } from './widgetTypes';
 import { useBoardSpawn } from '@/lib/stores/useBoardSpawn';
@@ -227,6 +228,14 @@ export default function Whiteboard({ lessonId, focusRegion, local, header }: { l
     const viewportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const lastViewport = useRef(0);
     const [boxSize, setBoxSize] = useState({ w: 0, h: 0 });
+    const viewFrameRef = useRef<number | null>(null);
+    const placedRef = useRef(new Map<HTMLElement, [number, number]>());
+    const placeWidget = useCallback<PlaceFn>((element, x, y) => {
+        placedRef.current.set(element, [x, y]);
+        element.style.transform = placement(x, y, viewRef.current);
+        return () => { placedRef.current.delete(element); };
+    }, []);
+    useEffect(() => () => { if (viewFrameRef.current != null) cancelAnimationFrame(viewFrameRef.current); }, []);
     const lockRef = useRef<ViewRect | null>(null);
     const [viewLocked, setViewLocked] = useState(false);
     const holdingRef = useRef(false);
@@ -324,11 +333,16 @@ export default function Whiteboard({ lessonId, focusRegion, local, header }: { l
     };
 
     // Пока учитель держит вид ученика, сам ученик вид не меняет.
+    // Вид меняется сколько угодно раз за кадр (колесо, жесты), а холст и React обновляются один раз — перед отрисовкой кадра.
     const setView = (v: View, force = false) => {
         if (lockRef.current && !force) return;
         viewRef.current = v;
-        setViewState(v);
-        redraw();
+        if (viewFrameRef.current != null) return;
+        viewFrameRef.current = requestAnimationFrame(() => {
+            viewFrameRef.current = null;
+            redrawRef.current();
+            flushSync(() => setViewState(viewRef.current));
+        });
     };
 
     const fitView = (rect: ViewRect) => {
@@ -551,10 +565,11 @@ export default function Whiteboard({ lessonId, focusRegion, local, header }: { l
         const host = layerHostRef.current;
         if (!canvas || !base || !chrome || !ctx || !host) return;
         const { x, y, scale } = viewRef.current;
-        // Виджеты двигаются вместе с холстом в том же кадре, а не после рендера React.
-        host.style.setProperty('--vx', `${x}px`);
-        host.style.setProperty('--vy', `${y}px`);
-        host.style.setProperty('--vs', String(scale));
+        // Виджеты двигаются вместе с холстом в том же кадре. Меняется только transform самого виджета:
+        // переменная на общем слое пересчитывала бы стили всего, что внутри виджетов.
+        placedRef.current.forEach(([px, py], element) => {
+            element.style.transform = placement(px, py, viewRef.current);
+        });
         const prepare = (target: HTMLCanvasElement, context: CanvasRenderingContext2D) => {
             if (target.width !== canvas.width) target.width = canvas.width;
             if (target.height !== canvas.height) target.height = canvas.height;
@@ -2116,7 +2131,6 @@ export default function Whiteboard({ lessonId, focusRegion, local, header }: { l
                 onPointerMove={(e) => { pointerRef.current = { x: e.clientX, y: e.clientY }; broadcastCursor(e); }}
                 onPointerLeave={() => { pointerRef.current = null; }}
                 className="flex-1 min-h-0 relative bg-white overflow-hidden"
-                style={{ '--vx': '0px', '--vy': '0px', '--vs': 1 } as React.CSSProperties}
             >
                 <canvas
                     ref={canvasRef}
@@ -2155,6 +2169,7 @@ export default function Whiteboard({ lessonId, focusRegion, local, header }: { l
                                 key={w.id}
                                 widget={w}
                                 getScale={getScale}
+                                place={placeWidget}
                                 zIndex={widgetZ(w, widgets, widgetLayers, raisedWidget)}
                                 interactive={tool === 'select'}
                                 onPress={pressWidget}

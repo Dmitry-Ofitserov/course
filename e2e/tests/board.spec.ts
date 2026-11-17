@@ -511,15 +511,19 @@ test('the task widget is the task page: tooltips open beside it and a condition 
         await expect(widgets).toHaveCount(before + 1);
         const widget = widgets.nth(before);
         await expect(widget.getByText('Дороги', { exact: true })).toBeVisible();
-        const shift = await page.evaluate(() => {
+        // Много событий колеса за кадр сводятся к одному сдвигу, и виджет встаёт на место в том же кадре, что и холст.
+        const shift = await page.evaluate(async () => {
             const frame = document.querySelectorAll('[data-widget]');
             const last = frame[frame.length - 1];
             const canvas = document.querySelector('canvas')!;
             const x0 = last.getBoundingClientRect().x;
-            canvas.dispatchEvent(new WheelEvent('wheel', { deltaX: 100, deltaY: 0, bubbles: true, cancelable: true }));
-            return x0 - last.getBoundingClientRect().x;
+            for (let i = 0; i < 10; i++) canvas.dispatchEvent(new WheelEvent('wheel', { deltaX: 10, deltaY: 0, bubbles: true, cancelable: true }));
+            const before = x0 - last.getBoundingClientRect().x;
+            await new Promise((done) => requestAnimationFrame(done));
+            return { before, after: x0 - last.getBoundingClientRect().x };
         });
-        expect(Math.round(shift), 'widgets move in the same frame as the canvas, no wobble').toBe(100);
+        expect(shift.before, 'nothing moves until the frame').toBe(0);
+        expect(Math.round(shift.after), 'widgets move in the same frame as the canvas, no wobble').toBe(100);
         await expect(page.locator('[data-widget-tip]')).toHaveCount(0);
 
         await widget.getByRole('button', { name: 'Графы', exact: true }).hover();

@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Eye, EyeOff, Info, X } from 'lucide-react';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import type { TooltipSubject } from '@/lib/stores/useTooltipStore';
@@ -20,9 +20,10 @@ type PatchFn = (id: string, fields: WidgetPatch, publish?: boolean) => void;
 export type SpawnFn = (sourceId: string, state: WidgetObj['state'], kind?: WidgetKind) => void;
 export type OpenProblemFn = (sourceId: string, state: ProblemWidgetState, height: number) => void;
 
-// Положение берётся из переменных слоя (--vx, --vy, --vs), которые доска меняет в кадре перерисовки холста.
-function placeAt(x: number, y: number): string {
-    return `translate(calc(var(--vx) + ${x}px * var(--vs)), calc(var(--vy) + ${y}px * var(--vs))) scale(var(--vs))`;
+export type PlaceFn = (element: HTMLElement, x: number, y: number) => () => void;
+
+export function placement(x: number, y: number, view: { x: number; y: number; scale: number }): string {
+    return `translate(${view.x + x * view.scale}px, ${view.y + y * view.scale}px) scale(${view.scale})`;
 }
 
 const TIP_CLOSE_MS = 200;
@@ -153,6 +154,7 @@ const WidgetBody = memo(
 function BoardWidget({
     widget,
     getScale,
+    place,
     zIndex,
     interactive,
     onPress,
@@ -164,6 +166,7 @@ function BoardWidget({
 }: {
     widget: WidgetObj;
     getScale: () => number;
+    place: PlaceFn;
     onOpenProblem: OpenProblemFn;
     zIndex: number;
     interactive: boolean;
@@ -204,6 +207,18 @@ function BoardWidget({
         [onOpenProblem, widget.id],
     );
     const shownH = isTask ? (contentH ?? widget.h) : widget.h;
+
+    // Положение задаёт доска: она двигает transform при перерисовке холста, React его не трогает.
+    useLayoutEffect(() => {
+        const frame = frameRef.current;
+        return frame ? place(frame, widget.x, widget.y) : undefined;
+    }, [place, widget.x, widget.y]);
+    const tipRef = useRef<HTMLDivElement>(null);
+    const tipShown = isTask && !!tip;
+    useLayoutEffect(() => {
+        const element = tipRef.current;
+        return tipShown && element ? place(element, widget.x + widget.w + TIP_GAP, widget.y) : undefined;
+    }, [place, tipShown, widget.x, widget.y, widget.w]);
 
     const startDrag = (e: ReactPointerEvent<HTMLElement>, edges: Edges | null) => {
         if (e.button !== 0) return;
@@ -269,7 +284,6 @@ function BoardWidget({
                 zIndex,
                 width: widget.w,
                 height: isTask ? 'auto' : widget.h,
-                transform: placeAt(widget.x, widget.y),
                 transformOrigin: '0 0',
             }}
         >
@@ -336,6 +350,7 @@ function BoardWidget({
         <>
             {frame}
             <div
+                ref={tipRef}
                 data-widget-tip
                 onPointerEnter={sink.keep}
                 onPointerLeave={sink.release}
@@ -344,7 +359,6 @@ function BoardWidget({
                     zIndex: BOARD_CHROME_Z - 1,
                     width: TOOLTIP_WIDTH + 24,
                     maxHeight: Math.max(shownH, 420),
-                    transform: placeAt(widget.x + widget.w + TIP_GAP, widget.y),
                     transformOrigin: '0 0',
                 }}
             >
