@@ -16,7 +16,7 @@ test('a solved problem looks right', async ({ page }) => {
     await signIn(page, ANYA);
     await open(page, '/tasks/1/variations/1/levels/1?problem=1');
     await expect(page.getByText('1.а.1.1: задача')).toBeVisible();
-    await expect(page).toHaveScreenshot('solve-solved.png', { mask: [page.locator('aside .mt-auto')] });
+    await expect(page).toHaveScreenshot('solve-solved.png', { mask: [page.locator('[data-e2e="submission-time"]')] });
 });
 
 test('a problem keeps its topics and answer hidden until it is answered', async ({ page }) => {
@@ -57,7 +57,7 @@ test('switching problems inside a level never goes back to the server', async ({
     await open(page, '/tasks/1/variations/1/levels/1?problem=1');
     await expect(page.getByText('1.а.1.1: задача')).toBeVisible();
     const renders = serverRenders(page);
-    await page.locator('[data-e2e="problem-strip"] a[href$="?problem=2"]').click();
+    await page.locator('[data-e2e="problem-strip"] a[href$="levels/1?problem=2"]').click();
     await expect(page).toHaveURL('/tasks/1/variations/1/levels/1?problem=2');
     await expect(page.getByText('1.а.1.2: задача')).toBeVisible();
     await page.goBack();
@@ -113,11 +113,10 @@ test('reaching 100% turns gold only when the fill starts moving and ends on 100%
         (window as unknown as { __frames: typeof frames }).__frames = frames;
         const start = performance.now();
         const tick = () => {
-            const heading = [...document.querySelectorAll('h1')].find((h) => h.textContent?.includes('Таблица истинности'));
-            const box = heading?.parentElement?.parentElement;
-            const number = heading?.nextElementSibling?.querySelector('span');
+            const box = document.querySelector('[data-e2e="problem-header"] .progress-track');
+            const number = box?.querySelector('.progress-label-off [data-e2e="bar-value"] > span:last-child');
             const fill = box?.querySelector<HTMLElement>('.progress-fill');
-            const taskNumber = document.querySelector('h1')?.nextElementSibling?.querySelector('span');
+            const taskNumber = number;
             frames.push({
                 t: performance.now() - start,
                 text: number?.textContent ?? '',

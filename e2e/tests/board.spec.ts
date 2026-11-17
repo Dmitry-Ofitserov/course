@@ -252,16 +252,15 @@ test('a problem widget shows progress and topics, and the tutor answers in it fo
         const widget = page.locator('[data-widget]').last();
 
         await widget.getByLabel('Задача 1', { exact: true }).click();
-        const aside = widget.locator('aside');
-        await expect(aside.getByText('Дороги', { exact: true })).toBeVisible();
-        await expect(aside.getByText('Сумма дорог')).toBeVisible();
-        expect(await aside.locator('.h-\\[80px\\]').evaluate((el) => el.offsetHeight), 'the same header as on the solve page').toBe(80);
+        const aside = widget;
+        await expect(widget.locator('[data-e2e="problem-header"]').getByText('Дороги', { exact: true }).first()).toBeVisible();
+        await expect(widget.locator('[data-e2e="problem-topics"]').getByText('Сумма дорог')).toBeVisible();
 
         await widget.getByLabel(`Задача ${position}`, { exact: true }).click();
         const field = aside.getByPlaceholder('Введите ответ');
         await field.fill(ANSWER);
         const fieldBox = (await field.boundingBox())!;
-        const asideBox = (await aside.boundingBox())!;
+        const asideBox = (await widget.locator('[data-e2e="solution-column"]').boundingBox())!;
         expect(fieldBox.y, 'the answer sits at the bottom like on the solve page').toBeGreaterThan(asideBox.y + asideBox.height / 2);
         await aside.getByRole('button', { name: 'Отправить за ученика' }).click();
         await expect(aside.getByRole('button', { name: 'Отправить за ученика' })).toHaveCount(0);
@@ -386,10 +385,9 @@ test('the problem widget is the solve page, stays in step for tutor and student 
 
         await expect(widget.locator('[data-e2e="problem-strip"]')).toBeVisible();
         await expect(widget.locator('[data-e2e="problem-content"]')).toBeVisible();
-        const aside = widget.locator('aside');
-        expect(await aside.locator('.h-\\[80px\\]').evaluate((el) => el.offsetHeight), 'the same header as on the solve page').toBe(80);
-        await expect(aside.getByText('Попытка номер:')).toBeVisible();
-        await expect(aside.locator('.tabular-nums').filter({ hasText: /^1(\/\d+)?$/ }), 'the tutor starts on the student\'s attempt, not the last one').toBeVisible();
+        const aside = widget;
+        await expect(widget.locator('[data-e2e="problem-header"]'), 'the same header as on the solve page').toBeVisible();
+        await expect(widget.locator('[data-e2e="attempt-switch"] .tabular-nums').filter({ hasText: /^1(\/\d+)?$/ }), 'the tutor starts on the student\'s attempt, not the last one').toBeVisible();
         await expect(aside.getByLabel('Следующая попытка'), 'no attempt past the student\'s frontier').toBeHidden();
         await expect(aside.getByRole('button', { name: 'Показать' }), 'the correct answer is held back on the board').toBeVisible();
 
@@ -510,7 +508,7 @@ test('the task widget is the task page: tooltips open beside it and a condition 
         await page.getByRole('button', { name: 'Задание', exact: true }).click();
         await expect(widgets).toHaveCount(before + 1);
         const widget = widgets.nth(before);
-        await expect(widget.getByText('Дороги', { exact: true })).toBeVisible();
+        await expect(widget.getByText('Дороги', { exact: true }).first()).toBeVisible();
         // Много событий колеса за кадр сводятся к одному сдвигу, и виджет встаёт на место в том же кадре, что и холст.
         const shift = await page.evaluate(async () => {
             const frame = document.querySelectorAll('[data-widget]');

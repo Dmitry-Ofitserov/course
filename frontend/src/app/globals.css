@@ -8,6 +8,8 @@
 
 
 :root {
+    --navy: #16345b;
+    --teal: #2bb3a0;
     --bg-super-dark: hsl(0, 0%, 70%);
     --bg-dark: hsl(0, 0%, 90%);
     --bg: hsl(0, 0%, 95%);
@@ -117,6 +119,13 @@
 .common-container {
     font: var(--font-content);
     box-shadow: var(--shadow-s);
+}
+.solve-card {
+    font: var(--font-content);
+    background: var(--bg-light);
+    border: 1px solid #c3c9d3;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
 }
 .interactable-element {
     box-shadow: var(--shadow-s);

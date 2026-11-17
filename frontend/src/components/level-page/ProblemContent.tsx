@@ -5,7 +5,7 @@ import { requiredAnswerCells, taskAnswersCount, taskTypeOf } from "@/lib/utils/t
 import { useAuthStore } from "@/lib/stores/useAuthStore";
 import { useStagingStore } from "@/lib/stores/useStagingStore";
 import { saveVariationContent, uploadContentFile, uploadConditionFile, cleanupContentFiles, type CorrectSolutions, type SpreadsheetEntry, type VariationContent } from "@/lib/utils/api";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from 'next/dynamic';
 import { Pencil, Save, X, Plus, Paperclip, RotateCcw, Trash2 } from 'lucide-react';
 import MathHtml from '@/components/MathHtml';
@@ -112,11 +112,13 @@ export default function ProblemContent({
     currentAttemptData,
     onReload,
     secret = false,
+    headerExtra,
 }: {
     taskId: number,
     currentAttemptData: AttemptData,
     onReload: () => void,
     secret?: boolean,
+    headerExtra?: ReactNode,
 }) {
     const answerCounts = useAnswerCounts();
     const [ activeTab, setActiveTab ] = useState<TabKey>('description');
@@ -361,13 +363,10 @@ export default function ProblemContent({
     };
 
     return (
-        <div data-e2e="problem-content" className={`type-${taskType} common-container text-[#000] bg-[var(--bg-light)] rounded-[10px] prose max-w-none min-h-[30px] max-h-full ${canEdit && codeIndex >= 0 && !editing ? 'h-full' : ''} flex flex-col overflow-hidden relative`}>
-            <div className="shrink-0 flex items-center gap-2 h-[30px] not-prose">
+        <div data-e2e="problem-content" className={`type-${taskType} solve-card text-[#000] prose max-w-none min-h-[34px] flex-1 flex flex-col overflow-hidden relative`}>
+            <div className="shrink-0 flex items-center gap-2 h-[34px] not-prose pr-3" style={{ backgroundColor: 'var(--type-color-light)' }}>
                 {!editing && (
-                    <div
-                        className={`type-${taskType} self-start flex h-[30px] w-fit rounded-br-[20px] overflow-hidden`}
-                        style={{ backgroundColor: isSolved ? "var(--type-color-light)" : "transparent" }}
-                    >
+                    <div className={`type-${taskType} self-stretch flex h-[34px] w-fit shrink-0 overflow-hidden`}>
                         {tabs.map((key) => {
                             const label = tabLabel(key, codeCount);
                             const hiddenFromStudents = canEdit && !tabVisible(key);
@@ -377,7 +376,7 @@ export default function ProblemContent({
                                     onClick={() => setActiveTab(key)}
                                     aria-label={label}
                                     title={hiddenFromStudents ? `${label} — не видно ученикам` : label}
-                                    className="relative px-[10px] font-medium transition-colors whitespace-nowrap flex items-center"
+                                    className="relative px-[11px] font-medium transition-colors whitespace-nowrap flex items-center"
                                     style={{ backgroundColor: tab === key ? "var(--type-color)" : "" }}
                                 >
                                     <span className={`flex items-center ${hiddenFromStudents ? 'opacity-35' : ''}`}>
@@ -406,8 +405,9 @@ export default function ProblemContent({
                     </div>
                 )}
 
+                <div className="flex-1" />
                 {canEdit && (
-                    <div className="ml-auto mr-2 flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                         {solutionEditing.error && !editing && tab !== 'description' && (
                             <span className="text-xs text-red-600">{solutionEditing.error}</span>
                         )}
@@ -470,6 +470,7 @@ export default function ProblemContent({
                         ) : null}
                     </div>
                 )}
+                {!editing && headerExtra}
             </div>
 
             {!editing ? (

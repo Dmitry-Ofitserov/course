@@ -318,10 +318,10 @@ test('a sole variation has no strip of its own, a second one is renamed in place
 test('a problem bar too long for the page scrolls inside its own strip and moves nothing', async ({ page }) => {
     const layout = async () => page.evaluate(() => {
         const strip = document.querySelector('[data-e2e="problem-strip"]')!;
-        const aside = document.querySelector('aside.common-container')!;
+        const header = document.querySelector('[data-e2e="problem-header"]')!;
         return {
             stripRight: strip.getBoundingClientRect().right,
-            panelLeft: aside.getBoundingClientRect().left,
+            panelLeft: header.getBoundingClientRect().left,
             contentTop: document.querySelector('[data-e2e="problem-content"]')!.getBoundingClientRect().top,
             overflows: strip.scrollWidth > strip.clientWidth,
         };

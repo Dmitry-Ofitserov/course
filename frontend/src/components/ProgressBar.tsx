@@ -13,6 +13,7 @@ export function ProgressBar({
     pulse,
     height = 5,
     label,
+    spread = false,
     fill,
     className = '',
     style,
@@ -21,6 +22,7 @@ export function ProgressBar({
     fill?: string;
     height?: number;
     label?: ReactNode;
+    spread?: boolean;
     className?: string;
     style?: CSSProperties;
 }) {
@@ -35,7 +37,7 @@ export function ProgressBar({
         >
             {label != null && (
                 <div className="absolute inset-0 z-[3] flex items-center justify-center pointer-events-none">
-                    <span className="progress-label-off">{label}</span>
+                    <span className={`progress-label-off ${spread ? 'w-full' : ''}`}>{label}</span>
                 </div>
             )}
             {pulse.gaining && gained > 0 && (
@@ -57,7 +59,7 @@ export function ProgressBar({
                         className="absolute inset-y-0 left-0 z-[3] flex items-center justify-center"
                         style={{ width: width > 0 ? `${100 / width}%` : '100%' }}
                     >
-                        <span className="progress-label-on">{label}</span>
+                        <span className={`progress-label-on ${spread ? 'w-full' : ''}`}>{label}</span>
                     </div>
                 )}
             </div>

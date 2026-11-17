@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { BookOpen, Code2, Eye, EyeOff, Image as ImageIcon, Table2, Plus, X } from 'lucide-react';
+import { BookOpen, ChevronsDown, ChevronsUp, Code2, Eye, EyeOff, Image as ImageIcon, Play, Square, Table2, Plus, WrapText, X } from 'lucide-react';
 import { useCodeStore } from '@/lib/stores/useCodeStore';
 import { registerPendingWork } from '@/lib/utils/pendingWork';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
@@ -11,6 +11,90 @@ import { uploadSolutionFile, updateSolutionFiles, SolutionFileParams } from '@/l
 import { useLevelLock } from '@/lib/stores/useLevelLock';
 import { AttemptData } from '@/lib/utils/level';
 import TheorySlides from '@/components/theory/TheorySlides';
+import { CODE_FONT_MAX, CODE_FONT_MIN, useSolveLayout } from '@/lib/stores/useSolveLayout';
+import { useLocalPython, type Stream } from './useLocalPython';
+
+const STREAM_CLASS: Record<Stream, string> = { out: '', err: 'text-red-400', in: 'text-emerald-300' };
+
+function OutputPane({ python, share }: { python: ReturnType<typeof useLocalPython>; share: number }) {
+    const ref = useRef<HTMLDivElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const stick = useRef(true);
+    const [value, setValue] = useState('');
+    const fontSize = useSolveLayout((s) => s.codeFontSize);
+
+    useLayoutEffect(() => {
+        const el = ref.current;
+        if (el && stick.current) el.scrollTop = el.scrollHeight;
+    }, [python.output, python.awaitingInput]);
+
+    useEffect(() => {
+        if (python.awaitingInput) inputRef.current?.focus({ preventScroll: true });
+    }, [python.awaitingInput]);
+
+    return (
+        <div
+            ref={ref}
+            data-e2e="python-output"
+            onScroll={(e) => {
+                const el = e.currentTarget;
+                stick.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
+            }}
+            onClick={() => inputRef.current?.focus({ preventScroll: true })}
+            className="min-h-0 overflow-auto bg-[#181818] px-3.5 py-2 font-mono leading-[1.6] text-[#d4d4d4] whitespace-pre-wrap break-words"
+            style={{ flex: share, fontSize: Math.max(CODE_FONT_MIN, fontSize - 0.5) }}
+        >
+            {python.output.map((chunk, i) => (
+                <span key={i} className={STREAM_CLASS[chunk.stream]}>{chunk.text}</span>
+            ))}
+            {python.awaitingInput && (
+                <input
+                    ref={inputRef}
+                    value={value}
+                    onChange={(e) => setValue(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.key !== 'Enter') return;
+                        e.preventDefault();
+                        python.sendInput(value);
+                        setValue('');
+                    }}
+                    spellCheck={false}
+                    aria-label="Ввод для программы"
+                    className="inline-block w-1/2 min-w-[6rem] bg-transparent text-emerald-300 caret-emerald-300 outline-none"
+                />
+            )}
+        </div>
+    );
+}
+
+function OutputSplit({ onShare }: { onShare: (share: number) => void }) {
+    const origin = useRef<{ y: number; total: number; top: number } | null>(null);
+    return (
+        <div
+            role="separator"
+            aria-orientation="horizontal"
+            title="Потяните, чтобы изменить высоту вывода"
+            onPointerDown={(e) => {
+                const parent = e.currentTarget.parentElement;
+                if (!parent || e.button !== 0) return;
+                e.preventDefault();
+                e.currentTarget.setPointerCapture(e.pointerId);
+                const box = parent.getBoundingClientRect();
+                origin.current = { y: e.clientY, total: box.height, top: box.top };
+            }}
+            onPointerMove={(e) => {
+                const o = origin.current;
+                if (!o || o.total <= 0) return;
+                onShare(Math.max(0.1, Math.min(0.85, (o.top + o.total - e.clientY) / o.total)));
+            }}
+            onPointerUp={() => { origin.current = null; }}
+            onPointerCancel={() => { origin.current = null; }}
+            className="shrink-0 h-[8px] bg-[#2b2b2b] grid place-items-center cursor-row-resize touch-none"
+        >
+            <i className="w-10 h-[3px] rounded-full bg-[#555]" />
+        </div>
+    );
+}
 
 const CodeEditor = dynamic(() => import('./CodeEditor'), { ssr: false });
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
@@ -134,6 +218,8 @@ export default function SolutionPanel({
     attempt,
     problemId,
     currentAttemptData,
+    folded = false,
+    onFold,
 }: {
     taskId: number;
     variationOrder: number;
@@ -142,12 +228,16 @@ export default function SolutionPanel({
     attempt: number;
     problemId: number;
     currentAttemptData: AttemptData;
+    folded?: boolean;
+    onFold?: (folded: boolean) => void;
 }) {
     const place = useProblemPlace();
     const [ownTab, setOwnTab] = useState<Tab>('code');
     const tab = place.setTab ? (place.tab ?? 'code') : ownTab;
     const setTab = place.setTab ?? setOwnTab;
     const sharedCode = !!place.codePanel;
+    const layout = useSolveLayout();
+    const python = useLocalPython();
     const tabs = place.secret ? TABS.filter(({ key }) => key !== 'theory') : TABS;
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const authLogin = useAuthStore((s) => s.user?.login);
@@ -261,19 +351,23 @@ export default function SolutionPanel({
     const fileUrl = (filename: string) =>
         `${API_BASE_URL}/uploads/user-solutions/${ownerLogin}/${filename}`;
 
+    const run = () => python.run(useCodeStore.getState().code);
+    const tool = 'h-[26px] min-w-[26px] px-[7px] rounded-[7px] border border-transparent text-[13px] font-semibold flex items-center justify-center hover:bg-black/[0.07] disabled:opacity-35 disabled:hover:bg-transparent';
+    const codeTools = tab === 'code' && !sharedCode;
+
     return (
-        <div className="h-full flex flex-col bg-[var(--bg-light)] text-black rounded-[10px] overflow-hidden" style={{ boxShadow: 'var(--shadow-s)' }}>
-            <div className="flex items-start justify-between">
-                <div className={`${typeClassOf(place, taskId)} flex h-[34px] w-fit rounded-br-[20px] overflow-hidden`}>
+        <div className={`${folded ? 'shrink-0' : 'flex-1'} min-h-0 flex flex-col text-black`}>
+            <div className={`${typeClassOf(place, taskId)} shrink-0 h-[34px] flex items-center gap-1.5 pr-2`} style={{ backgroundColor: 'var(--type-color-light)' }}>
+                <div className="flex h-full">
                     {tabs.map(({ key, Icon, label }) => (
                         <button
                             key={key}
-                            onClick={() => setTab(key)}
+                            onClick={() => { setTab(key); if (folded) onFold?.(false); }}
                             title={label}
                             aria-label={label}
                             className="px-[12px] flex items-center justify-center transition-colors"
                             style={{
-                                backgroundColor: tab === key ? 'var(--type-color)' : '',
+                                backgroundColor: tab === key && !folded ? 'var(--type-color)' : '',
                                 color: tab === key ? '#000' : 'var(--type-color-dark)',
                             }}
                         >
@@ -281,23 +375,94 @@ export default function SolutionPanel({
                         </button>
                     ))}
                 </div>
-                {tab === 'code' && !readOnly && !sharedCode && (
+                <span className="flex-1" />
+                {codeTools && !readOnly && !folded && (
                     <button
                         onClick={save}
                         disabled={!dirty}
-                        style={{
-                            backgroundColor: 'var(--success)',
-                            opacity: dirty ? 1 : 0.5,
-                            cursor: dirty ? 'pointer' : 'default',
-                        }}
-                        className="m-2 px-3 py-1 rounded-lg text-white text-sm font-semibold whitespace-nowrap"
+                        className="h-[26px] px-2.5 rounded-[7px] text-[12px] font-medium whitespace-nowrap"
+                        style={dirty
+                            ? { backgroundColor: 'var(--success)', color: 'white', cursor: 'pointer' }
+                            : { backgroundColor: 'var(--success-light)', color: 'var(--success-text)', cursor: 'default' }}
                     >
                         {dirty ? `Сохранить · ${secondsLeft}с` : 'Сохранено'}
                     </button>
                 )}
+                {codeTools && !folded && (
+                    <>
+                        <button
+                            className={tool}
+                            onClick={() => layout.set({ codeFontSize: Math.max(CODE_FONT_MIN, layout.codeFontSize - 1) })}
+                            disabled={layout.codeFontSize <= CODE_FONT_MIN}
+                            title="Уменьшить шрифт"
+                            aria-label="Уменьшить шрифт"
+                        >
+                            A−
+                        </button>
+                        <button
+                            className={tool}
+                            onClick={() => layout.set({ codeFontSize: Math.min(CODE_FONT_MAX, layout.codeFontSize + 1) })}
+                            disabled={layout.codeFontSize >= CODE_FONT_MAX}
+                            title="Увеличить шрифт"
+                            aria-label="Увеличить шрифт"
+                        >
+                            A+
+                        </button>
+                        <button
+                            className={`${tool} ${layout.codeWrap ? '!bg-white !border-[var(--type-color-dark)]' : ''}`}
+                            onClick={() => layout.set({ codeWrap: !layout.codeWrap })}
+                            title={layout.codeWrap ? 'Не переносить строки' : 'Переносить строки'}
+                            aria-label="Перенос строк"
+                            aria-pressed={layout.codeWrap}
+                        >
+                            <WrapText size={16} />
+                        </button>
+                        {python.running && (
+                            <button
+                                onClick={python.stop}
+                                title="Остановить"
+                                aria-label="Остановить"
+                                className="h-[26px] w-[34px] rounded-[8px] bg-white border-[1.5px] border-red-200 text-red-700 flex items-center justify-center"
+                            >
+                                <Square size={12} fill="currentColor" />
+                            </button>
+                        )}
+                        <button
+                            onClick={run}
+                            disabled={python.running}
+                            title="Запустить (Ctrl+Enter)"
+                            aria-label="Запустить"
+                            className="h-[26px] w-[34px] rounded-[8px] flex items-center justify-center disabled:opacity-50"
+                            style={{ backgroundColor: 'var(--success-dark)', color: '#052e16' }}
+                        >
+                            <Play size={13} fill="currentColor" />
+                        </button>
+                    </>
+                )}
+                {onFold && (
+                    <button
+                        className={tool}
+                        onClick={() => onFold(!folded)}
+                        title={folded ? 'Развернуть' : 'Свернуть'}
+                        aria-label={folded ? 'Развернуть панель решения' : 'Свернуть панель решения'}
+                    >
+                        {folded ? <ChevronsDown size={16} /> : <ChevronsUp size={16} />}
+                    </button>
+                )}
             </div>
+            {conflict && codeTools && !folded && (
+                <div className="shrink-0 flex items-center gap-2 px-3 py-2 bg-red-50 border-b border-red-200 text-xs text-red-700">
+                    <span className="flex-1">Код изменён в другом окне — сохранить не удалось</span>
+                    <button onClick={takeRemote} className="px-2 py-1 rounded bg-white border border-red-300 hover:bg-red-100 whitespace-nowrap">
+                        Взять актуальный
+                    </button>
+                    <button onClick={keepMine} className="px-2 py-1 rounded bg-red-600 text-white hover:bg-red-700 whitespace-nowrap">
+                        Оставить мой
+                    </button>
+                </div>
+            )}
 
-            <div className="flex-1 min-h-0">
+            <div className={`flex-1 min-h-0 ${folded ? 'hidden' : ''}`}>
                 {tab === 'theory' && !place.secret && (
                     <div className="h-full overflow-auto [scrollbar-gutter:stable] p-4">
                         <TheorySlides taskId={taskId} isTeacher={viewOnly} heading="" />
@@ -307,27 +472,19 @@ export default function SolutionPanel({
                 {tab === 'code' && place.codePanel?.(problemId, attempt, levelLock.locked)}
 
                 {tab === 'code' && !sharedCode && (
-                    <div className="h-full flex flex-col">
-                        {conflict && (
-                            <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border-b border-red-200 text-xs text-red-700">
-                                <span className="flex-1">Код изменён в другом окне — сохранить не удалось</span>
-                                <button
-                                    onClick={takeRemote}
-                                    className="px-2 py-1 rounded bg-white border border-red-300 hover:bg-red-100 whitespace-nowrap"
-                                >
-                                    Взять актуальный
-                                </button>
-                                <button
-                                    onClick={keepMine}
-                                    className="px-2 py-1 rounded bg-red-600 text-white hover:bg-red-700 whitespace-nowrap"
-                                >
-                                    Оставить мой
-                                </button>
-                            </div>
-                        )}
-                        <div className="flex-1 min-h-0">
-                            <CodeEditor value={code} onChange={setCode} readOnly={readOnly} />
+                    <div className="h-full flex flex-col bg-[#1f1f1f]">
+                        <div className="min-h-0 overflow-hidden" style={{ flex: 1 - layout.outputShare }}>
+                            <CodeEditor
+                                value={code}
+                                onChange={setCode}
+                                readOnly={readOnly}
+                                fontSize={layout.codeFontSize}
+                                wrap={layout.codeWrap}
+                                onRun={run}
+                            />
                         </div>
+                        <OutputSplit onShare={(share) => layout.set({ outputShare: share })} />
+                        <OutputPane python={python} share={layout.outputShare} />
                     </div>
                 )}
 

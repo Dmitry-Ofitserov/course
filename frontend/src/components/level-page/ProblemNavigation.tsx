@@ -1,20 +1,36 @@
 'use client';
-import { useProgressStore } from '@/lib/stores/useProgressStore'
+import { useProgressStore, type VariationCompletion } from '@/lib/stores/useProgressStore'
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
 import { setNodeHidden, createProblem, moveProblem, deleteProblem } from '@/lib/utils/api';
 import { useHomeworkStore, useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Eye, EyeOff, Plus, BookmarkPlus, BookmarkX, ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react';
 import Medal from '../Medal';
 import { getLevelMedal } from '@/lib/utils/level';
+import { taskTypeOf } from '@/lib/utils/tasks';
 import { confirmLeave } from '@/lib/utils/leaveGuard';
 import { ProblemLink, useProblemPlace } from './problemLocation';
+import ProblemPanelHeader from './ProblemPanelHeader';
 import SpawnButton from '@/components/board/SpawnButton';
 
-
 const STRIP_MARGIN = 24;
+
+type Problem = VariationCompletion['levels'][string]['problems'][number];
+
+function levelNumbers(levels: VariationCompletion['levels'] | undefined): number[] {
+    return Object.keys(levels ?? {})
+        .map((key) => parseInt(key.replace('lvl', '')))
+        .filter((n) => !Number.isNaN(n))
+        .sort((a, b) => a - b);
+}
+
+const CurrentProblemIndicator = ({ high }: { high: boolean }) => (
+    <svg width="17" height="16" viewBox="0 0 17 16" fill="none" xmlns="http://www.w3.org/2000/svg" className={`absolute left-1/2 -translate-x-1/2 pointer-events-none ${high ? '-top-[26px]' : '-top-[15px]'}`}>
+        <path d="M0.271053 2.99997C-0.498747 1.66663 0.463502 -3.7335e-05 2.0031 -3.72132e-05L14.9307 -3.71815e-05C16.4703 -3.71789e-05 17.4325 1.66663 16.6627 2.99996L10.1989 14.1956C9.42915 15.5289 7.50464 15.5289 6.73484 14.1956L0.271053 2.99997Z" fill="#FF0000"/>
+    </svg>
+);
 
 export default function ProblemNavigation({
     taskId,
@@ -32,7 +48,7 @@ export default function ProblemNavigation({
     const router = useRouter();
     const stripRef = useRef<HTMLDivElement>(null);
     const place = useProblemPlace();
-    const currentProblemPosition = String(place.loc.problem);
+    const currentProblemPosition = place.loc.problem;
     const [pickerOpen, setPickerOpen] = useState(false);
     const placeKey = `${place.loc.task}:${place.loc.variation}:${place.loc.level}`;
     useEffect(() => { setPickerOpen(false); }, [placeKey]);
@@ -42,21 +58,21 @@ export default function ProblemNavigation({
     const { find } = useHomeworkFlags(effectiveUserId);
     const toggleHomework = useHomeworkStore((s) => s.toggle);
     const loadHomework = useHomeworkStore((s) => s.load);
-    const [pending, setPending] = useState<number | null>(null);
+    const [pending, setPending] = useState<string | null>(null);
 
     useEffect(() => {
         if (!place.embedded) router.prefetch(`/tasks/${taskId}`);
     }, [router, taskId, place.embedded]);
 
-    const homeworkOf = (position: number) =>
-        find({ task: taskId, variation: variationOrder, level: levelNum, problem: position });
+    const homeworkOf = (level: number, position: number) =>
+        find({ task: taskId, variation: variationOrder, level, problem: position });
 
-    const handleToggleHomework = async (position: number) => {
+    const handleToggleHomework = async (level: number, position: number) => {
         if (effectiveUserId == null) return;
-        setPending(position);
+        setPending(`${level}:${position}`);
         try {
             await toggleHomework(effectiveUserId, {
-                task: taskId, variation: variationOrder, level: levelNum, problem: position,
+                task: taskId, variation: variationOrder, level, problem: position,
             });
         } finally {
             setPending(null);
@@ -71,37 +87,6 @@ export default function ProblemNavigation({
     const canAssign = (problem: { id: number; progress: number }) => {
         const total = attemptCounts?.[problem.id];
         return total == null || problem.progress <= total;
-    };
-
-    const HomeworkToggle = ({ position, assignable }: { position: number; assignable: boolean }) => {
-        const item = homeworkOf(position);
-        if (!item && !assignable) return null;
-        const assigned = !!item && !item.carried;
-        return (
-            <button
-                onClick={() => handleToggleHomework(position)}
-                disabled={pending === position || (!!item && item.carried)}
-                title={item
-                    ? (item.carried ? 'Задано в прошлом уроке' : 'Убрать из домашнего задания')
-                    : 'Добавить в домашнее задание'}
-                className={`absolute -top-2 left-1/2 -translate-x-1/2 z-20 w-5 h-5 flex items-center justify-center rounded-full border bg-white shadow-sm disabled:opacity-60 ${
-                    assigned ? 'border-red-400 text-red-500 hover:text-red-600' : 'border-gray-300 text-gray-500 hover:border-green-500 hover:text-green-600'
-                }`}
-            >
-                {assigned ? <BookmarkX size={12} /> : <BookmarkPlus size={12} />}
-            </button>
-        );
-    };
-
-    const HomeworkMark = ({ position }: { position: number }) => {
-        const item = homeworkOf(position);
-        if (!item) return null;
-        return (
-            <span
-                title={item.solved ? 'Домашнее задание выполнено' : item.closed ? 'Решена на уроке, а не дома' : item.next ? 'Задана к следующему уроку' : 'Входит в домашнее задание'}
-                className={`absolute -bottom-1.5 left-1 right-1 h-[3px] rounded-full ${item.solved ? 'bg-green-500' : item.closed ? 'bg-gray-400' : 'bg-red-500'}`}
-            />
-        );
     };
 
     const toggleProblemHidden = async (problemId: number, is_hidden: boolean) => {
@@ -152,70 +137,8 @@ export default function ProblemNavigation({
         place.go({ problem: Math.max(1, position - 1) }, true);
     };
 
-    const editButtonClass = 'absolute z-20 w-4 h-4 flex items-center justify-center rounded-full bg-white border border-gray-300 text-gray-600';
-
-    const EditControls = ({ id, position }: { id: number; position: number }) => (
-        <>
-            <button
-                onClick={() => handleMoveProblem(id, 'up')}
-                title="Переместить левее"
-                className={`${editButtonClass} top-1/2 -left-2.5 -translate-y-1/2 hover:text-black`}
-            >
-                <ChevronLeft size={11} />
-            </button>
-            <button
-                onClick={() => handleMoveProblem(id, 'down')}
-                title="Переместить правее"
-                className={`${editButtonClass} top-1/2 -right-2.5 -translate-y-1/2 hover:text-black`}
-            >
-                <ChevronRight size={11} />
-            </button>
-            <button
-                onClick={() => handleDeleteProblem(id, position)}
-                title="Удалить задачу"
-                className={`${editButtonClass} -bottom-1.5 -left-1.5 hover:text-red-600 hover:border-red-400`}
-            >
-                <Trash2 size={10} />
-            </button>
-        </>
-    );
-
-    const AddProblemButton = ({ nodeId, before = false }: { nodeId: number; before?: boolean }) => (
-        <button
-            onClick={() => handleCreateProblem(nodeId, before)}
-            title="Добавить задачу"
-            className="absolute z-20 w-4 h-4 flex items-center justify-center rounded-full bg-white border border-gray-300 text-gray-500 hover:text-black hover:border-green-500"
-            style={{
-                top: '50%',
-                left: before ? '0%' : '100%',
-                transform: before
-                    ? 'translate(calc(-4px - 50%), calc(-50% - 25px))'
-                    : 'translate(calc(4px - 50%), calc(-50% - 25px))',
-            }}
-        >
-            <Plus size={11} />
-        </button>
-    );
-
-    const HiddenToggle = ({ id, is_hidden }: { id: number; is_hidden: boolean }) => (
-        <button
-            onClick={() => toggleProblemHidden(id, is_hidden)}
-            title={is_hidden ? 'Показать студентам' : 'Скрыть от студентов'}
-            className="absolute -bottom-1.5 -right-1.5 z-10 w-4 h-4 flex items-center justify-center rounded-full bg-white border border-gray-300 text-gray-600 hover:text-black"
-        >
-            {is_hidden ? <EyeOff size={10} /> : <Eye size={10} />}
-        </button>
-    );
-    
-    const taskKey = `${taskId}`;
-    const variationKey = `${variationOrder}`;
-    const levelKey = `lvl${levelNum}`;
-    
-    const levelData = completionData?.tasks?.[taskKey]?.variations?.[variationKey]?.levels?.[levelKey];
-
-    const normalProblems = levelData?.problems || [];
-    const controlProblems = levelData?.controls || [];
-    const medalType = getLevelMedal(levelNum);
+    const levels = completionData?.tasks?.[taskId]?.variations?.[variationOrder]?.levels;
+    const levelData = levels?.[`lvl${levelNum}`];
 
     useEffect(() => {
         const strip = stripRef.current;
@@ -225,52 +148,125 @@ export default function ProblemNavigation({
         const item = current.getBoundingClientRect();
         if (item.left - STRIP_MARGIN < box.left) strip.scrollLeft -= box.left - item.left + STRIP_MARGIN;
         else if (item.right + STRIP_MARGIN > box.right) strip.scrollLeft += item.right + STRIP_MARGIN - box.right;
-    }, [currentProblemPosition, levelData]);
-
-    const CurrentProblemIndicator = () => (
-        <svg width="17" height="16" viewBox="0 0 17 16" fill="none" xmlns="http://www.w3.org/2000/svg" className={`absolute left-1/2 -translate-x-1/2 ${isTeacher ? '-top-[26px]' : '-top-3'}`}>
-            <path d="M0.271053 2.99997C-0.498747 1.66663 0.463502 -3.7335e-05 2.0031 -3.72132e-05L14.9307 -3.71815e-05C16.4703 -3.71789e-05 17.4325 1.66663 16.6627 2.99996L10.1989 14.1956C9.42915 15.5289 7.50464 15.5289 6.73484 14.1956L0.271053 2.99997Z" fill="#FF0000"/>
-        </svg>
-    );
+    }, [currentProblemPosition, levelNum, levelData]);
 
     const filter = place.filter;
-    const filteredOut = (id: number) => !!filter && !filter.allowed.has(id);
+    const editButtonClass = 'absolute z-20 w-4 h-4 flex items-center justify-center rounded-full bg-white border border-gray-300 text-gray-600';
 
-    const FilteredOut = ({ value, solved, current }: { value: number; solved: boolean; current: boolean }) => (
-        <div
-            data-current-problem={current || undefined}
-            data-e2e="filtered-out"
-            title={`Не относится к ${filter?.kind === 'tag' ? 'условию' : 'теме'} «${filter?.title}»`}
-            className="relative w-[40px] h-[40px] flex items-center justify-center rounded-[6px] border-2 text-sm font-medium opacity-35 grayscale cursor-not-allowed select-none"
-            style={{
-                backgroundColor: solved ? 'var(--success-light)' : 'var(--bg-light)',
-                borderColor: solved ? 'var(--success-dark)' : 'var(--bg-dark)',
-                color: solved ? 'var(--success-dark)' : 'var(--text)',
-            }}
-        >
-            {current && <CurrentProblemIndicator />}
-            {value}
-        </div>
-    );
+    const box = (problem: Problem, level: number, position: number, control: boolean, first: boolean): ReactNode => {
+        const solved = problem.solvedAttempt > 0;
+        const tryNumber = level === levelNum
+            ? shownTry(problem, solved ? problem.solvedAttempt : problem.progress)
+            : solved ? problem.solvedAttempt : problem.progress;
+        const current = level === levelNum && currentProblemPosition === position;
+        const medal = getLevelMedal(level);
+        const colours = {
+            backgroundColor: solved ? 'var(--success-light)' : control ? `var(--${medal}-light)` : 'var(--bg-light)',
+            borderColor: solved ? 'var(--success-dark)' : control ? 'var(--bg-super-dark)' : 'hsl(0 0% 76%)',
+            color: solved ? 'var(--success-dark)' : 'var(--text)',
+        };
+        const boxClass = 'w-[32px] h-[32px] flex items-center justify-center rounded-[6px] border-2 text-[13px] font-medium';
+
+        if (level === levelNum && filter && !filter.allowed.has(problem.id)) {
+            return (
+                <div
+                    key={problem.id}
+                    data-current-problem={current || undefined}
+                    data-e2e="filtered-out"
+                    title={`Не относится к ${filter.kind === 'tag' ? 'условию' : 'теме'} «${filter.title}»`}
+                    className={`relative ${boxClass} opacity-35 grayscale cursor-not-allowed select-none`}
+                    style={colours}
+                >
+                    {current && <CurrentProblemIndicator high={false} />}
+                    {tryNumber}
+                </div>
+            );
+        }
+
+        const homework = homeworkOf(level, position);
+        const assigned = !!homework && !homework.carried;
+        return (
+            <div
+                key={problem.id}
+                data-current-problem={current || undefined}
+                className="interactable-element group/nav rounded-[6px] relative"
+                style={{ opacity: problem.is_hidden ? 0.5 : 1 }}
+            >
+                {current && <CurrentProblemIndicator high={isTeacher} />}
+                <ProblemLink
+                    to={{ level, problem: position }}
+                    label={level === levelNum ? `Задача ${position}` : `Уровень ${level}, задача ${position}`}
+                    className={`${boxClass} hover:scale-110 transition-transform`}
+                    style={colours}
+                >
+                    {tryNumber}
+                </ProblemLink>
+                {homework && (
+                    <span
+                        title={homework.solved ? 'Домашнее задание выполнено' : homework.closed ? 'Решена на уроке, а не дома' : homework.next ? 'Задана к следующему уроку' : 'Входит в домашнее задание'}
+                        className={`absolute -bottom-1.5 left-1 right-1 h-[3px] rounded-full ${homework.solved ? 'bg-green-500' : homework.closed ? 'bg-gray-400' : 'bg-red-500'}`}
+                    />
+                )}
+                {isTeacher && (homework || canAssign(problem)) && (
+                    <button
+                        onClick={() => handleToggleHomework(level, position)}
+                        disabled={pending === `${level}:${position}` || (!!homework && homework.carried)}
+                        title={homework
+                            ? (homework.carried ? 'Задано в прошлом уроке' : 'Убрать из домашнего задания')
+                            : 'Добавить в домашнее задание'}
+                        className={`absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 w-[18px] h-[18px] flex items-center justify-center rounded-full border bg-white shadow-sm disabled:opacity-60 ${
+                            assigned ? 'border-red-400 text-red-500 hover:text-red-600' : 'border-gray-300 text-gray-500 hover:border-green-500 hover:text-green-600'
+                        }`}
+                    >
+                        {assigned ? <BookmarkX size={11} /> : <BookmarkPlus size={11} />}
+                    </button>
+                )}
+                {isTeacher && (
+                    <button
+                        onClick={() => toggleProblemHidden(problem.id, !!problem.is_hidden)}
+                        title={problem.is_hidden ? 'Показать студентам' : 'Скрыть от студентов'}
+                        className="absolute -bottom-1.5 -right-1.5 z-10 w-4 h-4 flex items-center justify-center rounded-full bg-white border border-gray-300 text-gray-600 hover:text-black"
+                    >
+                        {problem.is_hidden ? <EyeOff size={10} /> : <Eye size={10} />}
+                    </button>
+                )}
+                {isTeacher && place.spawn && (
+                    <SpawnButton className="-bottom-2 left-1/2 -translate-x-1/2 z-30" onClick={() => place.spawn?.({ level, problem: position })} />
+                )}
+                {isTeacher && current && (
+                    <>
+                        <button onClick={() => handleMoveProblem(problem.id, 'up')} title="Переместить левее" className={`${editButtonClass} top-1/2 -left-2.5 -translate-y-1/2 hover:text-black`}>
+                            <ChevronLeft size={11} />
+                        </button>
+                        <button onClick={() => handleMoveProblem(problem.id, 'down')} title="Переместить правее" className={`${editButtonClass} top-1/2 -right-2.5 -translate-y-1/2 hover:text-black`}>
+                            <ChevronRight size={11} />
+                        </button>
+                        <button onClick={() => handleDeleteProblem(problem.id, position)} title="Удалить задачу" className={`${editButtonClass} -bottom-1.5 -left-1.5 hover:text-red-600 hover:border-red-400`}>
+                            <Trash2 size={10} />
+                        </button>
+                    </>
+                )}
+                {isTeacher && level === levelNum && first && <AddProblemButton nodeId={problem.id} before onAdd={handleCreateProblem} />}
+                {isTeacher && level === levelNum && <AddProblemButton nodeId={problem.id} onAdd={handleCreateProblem} />}
+            </div>
+        );
+    };
 
     return (
-        <div className="h-[60px] flex items-center gap-4 mb-[15px]">
-            <div className="relative flex-shrink-0">
+        <div className="shrink-0 flex items-end gap-3 mb-[10px]">
+            <div className="relative shrink-0 self-center">
                 <button
                     onClick={() => (place.picker ? setPickerOpen((open) => !open) : confirmLeave() && router.push(`/tasks/${taskId}`))}
-                    title={place.picker ? 'Выбрать задание, вариацию и уровень' : undefined}
-                    className="interactable-element w-[60px] h-[60px] p-[10px] rounded-[50px] bg-[color:var(--bg-light)]"
+                    title={place.picker ? 'Выбрать задание, вариацию и уровень' : 'К заданию'}
+                    aria-label={place.picker ? 'Выбрать задание' : 'К заданию'}
+                    className={`type-${taskTypeOf(taskId)} w-[40px] h-[40px] rounded-[10px] grid place-items-center border border-[var(--type-color-dark)] bg-[var(--type-color)] text-gray-800 hover:-translate-x-0.5 transition-transform`}
                 >
-                    <svg xmlns="http://www.w3.org/2000/svg" height="40px" viewBox="0 -960 960 960" width="40px" fill="#999">
-                        <path d="M360-240 120-480l240-240 56 56-144 144h488v-160h80v240H272l144 144-56 56Z"/>
-                    </svg>
+                    <ChevronLeft size={24} strokeWidth={3.2} />
                 </button>
                 {pickerOpen && place.picker && (
                     <>
                         <div className="fixed inset-0 z-30" onClick={() => setPickerOpen(false)} />
-                        <div
-                            className="absolute left-0 top-[66px] z-40 w-[320px] p-3 rounded-xl bg-white shadow-xl ring-1 ring-black/10"
-                        >
+                        <div className="absolute left-0 top-[46px] z-40 w-[320px] p-3 rounded-xl bg-white shadow-xl ring-1 ring-black/10">
                             {place.picker}
                         </div>
                     </>
@@ -280,121 +276,84 @@ export default function ProblemNavigation({
             <div
                 ref={stripRef}
                 data-e2e="problem-strip"
-                className="thin-scroll-x self-start flex-1 min-w-0 h-[95px] -mt-[20px] -ml-1 pl-1 pr-1 pt-[20px] pb-[15px] overflow-x-auto overflow-y-hidden"
+                className={`thin-scroll-x self-stretch flex-1 min-w-0 -ml-1 pl-1 pr-1 flex items-center overflow-x-auto overflow-y-hidden ${isTeacher ? 'pt-[22px] pb-[10px]' : 'pt-[10px] pb-[4px]'}`}
             >
-            <div className="flex gap-4 w-max h-[60px]">
-            {filter && (
-                <div
-                    data-e2e="problem-filter"
-                    className="h-[60px] max-w-[220px] flex items-center gap-2 pl-3 pr-1.5 rounded-lg border-2 text-[13px] leading-tight"
-                    style={{ backgroundColor: 'var(--bg-light)', borderColor: 'var(--bg-dark)' }}
-                >
-                    <span className="min-w-0">
-                        <span className="block text-[11px] text-gray-500">{filter.kind === 'tag' ? 'Условие' : 'Тема'}</span>
-                        <span className="block font-semibold line-clamp-2">{filter.title}</span>
-                    </span>
-                    <button
-                        type="button"
-                        onClick={filter.clear}
-                        title="Показать все задачи уровня"
-                        aria-label="Снять отбор"
-                        className="shrink-0 w-6 h-6 flex items-center justify-center rounded-md text-gray-500 hover:bg-white hover:text-black"
-                    >
-                        <X size={14} />
-                    </button>
-                </div>
-            )}
-            <div
-                className="flex gap-[8px] p-[8px] rounded-lg border-2 h-[60px] flex items-center justify-center relative"
-                style={{
-                    backgroundColor: 'var(--bg-light)',
-                    borderColor: 'var(--bg-dark)',
-                }}
-            >
-                {normalProblems.map((problem, index) => {
-                    const position = index + 1;
-                    const solved = problem.solvedAttempt > 0;
-                    const tryNumber = shownTry(problem, solved ? problem.solvedAttempt : problem.progress);
-                    const isCurrentProblem = currentProblemPosition === position.toString();
-                    if (filteredOut(problem.id)) {
-                        return <FilteredOut key={problem.id} value={tryNumber} solved={solved} current={isCurrentProblem} />;
-                    }
-
-                    return (
-                        <div key={problem.id} data-current-problem={isCurrentProblem || undefined} className="interactable-element group/nav rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
-                            {isCurrentProblem && <CurrentProblemIndicator />}
-                            <ProblemLink
-                                to={{ problem: position }}
-                                label={`Задача ${position}`}
-                                className="w-[40px] h-[40px] flex items-center justify-center rounded-[6px] border-2 text-sm font-medium hover:scale-110 transition-transform"
-                                style={{
-                                    backgroundColor: solved ? 'var(--success-light)' : 'var(--bg-light)',
-                                    borderColor: solved ? 'var(--success-dark)' : 'var(--bg-dark)',
-                                    color: solved ? 'var(--success-dark)' : 'var(--text)',
-                                }}
+                <div className="flex items-center gap-[10px] w-max">
+                    {filter && (
+                        <div
+                            data-e2e="problem-filter"
+                            className="h-[48px] max-w-[220px] flex items-center gap-2 pl-3 pr-1.5 rounded-lg border-2 text-[13px] leading-tight"
+                            style={{ backgroundColor: 'var(--bg-light)', borderColor: 'var(--bg-dark)' }}
+                        >
+                            <span className="min-w-0">
+                                <span className="block text-[11px] text-gray-500">{filter.kind === 'tag' ? 'Условие' : 'Тема'}</span>
+                                <span className="block font-semibold line-clamp-2">{filter.title}</span>
+                            </span>
+                            <button
+                                type="button"
+                                onClick={filter.clear}
+                                title="Показать все задачи уровня"
+                                aria-label="Снять отбор"
+                                className="shrink-0 w-6 h-6 flex items-center justify-center rounded-md text-gray-500 hover:bg-white hover:text-black"
                             >
-                                {tryNumber}
-                            </ProblemLink>
-                            <HomeworkMark position={position} />
-                            {isTeacher && <HomeworkToggle position={position} assignable={canAssign(problem)} />}
-                            {isTeacher && <HiddenToggle id={problem.id} is_hidden={!!problem.is_hidden} />}
-                            {isTeacher && place.spawn && <SpawnButton className="-bottom-2 left-1/2 -translate-x-1/2 z-30" onClick={() => place.spawn?.({ problem: position })} />}
-                            {isTeacher && isCurrentProblem && <EditControls id={problem.id} position={position} />}
-                            {isTeacher && index === 0 && <AddProblemButton nodeId={problem.id} before />}
-                            {isTeacher && <AddProblemButton nodeId={problem.id} />}
+                                <X size={14} />
+                            </button>
                         </div>
-                    );
-                })}
-            </div>
-
-            <div
-                className="flex gap-1 items-center p-[8px] rounded-lg border-2 h-[60px] flex items-center justify-center relative"
-                style={{
-                    backgroundColor: `var(--${medalType}-light)`,
-                    borderColor: `var(--${medalType}-dark)`,
-                }}
-            >
-                {controlProblems.map((problem, index) => {
-                    const globalPosition = normalProblems.length + index + 1;
-                    const solved = problem.solvedAttempt > 0;
-                    const tryNumber = shownTry(problem, solved ? problem.solvedAttempt : problem.progress);
-                    const isCurrentProblem = currentProblemPosition === globalPosition.toString();
-                    if (filteredOut(problem.id)) {
-                        return <FilteredOut key={problem.id} value={tryNumber} solved={solved} current={isCurrentProblem} />;
-                    }
-
-                    return (
-                        <div key={problem.id} data-current-problem={isCurrentProblem || undefined} className="interactable-element group/nav rounded-[6px] relative" style={{ opacity: problem.is_hidden ? 0.5 : 1 }}>
-                            {isCurrentProblem && <CurrentProblemIndicator />}
-                            <ProblemLink
-                                to={{ problem: globalPosition }}
-                                label={`Задача ${globalPosition}`}
-                                className="w-[40px] h-[40px] flex items-center justify-center rounded-[6px] border-2 text-sm font-medium hover:scale-110 transition-transform"
-                                style={{
-                                    backgroundColor: solved ? 'var(--success-light)' : `var(--${medalType}-light)`,
-                                    borderColor: solved ? 'var(--success-dark)' : 'var(--bg-super-dark)',
-                                    color: solved ? 'var(--success-dark)' : 'var(--text)',
-                                }}
-                            >
-                                {tryNumber}
-                            </ProblemLink>
-                            <HomeworkMark position={globalPosition} />
-                            {isTeacher && <HomeworkToggle position={globalPosition} assignable={canAssign(problem)} />}
-                            {isTeacher && <HiddenToggle id={problem.id} is_hidden={!!problem.is_hidden} />}
-                            {isTeacher && place.spawn && <SpawnButton className="-bottom-2 left-1/2 -translate-x-1/2 z-30" onClick={() => place.spawn?.({ problem: globalPosition })} />}
-                            {isTeacher && isCurrentProblem && <EditControls id={problem.id} position={globalPosition} />}
-                            {isTeacher && index === 0 && <AddProblemButton nodeId={problem.id} before />}
-                            {isTeacher && <AddProblemButton nodeId={problem.id} />}
-                        </div>
-                    );
-                })}
-
-                <div className="ml-2">
-                    <Medal level={levelNum} size={40} />
+                    )}
+                    {levelNumbers(levels).map((level) => {
+                        const data = levels?.[`lvl${level}`];
+                        const normal = data?.problems ?? [];
+                        const controls = data?.controls ?? [];
+                        const medal = getLevelMedal(level);
+                        return (
+                            <div key={level} data-e2e={`strip-level-${level}`} className="flex h-[48px] shrink-0">
+                                {normal.length > 0 && (
+                                    <div
+                                        className="flex items-center gap-[6px] p-[6px] border-2 border-r-0 rounded-l-[8px]"
+                                        style={{ backgroundColor: 'var(--bg-light)', borderColor: 'hsl(0 0% 76%)' }}
+                                    >
+                                        {normal.map((problem, index) => box(problem, level, index + 1, false, index === 0))}
+                                    </div>
+                                )}
+                                <div
+                                    className={`flex items-center gap-[6px] p-[6px] border-2 ${normal.length > 0 ? 'rounded-r-[8px]' : 'rounded-[8px]'}`}
+                                    style={{ backgroundColor: `var(--${medal}-light)`, borderColor: `var(--${medal}-dark)` }}
+                                >
+                                    {controls.map((problem, index) => box(problem, level, normal.length + index + 1, true, index === 0))}
+                                    <Medal level={level} size={32} />
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
             </div>
-            </div>
+
+            <div className="shrink-0 self-center">
+                <ProblemPanelHeader taskId={taskId} variationOrder={variationOrder} />
             </div>
         </div>
+    );
+}
+
+function AddProblemButton({ nodeId, before = false, onAdd }: {
+    nodeId: number;
+    before?: boolean;
+    onAdd: (nodeId: number, before: boolean) => void;
+}) {
+    return (
+        <button
+            onClick={() => onAdd(nodeId, before)}
+            title="Добавить задачу"
+            className="absolute z-20 w-4 h-4 flex items-center justify-center rounded-full bg-white border border-gray-300 text-gray-500 hover:text-black hover:border-green-500"
+            style={{
+                top: '50%',
+                left: before ? '0%' : '100%',
+                transform: before
+                    ? 'translate(calc(-4px - 50%), calc(-50% - 21px))'
+                    : 'translate(calc(4px - 50%), calc(-50% - 21px))',
+            }}
+        >
+            <Plus size={11} />
+        </button>
     );
 }

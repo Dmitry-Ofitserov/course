@@ -1,5 +1,7 @@
 'use client'
 
+import type { ClipboardEvent, KeyboardEvent } from 'react';
+
 function normalizeValue(val: any) {
     if (typeof val === 'string') {
         const num = Number(val);
@@ -18,6 +20,14 @@ export function sameAnswerValues(a: unknown[], b: unknown[]): boolean {
     return JSON.stringify(trimmed(a).map(normalizeValue)) === JSON.stringify(trimmed(b).map(normalizeValue));
 }
 
+export function sameCell(value: unknown, correct: unknown): boolean {
+    return normalizeValue(value == null ? '' : String(value)) === normalizeValue(correct == null ? '' : String(correct));
+}
+
+const HEAD = 'bg-[#e7edf9] text-center text-[14px] font-medium';
+const LINE = 'border-gray-800';
+
+// Таблица ответа как на экзамене: две колонки, строки по порядку.
 export default function AnswerTable({
     count,
     values,
@@ -26,6 +36,7 @@ export default function AnswerTable({
     readOnly = false,
     correctTable = false,
     editable = true,
+    columnWidth = 140,
     onChange,
 }: {
     count: number;
@@ -35,109 +46,97 @@ export default function AnswerTable({
     readOnly?: boolean;
     correctTable?: boolean;
     editable?: boolean;
+    columnWidth?: number;
     onChange?: (values: string[]) => void;
 }) {
-    const correctlySolved = solved && sameAnswerValues(values, correct);
-    const hasExcessiveFields = count > correct.length;
-    const actualAnswersCount = correctTable ? correct.length : count;
-    const numberOfRows = Math.ceil(actualAnswersCount / 2);
+    const cells = correctTable ? Math.max(correct.length, count) : count;
+    const rows = Math.ceil(cells / 2);
     const text = (index: number) => {
         const value = values[index];
         return value == null ? '' : String(value);
     };
 
-    const isExcessiveCell = (index: number) => !correctTable && hasExcessiveFields && index >= correct.length;
-
-    const getUserCellColor = (value: string, index: number) => {
+    const tint = (index: number) => {
+        if (correctTable) return text(index) !== '' ? 'var(--success-light)' : '';
         if (!solved) return '';
-        if (value === '' && isExcessiveCell(index)) return '';
-        if (normalizeValue(value) === normalizeValue(correct[index])) return 'var(--success-light)';
-        return 'var(--warning-light)';
+        const filled = text(index) !== '';
+        if (!filled && index >= correct.length) return '';
+        if (!filled && String(correct[index] ?? '') === '') return '';
+        return sameCell(text(index), correct[index]) ? 'var(--success-light)' : 'var(--warning-light)';
     };
 
-    const change = (index: number, value: string) => {
+    const write = (start: number, parts: string[]) => {
         if (!editable) return;
-        const next = Array.from({ length: Math.max(values.length, index + 1) }, (_, i) => (i < values.length ? text(i) : ''));
-        next[index] = value;
+        const length = Math.max(values.length, Math.min(count, start + parts.length));
+        const next = Array.from({ length }, (_, i) => text(i));
+        parts.forEach((part, i) => {
+            if (start + i < count) next[start + i] = part;
+        });
         onChange?.(next);
     };
 
-    if (actualAnswersCount === 1) {
-        if (readOnly) {
-            return (
-                <div
-                    className="border border-gray-800 w-full h-6 text-center text-sm flex items-center justify-center"
-                    style={{
-                        backgroundColor: correctTable ? 'var(--success-light)'
-                            : solved && text(0) !== '' && correctlySolved ? 'var(--success-light)'
-                            : solved && text(0) !== '' ? 'var(--warning-light)' : '',
-                    }}
-                >
-                    {text(0)}
-                </div>
-            );
-        }
-        return (
-            <input
-                type="text"
-                value={text(0)}
-                onChange={(e) => change(0, e.target.value)}
-                className="border border-gray-800 w-full h-6 text-center text-sm focus:outline-none focus:ring-1 focus:ring-[var(--type-color)] bg-transparent hover:bg-blue-50 transition-colors"
-                placeholder="Введите ответ"
-                disabled={!editable}
-                style={{ backgroundColor: solved ? getUserCellColor(text(0), 0) : '' }}
-            />
-        );
-    }
+    const focusCell = (from: HTMLElement, index: number) => {
+        const table = from.closest('table');
+        table?.querySelector<HTMLInputElement>(`input[data-cell="${index}"]`)?.focus();
+    };
 
-    const cell = (index: number) => (readOnly ? (
-        <div
-            className="w-full h-6 text-center text-sm flex items-center justify-center"
-            style={{
-                backgroundColor: correctTable ? 'var(--success-light)'
-                    : solved && (index % 2 === 0 || text(index) !== '') && text(index) === String(correct[index] ?? '') ? 'var(--success-light)'
-                    : solved && (index % 2 === 0 || text(index) !== '') ? 'var(--warning-light)' : '',
-            }}
-        >
-            {text(index)}
-        </div>
-    ) : (
-        <input
-            type="text"
-            value={text(index)}
-            onChange={(e) => change(index, e.target.value)}
-            className="w-full h-6 text-center text-sm border-none focus:outline-none focus:ring-1 focus:ring-[var(--type-color)] bg-transparent"
-            placeholder=""
-            disabled={!editable}
-            style={{ backgroundColor: solved ? getUserCellColor(text(index), index) : '' }}
-        />
-    ));
+    // Вставка из таблицы или столбца раскладывает значения по ячейкам начиная с текущей.
+    const paste = (index: number) => (e: ClipboardEvent<HTMLInputElement>) => {
+        const raw = e.clipboardData.getData('text');
+        const parts = raw.replace(/\r/g, '').trim().split(/[\s;]+/).filter(Boolean);
+        if (parts.length < 2) return;
+        e.preventDefault();
+        write(index, parts);
+    };
+
+    const key = (index: number) => (e: KeyboardEvent<HTMLInputElement>) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        focusCell(e.currentTarget, Math.min(count - 1, index + 1));
+    };
+
+    const cell = (index: number) => {
+        if (index >= cells) return <td key={index} className={`p-0 border-r border-b ${LINE} bg-gray-50`} />;
+        return (
+            <td key={index} className={`p-0 border-r border-b ${LINE}`} style={{ width: columnWidth }}>
+                {readOnly ? (
+                    <div className="w-full h-6 text-center text-[14px] flex items-center justify-center text-gray-700" style={{ backgroundColor: tint(index) }}>
+                        {text(index)}
+                    </div>
+                ) : (
+                    <input
+                        type="text"
+                        data-cell={index}
+                        value={text(index)}
+                        onChange={(e) => write(index, [e.target.value])}
+                        onPaste={paste(index)}
+                        onKeyDown={key(index)}
+                        disabled={!editable}
+                        aria-label={`Строка ${Math.floor(index / 2) + 1}, столбец ${(index % 2) + 1}`}
+                        className="w-full h-6 text-center text-[14px] border-none bg-transparent outline-none focus:outline-2 focus:outline-[var(--teal)] focus:-outline-offset-2"
+                        style={{ backgroundColor: tint(index) }}
+                    />
+                )}
+            </td>
+        );
+    };
 
     return (
-        <div className="w-full px-[10px]">
-            <table className="w-full border-collapse table-fixed">
-                <tbody>
-                    <tr>
-                        <td className="w-8 h-6 bg-[#e7edf9] text-center text-sm font-medium border border-gray-800" />
-                        <td className="bg-[#e7edf9] text-center text-sm font-medium border border-gray-800" style={{ width: 'calc((100% - 2rem) / 2)' }}>
-                            <div className="h-6 flex items-center justify-center">1</div>
-                        </td>
-                        <td className="bg-[#e7edf9] text-center text-sm font-medium border border-gray-800" style={{ width: 'calc((100% - 2rem) / 2)' }}>
-                            <div className="h-6 flex items-center justify-center">2</div>
-                        </td>
+        <table className="border-separate border-spacing-0 table-fixed my-2">
+            <tbody>
+                <tr className="sticky top-0 z-[1]">
+                    <td className={`w-8 h-6 ${HEAD} border ${LINE}`} />
+                    <td className={`${HEAD} border-t border-r border-b ${LINE}`} style={{ width: columnWidth }}>1</td>
+                    <td className={`${HEAD} border-t border-r border-b ${LINE}`} style={{ width: columnWidth }}>2</td>
+                </tr>
+                {Array.from({ length: rows }).map((_, row) => (
+                    <tr key={row}>
+                        <td className={`w-8 h-6 ${HEAD} border-l border-r border-b ${LINE}`}>{row + 1}</td>
+                        {cell(row * 2)}
+                        {cell(row * 2 + 1)}
                     </tr>
-                    {Array.from({ length: numberOfRows }).map((_, rowIndex) => (
-                        <tr key={`row-${rowIndex}`}>
-                            <td className="w-8 h-6 bg-[#e7edf9] text-center text-sm font-medium border border-gray-800">
-                                <div className="h-6 flex items-center justify-center">{rowIndex + 1}</div>
-                            </td>
-                            <td className="p-0 border border-gray-800">{cell(rowIndex * 2)}</td>
-                            {rowIndex * 2 + 1 < actualAnswersCount && <td className="p-0 border border-gray-800">{cell(rowIndex * 2 + 1)}</td>}
-                            {rowIndex * 2 + 1 >= count && <td className="p-0 border border-gray-800 bg-gray-50"> </td>}
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
+                ))}
+            </tbody>
+        </table>
     );
 }

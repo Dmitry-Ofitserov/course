@@ -1,9 +1,14 @@
 'use client'
 import ProblemContent from "@/components/level-page/ProblemContent"
-import ProblemInformation from "@/components/level-page/ProblemInformation"
 import ProblemNavigation from "@/components/level-page/ProblemNavigation"
 import SolutionPanel from "@/components/level-page/SolutionPanel"
-import PanelSplitter, { CollapsedPanel } from "@/components/level-page/PanelSplitter"
+import ProblemTopics from "@/components/level-page/ProblemTopics"
+import AnswerPanel from "@/components/level-page/AnswerPanel"
+import AttemptBar, { problemLabelOf } from "@/components/level-page/AttemptBar"
+import Grip from "@/components/level-page/Grip"
+import type { CollapsedPanel } from "@/components/level-page/PanelSplitter"
+import { hydrateSolveLayout, useSolveLayout } from "@/lib/stores/useSolveLayout"
+import { problemClosed } from "@/lib/utils/topics"
 import { useProgressStore } from "@/lib/stores/useProgressStore"
 import { useAuthStore } from "@/lib/stores/useAuthStore"
 import { useViewedUserId } from "@/lib/stores/useViewStore"
@@ -39,7 +44,8 @@ function applyDrafts(
     return produce(map, (draft) => {
         Object.entries(draft).forEach(([id, attempts]) => {
             attempts.forEach((data, index) => {
-                if (!data?.content || data.content.submissionTime) return;
+                // Черновик живёт, пока попытка не закрыта: после неверного ответа в режиме повтора тоже.
+                if (!data?.content || (data.content.submissionTime && (data.content.correctAnswer?.length ?? 0) > 0)) return;
                 const stored = readDraft(userId, Number(id), index);
                 if (stored) data.content.userAnswer = stored;
             });
@@ -72,6 +78,11 @@ export default function ProblemWorkspace({
     const [ ownCollapsed, setOwnCollapsed ] = useState<CollapsedPanel>(null);
     const collapsedPanel = place.setCollapsed ? (place.collapsed ?? null) : ownCollapsed;
     const setCollapsedPanel = place.setCollapsed ?? setOwnCollapsed;
+    const split = useSolveLayout((s) => s.split);
+    const setLayout = useSolveLayout((s) => s.set);
+    const columnsRef = useRef<HTMLDivElement>(null);
+    const splitDrag = useRef<{ start: number; width: number } | null>(null);
+    useEffect(() => { hydrateSolveLayout(); }, []);
     const fetchedKeyRef = useRef<string | null>(
         initialUserId != null ? `${initialUserId}:${taskId}:${variationOrder}:${levelNum}` : null
     );
@@ -156,51 +167,113 @@ export default function ProblemWorkspace({
     const attemptData = (currentProblemData?.[attempt] || {}) as AttemptData;
     const hidden = place.secret;
 
+    const folded = collapsedPanel === 'bottom';
+    const variations = completionData?.tasks?.[taskId]?.variations;
+
     return (
-        <div className={`flex h-full ${place.embedded ? 'p-[16px]' : 'p-[40px]'} overflow-hidden`}>
-            <div className="flex flex-col h-full min-w-0 flex-1">
-                {!hidden && (
-                    <ProblemNavigation
-                        taskId={taskId}
-                        variationOrder={variationOrder}
-                        levelNum={levelNum}
-                        attemptCounts={Object.fromEntries(
-                            Object.entries(problemsMap).map(([id, attempts]) => [id, attempts.length])
-                        )}
-                        onReload={reloadProblems}
-                    />
-                )}
-                <div className="flex-1 min-h-0 flex flex-col" style={{ containerType: 'size' }}>
-                    <div
-                        onClick={collapsedPanel === 'top' ? () => setCollapsedPanel(null) : undefined}
-                        title={collapsedPanel === 'top' ? 'Показать верхнюю панель' : undefined}
-                        style={{ '--frame-max-h': `calc(${collapsedPanel === 'bottom' ? '100cqh - 62px' : '(100cqh - 28px) / 2'} - 52px)` } as React.CSSProperties}
-                        className={`min-h-0 flex flex-col ${collapsedPanel === 'top' ? 'shrink-0 h-[30px] cursor-pointer' : collapsedPanel === 'bottom' ? 'flex-1 *:flex-1' : 'shrink-0 h-[calc(50%-14px)]'}`}
-                    >
-                        <ProblemContent taskId={taskId} currentAttemptData={attemptData} onReload={reloadProblems} secret={hidden} />
+        <div className={`flex flex-col h-full ${place.embedded ? 'p-[12px]' : 'px-[24px] pt-[6px] pb-[16px]'} overflow-hidden`}>
+            {!hidden && (
+                <ProblemNavigation
+                    taskId={taskId}
+                    variationOrder={variationOrder}
+                    levelNum={levelNum}
+                    attemptCounts={Object.fromEntries(
+                        Object.entries(problemsMap).map(([id, attempts]) => [id, attempts.length])
+                    )}
+                    onReload={reloadProblems}
+                />
+            )}
+            <div ref={columnsRef} className="flex-1 min-h-0 flex" style={{ containerType: 'size' }}>
+                <div
+                    data-e2e="problem-column"
+                    className="min-w-0 min-h-0 flex flex-col"
+                    style={{ width: `${split * 100}%`, '--frame-max-h': 'calc(100cqh - 60px)' } as React.CSSProperties}
+                >
+                    <div className="flex-1 min-h-0 flex flex-col">
+                        <ProblemContent
+                            taskId={taskId}
+                            currentAttemptData={attemptData}
+                            onReload={reloadProblems}
+                            secret={hidden}
+                            headerExtra={!hidden && currentProblem ? (
+                                <AttemptBar
+                                    taskId={taskId}
+                                    variationOrder={variationOrder}
+                                    levelNum={levelNum}
+                                    problemPosition={problemPosition}
+                                    problemId={currentProblem.id}
+                                    attempt={attempt + 1}
+                                    attemptLabel={attemptLabels(currentProblemData ?? [])[attempt] ?? `${attempt + 1}`}
+                                    currentLastAttempt={currentLastAttempt}
+                                    totalAttempts={totalAttempts}
+                                    currentAttemptData={attemptData}
+                                    onReloadProblems={reloadProblems}
+                                />
+                            ) : null}
+                        />
                     </div>
-                    <PanelSplitter collapsed={collapsedPanel} onChange={setCollapsedPanel} />
-                    <div
-                        onClick={collapsedPanel === 'bottom' ? () => setCollapsedPanel(null) : undefined}
-                        title={collapsedPanel === 'bottom' ? 'Показать нижнюю панель' : undefined}
-                        style={{ '--frame-max-h': `calc(${collapsedPanel === 'top' ? '100cqh - 58px' : '(100cqh - 28px) / 2'} - 110px)` } as React.CSSProperties}
-                        className={`min-h-0 ${collapsedPanel === 'bottom' ? 'shrink-0 h-[34px] cursor-pointer' : 'flex-1'}`}
-                    >
+                    {!hidden && currentProblem && (
+                        <ProblemTopics
+                            taskId={taskId}
+                            variationOrder={variationOrder}
+                            problemId={currentProblem.id}
+                            problemLabel={problemLabelOf(variations, taskId, variationOrder, levelNum, problemPosition)}
+                            closed={problemClosed(currentProblem)}
+                            isTeacher={isTeacher}
+                        />
+                    )}
+                </div>
+                <Grip
+                    axis="x"
+                    title="Потяните, чтобы изменить ширину. Двойной щелчок сбрасывает"
+                    onStart={() => {
+                        const width = columnsRef.current?.getBoundingClientRect().width ?? 0;
+                        splitDrag.current = { start: split, width };
+                    }}
+                    onDrag={(delta) => {
+                        const d = splitDrag.current;
+                        if (!d || d.width <= 0) return;
+                        setLayout({ split: Math.max(0.28, Math.min(0.72, d.start + delta / d.width)) });
+                    }}
+                    onReset={() => setLayout({ split: 0.5 })}
+                />
+                <div
+                    data-e2e="solution-column"
+                    className="flex-1 min-w-0 min-h-0 flex flex-col"
+                    style={{ '--frame-max-h': 'calc(100cqh - 120px)' } as React.CSSProperties}
+                >
+                    <div className={`solve-card overflow-hidden flex flex-col ${folded ? '' : 'flex-1 min-h-0'}`}>
                         {currentProblem && (
-                            <SolutionPanel
-                                taskId={taskId}
-                                variationOrder={variationOrder}
-                                levelNum={levelNum}
-                                problemPosition={problemPosition}
-                                attempt={attempt + 1}
-                                problemId={currentProblem.id}
-                                currentAttemptData={attemptData}
-                            />
+                            <>
+                                <SolutionPanel
+                                    taskId={taskId}
+                                    variationOrder={variationOrder}
+                                    levelNum={levelNum}
+                                    problemPosition={problemPosition}
+                                    attempt={attempt + 1}
+                                    problemId={currentProblem.id}
+                                    currentAttemptData={attemptData}
+                                    folded={folded}
+                                    onFold={(value) => setCollapsedPanel(value ? 'bottom' : null)}
+                                />
+                                <AnswerPanel
+                                    taskId={taskId}
+                                    variationOrder={variationOrder}
+                                    levelNum={levelNum}
+                                    problemPosition={problemPosition}
+                                    problemId={currentProblem.id}
+                                    attempt={attempt + 1}
+                                    totalAttempts={totalAttempts}
+                                    currentAttemptData={attemptData}
+                                    updateProblemsMap={updateProblemsMap}
+                                    updateAnswer={updateAnswer}
+                                    onReloadProblems={reloadProblems}
+                                />
+                            </>
                         )}
                     </div>
                 </div>
             </div>
-            <ProblemInformation taskId={taskId} variationOrder={variationOrder} levelNum={levelNum} problemPosition={problemPosition} problemId={currentProblem?.id} attempt={attempt+1} attemptLabel={attemptLabels(currentProblemData ?? [])[attempt] ?? `${attempt + 1}`} currentLastAttempt={currentLastAttempt} totalAttempts={totalAttempts} currentAttemptData={attemptData} updateProblemsMap={updateProblemsMap} updateAnswer={updateAnswer} onReloadProblems={reloadProblems} />
         </div>
     )
 }

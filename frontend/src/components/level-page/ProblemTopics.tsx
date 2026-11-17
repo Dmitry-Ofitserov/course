@@ -1,37 +1,42 @@
 'use client'
 
-import { useState } from 'react';
-import { Check, Lock, Pencil } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, ChevronUp, Lock, Pencil } from 'lucide-react';
 import TooltipTarget from '@/components/tooltips/TooltipTarget';
 import TopicsModal from '@/components/topics/TopicsModal';
 import { TagInfo, TopicInfo, useProgressStore } from '@/lib/stores/useProgressStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
+import { useSolveLayout } from '@/lib/stores/useSolveLayout';
 import { tagSubject, topicSubject } from '@/lib/utils/tooltips';
 import { problemMarks, solvedSet, tagLearned, topicComplete, useFreshStyle } from '@/lib/utils/topics';
 import { variationLayerShown, variationLetter } from '@/lib/utils/level';
 import { typeClassOf, useProblemPlace } from './problemLocation';
+import Grip from './Grip';
 
-function TagRow({ tag, learned, subject }: { tag: TagInfo; learned: boolean; subject: ReturnType<typeof tagSubject> }) {
+const DEFAULT_MAX = 176;
+const MIN_HEIGHT = 48;
+
+function TagChip({ tag, learned, subject }: { tag: TagInfo; learned: boolean; subject: ReturnType<typeof tagSubject> }) {
     const fresh = useFreshStyle(`tag:${tag.id}`);
     return (
         <TooltipTarget
             as="div"
             subject={subject}
-            className={`rounded-[8px] py-1.5 pr-2.5 text-[13px] font-medium leading-[1.3] flex items-center gap-1.5 ${learned ? 'pl-2' : 'pl-2.5'} ${learned ? fresh.className : ''}`}
+            className={`min-w-0 min-h-[22px] px-[7px] rounded-[6px] border-[1.5px] text-[12px] font-medium leading-[1.25] flex items-center gap-1 ${learned ? fresh.className : ''}`}
             style={{
                 ...(learned ? fresh.style : {}),
-                backgroundColor: 'white',
-                border: `1.5px solid ${learned ? 'var(--success-dark)' : 'transparent'}`,
-                color: learned ? 'var(--success-text)' : '#404040',
+                backgroundColor: learned ? 'var(--success)' : 'white',
+                borderColor: learned ? 'var(--success-dark)' : 'hsl(0 0% 80%)',
+                color: learned ? 'var(--text)' : '#404040',
             }}
         >
-            {learned && <Check size={13} strokeWidth={3} className="shrink-0" />}
-            {tag.title}
+            {learned && <Check size={11} strokeWidth={3} className="shrink-0" />}
+            <span className="min-w-0">{tag.title}</span>
         </TooltipTarget>
     );
 }
 
-function TopicBox({
+function TopicRow({
     topic,
     tags,
     complete,
@@ -46,29 +51,31 @@ function TopicBox({
 }) {
     const fresh = useFreshStyle(`topic:${topic.id}`);
     return (
-        <div
-            className={`shrink-0 rounded-[10px] ${complete ? fresh.className : ''}`}
-            style={{
-                ...(complete ? fresh.style : {}),
-                backgroundColor: complete ? 'var(--success-light)' : 'color-mix(in srgb, var(--bg-dark) 50%, white)',
-                border: '1.5px solid transparent',
-            }}
-        >
+        <div className="shrink-0 grid grid-cols-[118px_minmax(0,1fr)] gap-[3px]">
             <TooltipTarget
                 as="div"
                 subject={subjects.topic}
-                className={`px-2.5 py-1.5 text-[13.5px] font-semibold leading-[1.25] ${tags.length > 0 ? 'rounded-t-[8.5px]' : 'rounded-[8.5px]'}`}
-                style={{ backgroundColor: complete ? 'var(--success)' : topic.basic ? 'var(--type-color)' : 'var(--bg-dark)' }}
+                className={`px-2 py-[3px] rounded-[8px] text-[12px] font-semibold leading-[1.2] flex items-center ${complete ? fresh.className : ''}`}
+                style={{
+                    ...(complete ? fresh.style : {}),
+                    backgroundColor: complete ? 'var(--success)' : topic.basic ? 'var(--type-color-light)' : 'var(--type-color-dark)',
+                }}
             >
+                {complete && <Check size={11} strokeWidth={3} className="shrink-0 mr-1" />}
                 {topic.title}
             </TooltipTarget>
-            {tags.length > 0 && (
-                <div className="flex flex-col gap-1.5 p-2">
-                    {tags.map((tag) => (
-                        <TagRow key={tag.id} tag={tag} learned={tagLearned(tag, solved)} subject={subjects.tag(tag)} />
-                    ))}
-                </div>
-            )}
+            <div
+                className="p-[3px] rounded-[8px] grid gap-[3px] content-start grid-cols-[repeat(auto-fill,minmax(180px,1fr))]"
+                style={{
+                    backgroundColor: complete
+                        ? 'var(--success-light)'
+                        : topic.basic ? 'color-mix(in srgb, var(--type-color-light) 55%, transparent)' : 'rgb(255 255 255 / 0.65)',
+                }}
+            >
+                {tags.map((tag) => (
+                    <TagChip key={tag.id} tag={tag} learned={tagLearned(tag, solved)} subject={subjects.tag(tag)} />
+                ))}
+            </div>
         </div>
     );
 }
@@ -95,45 +102,117 @@ export default function ProblemTopics({
     const [editing, setEditing] = useState(false);
     const variation = variations?.[variationOrder];
     const typeClass = typeClassOf(useProblemPlace(), taskId);
+    const { topicsHeight, topicsOpen, set } = useSolveLayout();
+    const boxRef = useRef<HTMLDivElement>(null);
+    const drag = useRef<{ start: number; scale: number; natural: number } | null>(null);
+    const locked = !isTeacher && !closed;
+    const marks = locked ? [] : problemMarks(variation, problemId);
 
-    if (!isTeacher && !closed) {
+    const naturalHeight = () => {
+        const box = boxRef.current;
+        if (!box) return Infinity;
+        const { height, maxHeight } = box.style;
+        box.style.height = 'auto';
+        box.style.maxHeight = 'none';
+        const natural = box.offsetHeight;
+        box.style.height = height;
+        box.style.maxHeight = maxHeight;
+        return natural;
+    };
+
+    // Блок не бывает выше своего содержимого.
+    useLayoutEffect(() => {
+        if (topicsHeight == null || !topicsOpen) return;
+        const natural = naturalHeight();
+        if (topicsHeight > natural) set({ topicsHeight: natural });
+    });
+
+    if (locked) {
         return (
-            <div className="mx-[10px] px-3 py-3.5 rounded-[10px] bg-[var(--bg-dark)] flex flex-col items-center gap-1.5 text-center">
-                <Lock size={22} className="text-gray-600" />
-                <div className="font-content font-semibold text-[14px]">Темы задачи и ответы скрыты</div>
-                <div className="font-content text-[13px] text-gray-600">Откроются после отправки ответа</div>
+            <div className="shrink-0 mt-[10px] p-3 rounded-[10px] bg-[var(--bg-dark)] flex items-center justify-center gap-2.5 text-[13px] text-gray-600 font-content">
+                <Lock size={18} className="shrink-0" />
+                <span><b className="text-gray-800 font-semibold">Темы задачи и ответы скрыты.</b> Откроются после отправки ответа</span>
             </div>
         );
     }
 
-    const marks = problemMarks(variation, problemId);
     const solved = solvedSet(variation);
     const subjects = (topic: TopicInfo) => ({
         topic: topicSubject(topic.id, taskId, variationOrder, topic.title, variations),
         tag: (tag: TagInfo) => tagSubject(tag.id, taskId, variationOrder, tag.title, variations),
     });
+    const count = marks.reduce((sum, { tags }) => sum + tags.length, 0);
 
     return (
-        <div className={`${typeClass} px-[10px] flex flex-col gap-2`}>
-            {isTeacher && variation?.id != null && (
-                <button
-                    type="button"
-                    onClick={() => setEditing(true)}
-                    className="shrink-0 self-start flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-[var(--bg-dark)] hover:bg-[var(--bg-super-dark)] text-[13px] font-semibold"
-                >
-                    <Pencil size={14} /> Темы и условия задачи
-                </button>
-            )}
-            {marks.map(({ topic, tags }) => (
-                <TopicBox
-                    key={topic.id}
-                    topic={topic}
-                    tags={tags}
-                    complete={topicComplete(topic, solved)}
-                    solved={solved}
-                    subjects={subjects(topic)}
+        <>
+            {topicsOpen ? (
+                <Grip
+                    axis="y"
+                    title="Потяните, чтобы изменить высоту блока. Двойной щелчок сбрасывает"
+                    onStart={() => {
+                        const box = boxRef.current;
+                        if (!box) return;
+                        drag.current = {
+                            start: box.offsetHeight,
+                            scale: box.getBoundingClientRect().height / (box.offsetHeight || 1),
+                            natural: naturalHeight(),
+                        };
+                    }}
+                    onDrag={(delta) => {
+                        const d = drag.current;
+                        if (!d) return;
+                        const height = d.start - delta / (d.scale || 1);
+                        set({ topicsHeight: Math.round(Math.max(MIN_HEIGHT, Math.min(d.natural, height))) });
+                    }}
+                    onReset={() => set({ topicsHeight: null })}
                 />
-            ))}
+            ) : (
+                <div className="h-[10px] shrink-0" />
+            )}
+            <div
+                ref={boxRef}
+                data-e2e="problem-topics"
+                className={`${typeClass} shrink-0 flex flex-col gap-[3px] p-1 rounded-[12px] border overflow-y-auto thin-scroll`}
+                style={{
+                    backgroundColor: 'var(--type-color)',
+                    borderColor: 'var(--type-color-dark)',
+                    ...(topicsOpen && topicsHeight != null ? { height: topicsHeight } : { maxHeight: DEFAULT_MAX }),
+                }}
+            >
+                <div className="shrink-0 h-[18px] flex items-center gap-1.5 pl-0.5 text-[11px] font-semibold text-[#333]">
+                    <button
+                        type="button"
+                        onClick={() => set({ topicsOpen: !topicsOpen })}
+                        title={topicsOpen ? 'Свернуть' : 'Развернуть'}
+                        aria-label={topicsOpen ? 'Свернуть темы и условия' : 'Развернуть темы и условия'}
+                        className="w-4 h-4 grid place-items-center rounded-[5px] border-[1.5px] border-[#d1d5db] bg-white text-gray-600"
+                    >
+                        {topicsOpen ? <ChevronUp size={10} strokeWidth={3} /> : <ChevronDown size={10} strokeWidth={3} />}
+                    </button>
+                    <span>Темы и условия · {count || marks.length}</span>
+                    {isTeacher && variation?.id != null && (
+                        <button
+                            type="button"
+                            onClick={() => setEditing(true)}
+                            aria-label="Темы и условия задачи"
+                            title="Изменить темы и условия задачи"
+                            className="ml-auto mr-0.5 h-[18px] px-1.5 flex items-center gap-1 rounded-[6px] bg-white/70 hover:bg-white text-[11px] font-semibold"
+                        >
+                            <Pencil size={11} /> Изменить
+                        </button>
+                    )}
+                </div>
+                {topicsOpen && marks.map(({ topic, tags }) => (
+                    <TopicRow
+                        key={topic.id}
+                        topic={topic}
+                        tags={tags}
+                        complete={topicComplete(topic, solved)}
+                        solved={solved}
+                        subjects={subjects(topic)}
+                    />
+                ))}
+            </div>
             {editing && variation?.id != null && (
                 <TopicsModal
                     taskId={taskId}
@@ -149,6 +228,6 @@ export default function ProblemTopics({
                     onChanged={() => { if (viewedUserId != null) initializeProgress(viewedUserId); }}
                 />
             )}
-        </div>
+        </>
     );
 }

@@ -31,7 +31,7 @@ test('a visitor tries the site as a guest: any answer counts and only sample sol
     await page.getByPlaceholder('Введите ответ').fill('12345');
     await page.getByRole('button', { name: 'Отправить ответ' }).click();
     await expect(page.getByRole('button', { name: 'Правильно' })).toBeVisible();
-    await expect(page.locator('aside').getByText('12345').first()).toBeVisible();
+    await expect(page.locator('[data-e2e="answer-panel"]').getByText('12345').first()).toBeVisible();
     await page.locator('[data-e2e="problem-content"]').getByRole('button', { name: 'Решение кодом' }).click();
     await expect(page.getByText(MOCK_CODE_LINE).first()).toBeVisible();
     await page.screenshot({ path: 'results/guest-solve.png' });
