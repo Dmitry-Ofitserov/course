@@ -8,7 +8,7 @@ const SHOW_TOOLBARS = '.group .opacity-0 { opacity: 1 !important; }';
 
 async function openBoard(page: Page) {
     await open(page, '/board');
-    await expect(page.getByText('● онлайн')).toBeVisible();
+    await expect(page.locator('[data-board-online]')).toBeVisible();
 }
 
 async function pixelAt(page: Page, x: number, y: number): Promise<number[]> {
@@ -51,7 +51,6 @@ async function copyRedSquare(context: BrowserContext) {
 async function addWidget(page: Page, label: string) {
     const widgets = page.locator('[data-widget]');
     const before = await widgets.count();
-    await page.getByTitle('Добавить виджет').click();
     await page.getByRole('button', { name: label, exact: true }).click();
     await expect(widgets).toHaveCount(before + 1);
     return widgets.nth(before);

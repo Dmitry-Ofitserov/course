@@ -159,6 +159,9 @@ export default function VariationGrid({
 }) {
     const { completionData, progressData, initializeProgress } = useProgressStore();
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
+    // В виджете доски — только сама страница, без правки вариаций, тем и условий.
+    const compact = !!onOpen;
+    const tutorTools = isTeacher && !compact;
     const effectiveUserId = useViewedUserId();
     const { hasInVariation, hasInLevel } = useHomeworkFlags(effectiveUserId);
     const variations = completionData?.tasks?.[taskId]?.variations || {};
@@ -207,7 +210,7 @@ export default function VariationGrid({
         await reload();
     };
 
-    if (variationKeys.length === 0 && !isTeacher) {
+    if (variationKeys.length === 0 && !tutorTools) {
         return <div className="text-center py-8 text-gray-500">Вариаций пока нет</div>;
     }
 
@@ -215,7 +218,7 @@ export default function VariationGrid({
     const modalVariation = topicsFor != null ? variations[topicsFor] : undefined;
 
     return (
-        <div className={`type-${taskType} flex flex-col gap-4 px-[40px] pb-[60px]`}>
+        <div className={`type-${taskType} flex flex-col ${compact ? 'gap-2 px-3' : 'gap-4 px-[40px] pb-[60px]'}`}>
             {variationKeys.map((variationKey) => {
                 const variation = variations[variationKey];
                 const levels = variation?.levels || {};
@@ -238,7 +241,7 @@ export default function VariationGrid({
                     }
                     : undefined;
 
-                const teacherTools = isTeacher && (
+                const teacherTools = tutorTools && (
                     <div className="flex items-center gap-0.5">
                         {!editingTitle && (
                             <button
@@ -271,7 +274,7 @@ export default function VariationGrid({
                     <section
                         key={variationKey}
                         aria-label={withStrip ? `Вариация ${letter ?? variationKey}` : 'Задание'}
-                        className="rounded-[25px] px-[18px] pt-[14px] pb-[18px] flex flex-col gap-2"
+                        className={compact ? 'rounded-[18px] p-2.5 flex flex-col gap-2' : 'rounded-[25px] px-[18px] pt-[14px] pb-[18px] flex flex-col gap-2'}
                         style={{ backgroundColor: 'var(--type-color)', opacity: variation?.is_hidden ? 0.6 : 1 }}
                     >
                         {withStrip && (
@@ -319,10 +322,10 @@ export default function VariationGrid({
                             </TooltipTarget>
                         )}
 
-                        <div className="grid grid-cols-[220px_repeat(3,minmax(0,1fr))] gap-2">
+                        <div className={`grid ${compact ? 'grid-cols-[180px_repeat(3,minmax(0,1fr))]' : 'grid-cols-[220px_repeat(3,minmax(0,1fr))]'} gap-2`}>
                             <div className="flex items-center gap-1 min-w-0">
                                 {!withStrip && teacherTools}
-                                {isTeacher && variation?.id != null && (
+                                {tutorTools && variation?.id != null && (
                                     <button
                                         onClick={() => setTopicsFor(variationKey)}
                                         className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[13px] font-semibold bg-white/60 hover:bg-white"
@@ -418,7 +421,7 @@ export default function VariationGrid({
                 );
             })}
 
-            {isTeacher && (
+            {tutorTools && (
                 <button
                     onClick={handleCreateVariation}
                     title="Добавить вариацию"

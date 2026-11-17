@@ -13,7 +13,7 @@ import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import BoardWidget, { type SpawnFn } from './BoardWidget';
 import { BoardChannel, BoardChannelContext } from './boardChannel';
-import { SECRET_KINDS, WIDGET_ICONS, WIDGET_KINDS, WIDGET_LABELS, WIDGET_SIZES, newWidget, type WidgetKind, type WidgetObj, type WidgetPatch } from './widgetTypes';
+import { SECRET_KINDS, WIDGET_ICONS, WIDGET_KINDS, WIDGET_LABELS, WIDGET_SIZES, newWidget, type ProblemWidgetState, type WidgetKind, type WidgetObj, type WidgetPatch } from './widgetTypes';
 import { useBoardSpawn } from '@/lib/stores/useBoardSpawn';
 import { useHomeworkFlags, type Coords } from '@/lib/stores/useHomeworkStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
@@ -172,7 +172,7 @@ function normalRect(m: { x0: number; y0: number; x1: number; y1: number }): Cust
     return { x: Math.min(m.x0, m.x1), y: Math.min(m.y0, m.y1), w: Math.abs(m.x1 - m.x0), h: Math.abs(m.y1 - m.y0) };
 }
 
-export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?: number; focusRegion?: number | null; local?: LocalBoard }) {
+export default function Whiteboard({ lessonId, focusRegion, local, header }: { lessonId?: number; focusRegion?: number | null; local?: LocalBoard; header?: React.ReactNode }) {
     const localRef = useRef(local);
     localRef.current = local;
     const isLocal = !!local;
@@ -233,7 +233,6 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
     const [holding, setHolding] = useState(false);
     const [connected, setConnected] = useState(false);
     const [widgets, setWidgets] = useState<WidgetObj[]>([]);
-    const [widgetMenu, setWidgetMenu] = useState(false);
     const [raisedWidget, setRaisedWidget] = useState<string | null>(null);
     const [widgetLayers, setWidgetLayers] = useState<Record<string, number>>({});
     const toolSettledRef = useRef(false);
@@ -469,6 +468,42 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         redrawRef.current();
     }, [send, syncWidgets, record]);
 
+    const getScale = useCallback(() => viewRef.current.scale, []);
+
+    // Виджет задания ведёт один свой виджет задачи: он стоит прямо под ним, следующий выбор открывается в нём же.
+    const openFromTask = useCallback((sourceId: string, state: ProblemWidgetState, height: number) => {
+        const source = objectsRef.current.find((o): o is WidgetObj => o.id === sourceId && o.type === 'widget' && o.kind === 'task');
+        if (!source || source.kind !== 'task') return;
+        const linked = source.state.linked
+            ? objectsRef.current.find((o): o is WidgetObj => o.id === source.state.linked && o.type === 'widget' && o.kind === 'problem')
+            : undefined;
+        if (linked && linked.kind === 'problem') {
+            const next: ProblemWidgetState = { ...linked.state, ...state };
+            if (!state.filter) delete next.filter;
+            patchWidget(linked.id, { state: next });
+            setRaisedWidget(linked.id);
+            return;
+        }
+        const { w, h } = WIDGET_SIZES.problem;
+        const widget = {
+            id: newId(),
+            type: 'widget',
+            kind: 'problem',
+            x: source.x,
+            y: source.y + height + SPAWN_GAP / 2,
+            w,
+            h,
+            state,
+            ...(secretNewRef.current ? { secret: true } : {}),
+        } as WidgetObj;
+        objectsRef.current = [...objectsRef.current, widget];
+        setRaisedWidget(widget.id);
+        send({ type: 'add', object: widget });
+        record({ kind: 'add', objects: [copy(widget)] });
+        patchWidget(source.id, { state: { ...source.state, linked: widget.id } });
+        redrawRef.current();
+    }, [send, record, patchWidget]);
+
     const deleteWidget = useCallback((id: string) => {
         const widget = objectsRef.current.find((o) => o.id === id);
         if (widget) record({ kind: 'delete', objects: [snapshot(widget)] });
@@ -516,6 +551,10 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
         const host = layerHostRef.current;
         if (!canvas || !base || !chrome || !ctx || !host) return;
         const { x, y, scale } = viewRef.current;
+        // Виджеты двигаются вместе с холстом в том же кадре, а не после рендера React.
+        host.style.setProperty('--vx', `${x}px`);
+        host.style.setProperty('--vy', `${y}px`);
+        host.style.setProperty('--vs', String(scale));
         const prepare = (target: HTMLCanvasElement, context: CanvasRenderingContext2D) => {
             if (target.width !== canvas.width) target.width = canvas.width;
             if (target.height !== canvas.height) target.height = canvas.height;
@@ -1611,7 +1650,6 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
     };
 
     const addWidget = (kind: WidgetKind) => {
-        setWidgetMenu(false);
         const canvas = canvasRef.current;
         if (!canvas) return;
         const v = viewRef.current;
@@ -1942,7 +1980,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
     const toolBtn = (active: boolean) => `p-2 rounded-lg ${active ? 'bg-gray-800 text-white' : 'bg-white border border-gray-300 text-gray-600'}`;
 
     return (
-        <div className="h-full flex flex-col">
+        <div className="h-full flex flex-col" data-board-online={!isLocal && connected ? '' : undefined}>
             <div className="flex flex-wrap items-center gap-3 px-3 py-2 border-b border-gray-200 bg-gray-50">
                 <button onClick={() => chooseTool('pen')} title="Перо (с Shift — прямая по горизонтали, вертикали или диагонали; Ctrl+Z — отменить, Ctrl+Shift+Z — вернуть)" className={toolBtn(tool === 'pen')}><Pen size={16} /></button>
                 <div className="flex items-center gap-1">
@@ -2029,30 +2067,6 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                     )}
                 </div>
 
-                {!isLocal && <div className="relative">
-                    <button onClick={() => setWidgetMenu((open) => !open)} title="Добавить виджет" className={toolBtn(widgetMenu)}>
-                        <LayoutGrid size={16} />
-                    </button>
-                    {widgetMenu && (
-                        <>
-                            <div className="fixed inset-0 z-20" onClick={() => setWidgetMenu(false)} />
-                            <div className="absolute left-0 top-full mt-1 z-30 w-44 py-1 rounded-lg border border-gray-200 bg-white shadow-lg">
-                                {WIDGET_KINDS.map((kind) => {
-                                    const Icon = WIDGET_ICONS[kind];
-                                    return (
-                                        <button
-                                            key={kind}
-                                            onClick={() => addWidget(kind)}
-                                            className="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100"
-                                        >
-                                            <Icon size={15} /> {WIDGET_LABELS[kind]}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </>
-                    )}
-                </div>}
 
                 {isTeacher && !isLocal && (
                     <button
@@ -2086,53 +2100,15 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                     </label>
                 )}
 
-                {selectedFont != null && (
-                    <FontSizePicker key={[...selectedIds].join()} value={selectedFont} onChange={setTextFont} />
-                )}
-
-                {selectedIds.size > 0 && (
-                    <div className="flex items-center gap-1">
-                        {([
-                            ['front', 'На передний план (PageUp)', BringToFront],
-                            ['forward', 'На слой выше (Ctrl+])', ArrowUp],
-                            ['backward', 'На слой ниже (Ctrl+[)', ArrowDown],
-                            ['back', 'На задний план (PageDown)', SendToBack],
-                        ] as const).map(([where, title, Icon]) => (
-                            <button key={where} onClick={() => shiftLayer(where)} title={title} aria-label={title} className="p-2 rounded-lg bg-white border border-gray-300 text-gray-600 hover:bg-gray-100">
-                                <Icon size={16} />
-                            </button>
-                        ))}
-                    </div>
-                )}
-
-                {picked.length > 1 && (
-                    <div className="flex items-center gap-1">
-                        <button onClick={() => setGroup(true)} title="Сгруппировать (Ctrl+G): объекты выбираются и двигаются вместе; Alt+щелчок выбирает один" aria-label="Сгруппировать" className="p-2 rounded-lg bg-white border border-gray-300 text-gray-600 hover:bg-gray-100">
-                            <Group size={16} />
-                        </button>
-                        {picked.some((o) => o.group) && (
-                            <button onClick={() => setGroup(false)} title="Разгруппировать (Ctrl+Shift+G)" aria-label="Разгруппировать" className="p-2 rounded-lg bg-white border border-gray-300 text-gray-600 hover:bg-gray-100">
-                                <Ungroup size={16} />
-                            </button>
-                        )}
-                    </div>
-                )}
-
-                {selectedIds.size > 0 && (
-                    <button onClick={deleteSelected} title="Удалить выбранное" className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600"><Eraser size={16} /></button>
-                )}
-
                 {local?.toolbar}
 
-                {!isLocal && <span
-                    className="ml-auto text-xs text-gray-400"
-                    title={connected ? 'Доска подключена к серверу в реальном времени — изменения сразу видят все участники' : 'Нет связи с сервером доски — изменения не синхронизируются'}
-                >
-                    {connected ? '● онлайн' : '○ не подключено'}
-                </span>}
-                <span className={`text-xs text-gray-400 ${isLocal ? 'ml-auto' : ''}`} title="Текущий масштаб (зум) холста">
+                <span className="ml-auto text-xs text-gray-400" title="Текущий масштаб (зум) холста">
                     {Math.round(view.scale * 100)}%
                 </span>
+                {!isLocal && !connected && (
+                    <span className="text-xs text-red-600" title="Нет связи с сервером доски — изменения не синхронизируются">нет связи</span>
+                )}
+                {header}
             </div>
 
             <div
@@ -2140,6 +2116,7 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                 onPointerMove={(e) => { pointerRef.current = { x: e.clientX, y: e.clientY }; broadcastCursor(e); }}
                 onPointerLeave={() => { pointerRef.current = null; }}
                 className="flex-1 min-h-0 relative bg-white overflow-hidden"
+                style={{ '--vx': '0px', '--vy': '0px', '--vs': 1 } as React.CSSProperties}
             >
                 <canvas
                     ref={canvasRef}
@@ -2177,12 +2154,13 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                             <BoardWidget
                                 key={w.id}
                                 widget={w}
-                                view={view}
+                                getScale={getScale}
                                 zIndex={widgetZ(w, widgets, widgetLayers, raisedWidget)}
                                 interactive={tool === 'select'}
                                 onPress={pressWidget}
                                 onPatch={patchWidget}
                                 onSpawn={spawnWidget}
+                                onOpenProblem={openFromTask}
                                 onDelete={deleteWidget}
                                 onRaise={setRaisedWidget}
                             />
@@ -2190,6 +2168,65 @@ export default function Whiteboard({ lessonId, focusRegion, local }: { lessonId?
                     </BoardChannelContext.Provider>
                 </div>
                 {local?.overlay && <div className="absolute inset-0 pointer-events-none">{local.overlay(view)}</div>}
+                {(selectedFont != null || selectedIds.size > 0) && (
+                    <div className={`absolute top-2 ${isLocal ? 'left-2' : 'left-[76px]'} z-20 flex items-center gap-3 p-1 rounded-lg bg-white/90 border border-gray-200 shadow-sm`}>
+                    {selectedFont != null && (
+                        <FontSizePicker key={[...selectedIds].join()} value={selectedFont} onChange={setTextFont} />
+                    )}
+
+                    {selectedIds.size > 0 && (
+                        <div className="flex items-center gap-1">
+                            {([
+                                ['front', 'На передний план (PageUp)', BringToFront],
+                                ['forward', 'На слой выше (Ctrl+])', ArrowUp],
+                                ['backward', 'На слой ниже (Ctrl+[)', ArrowDown],
+                                ['back', 'На задний план (PageDown)', SendToBack],
+                            ] as const).map(([where, title, Icon]) => (
+                                <button key={where} onClick={() => shiftLayer(where)} title={title} aria-label={title} className="p-2 rounded-lg bg-white border border-gray-300 text-gray-600 hover:bg-gray-100">
+                                    <Icon size={16} />
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
+                    {picked.length > 1 && (
+                        <div className="flex items-center gap-1">
+                            <button onClick={() => setGroup(true)} title="Сгруппировать (Ctrl+G): объекты выбираются и двигаются вместе; Alt+щелчок выбирает один" aria-label="Сгруппировать" className="p-2 rounded-lg bg-white border border-gray-300 text-gray-600 hover:bg-gray-100">
+                                <Group size={16} />
+                            </button>
+                            {picked.some((o) => o.group) && (
+                                <button onClick={() => setGroup(false)} title="Разгруппировать (Ctrl+Shift+G)" aria-label="Разгруппировать" className="p-2 rounded-lg bg-white border border-gray-300 text-gray-600 hover:bg-gray-100">
+                                    <Ungroup size={16} />
+                                </button>
+                            )}
+                        </div>
+                    )}
+
+                    {selectedIds.size > 0 && (
+                        <button onClick={deleteSelected} title="Удалить выбранное" className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600"><Eraser size={16} /></button>
+                    )}
+                    </div>
+                )}
+                {!isLocal && (
+                    <div data-e2e="widget-bar" className="absolute left-0 top-2 z-20 flex flex-col gap-0.5 p-1 rounded-r-xl bg-white border border-l-0 border-gray-200 shadow-sm">
+                        {WIDGET_KINDS.map((kind) => {
+                            const Icon = WIDGET_ICONS[kind];
+                            return (
+                                <button
+                                    key={kind}
+                                    onClick={() => addWidget(kind)}
+                                    title={`Добавить виджет «${WIDGET_LABELS[kind]}»`}
+                                    aria-label={WIDGET_LABELS[kind]}
+                                    className="w-[60px] py-1.5 flex flex-col items-center gap-0.5 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                                >
+                                    <Icon size={18} />
+                                    <span className="text-[10px] leading-none">{WIDGET_LABELS[kind]}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
+
                 {picked.length > 0 && (
                     <div className="absolute left-2 right-2 bottom-2 z-20 pointer-events-none flex">
                         <div className="pointer-events-auto max-w-full rounded-lg shadow-md overflow-hidden">

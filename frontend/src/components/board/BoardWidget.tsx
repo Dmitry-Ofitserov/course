@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Eye, EyeOff, Info, X } from 'lucide-react';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import type { TooltipSubject } from '@/lib/stores/useTooltipStore';
@@ -14,11 +14,16 @@ import ProblemWidget from './ProblemWidget';
 import TheoryWidget from './TheoryWidget';
 import TestWidget from './TestWidget';
 import PythonWidget from './PythonWidget';
-import { SECRET_KINDS, TIP_GAP, WIDGET_ICONS, WIDGET_LABELS, WIDGET_MIN, type WidgetKind, type WidgetObj, type WidgetPatch, type WidgetRect } from './widgetTypes';
+import { SECRET_KINDS, TIP_GAP, WIDGET_ICONS, WIDGET_LABELS, WIDGET_MIN, type ProblemWidgetState, type WidgetKind, type WidgetObj, type WidgetPatch, type WidgetRect } from './widgetTypes';
 
-type View = { x: number; y: number; scale: number };
 type PatchFn = (id: string, fields: WidgetPatch, publish?: boolean) => void;
 export type SpawnFn = (sourceId: string, state: WidgetObj['state'], kind?: WidgetKind) => void;
+export type OpenProblemFn = (sourceId: string, state: ProblemWidgetState, height: number) => void;
+
+// Положение берётся из переменных слоя (--vx, --vy, --vs), которые доска меняет в кадре перерисовки холста.
+function placeAt(x: number, y: number): string {
+    return `translate(calc(var(--vx) + ${x}px * var(--vs)), calc(var(--vy) + ${y}px * var(--vs))) scale(var(--vs))`;
+}
 
 const TIP_CLOSE_MS = 200;
 const TIP_TYPES = new Set(['task', 'variation', 'topic', 'tag']);
@@ -101,14 +106,19 @@ const RESIZE_HANDLES: { edges: Edges; className: string }[] = [
 ];
 
 const WidgetBody = memo(
-    function WidgetBody({ widget, onPatch, onSpawn }: { widget: WidgetObj; onPatch: PatchFn; onSpawn: SpawnFn }) {
+    function WidgetBody({ widget, onPatch, onSpawn, onOpen }: {
+        widget: WidgetObj;
+        onPatch: PatchFn;
+        onSpawn: SpawnFn;
+        onOpen: (state: ProblemWidgetState) => void;
+    }) {
         if (widget.kind === 'python') return <PythonWidget widgetId={widget.id} />;
         if (widget.kind === 'task') {
             return (
                 <TaskWidget
                     state={widget.state}
                     onState={(state) => onPatch(widget.id, { state })}
-                    onOpen={(state) => onSpawn(widget.id, state, 'problem')}
+                    onOpen={onOpen}
                 />
             );
         }
@@ -137,22 +147,24 @@ const WidgetBody = memo(
         );
     },
     (a, b) => a.widget.id === b.widget.id && a.widget.state === b.widget.state && a.widget.secret === b.widget.secret
-        && a.onPatch === b.onPatch && a.onSpawn === b.onSpawn,
+        && a.onPatch === b.onPatch && a.onSpawn === b.onSpawn && a.onOpen === b.onOpen,
 );
 
 function BoardWidget({
     widget,
-    view,
+    getScale,
     zIndex,
     interactive,
     onPress,
     onPatch,
     onSpawn,
+    onOpenProblem,
     onDelete,
     onRaise,
 }: {
     widget: WidgetObj;
-    view: View;
+    getScale: () => number;
+    onOpenProblem: OpenProblemFn;
     zIndex: number;
     interactive: boolean;
     onPress: (id: string, e: ReactPointerEvent<HTMLElement>) => boolean;
@@ -167,6 +179,31 @@ function BoardWidget({
     const pressedBoard = useRef(false);
     const isTask = widget.kind === 'task';
     const { tip, editing: tipEditing, setEditing: setTipEditing, sink } = useWidgetTip(widget.id, isTask);
+    const frameRef = useRef<HTMLDivElement>(null);
+    const storedH = useRef(widget.h);
+    storedH.current = widget.h;
+    const [contentH, setContentH] = useState<number | null>(null);
+
+    // Высота виджета задания — по содержимому; в объект доски её записывает учитель.
+    useEffect(() => {
+        const frame = frameRef.current;
+        if (!isTask || !frame) return;
+        const measure = () => {
+            const h = frame.offsetHeight;
+            setContentH(h);
+            if (isTeacher && Math.abs(h - storedH.current) > 2) onPatch(widget.id, { h });
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(frame);
+        return () => observer.disconnect();
+    }, [isTask, isTeacher, onPatch, widget.id]);
+
+    const openProblem = useCallback(
+        (state: ProblemWidgetState) => onOpenProblem(widget.id, state, frameRef.current?.offsetHeight ?? storedH.current),
+        [onOpenProblem, widget.id],
+    );
+    const shownH = isTask ? (contentH ?? widget.h) : widget.h;
 
     const startDrag = (e: ReactPointerEvent<HTMLElement>, edges: Edges | null) => {
         if (e.button !== 0) return;
@@ -176,7 +213,7 @@ function BoardWidget({
         handle.setPointerCapture(e.pointerId);
         const start: WidgetRect = { x: widget.x, y: widget.y, w: widget.w, h: widget.h };
         const { clientX: sx, clientY: sy } = e;
-        const scale = view.scale;
+        const scale = getScale();
         let last = start;
         const userSelect = document.body.style.userSelect;
         document.body.style.userSelect = 'none';
@@ -187,12 +224,12 @@ function BoardWidget({
                 last = { ...start, x: start.x + dx, y: start.y + dy };
             } else {
                 const w = Math.max(WIDGET_MIN.w, start.w + edges.x * dx);
-                const h = Math.max(WIDGET_MIN.h, start.h + edges.y * dy);
+                const h = isTask ? start.h : Math.max(WIDGET_MIN.h, start.h + edges.y * dy);
                 last = {
                     w,
                     h,
                     x: edges.x < 0 ? start.x + start.w - w : start.x,
-                    y: edges.y < 0 ? start.y + start.h - h : start.y,
+                    y: edges.y < 0 && !isTask ? start.y + start.h - h : start.y,
                 };
             }
             onPatch(widget.id, last, false);
@@ -211,6 +248,7 @@ function BoardWidget({
 
     const frame = (
         <div
+            ref={frameRef}
             data-widget
             onPointerDownCapture={(e) => {
                 pressedBoard.current = onPress(widget.id, e);
@@ -230,8 +268,8 @@ function BoardWidget({
             style={{
                 zIndex,
                 width: widget.w,
-                height: widget.h,
-                transform: `translate(${view.x + widget.x * view.scale}px, ${view.y + widget.y * view.scale}px) scale(${view.scale})`,
+                height: isTask ? 'auto' : widget.h,
+                transform: placeAt(widget.x, widget.y),
                 transformOrigin: '0 0',
             }}
         >
@@ -265,16 +303,16 @@ function BoardWidget({
                     <X size={15} />
                 </button>
             </div>
-            <div data-widget-body className="flex-1 min-h-0 relative">
+            <div data-widget-body className={isTask ? 'relative' : 'flex-1 min-h-0 relative'}>
                 {isTask ? (
                     <TooltipSinkContext.Provider value={sink}>
-                        <WidgetBody widget={widget} onPatch={onPatch} onSpawn={onSpawn} />
+                        <WidgetBody widget={widget} onPatch={onPatch} onSpawn={onSpawn} onOpen={openProblem} />
                     </TooltipSinkContext.Provider>
                 ) : (
-                    <WidgetBody widget={widget} onPatch={onPatch} onSpawn={onSpawn} />
+                    <WidgetBody widget={widget} onPatch={onPatch} onSpawn={onSpawn} onOpen={openProblem} />
                 )}
             </div>
-            {RESIZE_HANDLES.map(({ edges, className }) => (
+            {RESIZE_HANDLES.filter(({ edges }) => !isTask || edges.x !== 0).map(({ edges, className }) => (
                 <div
                     key={className}
                     onPointerDown={(e) => startDrag(e, edges)}
@@ -305,8 +343,8 @@ function BoardWidget({
                 style={{
                     zIndex: BOARD_CHROME_Z - 1,
                     width: TOOLTIP_WIDTH + 24,
-                    maxHeight: Math.max(widget.h, 420),
-                    transform: `translate(${view.x + (widget.x + widget.w + TIP_GAP) * view.scale}px, ${view.y + widget.y * view.scale}px) scale(${view.scale})`,
+                    maxHeight: Math.max(shownH, 420),
+                    transform: placeAt(widget.x + widget.w + TIP_GAP, widget.y),
                     transformOrigin: '0 0',
                 }}
             >

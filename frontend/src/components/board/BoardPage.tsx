@@ -14,7 +14,7 @@ function numberParam(value: string | null): number | null {
 }
 
 function LessonArrow({ lesson, label, children }: { lesson: Lesson | null; label: string; children: string }) {
-    const className = 'w-7 h-7 flex items-center justify-center rounded-lg border text-base leading-none';
+    const className = 'w-6 h-6 flex items-center justify-center rounded-lg border text-base leading-none';
     if (!lesson) {
         return <span aria-disabled="true" className={`${className} border-gray-200 text-gray-300`}>{children}</span>;
     }
@@ -53,27 +53,26 @@ export default function BoardPage() {
     const index = lesson ? lessons.indexOf(lesson) : -1;
     const currentIndex = current ? lessons.indexOf(current) : -1;
 
+    const header = lesson && (
+        <div className="flex items-center gap-1.5 whitespace-nowrap" data-e2e="board-lesson-nav">
+            <span className="font-bold">Доска</span>
+            <LessonArrow lesson={lessons[index - 1] ?? null} label="Доска предыдущего урока">‹</LessonArrow>
+            <span className="font-bold tabular-nums">Урок {index + 1}</span>
+            <LessonArrow lesson={lessons[index + 1] ?? null} label="Доска следующего урока">›</LessonArrow>
+            <span className="text-sm text-gray-500">· {lessonLabel(lesson)}</span>
+            {index !== currentIndex && (
+                <span className="text-sm text-amber-700">· {index < currentIndex ? 'доска прошлого урока' : 'доска следующего урока'}</span>
+            )}
+        </div>
+    );
+
     return (
         <div className="h-full flex flex-col p-4">
-            <div className="flex items-center gap-2 mb-3 flex-wrap">
-                <h1 className="text-xl font-bold">Доска</h1>
-                {lesson && (
-                    <div className="flex items-center gap-1.5" data-e2e="board-lesson-nav">
-                        <LessonArrow lesson={lessons[index - 1] ?? null} label="Доска предыдущего урока">‹</LessonArrow>
-                        <span className="text-xl font-bold tabular-nums">Урок {index + 1}</span>
-                        <LessonArrow lesson={lessons[index + 1] ?? null} label="Доска следующего урока">›</LessonArrow>
-                        <span className="text-gray-500">· {lessonLabel(lesson)}</span>
-                    </div>
-                )}
-                {lesson && index !== currentIndex && (
-                    <span className="text-sm text-amber-700">{index < currentIndex ? 'доска прошлого урока' : 'доска следующего урока'}</span>
-                )}
-            </div>
             {list && !lesson ? (
                 <div className="text-gray-400">Урок ещё не назначен — доска появится вместе с уроком.</div>
             ) : lesson ? (
                 <div className="flex-1 min-h-0 rounded-xl border border-gray-200 overflow-hidden bg-white">
-                    <Whiteboard key={lesson.id} lessonId={lesson.id} focusRegion={focusRegion} />
+                    <Whiteboard key={lesson.id} lessonId={lesson.id} focusRegion={focusRegion} header={header} />
                 </div>
             ) : null}
         </div>

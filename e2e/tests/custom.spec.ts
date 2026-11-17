@@ -16,7 +16,7 @@ test('a custom problem is marked out on the board, goes to homework, gets ticked
         await page.getByTitle('Выбрать ученика').click();
         await page.getByRole('button', { name: BORIS.login, exact: true }).click();
         await page.locator('aside a[href="/board"]').click();
-        await expect(page.getByText('● онлайн')).toBeVisible();
+        await expect(page.locator('[data-board-online]')).toBeVisible();
 
         await page.getByRole('button', { name: 'Своя задача' }).click();
         const canvas = (await page.locator('canvas').first().boundingBox())!;
@@ -47,7 +47,7 @@ test('a custom problem is marked out on the board, goes to homework, gets ticked
         await expect(box).toBeVisible();
         await box.click();
         await expect(page).toHaveURL(new RegExp(`/board\\?lesson=${lessonId}&region=\\d+`));
-        await expect(page.getByText('● онлайн')).toBeVisible();
+        await expect(page.locator('[data-board-online]')).toBeVisible();
         await expect.poll(async () => (await region.locator('div').first().boundingBox())!.width,
             'the board zooms onto the region').toBeGreaterThan(widthBefore * 1.3);
 

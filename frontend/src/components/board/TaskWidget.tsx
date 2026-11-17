@@ -26,8 +26,8 @@ export default function TaskWidget({ state, onState, onOpen }: {
     });
 
     return (
-        <div className="h-full overflow-auto thin-scroll bg-gray-100 text-black">
-            <TaskHeader id={id} onGo={(next) => onState({ task: taskNumberOf(next) })} />
+        <div className="bg-gray-100 text-black pb-3">
+            <TaskHeader id={id} onGo={(next) => onState({ ...state, task: taskNumberOf(next) })} />
             {completionData ? (
                 <VariationGrid key={state.task} taskId={state.task} taskType={taskTypeOf(id)} taskTitle={title} onOpen={open} />
             ) : (

@@ -27,6 +27,7 @@ export interface ProblemWidgetState {
 
 export interface TaskWidgetState {
     task: number;
+    linked?: string;
 }
 
 export interface TheoryWidgetState {
@@ -104,7 +105,7 @@ export const WIDGET_SIZES: Record<WidgetKind, { w: number; h: number }> = {
     theory: { w: SLIDE.w + 2 * WIDGET_BORDER, h: WIDGET_HEADER_H + SLIDE.h + 2 * WIDGET_BORDER },
     test: { w: 860, h: 600 },
     python: { w: 760, h: 560 },
-    task: { w: 1240, h: 760 },
+    task: { w: 1000, h: 400 },
 };
 
 export const TIP_GAP = 24;

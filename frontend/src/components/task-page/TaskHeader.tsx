@@ -44,7 +44,7 @@ export default function TaskHeader({ id, onGo }: { id: string; onGo?: (id: strin
     const charCount = { '--char-count': id.toString().length } as React.CSSProperties;
 
     return (
-        <div className="h-[50px] w-fit mt-[24px] mb-[20px] mx-auto flex">
+        <div className={`h-[50px] w-fit mx-auto flex ${onGo ? 'mt-2 mb-1' : 'mt-[24px] mb-[20px]'}`}>
             <div className="mr-[10px] w-[31px] h-[46px] flex-shrink-0">
                 <TaskArrow target={adjacentTaskId(id, -1)} mirrored={false} onGo={onGo} />
             </div>

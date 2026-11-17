@@ -10,7 +10,7 @@ async function inkAt(page: Page, x: number, y: number): Promise<boolean> {
 
 async function openBoard(page: Page) {
     await open(page, '/board');
-    await expect(page.getByText('● онлайн')).toBeVisible();
+    await expect(page.locator('[data-board-online]')).toBeVisible();
 }
 
 async function stroke(page: Page, shift: boolean, endY = 210) {
@@ -108,9 +108,7 @@ test('ctrl+z brings back a deleted widget', async ({ page }) => {
     await openBoard(page);
     const widgets = page.locator('[data-widget]');
     const before = await widgets.count();
-
-    await page.getByTitle('Добавить виджет').click();
-    await page.getByRole('button', { name: 'Теория' }).click();
+    await page.getByRole('button', { name: 'Теория', exact: true }).click();
     await expect(widgets).toHaveCount(before + 1);
 
     await page.getByTitle('Удалить виджет').last().click();
@@ -132,7 +130,6 @@ test('a tutor opens problems side by side with «+» and keeps secret widgets an
     const student = await browser.newPage();
     try {
         await page.getByLabel('Секретно').check();
-        await page.getByTitle('Добавить виджет').click();
         await page.getByRole('button', { name: 'Задача', exact: true }).click();
         await expect(widgets).toHaveCount(before + 1);
         const first = widgets.nth(before);
@@ -201,7 +198,7 @@ test('copying, pasting and layer moves on the lesson board reach the student and
         await page.keyboard.press('Control+z');
         await expect(texts).toHaveCount(1);
         await student.reload();
-        await expect(student.getByText('● онлайн')).toBeVisible();
+        await expect(student.locator('[data-board-online]')).toBeVisible();
         await expect(texts).toHaveCount(1);
         await page.keyboard.press('Control+z');
         await expect(texts).toHaveCount(0);
@@ -250,8 +247,7 @@ test('a problem widget shows progress and topics, and the tutor answers in it fo
         await page.getByTitle('Выбрать ученика').click();
         await page.getByRole('button', { name: BORIS.login, exact: true }).click();
         await page.locator('aside a[href="/board"]').click();
-        await expect(page.getByText('● онлайн')).toBeVisible();
-        await page.getByTitle('Добавить виджет').click();
+        await expect(page.locator('[data-board-online]')).toBeVisible();
         await page.getByRole('button', { name: 'Задача', exact: true }).click();
         const widget = page.locator('[data-widget]').last();
 
@@ -291,7 +287,7 @@ test('arrows next to «Урок N» switch between the boards of different lesso
     await expect(label).toHaveText(`Урок ${number - 1}`);
     await expect(page).toHaveURL(/\/board\?lesson=\d+$/);
     await expect(page.getByText('доска прошлого урока')).toBeVisible();
-    await expect(page.getByText('● онлайн')).toBeVisible();
+    await expect(page.locator('[data-board-online]')).toBeVisible();
 
     await nav.getByRole('link', { name: 'Доска следующего урока' }).click();
     await expect(label).toHaveText(`Урок ${number}`);
@@ -332,8 +328,7 @@ test('the theory widget shows basic theory first and steps through each slide on
     await openBoard(page);
     const widgets = page.locator('[data-widget]');
     const before = await widgets.count();
-    await page.getByTitle('Добавить виджет').click();
-    await page.getByRole('button', { name: 'Теория' }).click();
+    await page.getByRole('button', { name: 'Теория', exact: true }).click();
     await expect(widgets).toHaveCount(before + 1);
     const widget = widgets.nth(before);
     try {
@@ -378,7 +373,7 @@ test('the problem widget is the solve page, stays in step for tutor and student 
         await page.getByTitle('Выбрать ученика').click();
         await page.getByRole('button', { name: BORIS.login, exact: true }).click();
         await page.locator('aside a[href="/board"]').click();
-        await expect(page.getByText('● онлайн')).toBeVisible();
+        await expect(page.locator('[data-board-online]')).toBeVisible();
         const widgets = page.locator('[data-widget]');
         const before = await widgets.count();
 
@@ -512,11 +507,19 @@ test('the task widget is the task page: tooltips open beside it and a condition 
     const widgets = page.locator('[data-widget]');
     const before = await widgets.count();
     try {
-        await page.getByTitle('Добавить виджет').click();
         await page.getByRole('button', { name: 'Задание', exact: true }).click();
         await expect(widgets).toHaveCount(before + 1);
         const widget = widgets.nth(before);
         await expect(widget.getByText('Дороги', { exact: true })).toBeVisible();
+        const shift = await page.evaluate(() => {
+            const frame = document.querySelectorAll('[data-widget]');
+            const last = frame[frame.length - 1];
+            const canvas = document.querySelector('canvas')!;
+            const x0 = last.getBoundingClientRect().x;
+            canvas.dispatchEvent(new WheelEvent('wheel', { deltaX: 100, deltaY: 0, bubbles: true, cancelable: true }));
+            return x0 - last.getBoundingClientRect().x;
+        });
+        expect(Math.round(shift), 'widgets move in the same frame as the canvas, no wobble').toBe(100);
         await expect(page.locator('[data-widget-tip]')).toHaveCount(0);
 
         await widget.getByRole('button', { name: 'Графы', exact: true }).hover();
@@ -528,15 +531,28 @@ test('the task widget is the task page: tooltips open beside it and a condition 
         await page.mouse.move(5, 5);
         await expect(tip).toHaveCount(0);
 
+        const zoomLabel = page.getByTitle('Текущий масштаб (зум) холста');
+        const zoomBefore = await zoomLabel.textContent();
         await widget.getByRole('button', { name: 'Сумма дорог', exact: true }).click();
         await expect(widgets).toHaveCount(before + 2);
         const problem = widgets.nth(before + 1);
+        const [taskBox, problemBox] = [(await widget.boundingBox())!, (await problem.boundingBox())!];
+        expect(Math.round(problemBox.x), 'the problem opens right under the task widget').toBe(Math.round(taskBox.x));
+        expect(problemBox.y).toBeGreaterThan(taskBox.y + taskBox.height);
+        expect(problemBox.y).toBeLessThan(taskBox.y + taskBox.height + 40);
+        await expect(zoomLabel, 'the view stays where it was').toHaveText(zoomBefore!);
         await expect(problem.locator('[data-e2e="problem-filter"]')).toContainText('Сумма дорог');
         await expect(problem.locator('[data-e2e="filtered-out"]'), 'the other two problems of level 1 are greyed out').toHaveCount(2);
         await expect(problem.getByLabel('Задача 1', { exact: true }), 'the tagged problem stays reachable').toBeVisible();
 
+        await widget.getByRole('button', { name: 'Графы', exact: true }).click();
+        await expect(widgets, 'the same problem widget takes the next pick').toHaveCount(before + 2);
+        await expect(problem.locator('[data-e2e="problem-filter"]')).toContainText('Графы');
+
         await problem.getByRole('button', { name: 'Снять отбор' }).click();
         await expect(problem.locator('[data-e2e="filtered-out"]')).toHaveCount(0);
+        await expect(widget.getByRole('button', { name: /Скрыть от студентов|Удалить вариацию|Темы и условия/ }), 'no tutor tools in the widget').toHaveCount(0);
+        await expect(widget.getByRole('button', { name: 'Вариация' })).toHaveCount(0);
     } finally {
         while ((await widgets.count()) > before) await page.getByTitle('Удалить виджет').last().click();
     }

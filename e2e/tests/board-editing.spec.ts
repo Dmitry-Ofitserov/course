@@ -235,7 +235,7 @@ test('an image copied from the lesson board lands on a slide as its own upload',
         context.fillRect(0, 0, 40, 40);
         return canvas.toDataURL('image/png').split(',')[1];
     }), 'base64');
-    await expect(page.getByText('● онлайн')).toBeVisible();
+    await expect(page.locator('[data-board-online]')).toBeVisible();
     await page.locator('input[type="file"]').first().setInputFiles({ name: 'red.png', mimeType: 'image/png', buffer: red });
     await page.waitForTimeout(800);
     const canvas = (await page.locator('canvas').first().boundingBox())!;
