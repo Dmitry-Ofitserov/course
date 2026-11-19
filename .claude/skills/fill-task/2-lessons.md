@@ -18,6 +18,9 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 - **Small numbers** (x ≥ 10, A > 2x − 2), so the student can check them in their head.
 - **Reveal in order**: a new row or box appears only after the previous one finished animating; the conclusion appears when the last one is almost done.
 - **Show substituted values**: write (8 > 2x − 2), not (A > 2x − 2), and name the key point on the number line (where 8 = 2x − 2, x = 5). A one-line transformation (A > 2x − 2 → x < A/2 + 1) may follow.
+- **Review questions test the idea, never recall of a number** from a slide (not «какое A было в уроке?» but «как найти наименьшее A ползунком?»). (20.11.2026)
+- **Code is built block by block**, one slide per block: the first slide has 1–2 lines that already run and show something (`for A …: print(A)`), each next slide adds one block (new lines marked), runs again and shows what the new block changed. Never show a whole program at once. (20.11.2026)
+- **A new Python tool = its own lesson** (here `all()` and generators get a lesson after the loops lesson), placed before the first problem that uses it.
 - **Every picture explains itself**: labelled axes, obvious meaning. If a picture needs a paragraph to be understood, it is the wrong picture. Check: would a weak student know what they see without reading?
 - **One idea per lesson.** Length follows the idea — as many slides as it needs, rarely more than 10. Never pile several ideas into one big lesson.
 - **No tedious work for the student.** Never make them calculate ranges of values or click many times. Interaction must be quick, visual and fun: dragging A to move a parabola, yes; clicking 30 cells one by one, no. Watching, doing and watch-then-do are all fine — pick what is least boring for the idea.
