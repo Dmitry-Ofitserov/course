@@ -42,7 +42,14 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 - The lesson's step bar sits right under the card header: wide, clickable steps; prev / next there. The right solution panel is folded by default and can be opened (code in the lesson can open in it).
 - Code looks like VS Code Dark Modern (CLAUDE.md «Code looks the same everywhere»).
 
+## Engine notes (tools/content/lessons/task15-a1.html)
+
+- Give a box the same `key(el, 'name')` on neighbouring slides and it slides into its new place (`morph`); everything else fades in. Rebuild the previous slide's end state as the next slide's start, so nothing jumps.
+- `overview(s, mark, tiles)` / `review(s, state, items)` make the first and last slides; `dano(s, part)` the shared «Дано» box with a highlighted part.
+- Without Docker, test in the Windows Edge: `playwright-core` in `C:\Users\Public\pw`, `chromium.launch({ executablePath: msedge.exe })`.
+
 ## Эталоны
 
 - Task 15а, lesson 1 «Логические неравенства» (`tools/content/lessons/task15-a1.html`, first lesson box; artifact https://claude.ai/artifact/G7bR4YEoqBjw93RAJyU4cA). The tutor's own slide-by-slide script; judged «awesome»: one parabola carried through every slide, each slide adds one thing, a play button animates it.
-- **Counter-example**, same file, lessons 2 and 3: judged «too complicated, not smooth» — a new expression on almost every slide, a different control on every slide (cells, flag, slider, bars, steppers), 4–5 boxes and two-line descriptions.
+- Lessons 2 and 3 (same file), rebuilt 20.11.2026 on these rules — one example `(x ≥ 30) ∨ (A > 2x + 5)` → A = 64 through both; waiting for the tutor's verdict.
+- **Counter-example**, the first versions of lessons 2 and 3: judged «too complicated, not smooth» — a new expression on almost every slide, a different control on every slide (cells, flag, slider, bars, steppers), 4–5 boxes and two-line descriptions.
