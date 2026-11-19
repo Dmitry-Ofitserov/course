@@ -9,6 +9,21 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 3. **Check every slide in Playwright**: play each interaction to the end, screenshot, look at it. No console errors, no text out of its box, no scrollbar.
 4. Publish as an artifact (`proposals.md`); save the page into `tools/content/lessons/`.
 
+## Principles (tutor, 19.11.2026)
+
+- **One idea per lesson.** Length follows the idea — as many slides as it needs, rarely more than 10. Never pile several ideas into one big lesson.
+- **No tedious work for the student.** Never make them calculate ranges of values or click many times. Interaction must be quick, visual and fun: dragging A to move a parabola, yes; clicking 30 cells one by one, no. Watching, doing and watch-then-do are all fine — pick what is least boring for the idea.
+- **The fewer words the better — show, don't tell.** Reveal text gradually as the student acts, never everything up front.
+- Some slides are purely informational; others need the student's input before moving on.
+- **The ending is a review**: the last slide asks a short question per idea of the lesson; each right answer adds a tile with that learned idea, so the summary builds itself as the student remembers what they did.
+- **Keep the same structure from slide to slide** (switch the example only when really needed), and **morph between slides**: boxes and values that stay move and change shape into their new place — never vanish and reappear — so the student sees how one slide becomes the next.
+- Animations start when the student presses play; afterwards only «Ещё раз» (replay).
+- **A wrong answer is shown on the picture**: the slide animates what that answer would give (e.g. A = 4 → the parabola touches the axis), then the student tries again.
+- **Code is watched, not typed**: shown and animated line by line; typing waits for the problems.
+- **The first slide is the overview**: a real-looking exam wording with the part this lesson explains highlighted, and under it the tiles of what we'll learn (the same tiles the ending review rebuilds).
+- **Emotion in small doses**: an occasional emoji where it adds feeling (😮 at a surprise, ✅ at success) — never decoration on every line. Otherwise diagrams only.
+- Desktop only for now: on a phone the slide just scales down.
+
 ## What a good lesson is (from the golden example)
 
 - **One running example through the whole lesson.** The same expression or numbers on every slide, changed one step at a time — never a new example per slide.
@@ -17,7 +32,6 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 - **Show, don't tell**: the animation shows the idea; text only names what was shown, and appears at the end.
 - **Slide = title + one line of description + a few numbered boxes** («1 · Дано», «2 · График»…). Up to 3–4 boxes. No text outside boxes beyond the title and that one line.
 - **First slide**: the overview — description and skill tiles (picture, title, short line). The last slide applies the idea (a question with answer tiles finishes the lesson).
-- About 6 slides.
 
 ## Look
 
