@@ -1,5 +1,12 @@
 # Stage 1 — structure: variations → topics → levels → tags
 
+**The solution comes first; the structure is built from it** (tutor, 19.11.2026). Settle the reference solution before classifying anything:
+- **The base program** per variation: the fixed code every problem of it shares, written the way the tutor teaches.
+- **Topic = a part of that code** (a line or a block: the loop, the check in `if`, what is printed…).
+- **Condition = one specific change to that part**, shown as a code diff against the base program.
+- Every new Python tool a condition brings (`.count`, generators, `all()`, `set`…) is listed: each one needs a lesson in stage 2 before the problems that use it.
+Stages 2–4 only use the approved code; they never invent another way to solve.
+
 ## 1a. Survey kompege
 
 ```bash
@@ -64,9 +71,9 @@ The site's constraints (CLAUDE.md «Domain model», «Topics and tags»):
 
 One response, top-down, so it can be reviewed and argued about line by line:
 
-1. **Variations** — title, what it covers, why it's separate (or why one is enough).
+1. **Variations** — title, what it covers, why it's separate (or why one is enough), and its **base program**.
 2. Per variation, **topics** — title and one line on what unites the tags.
-3. Per topic, **tags** — title, what it means in a sentence, the counts `всего / ЕГЭ / ФИПИ / авт. / б/п`, latest real appearance, and its proposed **home level**. Flag tags that never appeared in a real exam (`ЕГЭ + ФИПИ = 0`) and say whether you'd keep them.
+3. Per topic, **tags** — title, what it means in a sentence, **its code change** (the diff against the base program; new Python tools marked), the counts `всего / ЕГЭ / ФИПИ / авт. / б/п`, latest real appearance, and its proposed **home level**. Flag tags that never appeared in a real exam (`ЕГЭ + ФИПИ = 0`) and say whether you'd keep them.
 4. Per variation, **levels** — what level 1/2/3 each add, roughly how many problems and controls each.
 5. **Dropped candidates** with the reason, and open questions.
 

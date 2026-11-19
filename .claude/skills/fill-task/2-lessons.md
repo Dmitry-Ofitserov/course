@@ -1,6 +1,6 @@
 # Stage 2 — interactive lessons
 
-Lessons replace the «Базовая теория» problems: they stand at the start of level 1, **mixed in with the problems** (no separator), one lesson per «Базовая теория» condition. A lesson has a title, topics and conditions like a problem; finishing it paints its conditions yellow («урок пройден», between unsolved and solved).
+Lessons stand **mixed in with the problems** (no separator), right before the first problem that needs them: the «Базовая теория» lessons at the start of level 1 (replacing those problems, one per condition), lessons for later tools at the start of their level. Lessons cover everything the approved solutions (stage 1) need that the student hasn't learned yet: every new Python tool gets its lesson before the first problem using it (e.g. `.count` in task 8 level 2 → a lesson animating how it walks a string and counts). A lesson has a title, topics and conditions like a problem; finishing it paints its conditions yellow («урок пройден», between unsolved and solved).
 
 ## Workflow
 
