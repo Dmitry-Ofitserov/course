@@ -11,6 +11,9 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 
 ## Principles (tutor, 19.11.2026)
 
+- **Continue the previous lesson's pictures and moves.** The lessons of a level are one sequence: reuse the representation the student already learned (lesson 1 of 15 → coloured number line, substitute x one at a time, slider for A). Never switch to a new kind of picture (e.g. a bar chart) when the known one can show the idea. (20.11.2026, lesson 2 of 15 rejected for this)
+- **Concrete examples before the general idea**: first substitute a specific value (A = 5) and solve it x by x, colouring each cell; repeat for several A on several rows so the pattern shows itself; only then give the slider to explore, and only then name the rule.
+- **Every picture explains itself**: labelled axes, obvious meaning. If a picture needs a paragraph to be understood, it is the wrong picture. Check: would a weak student know what they see without reading?
 - **One idea per lesson.** Length follows the idea — as many slides as it needs, rarely more than 10. Never pile several ideas into one big lesson.
 - **No tedious work for the student.** Never make them calculate ranges of values or click many times. Interaction must be quick, visual and fun: dragging A to move a parabola, yes; clicking 30 cells one by one, no. Watching, doing and watch-then-do are all fine — pick what is least boring for the idea.
 - **The fewer words the better — show, don't tell.** Reveal text gradually as the student acts, never everything up front.
