@@ -1,0 +1,32 @@
+# Stage 2 — interactive lessons
+
+Lessons replace the «Базовая теория» problems: they stand at the start of level 1, **mixed in with the problems** (no separator), one lesson per «Базовая теория» condition. A lesson has a title, topics and conditions like a problem; finishing it paints its conditions yellow («урок пройден», between unsolved and solved).
+
+## Workflow
+
+1. **Script first, as text** (the cheapest thing to fix): per slide a title, one sentence on what the student sees and does, and the numbers. Check every number by brute force. The tutor edits the script; only then build.
+2. **Build** by copying the golden example and changing its slide functions; keep the engine and the look.
+3. **Check every slide in Playwright**: play each interaction to the end, screenshot, look at it. No console errors, no text out of its box, no scrollbar.
+4. Publish as an artifact (`proposals.md`); save the page into `tools/content/lessons/`.
+
+## What a good lesson is (from the golden example)
+
+- **One running example through the whole lesson.** The same expression or numbers on every slide, changed one step at a time — never a new example per slide.
+- **One new idea per slide**; the title names it.
+- **One kind of interaction per lesson** (e.g. a play button that animates), reused on every slide. Don't invent a new control per slide.
+- **Show, don't tell**: the animation shows the idea; text only names what was shown, and appears at the end.
+- **Slide = title + one line of description + a few numbered boxes** («1 · Дано», «2 · График»…). Up to 3–4 boxes. No text outside boxes beyond the title and that one line.
+- **First slide**: the overview — description and skill tiles (picture, title, short line). The last slide applies the idea (a question with answer tiles finishes the lesson).
+- About 6 slides.
+
+## Look
+
+- Theory-board style (`tools/content/boardkit.py`): white slide, ink `#141a2a` 2-px outlines, solid offset shadows in the role colour, mono uppercase title tabs; titles in Unbounded (bigger on the first slide), text in Golos, maths and code in JetBrains Mono **with ligatures off** (they turn `>=` `==` `!=` into single glyphs).
+- The slide is 960×540, scaled to fit the lesson area — shrink, never scroll. Text in a box shrinks to fit.
+- The lesson's step bar sits right under the card header: wide, clickable steps; prev / next there. The right solution panel is folded by default and can be opened (code in the lesson can open in it).
+- Code looks like VS Code Dark Modern (CLAUDE.md «Code looks the same everywhere»).
+
+## Эталоны
+
+- Task 15а, lesson 1 «Логические неравенства» (`tools/content/lessons/task15-a1.html`, first lesson box; artifact https://claude.ai/artifact/G7bR4YEoqBjw93RAJyU4cA). The tutor's own slide-by-slide script; judged «awesome»: one parabola carried through every slide, each slide adds one thing, a play button animates it.
+- **Counter-example**, same file, lessons 2 and 3: judged «too complicated, not smooth» — a new expression on almost every slide, a different control on every slide (cells, flag, slider, bars, steppers), 4–5 boxes and two-line descriptions.
