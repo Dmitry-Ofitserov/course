@@ -20,6 +20,8 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 - Animations start when the student presses play; afterwards only «Ещё раз» (replay).
 - **A wrong answer is shown on the picture**: the slide animates what that answer would give (e.g. A = 4 → the parabola touches the axis), then the student tries again.
 - **Code is watched, not typed**: shown and animated line by line; typing waits for the problems.
+- **Every new function gets a moving picture of what it does inside**: e.g. `.count` — an array with a counter that walks element by element, checks each one and ticks up on a match.
+- **Introduce a new tool through what the student already knows**: first solve the same thing the old way (`for` + `if` + a counter), then show the new tool doing it in one line — so it's clear *why* we use it (shorter, faster, fewer mistakes).
 - **The first slide is the overview**: a real-looking exam wording with the part this lesson explains highlighted, and under it the tiles of what we'll learn (the same tiles the ending review rebuilds).
 - **Emotion in small doses**: an occasional emoji where it adds feeling (😮 at a surprise, ✅ at success) — never decoration on every line. Otherwise diagrams only.
 - Desktop only for now: on a phone the slide just scales down.
