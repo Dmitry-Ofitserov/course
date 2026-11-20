@@ -405,6 +405,47 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
 .out { flex: .7; min-height: 0; background: #181818; color: #d4d4d4; font: 500 13.5px/1.6 "JetBrains Mono", monospace; padding: 8px 14px 10px; overflow: auto; white-space: pre-wrap; margin: 0; }
 .out .err { color: #f87171; } .out .dim { color: #6e7681; }
 .toast { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); background: #111827; color: #fff; font: 500 13px/1.3 Inter, sans-serif; padding: 8px 14px; border-radius: 8px; z-index: 30; box-shadow: 0 6px 18px rgb(0 0 0 / .25); pointer-events: none; }
+.s-title.cmp { top: 18px; font-size: 22px; }
+.s-lead.cmp { top: 54px; font-size: 15px; }
+.sub { position: absolute; display: flex; flex-direction: column; gap: 8px; }
+.sub .sr { display: flex; align-items: center; min-height: 32px; transition: opacity .3s; }
+.sub .sr.off { opacity: 0; }
+.sub .lbl { flex: none; width: 86px; font: 600 12px/1.2 "Golos Text", Arial, sans-serif; color: var(--grey); }
+.sub .ex { font: 700 16px "JetBrains Mono", monospace; white-space: pre; }
+.sub .pv { color: var(--blue); border-radius: 4px; transition: background .2s, box-shadow .2s; }
+.sub .pv.hit { background: #dbe5ff; box-shadow: 0 0 0 2px var(--blue); }
+.sub .ph { min-width: 28px; height: 28px; }
+.work { background: rgba(224, 168, 0, .28); box-shadow: 0 0 0 2px #e0a800; border-radius: 4px; }
+.got { display: inline-block; background: #fde68a; border-radius: 4px; padding: 0 3px; animation: pop .35s ease both; }
+.code u { text-decoration: none; background: rgba(30, 184, 97, .3); box-shadow: 0 0 0 2px #1eb861; border-radius: 4px; }
+.code.big2 { font-size: 17px; line-height: 40px; padding: 6px 0; }
+.code .ln.off { visibility: hidden; }
+.hm { border-radius: 4px; padding: 0 2px; transition: background .3s, box-shadow .3s; }
+.hm.on { background: #fde68a; box-shadow: 0 0 0 2px #e0a800; }
+.gr .nl { fill: none; stroke: var(--blue); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.gr .oddd { fill: #fff; stroke: var(--red); stroke-width: 2.5; }
+.gr .bnd { stroke: var(--blue); stroke-width: 3; stroke-dasharray: 5 3; }
+.gr .bndt { fill: var(--blue); font-size: 13px; }
+.rows .cl.cur { stroke: var(--blue); stroke-width: 3; }
+.con { position: absolute; left: 12px; right: 12px; top: 22px; bottom: 12px; background: #181818; color: #d4d4d4; border-radius: 8px; padding: 2px 12px; font: 600 15px/25px "JetBrains Mono", monospace; white-space: pre; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+.chp { position: absolute; height: 30px; border: 2px solid var(--ink); border-radius: 6px; background: #f6f7f9; font: 700 10.5px/26px "JetBrains Mono", monospace; text-align: center; transition: transform .15s, opacity .2s; }
+.chp.wide { font-size: 13px; }
+.chp.t { background: #7fdca4; } .chp.f { background: #ffb3c1; } .chp.skip { opacity: .3; border-style: dashed; }
+.chp.look { transform: translateY(-6px); outline: 3px solid var(--blue); outline-offset: 1px; }
+.qbox { position: absolute; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 12px; background: #fff3c9; box-shadow: 4px 4px 0 #e0a800; font: 700 24px "JetBrains Mono", monospace; }
+.qbox.named { background: #e3f7ea; box-shadow: 4px 4px 0 var(--green2); }
+.qbox.think { animation: shake .5s; }
+.qres { position: absolute; display: flex; align-items: center; justify-content: center; gap: 8px; font: 700 18px "JetBrains Mono", monospace; min-height: 44px; }
+.typed { position: absolute; left: 14px; background: #1f1f1f; color: #d4d4d4; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); border-radius: 10px; padding: 8px 14px; font: 600 16px/1.6 "JetBrains Mono", monospace; white-space: pre-wrap; word-break: break-word; min-height: 46px; }
+.caret { display: inline-block; width: 2px; height: 1.1em; background: #d4d4d4; vertical-align: -0.15em; margin-left: 1px; }
+.lcell { position: absolute; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 8px; background: #f6f7f9; font: 700 17px "JetBrains Mono", monospace; transition: background .2s; }
+.lcell.on { background: #dbe5ff; } .lcell.t { background: #7fdca4; font-size: 13px; } .lcell.f { background: #ffb3c1; font-size: 13px; }
+.xind { position: absolute; font: 700 17px "JetBrains Mono", monospace; color: var(--ink); }
+.xind b { color: var(--blue); }
+.ghost { visibility: hidden; }
+.hlY { background: rgba(224, 168, 0, .28); box-shadow: 0 0 0 2px #e0a800; border-radius: 4px; }
+.hlB { background: rgba(47, 91, 211, .3); box-shadow: 0 0 0 2px #6d8fe8; border-radius: 4px; }
+.code1.mid { font-size: 15px; }
 </style>
 
 <main class="page-wrap">
@@ -842,11 +883,11 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     { name: 'Ищем A', build: s6, done: function () { return ST.fin; } }
   ];
 
-  /* ================= Уроки 2 и 3: один пример на оба — (x ≥ 10) ∨ (A > 2x − 2), ответ A = 17 ================= */
+  /* ================= Уроки 2–4: один пример — (x ≥ 10) ∨ (A > 2x − 2), ответ A = 17 ================= */
   var EX = function (x, A) { return x >= 10 || A > 2 * x - 2; };
-  var XN = 12;
-  var L2 = { A4: 8, seen4: {}, v4: false, v5: false, tried5: {}, rev: 0 };
-  var L3 = { rev: 0 };
+  var XN = 12, AMAX = 17;
+  var L2 = { A5: 8, seen5: {}, v5: false, v6: false, tried6: {}, rev: 0 };
+  var L3 = { rev: 0 }, L4 = { rev: 0 };
   function firstBad(A) { for (var x = 1; x <= 99; x++) if (!EX(x, A)) return x; return null; }
   function badRange(A) { var b = []; for (var x = 1; x <= 99; x++) if (!EX(x, A)) b.push(x); return b; }
   function bound(A) { return (A + 2) / 2; }
@@ -932,8 +973,6 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     return { el: e, mark: function (n) { e.querySelectorAll('.ln').forEach(function (l, i) { l.classList.toggle('on', i + 1 === n); }); } };
   }
   var COND = 'x >= 10 or A > 2*x - 2';
-  var PROG_LOOP = ['for A in range(0, 100):', '    ok = True', '    for x in range(1, 100):', { cond: true }, '            ok = False', '    if ok:', '        print(A)', '        break'];
-  var PROG_ALL = ['for A in range(0, 100):', '    if all(' + COND + ' for x in range(1, 100)):', '        print(A)', '        break'];
   var CODE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16"/></svg>';
   function editorBtn(p, x, y, w, code) {
     var b = at(H('button', 'sbtn sm', CODE_ICON + '<span>В редактор</span>', p), x, y, w); b.type = 'button';
@@ -950,16 +989,6 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     e.style.transform = 'translate(' + ax + 'px,' + ay + 'px)';
     return tween(c, ms, function (t) { var k = ease(t); e.style.transform = 'translate(' + (ax + (bx - ax) * k) + 'px,' + (ay + (by - ay) * k - Math.sin(Math.PI * t) * 26) + 'px)'; })
       .then(function () { e.remove(); }, function (err) { e.remove(); throw err; });
-  }
-  // «Дано»: одно выражение на оба урока; вместо A можно показать подставленное число
-  function dano(s, A, hl) {
-    var p = key(panel(s, 32, 140, 896, 72, '', '1 · Дано'), 'dano');
-    var e = eq(p, '<span data-p="a">(x ≥ 10)</span>&nbsp;<span data-p="op">∨</span>&nbsp;<span data-p="b">(<span data-p="A">A</span> &gt; 2x − 2)</span><span class="sub3">x = 1, 2, 3, …</span>');
-    var api = { el: p, part: function (k) { return e.querySelector('[data-p="' + k + '"]'); } };
-    api.setA = function (v) { var a = api.part('A'); a.textContent = v == null ? 'A' : v; a.classList.toggle('hlA', v != null); };
-    if (A != null) api.setA(A);
-    if (hl) api.part(hl).classList.add('hlp');
-    return api;
   }
   function examText(mark) {
     var a = 'тождественно истинно, т. е. принимает значение 1 при любом целом положительном x', m = 'наименьшего целого неотрицательного числа A';
@@ -1020,621 +1049,811 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     return rows.map(function (r, i) { var y = 14 + i * 40; return '<text x="2" y="' + (y + 9) + '" style="font-size:11px">' + r[0] + '</text>' + cellsIg(y, r[1], 42, 10, 1.5, 18) + (r[2] ? '<text x="176" y="' + (y + 9) + '" text-anchor="end" style="font-size:13px;fill:' + (r[2] === '✓' ? '#147b40' : '#e11d48') + '">' + r[2] + '</text>' : ''); }).join('');
   }
 
-  /* ---------- строки «A = … → какие x подходят»: клетки x = 1 … 12, как числовая прямая урока 1 ---------- */
-  function rowsView(p, o) {
-    o = o || {};
-    var W = o.w || 612, Hh = o.h || 236, X0 = o.x0 || 158, CW = o.cw || 36, RH = o.rh || 76;
-    var svg = S('svg', { width: W, height: Hh, viewBox: '0 0 ' + W + ' ' + Hh, class: 'gr rows' }, p); svg.style.left = (o.left || 8) + 'px'; svg.style.top = (o.top || 22) + 'px';
-    var X = function (v) { return X0 + (v - 0.5) * CW; };
-    var rows = [];
-    function add(i, A) {
-      var y = 4 + i * RH, g = S('g', {}, svg), r = { A: A, g: g, cells: {}, num: {}, upto: 0 };
-      r.lab = T(g, 4, y + 34, '', { style: 'fill:#141a2a;font-size:15px' });
-      r.sub = T(g, 4, y + 54, '', { style: 'font-size:12px' });
-      for (var v = 1; v <= XN; v++) {
-        r.cells[v] = S('rect', { x: X0 + (v - 1) * CW + 1.5, y: y + 24, width: CW - 3, height: 28, rx: 5, class: 'cl' }, g);
-        r.num[v] = T(g, X(v), y + 64, v, { 'text-anchor': 'middle' });
-      }
-      r.mk = S('g', { opacity: 0 }, g);
-      r.mkTri = S('path', { fill: '#2f5bd3' }, r.mk);
-      r.mkTxt = T(r.mk, 0, y + 5, '', { 'text-anchor': 'middle', style: 'fill:#2f5bd3;font-size:12px' });
-      r.st = T(g, X0 + XN * CW + 10, y + 39, '', { style: 'font-size:18px' });
-      r.y = y;
-      r.setA = function (a, keep) {
-        r.A = a; r.lab.textContent = 'A = ' + a; r.sub.textContent = '(' + a + ' > 2x − 2)';
-        var b = bound(a), mx = X(Math.max(0.5, Math.min(XN + 0.5, b)));
-        r.mkTri.setAttribute('d', 'M' + (mx - 6) + ' ' + (y + 14) + 'L' + mx + ' ' + (y + 21) + 'L' + (mx + 6) + ' ' + (y + 14) + 'Z');
-        r.mkTxt.setAttribute('x', mx); r.mkTxt.textContent = a + ' = 2x − 2 при x = ' + num(b);
-        if (!keep) r.upto = 0;
-        r.paint();
-      };
-      r.paint = function () {
-        for (var v = 1; v <= XN; v++) r.cells[v].setAttribute('class', 'cl' + (v <= r.upto ? (EX(v, r.A) ? ' t' : ' f') : ''));
-        r.mk.setAttribute('opacity', r.upto >= XN || o.mark ? 1 : 0);
-      };
-      r.done = function (ok) { r.st.textContent = ok == null ? '' : ok ? '✓' : '✗'; r.st.style.fill = ok ? '#147b40' : '#e11d48'; };
-      r.show = function (on) { g.setAttribute('opacity', on ? 1 : 0); };
-      r.setA(A);
-      rows.push(r);
-      return r;
-    }
-    return { svg: svg, add: add, rows: rows, X: X };
+  /* ---------- общий вид уроков 2–4: компактная шапка, всё остальное — картинка ---------- */
+  function hd(s, t, l) { H('div', 's-title cmp', t, s); if (l) H('div', 's-lead cmp', l, s); }
+  function CP(s, tab, g) { g = g || [32, 96, 420, 190]; return key(panel(s, g[0], g[1], g[2], g[3], '', tab || 'Подставляем'), 'calc'); }
+  function LP(s, tab) { return key(panel(s, 32, 308, 896, 212, '', tab || 'Какие x подходят'), 'line'); }
+  function BTN(s, label, x, y, w) { return key(sbtn(s, x == null ? 476 : x, y == null ? 96 : y, w || 220, label), 'btn'); }
+  function NOTE(s, role, tab, html, g) {
+    g = g || [476, 166, 452, 120];
+    var p = key(panel(s, g[0], g[1], g[2], g[3], role, tab), 'note'), t = txt(p, html || '', 20);
+    return { p: p, t: t, set: function (r, tb, h) { setRole(p, r, tb); t.style.fontSize = ''; t.innerHTML = h; fitTexts(s); } };
   }
-  // подстановка одного x — как в уроке 1: x летит в выражение, ответ летит обратно в клетку
-  function calcBox(p, x, y, w) {
-    var e = at(H('div', 'calc',
-      '<div class="cx">x = <span class="ph" data-x0></span></div>' +
-      '<div class="chk"><span class="m"><span class="ph sm" data-x1></span> ≥ 10</span><span data-r1></span></div>' +
-      '<div class="chk"><span class="m" data-f></span><span data-r2></span></div>' +
-      '<div class="chk tot"><span data-or></span><span data-r></span></div>', p), x, y, w);
-    var q = function (k) { return e.querySelector('[data-' + k + ']'); };
-    var api = { el: e };
-    api.clear = function (A) {
-      q('f').innerHTML = A + ' &gt; 2·<span class="ph sm" data-x2></span> − 2';
-      ['x0', 'x1'].forEach(function (k) { q(k).textContent = ''; q(k).classList.remove('on'); });
-      ['r1', 'r2', 'or', 'r'].forEach(function (k) { q(k).innerHTML = ''; });
+  var ONE = { cw: 52, ch: 40, y0: 58, h: 140 };
+  function cellFly(c, s, from, to, v, math, ms) { return flyText(c, s, from, to, v ? (math ? 'истина' : 'True') : (math ? 'ложь' : 'False'), 'flyv ' + (v ? 't' : 'f'), ms || 450); }
+
+  /* ---------- подстановка: шаблон с переменными → подставили числа → посчитали → истина или ложь ---------- */
+  function subst(p, left, top, pyMode) {
+    var V = function (k) { return '<b class="pv" data-v="' + k + '">' + (k === 'A' ? 'A' : 'x') + '</b>'; };
+    var P = function (k) { return '<span class="ph" data-s="' + k + '"></span>'; };
+    var form = pyMode ? function (x, A, x2) { return x + ' &gt;= 10 or ' + A + ' &gt; 2*' + x2 + ' - 2'; }
+      : function (x, A, x2) { return '(' + x + ' ≥ 10) ∨ (' + A + ' &gt; 2·' + x2 + ' − 2)'; };
+    var calcRow = pyMode ? function (x, A, w) { return x + ' &gt;= 10 or ' + A + ' &gt; ' + w; }
+      : function (x, A, w) { return '(' + x + ' ≥ 10) ∨ (' + A + ' &gt; ' + w + ')'; };
+    var e = at(H('div', 'sub',
+      '<div class="sr"><span class="lbl">Шаблон</span><span class="ex" data-e="t">' + form(V('x'), V('A'), V('x2')) + '</span></div>' +
+      '<div class="sr"><span class="lbl">Подставили</span><span class="ex">' + form(P('x'), P('A'), P('x2')) + '</span></div>' +
+      '<div class="sr off" data-row="c"><span class="lbl">Посчитали</span><span class="ex" data-e="c"></span></div>' +
+      '<div class="sr off" data-row="r"><span class="lbl">Итог</span><span class="ex" data-e="r"></span></div>', p), left, top);
+    var q = function (sel) { return e.querySelector(sel); };
+    var slot = function (k) { return q('[data-s="' + k + '"]'); };
+    function put(k, v) { var el = slot(k); el.textContent = v == null ? '' : v; el.classList.toggle('on', v != null); }
+    function hit(ks, on) { ks.forEach(function (k) { q('[data-v="' + k + '"]').classList.toggle('hit', on); }); }
+    var B = pyMode ? boolTxt : TV, OR = pyMode ? ' or ' : ' ∨ ';
+    var api = { el: e, A: null, tpl: q('[data-e="t"]') };
+    api.setA = function (A) { api.A = A; put('A', A); };
+    api.clear = function () {
+      put('x', null); put('x2', null);
+      ['c', 'r'].forEach(function (k) { q('[data-row="' + k + '"]').classList.add('off'); q('[data-e="' + k + '"]').innerHTML = ''; });
     };
-    api.run = async function (c, s, row, xv, slow) {
-      var A = row.A, a = xv >= 10, b = A > 2 * xv - 2, r = a || b;
-      api.clear(A);
-      if (slow) { await flyText(c, s, row.num[xv], q('x0'), String(xv), 'flyv', 450); }
-      q('x0').textContent = xv; q('x0').classList.add('on');
-      if (slow) { await Promise.all([flyText(c, s, q('x0'), q('x1'), String(xv), 'flyv', 380), flyText(c, s, q('x0'), q('x2'), String(xv), 'flyv', 380)]); }
-      q('x1').textContent = xv; q('x2').textContent = xv; q('x1').classList.add('on'); q('x2').classList.add('on');
-      if (slow) await wait(c, 250);
-      q('r1').innerHTML = TV(a);
-      q('f').innerHTML = A + ' &gt; ' + (2 * xv - 2);
-      q('r2').innerHTML = TV(b);
+    api.result = function () { return q('[data-e="r"] .fin') || e; };
+    api.run = async function (c, s, o) {
+      var A = api.A, x = o.x, lt = x >= 10, rv = 2 * x - 2, rt = A > rv, r = lt || rt, slow = o.slow && !c.instant;
+      api.clear();
+      if (slow && o.srcA) { put('A', null); hit(['A'], true); await flyText(c, s, o.srcA, slot('A'), String(A), 'flyv', 550); hit(['A'], false); }
+      put('A', A);
+      if (slow) {
+        hit(['x', 'x2'], true);
+        await Promise.all([flyText(c, s, o.srcX, slot('x'), String(x), 'flyv', 500), flyText(c, s, o.srcX, slot('x2'), String(x), 'flyv', 500)]);
+        hit(['x', 'x2'], false);
+      }
+      put('x', x); put('x2', x);
+      var ce = q('[data-e="c"]'), re = q('[data-e="r"]');
+      q('[data-row="c"]').classList.remove('off');
+      if (slow) { ce.innerHTML = calcRow(x, A, '<span class="work">' + (pyMode ? '2*' + x + ' - 2' : '2·' + x + ' − 2') + '</span>'); await wait(c, 700); }
+      ce.innerHTML = calcRow(x, A, slow ? '<span class="got">' + rv + '</span>' : String(rv));
+      if (slow) await wait(c, 550);
+      q('[data-row="r"]').classList.remove('off');
+      if (slow) { re.innerHTML = B(lt); await wait(c, 400); re.innerHTML = B(lt) + OR + B(rt); await wait(c, 400); }
+      re.innerHTML = B(lt) + OR + B(rt) + ' → <span class="fin">' + B(r) + '</span>';
       if (slow) await wait(c, 350);
-      q('or').textContent = (a ? 'истина' : 'ложь') + ' ∨ ' + (b ? 'истина' : 'ложь');
-      q('r').innerHTML = TV(r);
-      if (slow) { await wait(c, 300); await flyText(c, s, q('r').firstChild, row.cells[xv], r ? 'истина' : 'ложь', 'flyv ' + (r ? 't' : 'f'), 450); }
-      row.upto = xv; row.paint();
       return r;
     };
     return api;
   }
-  async function fillRow(c, s, row, calc, slowN, fastMs) {
-    for (var xv = 1; xv <= XN; xv++) {
-      var slow = xv <= slowN;
-      await calc.run(c, s, row, xv, slow);
-      await wait(c, slow ? 250 : fastMs);
+
+  /* ---------- строки «A = …»: клетки x = 1 … 12 ---------- */
+  function rowsView(p, o) {
+    o = o || {};
+    var W = o.w || 880, X0 = o.x0 || 150, CW = o.cw || 48, CH = o.ch || 30, RH = o.rh || 62, Y0 = o.y0 || 4;
+    var Hh = o.h || (Y0 + (o.rows || 1) * RH);
+    var svg = S('svg', { width: W, height: Hh, viewBox: '0 0 ' + W + ' ' + Hh, class: 'gr rows' }, p);
+    svg.style.left = (o.left == null ? 6 : o.left) + 'px'; svg.style.top = (o.top || 22) + 'px';
+    var X = function (v) { return X0 + (v - 0.5) * CW; };
+    var rows = [];
+    function add(i, A) {
+      var y = Y0 + i * RH, g = S('g', {}, svg), r = { A: A, g: g, cells: {}, num: {}, upto: 0, y: y };
+      r.lab = T(g, 6, y + CH / 2, '', { style: 'fill:#141a2a;font-size:' + (CW < 30 ? 14 : 16) + 'px' });
+      T(g, X0 - 8, y + CH + 11, 'x:', { 'text-anchor': 'end' });
+      for (var v = 1; v <= XN; v++) {
+        r.cells[v] = S('rect', { x: X0 + (v - 1) * CW + 1.5, y: y, width: CW - 3, height: CH, rx: 5, class: 'cl' }, g);
+        r.num[v] = T(g, X(v), y + CH + 11, v, { 'text-anchor': 'middle' });
+      }
+      r.st = T(g, X0 + XN * CW + 10, y + CH / 2, '', { style: 'font-size:18px' });
+      if (o.bound) {
+        r.bl = S('line', { y1: y - 6, y2: y + CH + 4, class: 'bnd' }, g);
+        r.bt = T(g, 0, y - 16, '', { 'text-anchor': 'middle', class: 'bndt' });
+      }
+      r.setA = function (a, keep) { r.A = a; r.lab.textContent = 'A = ' + a; if (!keep) r.upto = 0; r.paint(); r.done(null); };
+      r.paint = function () { for (var v = 1; v <= XN; v++) r.cells[v].setAttribute('class', 'cl' + (v <= r.upto ? (EX(v, r.A) ? ' t' : ' f') : '')); };
+      r.cell = function (v, st) { r.cells[v].setAttribute('class', 'cl' + (st === true ? ' t' : st === false ? ' f' : st ? ' ' + st : '')); };
+      r.done = function (ok) { r.st.textContent = ok == null ? '' : ok ? '✓' : '✗'; r.st.style.fill = ok ? '#147b40' : '#e11d48'; };
+      r.show = function (on) { g.setAttribute('opacity', on ? 1 : 0); };
+      r.setBound = function (b) {
+        var bx = X0 + Math.max(0, Math.min(XN, b - 0.5)) * CW;
+        r.bl.setAttribute('x1', bx); r.bl.setAttribute('x2', bx);
+        r.bt.setAttribute('x', bx); r.bt.textContent = 'граница: x = ' + num(b);
+      };
+      r.setA(A);
+      rows.push(r);
+      return r;
     }
-    row.paint();
+    return { svg: svg, add: add, rows: rows };
   }
-  function linePanel(s, t) { return key(panel(s, 296, 240, 632, 272, '', t || '2 · Какие x подходят'), 'line'); }
-  function calcPanel(s) { return key(panel(s, 32, 314, 240, 198, '', 'Подставляем x'), 'side'); }
+  // полоска «какие A уже проверили»: A = 0 … 17
+  function aStrip(p, left, top, W, o) {
+    o = o || {};
+    var X0 = o.x0 || 150, CW = o.cw || 32, n = AMAX + 1;
+    var svg = S('svg', { width: W, height: 46, viewBox: '0 0 ' + W + ' 46', class: 'gr rows' }, p); svg.style.left = left + 'px'; svg.style.top = top + 'px';
+    T(svg, X0 - 8, 13, 'A:', { 'text-anchor': 'end', style: 'fill:#141a2a;font-size:13px' });
+    var st = { cells: {}, nums: {} };
+    for (var a = 0; a < n; a++) {
+      st.cells[a] = S('rect', { x: X0 + a * CW + 1, y: 1, width: CW - 2, height: 24, rx: 4, class: 'cl' }, svg);
+      st.nums[a] = T(svg, X0 + (a + 0.5) * CW, 36, a, { 'text-anchor': 'middle', style: CW < 22 ? 'font-size:9.5px' : '' });
+    }
+    st.mark = function (a, ok) { st.cells[a].setAttribute('class', 'cl' + (ok === true ? ' t' : ok === false ? ' f' : ok ? ' ' + ok : '')); };
+    st.cur = function (a) { for (var k = 0; k < n; k++) { st.cells[k].classList.toggle('cur', k === a); st.nums[k].classList.toggle('on', k === a); } };
+    st.reset = function () { for (var k = 0; k < n; k++) st.mark(k, null); st.cur(null); };
+    return st;
+  }
+  // вывод программы: последние строки
+  function conBox(s, g, n) {
+    g = g || [496, 96, 432, 112]; n = n || 3;
+    var p = key(panel(s, g[0], g[1], g[2], g[3], '', 'Вывод'), 'out'), box = H('div', 'con', '', p), lines = [];
+    return { p: p, box: box, print: function (t) { lines.push(t); lines = lines.slice(-n); box.innerHTML = lines.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join(''); }, clear: function () { lines = []; box.innerHTML = ''; } };
+  }
+  function codeP(s, lines, fresh, g) {
+    g = g || [32, 96, 440];
+    var h = lines.length * 21 + 44, p = key(panel(s, g[0], g[1], g[2], h, '', 'Программа'), 'code');
+    var cb = codeBlock(p, 14, 20, g[2] - 32, lines); cb.el.classList.add('sm');
+    cb.el.querySelectorAll('.ln').forEach(function (l, i) { if (fresh && fresh.indexOf(i) >= 0) l.classList.add('new'); });
+    return { p: p, cb: cb, bottom: g[1] + h };
+  }
+  // «что сейчас проверяем» для слайдов с кодом: строка текущего A и полоска A
+  function picP(s, g) {
+    g = g || [496, 232, 432, 150];
+    var p = key(panel(s, g[0], g[1], g[2], g[3], '', 'Что сейчас проверяем'), 'line');
+    var row = rowsView(p, { w: 424, x0: 76, cw: 26, ch: 24, h: 52, left: 4, top: 22 }).add(0, 0);
+    var strip = aStrip(p, 4, 90, 424, { x0: 76, cw: 18 });
+    return { p: p, row: row, strip: strip };
+  }
+  function chipRow(p, left, top, cw, n) {
+    var items = range(1, n).map(function (i) { return at(H('div', 'chp', '', p), left + (i - 1) * cw + 2, top, cw - 4); });
+    return { items: items,
+      set: function (i, v) { items[i].className = 'chp' + (v === true ? ' t' : v === false ? ' f' : v ? ' ' + v : ''); items[i].textContent = v === true ? 'True' : v === false ? 'False' : ''; },
+      look: function (i) { items.forEach(function (e, j) { e.classList.toggle('look', j === i); }); },
+      clear: function () { for (var i = 0; i < n; i++) this.set(i, null); this.look(-1); } };
+  }
+  // шаги вычисления: подсвечиваем часть, ниже появляется строка с её значением
+  function stepStack(p, left, top, w, first, steps) {
+    var e = at(H('div', 'code big2', '', p), left, top, w), lines = [];
+    for (var i = 0; i <= steps.length; i++) lines.push(H('div', 'ln' + (i ? ' off' : ''), '', e));
+    function plain(i) { var st = steps[i]; return st ? py(st.pre + st.from + st.post) : py(steps[i - 1].pre + steps[i - 1].to + steps[i - 1].post); }
+    return {
+      reset: function () { lines.forEach(function (l, i) { l.className = 'ln' + (i ? ' off' : ''); l.innerHTML = i ? '' : py(first); }); },
+      run: async function (c, ms) {
+        for (var i = 0; i < steps.length; i++) {
+          var st = steps[i];
+          lines[i].innerHTML = py(st.pre) + '<span class="work">' + py(st.from) + '</span>' + py(st.post);
+          await wait(c, ms);
+          lines[i + 1].className = 'ln'; lines[i + 1].innerHTML = py(st.pre) + '<u>' + py(st.to) + '</u>' + py(st.post);
+          lines[i].innerHTML = plain(i);
+          await wait(c, ms * 0.7);
+        }
+      }
+    };
+  }
+  async function typeIn(c, el, text, ms) {
+    if (c.instant) { el.innerHTML = py(text); return; }
+    for (var i = 1; i <= text.length; i++) {
+      el.innerHTML = py(text.slice(0, i)) + '<i class="caret"></i>';
+      if (text[i - 1] !== ' ') await wait(c, typeof ms === 'function' ? ms(i) : ms);
+    }
+    el.innerHTML = py(text);
+  }
+  // программа с all(): общий слайд уроков 3 и 4
+  var PROG = ['for A in range(0, 18):', '    if all(' + COND + ' for x in range(1, 13)):', '        print(A)', '        break'];
+  function progSlide(s, o) {
+    hd(s, o.title, o.lead);
+    var code = codeP(s, PROG, o.fresh, [32, 96, 896]);
+    var btn = key(sbtn(s, 32, 252, 200, 'Запустить'), 'btn');
+    editorBtn(s, 252, 258, 200, PROG.join('\n').replace('range(0, 18)', 'range(0, 100)').replace('range(1, 13)', 'range(1, 100)') + '\n');
+    var np = key(panel(s, 32, 324, 440, 196, '', o.tab), 'note'), body = txt(np, '', 20);
+    var con = conBox(s, [496, 252, 432, 84], 2);
+    var pic = picP(s, [496, 360, 432, 160]), row = pic.row, strip = pic.strip;
+    function say(i) { if (body.children.length > i) return; body.insertAdjacentHTML('beforeend', '<div class="rv pop">' + o.notes[i] + '</div>'); fitTexts(s); }
+    return { btn: btn, play: async function (c) {
+      body.innerHTML = ''; con.clear(); strip.reset();
+      for (var a = 0; a <= AMAX; a++) {
+        code.cb.mark(1); strip.cur(a); row.setA(a); await wait(c, a < 2 ? 350 : 20);
+        code.cb.mark(2);
+        var fb = firstBad(a);
+        for (var x = 1; x <= XN; x++) { row.cell(x, o.skip && fb != null && x > fb ? 'sk' : EX(x, a)); await wait(c, a < 2 ? 90 : 4); }
+        row.done(fb == null); strip.mark(a, fb == null);
+        if (a === 0) say(0);
+        await wait(c, a < 2 ? 450 : 30);
+        if (fb == null) { code.cb.mark(3); con.print(a + '   ✅'); await wait(c, 650); code.cb.mark(4); say(1); await wait(c, 650); break; }
+      }
+      code.cb.mark(null); strip.cur(null); say(2);
+    } };
+  }
 
   /* ================= Урок 2: Как подобрать A вручную? ================= */
   var IG2 = {
-    one: ig(rowIg([['A=8', 'ggggrrrrrggg']])),
-    many: ig(rowIg([['A=8', 'ggggrrrrrggg', '✗'], ['A=12', 'ggggggrrrggg', '✗'], ['A=17', 'gggggggggggg', '✓']])),
+    cells: ig('<path d="M6 30H172" stroke="#2f5bd3" stroke-width="4" stroke-linecap="round"/>' + range(0, 7).map(function (i) { return '<circle cx="' + (22.5 + i * 19) + '" cy="30" r="4.5" fill="#fff" stroke="#141a2a" stroke-width="2"/>'; }).join('') +
+      '<path d="M89 48v20M82 61l7 8 7-8" fill="none" stroke="#141a2a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' + cellsIg(82, 'nnnnnnnn', 14, 17, 2, 26)),
+    calc: ig('<text x="89" y="20" text-anchor="middle" style="font-size:12px;fill:#2f5bd3">(x≥10) ∨ (A &gt; 2x−2)</text><text x="89" y="46" text-anchor="middle" style="font-size:12px">(5≥10) ∨ (8 &gt; 2·5−2)</text><text x="89" y="72" text-anchor="middle" style="font-size:12px">(5≥10) ∨ (8 &gt; 8)</text>' +
+      '<rect class="r" x="56" y="90" width="66" height="26" rx="5"/><text x="89" y="103" text-anchor="middle" style="font-size:12px">ложь</text>'),
     slide: ig(rowIg([['A=16', 'ggggggggrggg', '✗']]) + '<rect x="42" y="96" width="126" height="10" rx="5" fill="#fff" stroke="#141a2a" stroke-width="2"/><circle cx="140" cy="101" r="9" fill="#1eb861" stroke="#141a2a" stroke-width="2"/>')
   };
   var TILES2 = [
-    { title: 'Подставляем A', text: 'Берём конкретное A и проверяем x по одному.', ig: IG2.one, go: 1 },
-    { title: 'Разные A — разные x', text: 'От A зависит, какие x подходят.', ig: IG2.many, go: 2 },
-    { title: 'Ищем A ползунком', text: 'Двигаем A, пока не исчезнет красное.', ig: IG2.slide, go: 3 }
+    { title: 'x — только целые', text: 'Вместо прямой — ряд клеток: одна клетка — одно x.', ig: IG2.cells, go: 1 },
+    { title: 'Подставляем', text: 'Числа — в шаблон, считаем, красим клетку.', ig: IG2.calc, go: 2 },
+    { title: 'Двигаем A', text: 'Ищем A, при котором красных клеток нет.', ig: IG2.slide, go: 4 }
   ];
   function v1(s) { return overview(s, 'all', TILES2); }
   function v2(s) {
-    title(s, 'Подставим A = 8');
-    lead(s, 'Возьмём конкретное A и проверим каждый x, как в уроке 1.');
-    dano(s, 8);
-    var btn = key(sbtn(s, 32, 240, 240, 'Проверить x'), 'btn');
-    var cp = calcPanel(s), calc = calcBox(cp, 14, 24, 208); calc.clear(8);
-    var lp = linePanel(s), rv = rowsView(lp), row = rv.add(0, 8);
-    var res = at(H('div', 'lnote bad appear', 'При A = 8 ложь при <span class="m">x = 5 … 9</span>: там обе части ложны. Значит, A = 8 <b>не подходит</b>.', lp), 16, 120, 596);
+    hd(s, 'Почему клетки, а не прямая?', 'В уроке 1 мы красили всю числовую прямую. Посмотрим, какие x нужны в этом задании.');
+    var cp = CP(s, 'В задании'), t = txt(cp, '…выражение истинно при любом <span class="hm">целом положительном</span> x.', 34);
+    t.style.fontSize = '19px';
+    var btn = BTN(s, 'Посмотреть');
+    var nt = NOTE(s, 'appear', 'Значит', '');
+    var lp = LP(s, 'Какие x проверяем');
+    var X0 = 150, CW = 48, CY = 100, X = function (v) { return X0 + (v - 0.5) * CW; };
+    var svg = S('svg', { width: 880, height: 186, viewBox: '0 0 880 186', class: 'gr rows' }, lp); svg.style.left = '6px'; svg.style.top = '20px';
+    var axis = S('g', {}, svg);
+    S('path', { d: 'M' + X(-1.7) + ' ' + CY + 'H' + X(13.1), class: 'nl' }, axis);
+    S('path', { d: 'M' + (X(13.1) - 9) + ' ' + (CY - 7) + 'L' + X(13.1) + ' ' + CY + 'L' + (X(13.1) - 9) + ' ' + (CY + 7), class: 'nl' }, axis);
+    T(svg, X(13.1) + 12, CY, 'x', { style: 'font-size:16px;fill:#141a2a' });
+    range(-1, 12).forEach(function (v) { S('line', { x1: X(v), x2: X(v), y1: CY - 7, y2: CY + 7, class: 'ax', style: 'stroke-width:1.5' }, axis); T(svg, X(v), CY + 30, v < 0 ? '−1' : v, { 'text-anchor': 'middle', style: 'font-size:12px' }); });
+    var cap = T(svg, X(-1.7), 28, '', { style: 'font-size:15px;fill:#2f5bd3' });
+    var odd = S('g', {}, svg);
+    [[2.5, '2,5'], [-1, '−1'], [0, '0']].forEach(function (d) {
+      S('circle', { cx: X(d[0]), cy: CY, r: 7, class: 'oddd' }, odd);
+      T(odd, X(d[0]), CY - 26, d[1] + ' ✗', { 'text-anchor': 'middle', style: 'font-size:13px;fill:#e11d48' });
+    });
+    var cells = {};
+    range(1, XN).forEach(function (v) { cells[v] = S('rect', { class: 'cl' }, svg); });
+    function grow(k, vis) {
+      range(1, XN).forEach(function (v) {
+        var w = 14 + (CW - 3 - 14) * k, h = 14 + (32 - 14) * k, r = cells[v];
+        r.setAttribute('x', X(v) - w / 2); r.setAttribute('y', CY - h / 2); r.setAttribute('width', w); r.setAttribute('height', h); r.setAttribute('rx', 7 - 2 * k);
+        r.setAttribute('opacity', vis === undefined ? 1 : vis);
+      });
+    }
+    function start() { axis.setAttribute('opacity', 1); odd.setAttribute('opacity', 0); grow(0, 0); cap.textContent = 'Урок 1: вся прямая — и дробные, и отрицательные x'; t.querySelector('.hm').classList.remove('on'); }
+    start();
     return { btn: btn, play: async function (c) {
-      await fillRow(c, s, row, calc, 3, 110);
-      row.done(false);
+      start(); nt.p.classList.remove('in');
+      await wait(c, 400);
+      t.querySelector('.hm').classList.add('on'); await wait(c, 1000);
+      cap.textContent = 'Дробные, ноль и отрицательные — не подходят';
+      odd.setAttribute('opacity', 1); await wait(c, 1400);
+      cap.textContent = 'Остаются только x = 1, 2, 3, …';
+      for (var v = 1; v <= XN; v++) { cells[v].setAttribute('opacity', 1); await wait(c, 110); }
+      await wait(c, 500);
+      odd.setAttribute('opacity', 0);
+      await tween(c, 900, function (k) { grow(ease(k)); axis.setAttribute('opacity', 1 - 0.85 * k); });
+      cap.textContent = 'Одна клетка — одно x';
       await wait(c, 300);
-      res.classList.add('in');
+      nt.set('key', 'Значит', 'x — целое положительное: 1, 2, 3, … Поэтому вместо прямой рисуем ряд клеток. Красить будем клетки — как раньше красили прямую.');
     } };
   }
   function v3(s) {
-    title(s, 'Другие A — другие x');
-    lead(s, 'Повторим то же для A = 12 и A = 17.');
-    var d = dano(s, 8);
-    var btn = key(sbtn(s, 32, 240, 240, 'Проверить ещё A'), 'btn');
-    var cp = calcPanel(s), calc = calcBox(cp, 14, 24, 208); calc.clear(8);
-    var rv = rowsView(linePanel(s)), r1 = rv.add(0, 8); r1.upto = XN; r1.paint(); r1.done(false);
-    var r2 = rv.add(1, 12), r3 = rv.add(2, 17); r2.show(false); r3.show(false);
-    var res = key(panel(s, 32, 314, 240, 198, 'good appear', 'Вывод'), 'res');
-    txt(res, 'Чем больше A, тем правее синяя граница и тем меньше красных x.<br><br>При <b>A = 17</b> красных нет — выражение истинно при любом x ✅');
+    hd(s, 'Подставим A = 8', 'Возьмём A = 8 и проверим каждое x: подставим числа в шаблон, посчитаем, покрасим клетку.');
+    var sub = subst(CP(s), 14, 26); sub.A = 8;
+    var btn = BTN(s, 'Проверить x');
+    var nt = NOTE(s, '', 'План', 'Сначала A = 8 попадает в шаблон, потом по очереди x = 1, 2, 3, …');
+    var row = rowsView(LP(s), ONE).add(0, 8);
     return { btn: btn, play: async function (c) {
-      r2.show(true); d.setA(12); await fillRow(c, s, r2, calc, 1, 90); r2.done(false);
-      await wait(c, 400);
-      r3.show(true); d.setA(17);
-      for (var xv = 1; xv <= XN; xv++) {
-        await calc.run(c, s, r3, xv, xv === 1);
-        if (xv === XN - 2) { cp.style.visibility = 'hidden'; res.classList.add('in'); }
-        await wait(c, 90);
+      row.setA(8); sub.clear(); nt.set('', 'План', 'Сначала A = 8 попадает в шаблон, потом по очереди x = 1, 2, 3, …');
+      for (var x = 1; x <= XN; x++) {
+        var slow = x <= 2 || x === 5 || x === 10;
+        var r = await sub.run(c, s, { x: x, srcX: row.num[x], srcA: x === 1 ? row.lab : null, slow: slow });
+        if (slow) await cellFly(c, s, sub.result(), row.cells[x], r, true);
+        row.upto = x; row.paint();
+        await wait(c, slow ? 600 : 300);
       }
-      r3.paint(); r3.done(true);
+      row.done(false);
+      nt.set('bad', 'Вывод', 'При A = 8 ложь при <span class="m">x = 5 … 9</span>, а нужно — при любом x. Значит, A = 8 <b>не подходит</b>.');
     } };
   }
   function v4(s) {
-    var o = L2;
-    title(s, 'Двигаем A');
-    lead(s, 'Теперь двигайте A ползунком — клетки перекрашиваются сразу.');
-    var d = dano(s, o.A4);
-    var only = key(panel(s, 32, 240, 240, 120, 'key', 'Только x'), 'btn'), ot = txt(only, '', 20);
-    var info = key(panel(s, 32, 384, 240, 128, '', 'Сейчас'), 'side'), body = txt(info, '', 20);
-    var lp = linePanel(s, '2 · Какие x подходят');
-    var rv = rowsView(lp, { h: 90 }), row = rv.add(0, o.A4);
-    var holder = at(H('div', 'sl-holder', null, lp), 0, 130, 628, 120);
-    var sl = aSlider(holder, 0, 20, { get: function () { return o.A4; }, set: function (a, u) { set(a, u); }, seen: o.seen4, good: function (a) { return firstBad(a) == null; } });
-    function set(a, user) {
-      o.A4 = a; if (user) o.seen4[a] = true;
-      d.setA(a); row.setA(a, true); row.upto = XN; row.paint();
-      var bad = badRange(a); row.done(!bad.length);
-      sl.draw();
-      ot.innerHTML = '<span class="m">' + a + ' &gt; 2x − 2</span><br>⇔ <span class="m">x &lt; ' + num(a / 2 + 1) + '</span><br><span class="dim">в общем виде: x &lt; A/2 + 1</span>';
-      setRole(info, Object.keys(o.seen4).length ? (bad.length ? 'bad' : 'good') : '');
-      body.style.fontSize = ''; ot.style.fontSize = '';
-      body.innerHTML = bad.length ? 'Ложь при <span class="m">x = ' + bad[0] + (bad.length > 1 ? ' … ' + bad[bad.length - 1] : '') + '</span>' : 'Ложных x нет ✅';
-      if (!bad.length && user && Object.keys(o.seen4).some(function (k) { return firstBad(+k) != null; }) && !o.v4) { o.v4 = true; renderBar(); }
-      fitTexts(s);
-    }
-    set(o.A4, false);
-    return {};
+    hd(s, 'Другие A — другие x', 'Сделаем то же самое для A = 12 и A = 17 — каждое A на своей строке.');
+    var sub = subst(CP(s), 14, 26); sub.A = 8;
+    var btn = BTN(s, 'Проверить ещё A');
+    var nt = NOTE(s, '', 'Сравним', 'Строка для A = 8 уже есть. Добавим ещё две.');
+    var rv = rowsView(LP(s), { rows: 3 }), r1 = rv.add(0, 8), r2 = rv.add(1, 12), r3 = rv.add(2, 17);
+    r1.upto = XN; r1.paint(); r1.done(false); r2.show(false); r3.show(false);
+    return { btn: btn, play: async function (c) {
+      [r2, r3].forEach(function (r) { r.setA(r.A); r.show(false); });
+      nt.set('', 'Сравним', 'Строка для A = 8 уже есть. Добавим ещё две.');
+      for (var i = 0; i < 2; i++) {
+        var r = [r2, r3][i]; r.show(true); sub.A = r.A;
+        for (var x = 1; x <= XN; x++) {
+          var slow = x === 1, v = await sub.run(c, s, { x: x, srcX: r.num[x], srcA: r.lab, slow: slow });
+          if (slow) await cellFly(c, s, sub.result(), r.cells[x], v, true);
+          r.upto = x; r.paint();
+          if (i === 1 && x === XN - 2) nt.set('good', 'Вывод', 'Чем больше A, тем меньше красных клеток. При <b>A = 17</b> красных нет — истина при любом x ✅');
+          await wait(c, slow ? 400 : 170);
+        }
+        r.done(i === 1);
+        await wait(c, 600);
+      }
+    } };
   }
   function v5(s) {
     var o = L2;
-    title(s, 'Наименьшее A');
-    lead(s, 'Найдите самое маленькое A, при котором все клетки зелёные.');
-    var d = dano(s, 16);
-    var q = key(panel(s, 32, 240, 240, 272, 'warn', 'Вопрос'), 'side'), body = txt(q, '', 20);
-    var lp = linePanel(s), rv = rowsView(lp), row = rv.add(0, 16); row.upto = XN; row.paint(); row.done(false);
-    var note = at(H('div', 'lnote appear', '', lp), 16, 120, 596), nt = note;
+    hd(s, 'Двигаем A', 'Двигайте A ползунком — клетки перекрашиваются сразу. Где проходит граница красных клеток?');
+    var cp = CP(s, 'Скобка с A'), body = at(H('div', 'sub', '', cp), 14, 26);
+    var nt = NOTE(s, '', 'Сейчас', '', [476, 96, 452, 190]);
+    var lp = LP(s), row = rowsView(lp, { y0: 34, bound: true, h: 82 }).add(0, o.A5);
+    var holder = at(H('div', 'sl-holder', null, lp), 140, 90, 620, 116);
+    var sl = aSlider(holder, 0, 20, { get: function () { return o.A5; }, set: function (a, u) { set(a, u); }, seen: o.seen5, good: function (a) { return firstBad(a) == null; } });
+    function set(a, user) {
+      o.A5 = a; if (user) o.seen5[a] = true;
+      var b = bound(a), bad = badRange(a);
+      row.setA(a, true); row.upto = XN; row.paint(); row.done(!bad.length); row.setBound(b);
+      sl.draw();
+      body.innerHTML = '<div class="sr"><span class="lbl">Шаблон</span><span class="ex"><b class="pv">A</b> &gt; 2x − 2</span></div>' +
+        '<div class="sr"><span class="lbl">A = ' + a + '</span><span class="ex">' + a + ' &gt; 2x − 2</span></div>' +
+        '<div class="sr"><span class="lbl">Граница</span><span class="ex">' + a + ' = 2x − 2 при x = ' + num(b) + '</span></div>' +
+        '<div class="sr"><span class="lbl">Значит</span><span class="ex">истина при x &lt; ' + num(b) + '</span></div>';
+      nt.set(Object.keys(o.seen5).length ? (bad.length ? 'bad' : 'good') : '', 'Сейчас',
+        (bad.length ? 'Красные x: <span class="m">' + bad[0] + (bad.length > 1 ? ' … ' + bad[bad.length - 1] : '') + '</span>. Там правая скобка уже ложна, а левая (x ≥ 10) ещё ложна.'
+          : 'Красных x нет ✅ Правая скобка истинна для всех x меньше ' + num(b) + ', а с 10 выручает левая.') +
+        '<br><span class="dim">В общем виде: A &gt; 2x − 2 ⇔ x &lt; A/2 + 1</span>');
+      if (!bad.length && user && Object.keys(o.seen5).some(function (k) { return firstBad(+k) != null; }) && !o.v5) { o.v5 = true; renderBar(); }
+    }
+    set(o.A5, false);
+    return {};
+  }
+  function v6(s) {
+    var o = L2;
+    hd(s, 'Наименьшее A', 'Какое самое маленькое A делает все клетки зелёными? Выберите — и проверим подстановкой.');
+    var sub = subst(CP(s), 14, 26); sub.A = 16;
+    var q = NOTE(s, 'warn', 'Вопрос', '', [476, 96, 452, 190]), body = q.t;
+    var row = rowsView(LP(s), ONE).add(0, 16); row.upto = XN; row.paint(); row.done(false);
     var busy = false;
-    function show(a) { d.setA(a); row.setA(a, true); row.upto = XN; row.paint(); row.done(firstBad(a) == null); }
+    function show(a, upto) { sub.A = a; row.setA(a, true); row.upto = upto == null ? XN : upto; row.paint(); row.done(upto == null ? firstBad(a) == null : null); }
+    async function check9(c, a) {
+      show(a, 8); sub.clear();
+      var v = await sub.run(c, s, { x: 9, srcX: row.num[9], srcA: row.lab, slow: true });
+      await cellFly(c, s, sub.result(), row.cells[9], v, true);
+      show(a);
+    }
     body.innerHTML = '<b>Наименьшее целое A?</b><div class="qts"></div><div class="fb"></div>';
     var qs = body.querySelector('.qts'), fb = body.querySelector('.fb');
     [16, 17, 18].forEach(function (v) {
-      var b = H('button', 'qt' + (o.tried5[v] ? (v === 17 ? ' yes' : ' no') : ''), String(v), qs); b.type = 'button';
-      if (o.v5) b.disabled = true;
+      var b = H('button', 'qt' + (o.tried6[v] ? (v === 17 ? ' yes' : ' no') : ''), String(v), qs); b.type = 'button';
+      if (o.v6) b.disabled = true;
       b.onclick = async function () {
-        if (busy) return; busy = true; o.tried5[v] = true;
+        if (busy) return; busy = true; o.tried6[v] = true;
         var c = ctx(false);
         try {
           if (v === 16) {
-            b.className = 'qt no'; show(16); note.className = 'lnote bad appear in';
-            nt.innerHTML = 'При A = 16 клетка x = 9 красная: <span class="m">16 &gt; 2·9 − 2</span> — это 16 &gt; 16, ложь.';
-            fb.innerHTML = 'Мало: x = 9 остаётся ложным.';
+            b.className = 'qt no'; fb.innerHTML = 'Проверим самое трудное x = 9…';
+            await check9(c, 16);
+            fb.innerHTML = 'Мало: при x = 9 получилось <span class="m">16 &gt; 16</span> — ложь.';
           } else if (v === 18) {
-            b.className = 'qt no'; show(18); note.className = 'lnote good appear in';
-            nt.innerHTML = 'При A = 18 все зелёные…'; await wait(c, 1100);
-            show(17); nt.innerHTML = '…но и при A = 17 тоже все зелёные.';
-            fb.innerHTML = 'Подходит, но есть меньше.';
+            b.className = 'qt no'; show(18); fb.innerHTML = 'При A = 18 все клетки зелёные…'; await wait(c, 1200);
+            show(17); fb.innerHTML = '…но и при A = 17 тоже. Подходит, но есть меньше.';
           } else {
             qs.querySelectorAll('.qt').forEach(function (e) { e.disabled = true; }); b.className = 'qt yes';
-            show(17); note.className = 'lnote good appear in';
-            nt.innerHTML = 'При A = 17 для x = 9: <span class="m">17 &gt; 16</span> — истина. Красных клеток нет ✅';
-            fb.innerHTML = '<b>Верно!</b> A = 17.'; o.v5 = true; setRole(q, 'good'); renderBar();
+            fb.innerHTML = 'Проверим самое трудное x = 9…';
+            await check9(c, 17);
+            fb.innerHTML = '<b>Верно!</b> При x = 9: <span class="m">17 &gt; 16</span> — истина. Красных клеток нет ✅'; o.v6 = true; setRole(q.p, 'good'); renderBar();
           }
         } catch (e) { swallow(e); }
         busy = false; fitTexts(s);
       };
     });
-    if (o.v5) { show(17); fb.innerHTML = '<b>Верно!</b> A = 17.'; setRole(q, 'good'); }
+    if (o.v6) { show(17); fb.innerHTML = '<b>Верно!</b> A = 17: красных клеток нет ✅'; setRole(q.p, 'good'); }
     return {};
   }
-  function v6(s) {
+  function v7(s) {
     return review(s, L2, [
-      { q: 'Что меняется, когда мы меняем A?', opts: ['Само выражение', 'Какие x подходят', 'Ничего'], ok: 1, why: { 0: 'Выражение то же — меняется только число в нём.', 2: 'При A = 8 и A = 17 красные клетки разные.' },
-        title: 'Подставляем A', learned: 'Для каждого A выражение истинно на своём наборе x.', ig: IG2.one },
-      { q: 'Когда A подходит?', opts: ['Когда все x зелёные', 'Когда есть зелёный x', 'Когда A больше 10'], ok: 0, why: { 1: 'Нужно «при любом x» — значит, все.', 2: 'A = 12 больше 10, но не подходит.' },
-        title: 'Разные A — разные x', learned: 'A подходит, только если при нём все x зелёные.', ig: IG2.many },
-      { q: 'Как найти наименьшее подходящее A ползунком?', opts: ['Взять первое A, при котором есть зелёные x', 'Поднимать A, пока не исчезнет последний красный x', 'Взять A больше 10'], ok: 1, why: { 0: 'Нужно, чтобы зелёными были все x, а не некоторые.', 2: 'Граница зависит от выражения, а не от числа 10.' },
-        title: 'Ищем A ползунком', learned: 'Двигаем A, пока не исчезнет последний красный x: A = 17.', ig: IG2.slide }
+      { q: 'Почему вместо прямой — клетки?', opts: ['x бывает только целым', 'Так красивее', 'A — целое число'], ok: 0, why: { 1: 'Дело не в красоте: в задании x — целое положительное.', 2: 'Клетки — это значения x, а не A.' },
+        title: 'x — только целые', learned: 'x = 1, 2, 3, …: одна клетка — одно x.', ig: IG2.cells },
+      { q: 'Как проверить одно x при A = 8?', opts: ['Посмотреть на соседние клетки', 'Подставить числа в шаблон и посчитать обе скобки', 'Сравнить x с 8'], ok: 1, why: { 0: 'Соседи ничего не говорят — каждое x считаем само.', 2: 'Нужно посчитать всё выражение, а не одно сравнение.' },
+        title: 'Подставляем', learned: 'Подставили A и x, посчитали, получили истину или ложь.', ig: IG2.calc },
+      { q: 'Как найти наименьшее подходящее A ползунком?', opts: ['Взять первое A, при котором есть зелёные x', 'Поднимать A, пока не исчезнет последний красный x', 'Взять A больше 10'], ok: 1, why: { 0: 'Зелёными должны быть все x, а не некоторые.', 2: 'Граница зависит от выражения, а не от числа 10.' },
+        title: 'Двигаем A', learned: 'Поднимаем A, пока не исчезнет последний красный x.', ig: IG2.slide }
     ]);
   }
   LESSONS[1].steps = [
     { name: 'Обзор', build: v1 },
-    { name: 'A = 8', build: v2 },
-    { name: 'Другие A', build: v3 },
-    { name: 'Ползунок', build: v4, done: function () { return L2.v4; } },
-    { name: 'Наименьшее A', build: v5, done: function () { return L2.v5; } },
-    { name: 'Итоги', build: v6, done: function () { return LESSONS[1].fin; } }
+    { name: 'Целые x', build: v2 },
+    { name: 'A = 8', build: v3 },
+    { name: 'Другие A', build: v4 },
+    { name: 'Ползунок', build: v5, done: function () { return L2.v5; } },
+    { name: 'Наименьшее A', build: v6, done: function () { return L2.v6; } },
+    { name: 'Итоги', build: v7, done: function () { return LESSONS[1].fin; } }
   ];
 
-  /* ================= Урок 3: Как подобрать A кодом? — программа собирается по блокам ================= */
-  var AMAX = 17;
-  // сетка «все пары A и x»: строки A = 0 … 17, клетки x = 1 … 12
-  function pairGrid(p, o) {
-    o = o || {};
-    var W = o.w || 416, Hh = o.h || 228, X0 = 52, CW = (W - X0 - 26) / XN, RH = (Hh - 22) / (AMAX + 1);
-    var svg = S('svg', { width: W, height: Hh, viewBox: '0 0 ' + W + ' ' + Hh, class: 'gr rows' }, p); svg.style.left = (o.left || 8) + 'px'; svg.style.top = (o.top || 24) + 'px';
-    var g = { svg: svg, cells: {}, labs: {}, marks: {} };
-    for (var a = 0; a <= AMAX; a++) {
-      var y = 2 + a * RH; g.cells[a] = {};
-      g.labs[a] = T(svg, X0 - 6, y + RH / 2 - 1, 'A = ' + a, { 'text-anchor': 'end', style: 'font-size:9px' });
-      for (var x = 1; x <= XN; x++) g.cells[a][x] = S('rect', { x: X0 + (x - 1) * CW + 1, y: y, width: CW - 2, height: RH - 2, rx: 2, class: 'cl' }, svg);
-      g.marks[a] = T(svg, X0 + XN * CW + 6, y + RH / 2 - 1, '', { style: 'font-size:11px' });
-    }
-    for (var xx = 1; xx <= XN; xx++) T(svg, X0 + (xx - 0.5) * CW, 2 + (AMAX + 1) * RH + 9, xx, { 'text-anchor': 'middle' });
-    g.cell = function (a, x, st) { g.cells[a][x].setAttribute('class', 'cl' + (st === true ? ' t' : st === false ? ' f' : st === 'cur' ? ' cur' : st === 'seen' ? ' seen' : '')); };
-    g.lab = function (a, on) { g.labs[a].classList.toggle('on', !!on); };
-    g.mark = function (a, ok) { g.marks[a].textContent = ok == null ? '' : ok ? '✓' : '✗'; g.marks[a].style.fill = ok ? '#147b40' : '#e11d48'; };
-    g.fill = function (upto, mode) {
-      for (var a = 0; a <= AMAX; a++) for (var x = 1; x <= XN; x++) g.cell(a, x, a < upto ? (mode === 'seen' ? 'seen' : EX(x, a)) : null);
-    };
-    return g;
-  }
-  // консоль: последняя напечатанная строка
-  function consoleBox(s) {
-    var p = key(panel(s, 496, 240, 432, 52, '', 'Вывод'), 'out');
-    var line = at(H('div', 'outline wide', '', p), 12, 8, 270);
-    return { p: p, print: function (t) { line.textContent = t; }, clear: function () { line.textContent = ''; } };
-  }
-  // код урока 3: каждая строка — свой блок; новые строки слайда подсвечены
+  /* ================= Урок 3: Как подобрать A кодом? ================= */
   var BLOCKS = {
     forA: 'for A in range(0, 18):',
     printA: '    print(A)',
     forX: '    for x in range(1, 13):',
     printAX: '        print(A, x)',
-    printCheck: '        print(A, x, ' + COND + ')',
-    ok: '    ok = True',
-    ifNot: '        if not (' + COND + '):',
-    okFalse: '            ok = False',
-    printOk: '    print(A, ok)',
-    ifOk: '    if ok:',
-    printAns: '        print(A)',
-    brk: '        break'
+    printCheck: '        print(A, x, ' + COND + ')'
   };
-  function grownCode(s, keys, fresh) {
-    var n = keys.length, h = n * 20 + 44;
-    var p = key(panel(s, 32, 240, 440, h, '', '2 · Программа'), 'code');
-    var cb = codeBlock(p, 14, 20, 408, keys.map(function (k) { return BLOCKS[k]; }));
-    cb.el.classList.add('sm');
-    cb.el.querySelectorAll('.ln').forEach(function (l, i) { if (fresh.indexOf(keys[i]) >= 0) l.classList.add('new'); });
-    cb.line = function (k) { return keys.indexOf(k) + 1; };
-    cb.go = function (k) { cb.mark(cb.line(k)); };
-    return { p: p, cb: cb, bottom: 240 + h };
-  }
-  function gridPanel(s, t, small) { return small ? key(panel(s, 496, 316, 432, 196, '', t || '3 · Все пары A и x'), 'line') : key(panel(s, 496, 240, 432, 272, '', t || '3 · Все пары A и x'), 'line'); }
-  function codeSlide(s, o) {
-    title(s, o.title);
-    lead(s, o.lead);
-    var d = dano(s);
-    var code = grownCode(s, o.keys, o.fresh);
-    var con = consoleBox(s);
-    var btn = key(sbtn(s, 32, code.bottom + 16, 210, 'Запустить'), 'btn');
-    editorBtn(s, 262, code.bottom + 22, 210, o.keys.map(function (k) { return BLOCKS[k]; }).join('\n').replace('range(0, 18)', 'range(0, 100)').replace('range(1, 13)', 'range(1, 100)') + '\n');
-    var g = pairGrid(gridPanel(s, null, true), { h: 166, top: 22 });
-    return { d: d, cb: code.cb, con: con, btn: btn, g: g };
-  }
-  var sp = function (a, slowN, slow, fast) { return a < slowN ? slow : fast; };
-
   var IG3 = {
     loops: ig(range(0, 4).map(function (r) { return cellsIg(14 + r * 26, 'nnnnnnnn', 40, 13, 2, 20) + '<text x="34" y="' + (24 + r * 26) + '" text-anchor="end" style="font-size:11px">A=' + r + '</text>'; }).join('') + '<path d="M44 26h108" stroke="#2f5bd3" stroke-width="3" stroke-linecap="round"/><path d="M146 20l8 6-8 6" fill="none" stroke="#2f5bd3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'),
-    flag: ig(cellsIg(30, 'ggggrrrrggg', 8, 13, 2, 22) + '<rect x="58" y="78" width="62" height="32" rx="8" fill="#ffb3c1" stroke="#141a2a" stroke-width="2"/><text x="89" y="94" text-anchor="middle" style="font-size:12px">ok = False</text><path d="M75 56v18" stroke="#e11d48" stroke-width="2.5"/>'),
+    row: ig(cellsIg(14, 'ggggrrrrrggg', 7, 12, 2, 22) + '<path d="M89 44v16M82 53l7 8 7-8" fill="none" stroke="#141a2a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="54" y="68" width="70" height="30" rx="8" fill="#fff3c9" stroke="#141a2a" stroke-width="2"/><text x="89" y="83" text-anchor="middle" style="font-size:14px">???</text><rect class="r" x="62" y="106" width="54" height="22" rx="5"/><text x="89" y="117" text-anchor="middle" style="font-size:11px">False</text>'),
     stop: ig(range(0, 4).map(function (r) { var last = r === 3; return cellsIg(14 + r * 26, last ? 'gggggggg' : 'gggrrrgg', 30, 13, 2, 20) + '<text x="160" y="' + (24 + r * 26) + '" style="font-size:12px;fill:' + (last ? '#147b40' : '#e11d48') + '">' + (last ? '✓' : '✗') + '</text>'; }).join('') + '<text x="89" y="130" text-anchor="middle" style="font-size:12px">print + break</text>')
   };
   var TILES3 = [
-    { title: 'Два цикла', text: 'Снаружи перебираем A, внутри — все x.', ig: IG3.loops, go: 4 },
-    { title: 'Флажок ok', text: 'Запоминаем, был ли хоть один False.', ig: IG3.flag, go: 6 },
+    { title: 'Два цикла', text: 'Снаружи перебираем A, внутри — все x.', ig: IG3.loops, go: 3 },
+    { title: 'Строка True и False', text: 'Для каждого A — строка значений. Нужен один ответ.', ig: IG3.row, go: 6 },
     { title: 'Первое A — ответ', text: 'Печатаем подходящее A и останавливаемся.', ig: IG3.stop, go: 7 }
   ];
   function w1(s) { return overview(s, 'min', TILES3); }
   function w2(s) {
-    title(s, 'Вручную — долго');
-    lead(s, 'Вспомним, как мы искали A в прошлом уроке.');
-    dano(s, 17);
-    var btn = key(sbtn(s, 32, 240, 240, 'Вспомнить'), 'btn');
-    var rv = rowsView(linePanel(s)); [8, 12, 17].forEach(function (a, i) { var r = rv.add(i, a); r.upto = XN; r.paint(); r.done(a === 17); });
-    var side = key(panel(s, 32, 314, 240, 198, 'key', 'Что мы делали'), 'side'), st = txt(side, '', 20);
-    var lines = ['Брали A — одно за другим.', 'Для каждого A проверяли <b>все x</b>.', 'А если ответ — 1000? Проверять руками тысячи A — долго 😩'];
+    hd(s, 'Как мы искали A вручную', 'Вспомним прошлый урок: что именно мы делали руками?');
+    var cp = CP(s, 'Что мы делали'), st = txt(cp, '', 26);
+    var btn = BTN(s, 'Вспомнить');
+    var nt = NOTE(s, 'appear', 'А если…', '');
+    var rv = rowsView(LP(s), { rows: 3 });
+    [8, 12, 17].forEach(function (a, i) { var r = rv.add(i, a); r.upto = XN; r.paint(); r.done(a === 17); });
+    var lines = ['1. Брали A — одно за другим.', '2. Для каждого A проверяли <b>все x</b>.', '3. Вся строка зелёная — A подходит.'];
     return { btn: btn, play: async function (c) {
-      st.innerHTML = '';
-      for (var i = 0; i < lines.length; i++) { st.insertAdjacentHTML('beforeend', '<div class="rv pop">' + lines[i] + '</div>'); fitTexts(s); await wait(c, 900); }
+      st.innerHTML = ''; nt.p.classList.remove('in');
+      for (var i = 0; i < lines.length; i++) { st.insertAdjacentHTML('beforeend', '<div class="rv pop">' + lines[i] + '</div>'); fitTexts(s); await wait(c, 1000); }
+      nt.set('key', 'А если…', 'А если ответ — 1000? Тысяча строк руками — долго 😩 Как бы нам перебрать всё быстро? Поручим это программе!');
     } };
   }
   function w3(s) {
-    title(s, 'Так перебирает компьютер');
-    lead(s, 'Компьютер берёт A = 0, 1, 2, … и для каждого A проверяет все x. Сначала медленно, потом быстрее.');
-    dano(s);
-    var btn = key(sbtn(s, 32, 240, 240, 'Перебрать'), 'btn');
-    var side = key(panel(s, 32, 314, 240, 198, 'good appear', 'Итог'), 'side');
-    txt(side, 'Первое A, при котором все x зелёные, — <b>17</b> ✅<br><br>Снаружи перебираем <b>A</b>, внутри — <b>x</b>. 18 A × 12 x = 216 проверок, а компьютеру — миг ⚡');
-    var gp = gridPanel(s, '2 · Все пары A и x');
-    var cnt = at(H('div', 'counter', 'A = —, x = —', gp), 16, 18, 300);
-    var g = pairGrid(gp, { top: 44 });
+    hd(s, 'Как перебрать всё?', 'Будем брать A = 0, 1, 2, … и для каждого проверять все x — как руками, только быстро.');
+    var sub = subst(CP(s), 14, 26); sub.A = 0;
+    var btn = BTN(s, 'Перебрать');
+    var nt = NOTE(s, '', 'Правило', 'Есть красная клетка — A не подходит, берём следующее A.');
+    var lp = LP(s, 'Строка для текущего A'), row = rowsView(lp, { h: 70 }).add(0, 0);
+    var strip = aStrip(lp, 6, 116, 880);
     return { btn: btn, play: async function (c) {
+      strip.reset(); nt.set('', 'Правило', 'Есть красная клетка — A не подходит, берём следующее A.');
       for (var a = 0; a <= AMAX; a++) {
-        var ok = true, ms = sp(a, 2, 160, a < 5 ? 45 : 10);
-        g.lab(a, true);
+        row.setA(a); sub.A = a; strip.cur(a);
+        var ok = true;
         for (var x = 1; x <= XN; x++) {
-          var v = EX(x, a); if (!v) ok = false;
-          g.cell(a, x, v);
-          if (!c.instant) cnt.textContent = 'A = ' + a + ', x = ' + x;
-          await wait(c, ms);
+          var slow = a === 0 && x <= 2, v = await sub.run(c, s, { x: x, srcX: row.num[x], srcA: x === 1 ? row.lab : null, slow: slow });
+          if (slow) await cellFly(c, s, sub.result(), row.cells[x], v, true);
+          if (!v) ok = false;
+          row.upto = x; row.paint();
+          await wait(c, slow ? 400 : a === 0 ? 170 : a < 3 ? 70 : 14);
         }
-        g.lab(a, false); g.mark(a, ok);
-        await wait(c, a < 2 ? 300 : 30);
+        row.done(ok); strip.mark(a, ok);
+        await wait(c, a < 3 ? 600 : 60);
       }
-      cnt.textContent = 'A = 17 — все x зелёные, стоп';
-      side.classList.add('in');
+      strip.cur(null);
+      nt.set('good', 'Ответ', 'Первое A, при котором вся строка зелёная, — <b>17</b> ✅ Теперь научим этому программу.');
     } };
   }
-  // блок 1: цикл по A
+  function codeSlide(s, o) {
+    hd(s, o.title, o.lead);
+    var lines = o.keys.map(function (k) { return BLOCKS[k]; });
+    var code = codeP(s, lines, o.keys.map(function (k, i) { return o.fresh.indexOf(k) >= 0 ? i : -1; }));
+    code.cb.go = function (k) { code.cb.mark(o.keys.indexOf(k) + 1); };
+    var con = conBox(s), pic = picP(s);
+    var btn = key(sbtn(s, 32, code.bottom + 16, 200, 'Запустить'), 'btn');
+    editorBtn(s, 252, code.bottom + 22, 200, lines.join('\n').replace('range(0, 18)', 'range(0, 100)').replace('range(1, 13)', 'range(1, 100)') + '\n');
+    return { cb: code.cb, con: con, row: pic.row, strip: pic.strip, btn: btn, bottom: code.bottom };
+  }
   function w4(s) {
-    var k = codeSlide(s, { title: 'Блок 1: перебираем A', lead: 'Начнём с одного цикла: range(0, 18) даёт A = 0, 1, … 17 (само 18 не входит), print называет каждое.', keys: ['forA', 'printA'], fresh: ['forA', 'printA'] });
+    var k = codeSlide(s, { title: 'Блок 1: перебираем A', lead: 'Начнём с перебора A. Пусть программа просто назовёт каждое A: range(0, 18) — это 0, 1, … 17.', keys: ['forA', 'printA'], fresh: ['forA', 'printA'] });
+    k.row.show(false);
     return { btn: k.btn, play: async function (c) {
-      k.con.clear();
+      k.con.clear(); k.strip.reset();
       for (var a = 0; a <= AMAX; a++) {
         var slow = a < 3;
-        k.cb.go('forA'); k.g.lab(a, true); await wait(c, slow ? 450 : 50);
+        k.cb.go('forA'); k.strip.cur(a); await wait(c, slow ? 450 : 60);
         k.cb.go('printA');
-        if (slow) await flyText(c, s, k.g.labs[a], k.con.p, String(a), 'flyv', 400);
-        k.con.print(String(a)); await wait(c, slow ? 350 : 40);
-        k.g.lab(a, false);
+        if (slow) await flyText(c, s, k.strip.nums[a], k.con.box, String(a), 'flyv', 450);
+        k.con.print(String(a)); k.strip.mark(a, 'seen'); await wait(c, slow ? 350 : 50);
       }
-      k.cb.mark(null);
+      k.cb.mark(null); k.strip.cur(null);
     } };
   }
-  // блок 2: внутри — цикл по x
   function w5(s) {
-    var k = codeSlide(s, { title: 'Блок 2: для каждого A — все x', lead: 'Вложим второй цикл: для каждого A он перебирает x = 1 … 12. Сначала все x при A = 0, потом при A = 1 — строка за строкой.', keys: ['forA', 'forX', 'printAX'], fresh: ['forX', 'printAX'] });
+    var k = codeSlide(s, { title: 'Блок 2: для каждого A — все x', lead: 'Внутрь вложим второй цикл: для каждого A он перебирает x = 1 … 12.', keys: ['forA', 'forX', 'printAX'], fresh: ['forX', 'printAX'] });
     return { btn: k.btn, play: async function (c) {
-      k.con.clear();
+      k.con.clear(); k.strip.reset();
       for (var a = 0; a <= AMAX; a++) {
-        k.cb.go('forA'); k.g.lab(a, true); await wait(c, a === 0 ? 400 : 20);
+        k.cb.go('forA'); k.strip.cur(a); k.row.setA(a); await wait(c, a === 0 ? 450 : 30);
         for (var x = 1; x <= XN; x++) {
           var slow = a === 0 && x <= 3;
-          k.cb.go('forX'); await wait(c, slow ? 250 : 3);
-          k.cb.go('printAX'); k.g.cell(a, x, 'cur');
-          if (slow) await flyText(c, s, k.g.cells[a][x], k.con.p, a + ' ' + x, 'flyv', 400);
-          k.con.print(a + ' ' + x); await wait(c, slow ? 300 : a === 0 ? 60 : 6);
-          k.g.cell(a, x, 'seen');
+          k.cb.go('forX'); k.row.cell(x, 'cur'); await wait(c, slow ? 300 : a === 0 ? 60 : 4);
+          k.cb.go('printAX');
+          if (slow) await flyText(c, s, k.row.num[x], k.con.box, a + ' ' + x, 'flyv', 450);
+          k.con.print(a + ' ' + x); k.row.cell(x, 'seen'); await wait(c, slow ? 300 : a === 0 ? 60 : 6);
         }
-        k.g.lab(a, false);
+        k.strip.mark(a, 'seen');
       }
-      k.cb.mark(null);
+      k.cb.mark(null); k.strip.cur(null);
     } };
   }
-  // блок 3: проверяем каждую пару
   function w6(s) {
-    var k = codeSlide(s, { title: 'Блок 3: проверяем пару', lead: 'Вместо простого print(A, x) напечатаем ещё и значение выражения для этой пары.', keys: ['forA', 'forX', 'printCheck'], fresh: ['printCheck'] });
+    var k = codeSlide(s, { title: 'Блок 3: считаем выражение', lead: 'Для каждой пары подставим A и x в выражение и напечатаем, что получилось.', keys: ['forA', 'forX', 'printCheck'], fresh: ['printCheck'] });
+    var sub = subst(CP(s, 'Подставляем', [32, k.bottom + 88, 440, 190]), 14, 26, true); sub.A = 0;
     var line = k.cb.el.querySelectorAll('.ln')[2];
     return { btn: k.btn, play: async function (c) {
-      k.con.clear();
-      await flyText(c, s, k.d.el.querySelector('.eq'), line, py(COND), 'code1', 800);
+      k.con.clear(); k.strip.reset(); sub.clear();
+      await flyText(c, s, sub.tpl, line, py(COND), 'code1', 900);
       for (var a = 0; a <= AMAX; a++) {
-        k.cb.go('forA'); k.g.lab(a, true); await wait(c, a === 0 ? 300 : 15);
+        k.cb.go('forA'); k.strip.cur(a); k.row.setA(a); sub.A = a; await wait(c, a === 0 ? 400 : 20);
         for (var x = 1; x <= XN; x++) {
-          var slow = a === 0 && x <= 2, v = EX(x, a);
-          k.cb.go('forX'); await wait(c, slow ? 200 : 2);
+          var slow = a === 0 && x <= 2;
+          k.cb.go('forX'); await wait(c, slow ? 250 : 3);
           k.cb.go('printCheck');
-          k.con.print(a + ' ' + x + ' ' + (v ? 'True' : 'False'));
-          if (slow) await flyText(c, s, k.con.p, k.g.cells[a][x], v ? 'True' : 'False', 'flyv ' + (v ? 't' : 'f'), 450);
-          k.g.cell(a, x, v); await wait(c, slow ? 300 : a < 2 ? 40 : 5);
+          var v = await sub.run(c, s, { x: x, srcX: k.row.num[x], srcA: a === 0 && x === 1 ? k.row.lab : null, slow: slow });
+          if (slow) await flyText(c, s, sub.result(), k.con.box, a + ' ' + x + ' ' + (v ? 'True' : 'False'), 'flyv ' + (v ? 't' : 'f'), 500);
+          k.con.print(a + ' ' + x + ' ' + (v ? 'True' : 'False')); k.row.cell(x, v);
+          await wait(c, slow ? 400 : a === 0 ? 130 : a < 2 ? 50 : 8);
         }
-        k.g.lab(a, false);
+        k.strip.mark(a, 'seen');
       }
-      k.cb.mark(null);
+      k.cb.mark(null); k.strip.cur(null);
     } };
   }
-  // блок 4: флажок ok — подходит ли A целиком
   function w7(s) {
-    var k = codeSlide(s, { title: 'Блок 4: подходит ли A', lead: 'Флажок ok: сначала True, а первый же False в строке опускает его. После строки печатаем A и ok.',
-      keys: ['forA', 'ok', 'forX', 'ifNot', 'okFalse', 'printOk'], fresh: ['ok', 'ifNot', 'okFalse', 'printOk'] });
-    var flag = at(H('div', 'flag', 'ok = True', k.con.p), 294, 10, 120);
-    return { btn: k.btn, play: async function (c) {
-      k.con.clear(); k.g.fill(0);
-      for (var a = 0; a <= AMAX; a++) {
-        var slowA = a === 0, ok = true;
-        k.cb.go('forA'); k.g.lab(a, true); await wait(c, slowA ? 350 : 15);
-        k.cb.go('ok'); flag.textContent = 'ok = True'; flag.className = 'flag t'; await wait(c, slowA ? 350 : 10);
-        for (var x = 1; x <= XN; x++) {
-          var v = EX(x, a);
-          k.cb.go('forX'); await wait(c, slowA ? 120 : 2);
-          k.cb.go('ifNot'); k.g.cell(a, x, v); await wait(c, slowA ? 160 : 3);
-          if (!v) { k.cb.go('okFalse'); if (ok) { ok = false; flag.textContent = 'ok = False'; flag.className = 'flag f pop'; } await wait(c, slowA ? 250 : 3); }
-        }
-        k.cb.go('printOk'); k.con.print(a + ' ' + (ok ? 'True' : 'False')); k.g.mark(a, ok); k.g.lab(a, false);
-        await wait(c, slowA ? 600 : 40);
-      }
-      k.cb.mark(null);
+    hd(s, 'Как из строки получить ответ?', 'При A = 8 программа печатает 12 значений. А нам нужен один ответ: подходит ли A = 8?');
+    var lp = key(panel(s, 32, 96, 680, 104, '', 'Строка для A = 8'), 'line');
+    var row = rowsView(lp, { w: 672, x0: 120, cw: 44, h: 64 }).add(0, 8); row.upto = XN; row.paint();
+    var btn = BTN(s, 'Показать', 736, 96, 192);
+    var op = key(panel(s, 32, 224, 896, 150, '', 'Что напечатала программа'), 'out');
+    at(H('div', 'txt2', 'значения:', op), 22, 34);
+    var chips = chipRow(op, 126, 30, 44, XN);
+    var qb = at(H('div', 'qbox appear', '???', op), 712, 22, 160, 60);
+    var res = at(H('div', 'qres', '', op), 712, 98, 160);
+    var nt = NOTE(s, '', 'Идея', '', [32, 398, 896, 122]);
+    async function feed(c, v) {
+      for (var i = 0; i < XN; i++) { chips.look(i); await flyText(c, s, chips.items[i], qb, chips.items[i].textContent, 'flyv ' + (chips.items[i].classList.contains('t') ? 't' : 'f'), i < 2 ? 380 : 110); }
+      chips.look(-1);
+      if (!c.instant) { qb.classList.remove('think'); void qb.offsetWidth; qb.classList.add('think'); }
+      await wait(c, 700);
+      res.innerHTML = '<b class="tv xl ' + (v ? 't' : 'f') + (c.instant ? '' : ' pop') + '">' + (v ? 'True' : 'False') + '</b>';
+    }
+    return { btn: btn, play: async function (c) {
+      setRole(lp, '', 'Строка для A = 8'); row.setA(8); row.upto = XN; row.paint(); chips.clear(); qb.className = 'qbox appear'; qb.textContent = '???'; res.innerHTML = '';
+      nt.set('', 'Идея', 'Сначала выпишем, что напечатала программа для A = 8.');
+      for (var x = 1; x <= XN; x++) { var v = EX(x, 8); await cellFly(c, s, row.cells[x], chips.items[x - 1], v, false, x <= 2 ? 420 : 130); chips.set(x - 1, v); }
+      await wait(c, 400);
+      nt.set('key', 'Идея', '12 значений, а ответ нужен один. A подходит, только если <b>все</b> значения True. Нам нужна функция, которая из всей строки сделает один ответ.');
+      await wait(c, 1800);
+      qb.classList.add('in'); await wait(c, 600);
+      await feed(c, false);
+      nt.set('key', 'Идея', 'Есть хоть одно False — ответ False. А если все True?');
+      await wait(c, 1500);
+      setRole(lp, '', 'Строка для A = 17'); row.setA(17); chips.clear(); res.innerHTML = '';
+      for (var x2 = 1; x2 <= XN; x2++) { row.upto = x2; row.paint(); chips.set(x2 - 1, true); await wait(c, 80); }
+      await wait(c, 300);
+      await feed(c, true);
+      await wait(c, 600);
+      qb.textContent = 'all( )'; qb.classList.add('named'); if (!c.instant) { qb.classList.remove('pop'); void qb.offsetWidth; qb.classList.add('pop'); }
+      nt.set('good', 'Это all()', 'Такая функция в Python есть — <b>all()</b>, «все»: True, только если все значения True. Как её записать — разберём в следующем уроке.');
     } };
   }
-  // блок 5: первое подходящее A — печатаем и останавливаемся
   function w8(s) {
-    var k = codeSlide(s, { title: 'Блок 5: первое подходящее — ответ', lead: 'Вместо print(A, ok): если ok — печатаем A и break останавливает перебор. Это и есть наименьшее A.',
-      keys: ['forA', 'ok', 'forX', 'ifNot', 'okFalse', 'ifOk', 'printAns', 'brk'], fresh: ['ifOk', 'printAns', 'brk'] });
-    return { btn: k.btn, play: async function (c) {
-      k.con.clear(); k.g.fill(0);
-      for (var a = 0; a <= AMAX; a++) {
-        var ok = true;
-        k.cb.go('forA'); k.g.lab(a, true); await wait(c, a === 0 ? 300 : 12);
-        for (var x = 1; x <= XN; x++) { var v = EX(x, a); if (!v) ok = false; k.g.cell(a, x, v); k.cb.go(v ? 'ifNot' : 'okFalse'); await wait(c, a === 0 ? 60 : 3); }
-        k.cb.go('ifOk'); k.g.mark(a, ok); k.g.lab(a, false); await wait(c, a === 0 ? 400 : 25);
-        if (ok) {
-          k.cb.go('printAns'); k.con.print(String(a)); await wait(c, 700);
-          k.cb.go('brk'); await wait(c, 600);
-          for (var b = a + 1; b <= AMAX; b++) k.g.mark(b, null);
-          break;
-        }
-      }
-      k.cb.mark(null);
-      k.con.print('17 ✅');
-    } };
+    return progSlide(s, { title: 'Вся программа', lead: 'Вместо печати всей строки спросим all(): все ли значения True? Первое такое A — ответ.', fresh: [1, 2, 3], tab: 'Что нового',
+      notes: ['<span class="m">all(… for x in range(1, 13))</span> — все ли значения строки True.', '<span class="m">break</span> — останавливаем перебор: первое подходящее A и есть наименьшее.', 'Как устроена запись внутри all() — в следующем уроке 👉'] });
   }
   function w9(s) {
     return review(s, L3, [
       { q: 'В каком порядке перебираем?', opts: ['Снаружи x, внутри A', 'Снаружи A, внутри x', 'Как угодно'], ok: 1, why: { 0: 'Тогда мы не узнаем, подходит ли A при всех x.', 2: 'Для каждого A нужно проверить все x — значит, A снаружи.' },
         title: 'Два цикла', learned: 'Снаружи перебираем A, внутри для него — все x.', ig: IG3.loops },
-      { q: 'Что делает флажок ok?', opts: ['Считает зелёные x', 'Хранит ответ', 'Помнит, был ли хоть один False'], ok: 2, why: { 0: 'Он ничего не считает — только опускается на первом False.', 1: 'Ответ печатаем отдельно, когда ok остался True.' },
-        title: 'Флажок ok', learned: 'ok = True, а первый же False в строке делает его False.', ig: IG3.flag },
+      { q: 'Когда A подходит?', opts: ['Когда в строке есть True', 'Когда все значения строки True', 'Когда последнее значение True'], ok: 1, why: { 0: 'Одного True мало: нужно «при любом x».', 2: 'Ложным может оказаться любое x, не только последнее.' },
+        title: 'Строка True и False', learned: 'A подходит, если вся строка — True. Это проверяет all().', ig: IG3.row },
       { q: 'Зачем break?', opts: ['Остановиться на первом подходящем A', 'Пропустить один x', 'Напечатать A'], ok: 0, why: { 1: 'break выходит из цикла по A целиком.', 2: 'Печатает print, а break останавливает.' },
-        title: 'Первое A — ответ', learned: 'A идут снизу вверх: первое с ok = True — наименьшее.', ig: IG3.stop }
+        title: 'Первое A — ответ', learned: 'A идут снизу вверх: первое подходящее — наименьшее.', ig: IG3.stop }
     ]);
   }
   LESSONS[2].steps = [
     { name: 'Обзор', build: w1 },
     { name: 'Вручную', build: w2 },
-    { name: 'Компьютер', build: w3 },
+    { name: 'Перебор', build: w3 },
     { name: 'Блок 1', build: w4 },
     { name: 'Блок 2', build: w5 },
     { name: 'Блок 3', build: w6 },
-    { name: 'Блок 4', build: w7 },
-    { name: 'Блок 5', build: w8 },
+    { name: 'Один ответ', build: w7 },
+    { name: 'Программа', build: w8 },
     { name: 'Итоги', build: w9, done: function () { return LESSONS[2].fin; } }
   ];
 
   /* ================= Урок 4: all() и генераторы ================= */
-  var L4 = { rev: 0 };
   var IG4 = {
-    all: ig('<text x="89" y="24" text-anchor="middle" style="font-size:15px">all( … )</text>' + cellsIg(44, 'gggrn', 12, 28, 4, 26) +
-      '<path d="M108 78v12" stroke="#e11d48" stroke-width="2.5" stroke-linecap="round"/><rect class="r" x="62" y="96" width="54" height="24" rx="5"/><text x="89" y="108" text-anchor="middle" style="font-size:11px">False</text>'),
+    and: ig('<text x="89" y="30" text-anchor="middle" style="font-size:12px">True and True and False</text><path d="M89 48v20M82 61l7 8 7-8" fill="none" stroke="#141a2a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect class="r" x="58" y="84" width="62" height="28" rx="6"/><text x="89" y="98" text-anchor="middle" style="font-size:12px">False</text>'),
+    list: ig('<text x="89" y="24" text-anchor="middle" style="font-size:12px">a = a + [x]</text>' + range(0, 5).map(function (i) { return '<rect class="' + (i < 3 ? 'g' : 'n') + '" x="' + (14 + i * 31) + '" y="52" width="27" height="32" rx="5"/>' + (i < 3 ? '<text x="' + (27.5 + i * 31) + '" y="68" text-anchor="middle" style="font-size:13px">' + (i + 1) + '</text>' : ''); }).join('')),
     gen: ig('<rect x="10" y="50" width="70" height="40" rx="8" fill="#e4ebfd" stroke="#141a2a" stroke-width="2"/><text x="45" y="70" text-anchor="middle" style="font-size:11px">for x …</text>' +
-      '<path d="M84 70h22" stroke="#141a2a" stroke-width="2.5" stroke-linecap="round"/>' + cellsIg(60, 'gg', 110, 14, 4, 20) + '<rect x="146" y="50" width="26" height="40" rx="6" fill="#fff3c9" stroke="#141a2a" stroke-width="2"/><text x="159" y="70" text-anchor="middle" style="font-size:9px">all</text>'),
-    line: ig('<rect x="10" y="30" width="158" height="80" rx="10" fill="#1f1f1f"/><rect x="22" y="48" width="70" height="6" rx="3" fill="#c586c0"/><rect x="12" y="62" width="154" height="16" fill="#264f78"/><rect x="34" y="67" width="120" height="6" rx="3" fill="#dcdcaa"/><rect x="46" y="88" width="50" height="6" rx="3" fill="#dcdcaa"/>')
+      '<path d="M84 70h22" stroke="#141a2a" stroke-width="2.5" stroke-linecap="round"/>' + cellsIg(60, 'gg', 110, 14, 4, 20) + '<rect x="146" y="50" width="26" height="40" rx="6" fill="#fff3c9" stroke="#141a2a" stroke-width="2"/><text x="159" y="70" text-anchor="middle" style="font-size:9px">[ ]</text>')
   };
   var TILES4 = [
-    { title: 'all()', text: '«Все ли истинны?» — первый False сразу даёт ответ.', ig: IG4.all, go: 1 },
-    { title: 'Генератор', text: 'Выдаёт значения по одному, когда их просят.', ig: IG4.gen, go: 3 },
-    { title: 'Одна строка вместо цикла', text: 'all(… for x in …) заменяет цикл с флажком.', ig: IG4.line, go: 4 }
+    { title: 'all() — это and для многих', text: 'True, только если все значения True.', ig: IG4.and, go: 2 },
+    { title: 'Список циклом', text: 'Пустой список, в конец добавляем каждое x.', ig: IG4.list, go: 4 },
+    { title: 'Генератор', text: 'Тот же цикл в одну строку: что кладём — для каких x.', ig: IG4.gen, go: 5 }
   ];
-  function listBox(p, x, y) {
-    var e = at(H('div', 'lst', '<span class="code1">' + py('all([') + '</span><span class="chips"></span><span class="code1">' + py('])') + '</span>', p), x, y);
-    var ch = e.querySelector('.chips'), items = range(1, XN).map(function () { return H('span', 'chip0', '', ch); });
-    return { el: e, items: items, set: function (i, v) { items[i].className = 'chip0 ' + (v === true ? 't' : v === false ? 'f' : v === 'skip' ? 'skip' : ''); items[i].textContent = v === true ? 'T' : v === false ? 'F' : ''; }, look: function (i) { items.forEach(function (e, j) { e.classList.toggle('look', j === i); }); } };
-  }
-  function u1(s) { return overview(s, 'min', TILES4); }
+  function u1(s) { return overview(s, 'all', TILES4); }
   function u2(s) {
-    title(s, 'Что делает all()');
-    lead(s, 'all() получает много значений и отвечает: <b>все ли они True</b>. Первое же False — и ответ False.');
-    var d = dano(s, 8);
-    var btn = key(sbtn(s, 32, 240, 240, 'Проверить'), 'btn');
-    var res = key(panel(s, 32, 314, 240, 198, 'appear', 'Ответ all()'), 'side'), rt = txt(res, '', 20);
-    var lp = linePanel(s, '2 · Значения для A = 8'), rv = rowsView(lp, { h: 90 }), row = rv.add(0, 8);
-    var lb = listBox(lp, 16, 120);
-    var note = at(H('div', 'lnote appear', '', lp), 16, 186, 596);
+    hd(s, 'Вспомним and', 'Посчитаем выражение с and по шагам — сначала каждую часть, потом всё вместе.');
+    var p = key(panel(s, 32, 96, 560, 300, '', 'Считаем по шагам'), 'calc');
+    var st = stepStack(p, 14, 26, 528, '3 < 7 and 10 % 2 == 0 and 4 > 9', [
+      { pre: '', from: '3 < 7', to: 'True', post: ' and 10 % 2 == 0 and 4 > 9' },
+      { pre: 'True and ', from: '10 % 2', to: '0', post: ' == 0 and 4 > 9' },
+      { pre: 'True and ', from: '0 == 0', to: 'True', post: ' and 4 > 9' },
+      { pre: 'True and True and ', from: '4 > 9', to: 'False', post: '' },
+      { pre: '', from: 'True and True and False', to: 'False', post: '' }
+    ]);
+    st.reset();
+    var btn = BTN(s, 'Посчитать', 616, 96, 220);
+    var nt = NOTE(s, 'appear', 'Вывод', '', [616, 166, 312, 230]);
     return { btn: btn, play: async function (c) {
-      for (var x = 1; x <= XN; x++) {
-        var v = EX(x, row.A); row.upto = x; row.paint();
-        await flyText(c, s, row.cells[x], lb.items[x - 1], v ? 'True' : 'False', 'flyv ' + (v ? 't' : 'f'), x <= 2 ? 450 : 140);
-        lb.set(x - 1, v);
-      }
-      for (var i = 0; i < XN; i++) {
-        lb.look(i); await wait(c, 380);
-        if (!EX(i + 1, row.A)) {
-          for (var k = i + 1; k < XN; k++) lb.set(k, 'skip');
-          res.classList.add('in'); setRole(res, 'bad'); rt.innerHTML = boolTxt(false) + '<br><br>На месте ' + (i + 1) + ' — False. Дальше all() даже не смотрит.';
-          break;
-        }
-      }
-      lb.look(-1);
-      note.classList.add('in'); note.className = 'lnote appear in'; note.innerHTML = 'Так all() отвечает на вопрос «подходит ли A = 8?» — нет.';
-      fitTexts(s);
+      st.reset(); nt.p.classList.remove('in');
+      await wait(c, 300);
+      await st.run(c, 900);
+      nt.set('good', 'Вывод', 'and истинно, только если истинны <b>все</b> части. Хоть одна ложная — и всё выражение ложно.');
     } };
   }
   function u3(s) {
-    title(s, 'Флажок ok — это и есть all()');
-    lead(s, 'Наш цикл с флажком из прошлого урока отвечает на тот же вопрос — только длиннее.');
-    dano(s, 8);
-    var cp = key(panel(s, 32, 240, 440, 148, '', '2 · Как было'), 'code');
-    var cb = codeBlock(cp, 14, 20, 408, [BLOCKS.ok.trim(), BLOCKS.forX.trim(), '    ' + BLOCKS.ifNot.trim(), '        ' + BLOCKS.okFalse.trim()]);
-    cb.el.classList.add('sm');
-    var flag = at(H('div', 'flag t', 'ok = True', cp), 300, 112, 120);
-    var btn = key(sbtn(s, 32, 412, 210, 'Сравнить'), 'btn');
-    var lp = linePanel(s, '3 · A = 8'), rv = rowsView(lp, { h: 90 }), row = rv.add(0, 8);
-    var ab = at(H('div', 'abox', '<span class="code1">' + py('all(…)') + '</span> <span class="r"></span>', lp), 16, 120);
-    var note = key(panel(s, 296, 424, 632, 88, 'good appear', 'Итог'), 'res');
-    txt(note, 'Оба отвечают <b>False</b>: цикл — четырьмя строками, all() — одной.', 20);
+    hd(s, 'А если частей много?', 'Проверим, все ли числа чётные: 2, 4, 6, 7, 8. Сначала через and.');
+    var p1 = key(panel(s, 32, 96, 896, 130, '', 'Через and'), 'calc'), ae = at(H('div', 'typed', '', p1), 14, 26); ae.style.right = '14px';
+    var p2 = key(panel(s, 32, 250, 896, 160, '', 'Через all()'), 'list');
+    var nums = [2, 4, 6, 7, 8];
+    var line = at(H('div', 'code1 big', py('all([') + nums.map(function (n, i) { return '<span data-i="' + i + '">' + py(n + ' % 2 == 0') + '</span>'; }).join(py(', ')) + py('])'), p2), 14, 26);
+    var chips = nums.map(function () { return H('div', 'chp wide', '', p2); });
+    var res = at(H('div', 'qres', '', p2), 740, 30, 140);
+    var btn = key(sbtn(s, 32, 434, 220, 'Показать'), 'btn');
+    var nt = NOTE(s, '', 'Идея', '', [276, 434, 652, 86]);
+    function place() { nums.forEach(function (n, i) { var sp = line.querySelector('[data-i="' + i + '"]'); at(chips[i], 14 + sp.offsetLeft + sp.offsetWidth / 2 - 30, 92, 60); }); }
+    function setChip(i, v) { chips[i].className = 'chp wide' + (v === true ? ' t' : v === false ? ' f' : v ? ' ' + v : ''); chips[i].textContent = v === true ? 'True' : v === false ? 'False' : ''; }
+    function start() { ae.innerHTML = ''; line.style.visibility = 'hidden'; nums.forEach(function (n, i) { setChip(i, null); chips[i].style.visibility = 'hidden'; }); res.innerHTML = ''; nt.set('', 'Идея', 'Через and придётся выписать каждую проверку.'); }
+    start();
     return { btn: btn, play: async function (c) {
-      flag.textContent = 'ok = True'; flag.className = 'flag t';
-      cb.mark(1); await wait(c, 400);
-      var ok = true;
-      for (var x = 1; x <= XN; x++) {
-        var v = EX(x, 8);
-        cb.mark(2); await wait(c, 120); cb.mark(3); row.upto = x; row.paint(); await wait(c, 200);
-        if (!v) { cb.mark(4); if (ok) { ok = false; flag.textContent = 'ok = False'; flag.className = 'flag f pop'; } await wait(c, 250); }
+      start(); place();
+      var parts = nums.concat([10, 12, 14, 16, 18, 20, 22]).map(function (n) { return n + ' % 2 == 0'; }), text = '';
+      for (var i = 0; i < parts.length; i++) {
+        text += (i ? ' and ' : '') + parts[i];
+        ae.innerHTML = py(text);
+        if (i === 4) { await wait(c, 900); nt.set('bad', 'Идея', 'А если чисел 100? Или мы заранее не знаем, сколько их? 😩'); }
+        await wait(c, i < 5 ? 450 : 160);
       }
-      cb.mark(null);
-      ab.querySelector('.r').innerHTML = '→ ' + boolTxt(false);
+      ae.innerHTML = py(text + ' and …');
+      await wait(c, 1200);
+      nt.set('key', 'Идея', 'Соберём проверки в список и отдадим одной функции — all().');
+      line.style.visibility = ''; if (!c.instant) { line.classList.remove('pop'); void line.offsetWidth; line.classList.add('pop'); }
+      await wait(c, 800);
+      for (var k = 0; k < nums.length; k++) {
+        var v = nums[k] % 2 === 0, sp = line.querySelector('[data-i="' + k + '"]');
+        chips[k].style.visibility = '';
+        await flyText(c, s, sp, chips[k], v ? 'True' : 'False', 'flyv ' + (v ? 't' : 'f'), 450);
+        setChip(k, v);
+      }
       await wait(c, 400);
-      note.classList.add('in');
+      for (var j = 0; j < nums.length; j++) {
+        chips[j].classList.add('look'); await wait(c, 450); chips[j].classList.remove('look');
+        if (nums[j] % 2) { for (var r = j + 1; r < nums.length; r++) setChip(r, 'skip'); break; }
+      }
+      res.innerHTML = '→ <b class="tv xl f' + (c.instant ? '' : ' pop') + '">False</b>';
+      nt.set('good', 'Вывод', 'all() — это and для целого списка: True, только если все значения True. Сколько бы их ни было.');
     } };
   }
   function u4(s) {
-    title(s, 'Генератор: цикл внутри all()');
-    lead(s, 'Чтобы отдать all() значения для всех x, цикл пишут прямо внутри скобок: сначала <b>что</b> вычислить, потом <b>для каких x</b>.');
-    var d = dano(s, 8);
-    var cp = key(panel(s, 32, 240, 896, 156, '', '2 · Из цикла — в генератор'), 'code');
-    var from = at(H('div', 'code genfrom', '<div class="ln"><span data-g="for">' + py('for x in range(1, 13):') + '</span></div><div class="ln">    <span data-g="what">' + py(COND) + '</span></div>', cp), 14, 22, 420);
-    var to = at(H('div', 'code1 big gento', py('all(') + '<span data-g="what">' + py(COND) + '</span> <span data-g="for">' + py('for x in range(1, 13)') + '</span>' + py(')'), cp), 14, 96);
-    to.style.visibility = 'hidden';
-    var btn = key(sbtn(s, 32, 420, 240, 'Собрать'), 'btn');
-    var lp = key(panel(s, 296, 420, 632, 92, '', '3 · Значения идут по одному'), 'line');
-    var rv = rowsView(lp, { w: 424, h: 72, x0: 80, cw: 26, rh: 72, top: 10 }), row = rv.add(0, 8); row.sub.textContent = '';
-    var ab = at(H('div', 'abox', '<span class="code1">' + py('all(…)') + '</span><div><span class="n">получил: <b class="m">0</b></span> <span class="r"></span></div>', lp), 452, 10);
+    hd(s, 'Как записать список чисел?', 'Нужен список всех целых чисел от 1 до 5. Запишем его руками.');
+    var p1 = key(panel(s, 32, 96, 896, 100, '', 'От 1 до 5'), 'calc'), t1 = at(H('div', 'typed', '', p1), 14, 28); t1.style.right = '14px';
+    var p2 = key(panel(s, 32, 220, 896, 170, 'appear', 'А от 1 до 100?'), 'list'), t2 = at(H('div', 'typed', '', p2), 14, 28); t2.style.right = '14px';
+    var btn = key(sbtn(s, 32, 414, 220, 'Записать'), 'btn');
+    var nt = NOTE(s, 'appear', 'Итог', '', [276, 414, 652, 106]);
+    var long = 'a = [' + range(1, 52).join(', ');
     return { btn: btn, play: async function (c) {
-      to.style.visibility = 'hidden';
-      var fw = from.querySelector('[data-g="what"]'), ff = from.querySelector('[data-g="for"]'), tw = to.querySelector('[data-g="what"]'), tf = to.querySelector('[data-g="for"]');
-      fw.classList.add('hlp'); await wait(c, 500);
-      await flyText(c, s, fw, tw, py(COND), 'code1', 900);
-      ff.classList.add('hlp');
-      await flyText(c, s, ff, tf, py('for x in range(1, 13)'), 'code1', 900);
-      to.style.visibility = ''; if (!c.instant) to.classList.add('pop');
-      fw.classList.remove('hlp'); ff.classList.remove('hlp');
+      t1.innerHTML = ''; t2.innerHTML = ''; p2.classList.remove('in'); nt.p.classList.remove('in');
+      await typeIn(c, t1, 'a = [1, 2, 3, 4, 5]', 90);
+      await wait(c, 900);
+      p2.classList.add('in'); await wait(c, 500);
+      await typeIn(c, t2, long, function (i) { return Math.max(6, 70 - i); });
+      t2.innerHTML = py(long + ', …');
       await wait(c, 500);
-      for (var x = 1; x <= XN; x++) {
-        var v = EX(x, 8); row.upto = x; row.paint();
-        await flyText(c, s, row.cells[x], ab, v ? 'True' : 'False', 'flyv ' + (v ? 't' : 'f'), x <= 2 ? 500 : 180);
-        ab.querySelector('.n').innerHTML = 'получил: <b class="m">' + x + '</b>';
-        if (!v) { for (var k = x + 1; k <= XN; k++) row.cells[k].setAttribute('class', 'cl sk'); ab.querySelector('.r').innerHTML = '→ ' + boolTxt(false) + ' стоп'; break; }
-      }
+      nt.set('bad', 'Итог', 'До 100 — уже утомительно, а до 1000? Руками долго, и легко ошибиться 😩 Пусть список заполнит цикл.');
     } };
   }
   function u5(s) {
-    title(s, 'Программа целиком');
-    lead(s, 'Четыре строки с флажком сворачиваются в одну строку с all(). Ответ тот же.');
-    dano(s);
-    var lines = [BLOCKS.forA.replace('range(0, 18)', 'range(0, 100)'), '    if all(' + COND + ' for x in range(1, 100)):', BLOCKS.printAns, BLOCKS.brk];
-    var cp = key(panel(s, 32, 240, 896, 132, '', '2 · Программа с all()'), 'code');
-    var cb = codeBlock(cp, 14, 20, 866, lines);
-    cb.el.querySelectorAll('.ln')[1].classList.add('new');
-    var btn = key(sbtn(s, 32, 396, 210, 'Запустить'), 'btn');
-    editorBtn(s, 262, 402, 210, lines.join('\n') + '\n');
-    var con = { p: key(panel(s, 32, 460, 440, 52, '', 'Вывод'), 'out') }; con.line = at(H('div', 'outline wide', '', con.p), 12, 8, 412);
-    var sp3 = key(panel(s, 496, 396, 432, 116, '', '3 · A = 0, 1, 2, …'), 'line');
-    var sv = S('svg', { width: 416, height: 74, viewBox: '0 0 416 74', class: 'gr rows' }, sp3); sv.style.left = '8px'; sv.style.top = '24px';
-    var acell = {}, CWA = 400 / (AMAX + 1);
-    for (var aa = 0; aa <= AMAX; aa++) { acell[aa] = S('rect', { x: 8 + aa * CWA + 1, y: 4, width: CWA - 2, height: 30, rx: 4, class: 'cl' }, sv); T(sv, 8 + (aa + 0.5) * CWA, 46, aa, { 'text-anchor': 'middle' }); }
-    var g = { cell: function () {}, mark: function (a, ok) { acell[a].setAttribute('class', 'cl ' + (ok ? 't' : 'f')); } };
+    hd(s, 'Заполним список циклом', 'Начнём с пустого списка и будем добавлять в конец каждое x.');
+    var lines = ['a = []', 'for x in range(1, 6):', '    a = a + [x]', 'print(a)'];
+    var code = codeP(s, lines, null);
+    var btn = key(sbtn(s, 32, code.bottom + 16, 200, 'Запустить'), 'btn');
+    editorBtn(s, 252, code.bottom + 22, 200, lines.join('\n') + '\n');
+    var lp = key(panel(s, 496, 96, 432, 130, '', 'Список a'), 'list');
+    at(H('div', 'xind', 'a =', lp), 18, 58);
+    var cells = range(0, 4).map(function (i) { return at(H('div', 'lcell', '', lp), 66 + i * 64, 48, 56, 48); });
+    var xi = at(H('div', 'xind', '', lp), 330, 14);
+    var cp = key(panel(s, 496, 250, 432, 130, '', 'Шаг'), 'calc'), sb = at(H('div', 'sub', '', cp), 14, 26);
+    var con = conBox(s, [496, 404, 432, 64], 1);
+    var nt = NOTE(s, 'appear', 'Итог', '', [32, code.bottom + 88, 440, 520 - code.bottom - 88]);
+    function lst(a) { return '[' + a.join(', ') + ']'; }
+    function calcRows(a, x, phase) {
+      sb.innerHTML = '<div class="sr"><span class="lbl">Шаблон</span><span class="ex">' + py('a + [') + '<b class="pv">x</b>' + py(']') + '</span></div>' +
+        '<div class="sr"><span class="lbl">Подставили</span><span class="ex">' + py(lst(a) + ' + [') + '<span class="ph' + (phase > 0 ? ' on' : '') + '" data-s="x">' + (phase > 0 ? x : '') + '</span>' + py(']') + '</span></div>' +
+        '<div class="sr' + (phase > 1 ? '' : ' off') + '"><span class="lbl">Получили</span><span class="ex" data-e="r">' + (phase > 1 ? '<span class="got">' + py(lst(a.concat([x]))) + '</span>' : '') + '</span></div>';
+    }
+    function start() { cells.forEach(function (e) { e.className = 'lcell'; e.textContent = ''; }); xi.textContent = ''; sb.innerHTML = ''; con.clear(); nt.p.classList.remove('in'); }
+    start();
     return { btn: btn, play: async function (c) {
-      con.line.textContent = '';
-      for (var a = 0; a <= AMAX; a++) {
-        cb.mark(1); await wait(c, a < 2 ? 300 : 20);
-        cb.mark(2); var stop = firstBad(a);
-        for (var x = 1; x <= XN; x++) { if (stop != null && x > stop) break; g.cell(a, x, EX(x, a)); }
-        g.mark(a, stop == null); await wait(c, a < 2 ? 400 : 40);
-        if (stop == null) { cb.mark(3); con.line.textContent = String(a); await wait(c, 600); cb.mark(4); await wait(c, 500); break; }
+      start(); var a = [];
+      code.cb.mark(1); calcRows(a, null, -1); await wait(c, 700);
+      for (var x = 1; x <= 5; x++) {
+        var slow = x <= 2;
+        code.cb.mark(2); xi.innerHTML = 'x = <b>' + x + '</b>'; await wait(c, slow ? 600 : 250);
+        code.cb.mark(3); calcRows(a, x, 0);
+        if (slow) await flyText(c, s, xi, sb.querySelector('[data-s="x"]'), String(x), 'flyv', 450);
+        calcRows(a, x, 1); await wait(c, slow ? 500 : 150);
+        calcRows(a, x, 2); await wait(c, slow ? 600 : 200);
+        if (slow) await flyText(c, s, sb.querySelector('[data-e="r"]'), cells[x - 1], String(x), 'flyv', 450);
+        a.push(x); cells[x - 1].className = 'lcell on'; cells[x - 1].textContent = x;
+        await wait(c, slow ? 400 : 200);
       }
-      cb.mark(null); con.line.textContent = '17   ← как и с флажком ✅';
+      code.cb.mark(4); con.print(lst(a)); await wait(c, 500);
+      code.cb.mark(null);
+      nt.set('good', 'Итог', 'Готово! Нужен список до 100 — меняем 6 на 101. Никакой ручной работы ✅');
     } };
   }
   function u6(s) {
+    hd(s, 'Тот же цикл — в одну строку', 'Перенесём части цикла в одну строку: сначала что кладём в список, потом для каких x.');
+    var cp = key(panel(s, 32, 96, 440, 110, '', 'Цикл'), 'code');
+    var src = at(H('div', 'code sm', '<div class="ln">' + py('a = []') + '</div><div class="ln"><span data-g="for">' + py('for x in range(1, 6)') + '</span>' + py(':') + '</div><div class="ln">' + py('    a = a + [') + '<span data-g="what">' + py('x') + '</span>' + py(']') + '</div>', cp), 14, 22, 408);
+    var gp = key(panel(s, 496, 96, 432, 110, '', 'Генератор'), 'calc');
+    var tgt = at(H('div', 'code1 big mid', py('a = [') + '<span data-g="what">' + py('x') + '</span> <span data-g="for">' + py('for x in range(1, 6)') + '</span>' + py(']'), gp), 14, 34);
+    var btn = key(sbtn(s, 32, 230, 200, 'Собрать'), 'btn');
+    var rp = key(panel(s, 32, 306, 896, 110, '', 'Получился список'), 'list');
+    at(H('div', 'xind', 'a =', rp), 18, 44);
+    var cells = range(0, 4).map(function (i) { return at(H('div', 'lcell', '', rp), 66 + i * 76, 34, 68, 48); });
+    var nt = NOTE(s, '', 'Читаем', '', [32, 440, 896, 80]);
+    var g = function (root, k) { return root.querySelector('[data-g="' + k + '"]'); };
+    function start() {
+      ['what', 'for'].forEach(function (k) { g(src, k).className = ''; g(tgt, k).className = 'ghost'; });
+      g(tgt, 'what').innerHTML = py('x'); tgt.classList.remove('pop');
+      cells.forEach(function (e) { e.className = 'lcell'; e.textContent = ''; });
+      nt.set('', 'Читаем', 'Квадратные скобки — значит, получится список.');
+    }
+    start();
+    return { btn: btn, play: async function (c) {
+      start(); await wait(c, 300);
+      g(src, 'what').className = 'hlY'; await wait(c, 600);
+      await flyText(c, s, g(src, 'what'), g(tgt, 'what'), py('x'), 'code1', 900);
+      g(tgt, 'what').className = 'hlY'; await wait(c, 400);
+      g(src, 'for').className = 'hlB'; await wait(c, 600);
+      await flyText(c, s, g(src, 'for'), g(tgt, 'for'), py('for x in range(1, 6)'), 'code1', 900);
+      g(tgt, 'for').className = 'hlB';
+      nt.set('key', 'Читаем', 'Читаем: «положить <b>x</b> — для каждого x из range(1, 6)». Тот же цикл, только в одну строку.');
+      await wait(c, 1200);
+      for (var x = 1; x <= 5; x++) { await flyText(c, s, g(tgt, 'for'), cells[x - 1], String(x), 'flyv', x <= 2 ? 450 : 250); cells[x - 1].className = 'lcell on'; cells[x - 1].textContent = x; }
+      await wait(c, 1400);
+      g(tgt, 'what').innerHTML = py('x % 2 == 0'); if (!c.instant) { g(tgt, 'what').classList.remove('pop'); void tgt.offsetWidth; g(tgt, 'what').classList.add('pop'); }
+      nt.set('key', 'Читаем', 'Вместо x можно вычислять что угодно. Например, <span class="m">x % 2 == 0</span> — чётное ли x?');
+      await wait(c, 1000);
+      for (var y = 1; y <= 5; y++) { var v = y % 2 === 0; cells[y - 1].className = 'lcell ' + (v ? 't' : 'f'); cells[y - 1].textContent = v ? 'True' : 'False'; await wait(c, 300); }
+      nt.set('good', 'Читаем', 'Получился список из True и False — ровно то, что нужно для all().');
+    } };
+  }
+  function u7(s) {
+    hd(s, 'Генератор внутри all()', 'Вернёмся к задаче: при A = 8 проверим все x одной строкой.');
+    var p1 = key(panel(s, 32, 96, 896, 84, '', 'Одна строка'), 'calc');
+    at(H('div', 'code1 big', py('all(') + '<span class="hlY">' + py(COND.replace('A', '8')) + '</span> <span class="hlB">' + py('for x in range(1, 13)') + '</span>' + py(')'), p1), 14, 24);
+    var lp = key(panel(s, 32, 204, 680, 100, '', 'Строка для A = 8'), 'line');
+    var row = rowsView(lp, { w: 672, x0: 120, cw: 44, h: 64 }).add(0, 8);
+    var btn = BTN(s, 'Проверить', 736, 204, 192);
+    var sp = key(panel(s, 32, 328, 440, 192, '', 'Считаем при каждом x'), 'out');
+    var sub = subst(sp, 14, 26, true); sub.setA(8);
+    var ap = NOTE(s, '', 'all()', '', [496, 328, 432, 192]);
+    return { btn: btn, play: async function (c) {
+      row.setA(8); sub.clear(); ap.set('', 'all()', 'Генератор отдаёт значения по одному, all() смотрит каждое.');
+      for (var x = 1; x <= XN; x++) {
+        var slow = x <= 2 || x === 5;
+        var v = await sub.run(c, s, { x: x, srcX: row.num[x], slow: slow });
+        if (slow) await cellFly(c, s, sub.result(), row.cells[x], v, false);
+        row.cell(x, v);
+        if (slow) await flyText(c, s, row.cells[x], ap.p, v ? 'True' : 'False', 'flyv ' + (v ? 't' : 'f'), 450);
+        ap.set('', 'all()', 'Получено значений: <b>' + x + '</b>, все True.');
+        if (!v) {
+          for (var k = x + 1; k <= XN; k++) row.cell(k, 'sk');
+          ap.set('bad', 'all()', 'При x = ' + x + ' — False, и all() сразу отвечает ' + boolTxt(false) + '. Остальные x даже не считаются.<br><span class="dim">Без квадратных скобок значения идут прямо в all(), по одному.</span>');
+          break;
+        }
+        await wait(c, slow ? 500 : 250);
+      }
+    } };
+  }
+  function u8(s) {
+    return progSlide(s, { title: 'Программа целиком', lead: 'Соберём всё вместе: цикл по A и одна строка с all() внутри.', fresh: [1], tab: 'Как читать', skip: true,
+      notes: ['Снаружи — цикл по A, как в уроке 3.', 'Внутри — all() с генератором: все ли x дают True? На первом False он сразу останавливается.', 'Первое A, где all() дал True, — ответ: печатаем и break ✅'] });
+  }
+  function u9(s) {
     return review(s, L4, [
-      { q: 'Что отвечает all()?', opts: ['Сколько значений True', 'True, только если все значения True', 'Первое значение'], ok: 1, why: { 0: 'all() ничего не считает — только «да» или «нет».', 2: 'Первое значение решает, только если оно False.' },
-        title: 'all()', learned: 'True — если все True; первое False сразу даёт False.', ig: IG4.all },
-      { q: 'Что делает генератор (… for x in …)?', opts: ['Выдаёт значения по одному', 'Сразу печатает все x', 'Меняет A'], ok: 0, why: { 1: 'Он ничего не печатает — отдаёт значения в all().', 2: 'A он не трогает: перебирает только x.' },
-        title: 'Генератор', learned: 'Сначала «что вычислить», потом «для каких x»; значения идут по одному.', ig: IG4.gen },
-      { q: 'Что заменяет all(… for x in …)?', opts: ['Цикл по A', 'break', 'Цикл по x с флажком ok'], ok: 2, why: { 0: 'Цикл по A остаётся.', 1: 'break тоже остаётся: он останавливает перебор A.' },
-        title: 'Одна строка вместо цикла', learned: 'Четыре строки с флажком — одна строка с all().', ig: IG4.line }
+      { q: 'Зачем all(), если есть and?', opts: ['all() считает быстрее', 'Когда значений много или неизвестно сколько', 'and не работает с числами'], ok: 1, why: { 0: 'Дело не в скорости: результат тот же, что у and.', 2: 'and прекрасно работает со сравнениями чисел.' },
+        title: 'all() — это and для многих', learned: 'True, только если все значения True — сколько бы их ни было.', ig: IG4.and },
+      { q: 'Как получить список чисел 1 … 100?', opts: ['Выписать руками', 'Пустой список и цикл: в конец добавляем каждое x', 'Взять range(1, 100) как есть'], ok: 1, why: { 0: 'Долго и легко ошибиться.', 2: 'range(1, 100) заканчивается на 99, и это ещё не список.' },
+        title: 'Список циклом', learned: 'a = [], потом в цикле a = a + [x].', ig: IG4.list },
+      { q: 'Как читается [x * 2 for x in range(1, 4)]?', opts: ['Умножить список на 2', 'Для каждого x из 1, 2, 3 положить x * 2', 'x от 1 до 4 включительно'], ok: 1, why: { 0: 'Сначала что кладём (x * 2), потом для каких x.', 2: 'range(1, 4) — это 1, 2, 3.' },
+        title: 'Генератор', learned: 'Сначала что кладём, потом для каких x: [2, 4, 6].', ig: IG4.gen }
     ]);
   }
   LESSONS[3].steps = [
     { name: 'Обзор', build: u1 },
-    { name: 'all()', build: u2 },
-    { name: 'Флажок = all()', build: u3 },
-    { name: 'Генератор', build: u4 },
-    { name: 'Программа', build: u5 },
-    { name: 'Итоги', build: u6, done: function () { return LESSONS[3].fin; } }
+    { name: 'and', build: u2 },
+    { name: 'Много частей', build: u3 },
+    { name: 'Список руками', build: u4 },
+    { name: 'Список циклом', build: u5 },
+    { name: 'Генератор', build: u6 },
+    { name: 'В all()', build: u7 },
+    { name: 'Программа', build: u8 },
+    { name: 'Итоги', build: u9, done: function () { return LESSONS[3].fin; } }
   ];
 
   /* ---------- chrome ---------- */
