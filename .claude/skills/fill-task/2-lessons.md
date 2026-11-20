@@ -17,7 +17,17 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 - **Every calculation is animated**: values drag from where they come from into where they are used (x from the number line into the expression, the result back into the cell, the expression's parts into the code line).
 - **Small numbers** (x ≥ 10, A > 2x − 2), so the student can check them in their head.
 - **Reveal in order**: a new row or box appears only after the previous one finished animating; the conclusion appears when the last one is almost done.
-- **Show substituted values**: write (8 > 2x − 2), not (A > 2x − 2), and name the key point on the number line (where 8 = 2x − 2, x = 5). A one-line transformation (A > 2x − 2 → x < A/2 + 1) may follow.
+- **Substitution = two lines**: the general form with placeholders stays on the left (`A > 2x − 2`), the substituted copy beside it; values drag from the picture into the placeholders, then a calculating animation folds each side into one number (`8 > 6`), then True/False, and only then the cell gets its colour. Name the key point on the number line (8 = 2x − 2 → x = 5); a one-line transformation (x < A/2 + 1) may follow. (21.11.2026)
+- **Never skip a concept**: every change in the picture or a new assumption is explained when it first appears (the number line turns into cells *because x is an integer* — say so). Ask: has the student actually learned this? (21.11.2026)
+- **Tell it in the first person, as the student's own discovery**: «как нам найти A?», «выпишем…», «заметим…» — never «компьютер делает». Each step answers the question the student would ask next. (21.11.2026)
+- **A new tool comes from the need, named last**: show the data the student ends up with (a row of True/False), state what we want from it, show a black box «???» doing exactly that, and only then give its name. (21.11.2026)
+- **No helper constructs that won't be used later** (a flag variable before `all()`): they cost attention and are forgotten; go straight to the idea the real solution uses. (21.11.2026)
+- **Tie a new tool to what is known**: `all()` is `and` for many values — show `and` chained, show it getting messy with many or an unknown number of values, then `all()`. (21.11.2026)
+- **Start a new tool on the simplest example**: plain constants and comparisons (`5 % 2 == 0`), no variables or task expressions until the tool itself is clear. (21.11.2026)
+- **Build up from tedium**: hand-written version → too long for a bigger case → the familiar loop (`for` + `+`/append, animated filling the list) → the new syntax mapped part for part onto that loop. (21.11.2026, generators)
+- **A lesson that uses a tool explained later ends with a teaser**: show the exact code we will use and say the next lesson explains it. (21.11.2026)
+- **No dense blocks**: no big tables, grids or crowded regions on a slide; shrink the numbers in the example instead (fewer x, fewer A). No small hard-to-read pointers or labels — drop them. (21.11.2026)
+- **Room for the content**: the title and description take one compact band; «Дано» is a small box, not a full-width strip; most of the slide is the picture. Nothing overlaps (check every slide in the screenshot). (21.11.2026)
 - **Review questions test the idea, never recall of a number** from a slide (not «какое A было в уроке?» but «как найти наименьшее A ползунком?»). (20.11.2026)
 - **Code is built block by block**, one slide per block: the first slide has 1–2 lines that already run and show something (`for A …: print(A)`), each next slide adds one block (new lines marked), runs again and shows what the new block changed. Never show a whole program at once. (20.11.2026)
 - **A new Python tool = its own lesson** (here `all()` and generators get a lesson after the loops lesson), placed before the first problem that uses it.
@@ -56,11 +66,11 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 ## Engine notes (tools/content/lessons/task15-a1.html)
 
 - Give a box the same `key(el, 'name')` on neighbouring slides and it slides into its new place (`morph`); everything else fades in. Rebuild the previous slide's end state as the next slide's start, so nothing jumps.
-- `overview(s, mark, tiles)` / `review(s, state, items)` make the first and last slides; `dano(s, part)` the shared «Дано» box with a highlighted part.
+- `overview(s, mark, tiles)` / `review(s, state, items)` make the first and last slides; `dano(s, part)` the shared «Дано» box with a highlighted part (to be made compact, not full width).
 - Without Docker, test in the Windows Edge: `playwright-core` in `C:\Users\Public\pw`, `chromium.launch({ executablePath: msedge.exe })`.
 
 ## Эталоны
 
 - Task 15а, lesson 1 «Логические неравенства» (`tools/content/lessons/task15-a1.html`, first lesson box; artifact https://claude.ai/artifact/G7bR4YEoqBjw93RAJyU4cA). The tutor's own slide-by-slide script; judged «awesome»: one parabola carried through every slide, each slide adds one thing, a play button animates it.
-- Lessons 2 and 3 (same file), rebuilt 20.11.2026 on these rules — one example `(x ≥ 30) ∨ (A > 2x + 5)` → A = 64 through both; waiting for the tutor's verdict.
+- Lessons 2–4 (same file), example `(x ≥ 10) ∨ (A > 2x − 2)` → A = 17. 21.11.2026 verdict: slides 4–6 of lesson 3 (code block by block) «generally good»; the rest rushed — fixes in `docs/content/task-15.md`.
 - **Counter-example**, the first versions of lessons 2 and 3: judged «too complicated, not smooth» — a new expression on almost every slide, a different control on every slide (cells, flag, slider, bars, steppers), 4–5 boxes and two-line descriptions.
