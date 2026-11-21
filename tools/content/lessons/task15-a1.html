@@ -523,6 +523,12 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
 .defn .dex { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
 .defn .dex .dl { width: 104px; }
 .defn .arr { font: 700 18px "JetBrains Mono", monospace; }
+
+.gr text.xtag { font-size: 15px; fill: var(--ink); font-weight: 800; }
+.gr text.xtag.xon { fill: var(--blue); font-size: 15px; }
+.agen { position: absolute; display: flex; align-items: center; gap: 6px; }
+.agen .slots { display: flex; gap: 4px; }
+.chp.sl { position: static; width: 44px; }
 </style>
 
 <main class="page-wrap">
@@ -1310,7 +1316,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       var y = Y0 + i * RH, g = S('g', {}, svg), r = { A: A, g: g, cells: {}, num: {}, upto: 0, y: y };
       r.ahl = S('rect', { y: y + CH / 2 - 13, height: 26, rx: 6, class: 'ahl', opacity: 0 }, g);
       r.lab = T(g, 6, y + CH / 2, '', { style: 'fill:#141a2a;font-size:' + (CW < 30 ? 14 : 16) + 'px' });
-      r.xtag = T(g, X0 - 8, y + CH + 11, 'x:', { 'text-anchor': 'end' });
+      r.xtag = T(g, X0 - 8, y + CH + 11, 'x:', { 'text-anchor': 'end', class: 'xtag' });
       for (var v = 1; v <= XN; v++) {
         r.cells[v] = S('rect', { x: X0 + (v - 1) * CW + 1.5, y: y, width: CW - 3, height: CH, rx: 5, class: 'cl' }, g);
         r.num[v] = T(g, X(v), y + CH + 11, v, { 'text-anchor': 'middle' });
@@ -1343,7 +1349,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     o = o || {};
     var X0 = o.x0 || 150, CW = o.cw || 32, n = AMAX + 1;
     var svg = S('svg', { width: W, height: 46, viewBox: '0 0 ' + W + ' 46', class: 'gr rows' }, p); svg.style.left = left + 'px'; svg.style.top = top + 'px';
-    T(svg, X0 - 8, 13, 'A:', { 'text-anchor': 'end', style: 'fill:#141a2a;font-size:13px' });
+    T(svg, X0 - 8, 13, 'A:', { 'text-anchor': 'end', class: 'xtag' });
     var st = { cells: {}, nums: {} };
     for (var a = 0; a < n; a++) {
       st.cells[a] = S('rect', { x: X0 + a * CW + 1, y: 1, width: CW - 2, height: 24, rx: 4, class: 'cl' }, svg);
@@ -1755,10 +1761,10 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     var top = 96;
     if (o.lines) { var code = codeP(s, o.lines, null); top = code.bottom + 24; }
     if (o.line) { var lp = key(panel(s, 32, 96, 896, 76, '', 'Код'), 'code'); o.lineEl = at(H('div', 'code1 big', o.line, lp), 14, 22); top = 196; }
-    var qg = o.qg || [32, top, 440, 520 - top];
+    var qg = o.qg || (o.rows ? [32, top, 896, 120] : [32, top, 440, 520 - top]);
     var qp = key(panel(s, qg[0], qg[1], qg[2], qg[3], 'warn', 'Угадайте'), 'note'), body = txt(qp, '', 20);
     var pic = o.build(s, o);
-    body.innerHTML = '<b>' + o.q + '</b><div class="qts col"></div><div class="fb"></div>';
+    body.innerHTML = '<b>' + o.q + '</b><div class="qts' + (o.rows ? '' : ' col') + '"></div><div class="fb"></div>';
     var qs = body.querySelector('.qts'), fb = body.querySelector('.fb'), busy = false, st = o.st;
     o.opts.forEach(function (t, j) {
       var b = H('button', 'qt wide' + (st.tried[j] ? (j === o.ok ? ' yes' : ' no') : ''), esc(t), qs); b.type = 'button';
@@ -1864,24 +1870,18 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
   }
   // строгое определение: что принимает, что возвращает, что делает
   function defSlide(s, o) {
-    hd(s, o.title, o.lead);
+    hd(s, o.title);
     o.cards.forEach(function (c, i) {
-      var p = key(panel(s, 32 + i * 464, 96, 432, 424, 'key', c.name), 'def' + i);
+      var p = key(panel(s, 32 + i * 464, 76, 432, 444, 'key', c.name), 'def' + i);
       at(H('div', 'defn', '<div class="dh"><span class="code1">' + py(c.head) + '</span></div>' + c.rows.map(function (r) { return '<div class="dr"><span class="dl">' + r[0] + '</span><span class="dt2">' + r[1] + '</span></div>'; }).join('') +
         '<div class="dr"><span class="dl">Пример</span><span class="dexr"><span class="code1">' + py(c.ex[0]) + '</span><span class="arr">→</span><span class="' + (c.ex[2] ? 'dt2' : 'code1') + '">' + (c.ex[2] ? c.ex[1] : py(c.ex[1])) + '</span></span></div>', p), 16, 26).style.right = '16px';
     });
     return {};
   }
-  function w8d(s) {
-    return defSlide(s, { title: 'Определения: range и break', lead: 'Соберём строго всё новое из этого урока.', cards: [
-      { name: 'range(a, b)', head: 'range(a, b)', rows: [['Принимает', 'Два целых числа: начало a и конец b.'], ['Возвращает', 'Последовательность целых чисел a, a + 1, … , b − 1. Само b в неё не входит.'], ['Что делает', 'Выдаёт циклу for числа по одному, по порядку.']], ex: ['range(1, 5)', '1, 2, 3, 4'] },
-      { name: 'break', head: 'break', rows: [['Что это', 'Не функция, а команда. Она ничего не принимает и ничего не возвращает.'], ['Что делает', 'Сразу завершает цикл, внутри которого стоит. Строки цикла после неё уже не выполняются.'], ['Зачем нам', 'Остановиться на первом подходящем A.']], ex: ['if all(…): print(A); break', 'печатает первое подходящее A и выходит из цикла', 1] }
-    ] });
-  }
   function u8d(s) {
-    return defSlide(s, { title: 'Определения: all() и генератор', lead: 'Соберём строго всё новое из этого урока.', cards: [
-      { name: 'all(набор)', head: 'all(набор)', rows: [['Принимает', 'Одно значение: набор (список или генератор) из любого числа элементов.'], ['Возвращает', 'True или False (тип bool).'], ['Что делает', 'Смотрит элементы по очереди. Встретил ложный, сразу возвращает False. Если ложных нет, возвращает True. Для пустого набора тоже True.']], ex: ['all([True, True, False])', 'False'] },
-      { name: 'Генератор', head: 'выражение for x in набор', rows: [['Что это', 'Не функция, а запись внутри скобок.'], ['Берёт', 'Переменную x, набор, откуда брать x (например, range(1, 6)), и выражение с x.'], ['Выдаёт', 'Значения выражения по одному, для каждого x по порядку. В [ ] получается список, внутри all( ) скобки не нужны.']], ex: ['[x * 2 for x in range(1, 4)]', '[2, 4, 6]'] }
+    return defSlide(s, { title: 'Определения: all() и генератор', cards: [
+      { name: 'all(набор)', head: 'all(набор)', rows: [['Принимает', 'Один набор значений: список или генератор. Значений может быть сколько угодно.'], ['Возвращает', 'True или False.'], ['Что делает', 'Проверяет, истинны ли все элементы набора. Возвращает True, если все истинны, и False, если хотя бы один ложный. Это аналог оператора and для целого набора.']], ex: ['all([True, True, False])', 'False'] },
+      { name: 'Генератор', head: 'выражение for x in набор', rows: [['Что это', 'Короткая запись цикла прямо внутри скобок.'], ['Как читать', 'Для каждого x из набора вычисляем выражение.'], ['Что даёт', 'Значения выражения по одному, по порядку. В квадратных скобках [ ] из них получается список. Внутри all( ) лишние скобки не нужны.']], ex: ['[x * 2 for x in range(1, 4)]', '[2, 4, 6]'] }
     ] });
   }
   function w9(s) {
@@ -1904,7 +1904,6 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     { name: 'Блок 3', build: w6 },
     { name: 'Один ответ', build: w7 },
     { name: 'Программа', build: w8 },
-    { name: 'Определения', build: w8d },
     { name: 'Итоги', build: w9, done: function () { return LESSONS[2].fin; } }
   ];
 
@@ -2055,19 +2054,24 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       } });
   }
   function g4c(s) {
-    return guessSlide(s, { st: L4.gc, title: 'Угадайте: что ответит all()?', line: py('all(') + '<span class="hlY">' + py('x < 5') + '</span> <span class="hlB">' + py('for x in range(1, 13)') + '</span>' + py(')'),
+    return guessSlide(s, { st: L4.gc, rows: true, title: 'Угадайте: что ответит all()?', line: py('all(') + '<span class="hlY">' + py('x < 5') + '</span> <span class="hlB">' + py('for x in range(1, 13)') + '</span>' + py(')'),
       q: 'Что вернёт эта строка?', opts: ['True', 'False'], ok: 1,
       why: { 0: 'Не так: при x = 5 получится 5 &lt; 5, а это False. all() сразу отвечает False.' },
       right: 'При x = 5 условие 5 &lt; 5 ложно, и дальше all() не смотрит.',
       build: function (s) {
-        var pp = key(panel(s, 496, 196, 432, 324, '', 'Проверим'), 'line');
-        var row = rowsView(pp, { w: 424, x0: 40, cw: 30, ch: 30, h: 60, left: 4, top: 40 }).add(0, 0); row.lab.textContent = '';
-        var out = at(H('div', 'gq', '<span class="code1">' + py('all(…)') + '</span><span class="qres2"></span>', pp), 18, 140).querySelector('.qres2');
-        return { reset: function () { for (var x = 1; x <= XN; x++) row.cell(x, null); row.focusX(null); out.innerHTML = ''; },
+        var pp = key(panel(s, 32, 340, 896, 180, '', 'Проверим'), 'line');
+        var row = rowsView(pp, { w: 880, x0: 150, cw: 48, ch: 30, h: 56, left: 6, top: 22 }).add(0, 0); row.lab.textContent = 'x < 5';
+        var box = at(H('div', 'agen', '<span class="code1">' + py('all(') + '</span><span class="slots"></span><span class="code1">' + py(')') + '</span><span class="qres2"></span>', pp), 16, 104);
+        var sl = box.querySelector('.slots'), out = box.querySelector('.qres2');
+        var slots = range(1, XN).map(function () { return H('span', 'chp sl', '', sl); });
+        function set(i, v) { slots[i].className = 'chp sl' + (v === true ? ' t' : v === false ? ' f' : v ? ' ' + v : ''); slots[i].textContent = v === true ? 'True' : v === false ? 'False' : ''; }
+        return { reset: function () { for (var x = 1; x <= XN; x++) { row.cell(x, null); set(x - 1, null); } row.focusX(null); out.innerHTML = ''; },
           show: async function (c) {
             for (var x = 1; x <= XN; x++) {
-              var v = x < 5; row.focusX(x); row.cell(x, v); await wait(c, 350);
-              if (!v) { for (var k = x + 1; k <= XN; k++) row.cell(k, 'sk'); break; }
+              var v = x < 5; row.focusX(x); row.cell(x, v);
+              await drag(c, s, row.cells[x], slots[x - 1], v ? 'True' : 'False', 'flyv ' + (v ? 't' : 'f'), x <= 2 || x === 5 ? 450 : 200);
+              set(x - 1, v);
+              if (!v) { for (var k = x + 1; k <= XN; k++) { row.cell(k, 'sk'); set(k - 1, 'skip'); } break; }
             }
             row.focusX(null);
             out.innerHTML = '→ <b class="tv xl f' + (c.instant ? '' : ' pop') + '">False</b>';
