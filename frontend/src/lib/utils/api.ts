@@ -1293,11 +1293,58 @@ export interface HomeworkItem {
     next: boolean;
 }
 
-export async function fetchHomework(studentId?: number): Promise<{ lessonId: number | null; tasks: HomeworkItem[] }> {
+// Интерактивный урок в домашнем задании: выполнен, когда ученик прошёл его до конца.
+export interface HomeworkLesson {
+    id: number;
+    lessonId: number;
+    key: string;
+    title: string;
+    task: number;
+    variation: number;
+    level: number;
+    solved: boolean;
+    closed: boolean;
+    carried: boolean;
+    next: boolean;
+}
+
+export interface HomeworkData {
+    lessonId: number | null;
+    tasks: HomeworkItem[];
+    lessons?: HomeworkLesson[];
+}
+
+export async function fetchHomework(studentId?: number): Promise<HomeworkData> {
     const query = studentId != null ? `?student_id=${studentId}` : '';
     const res = await apiFetch(`${API_BASE_URL}/api/lessons/homework${query}`, { credentials: 'include' });
-    if (!res.ok) return { lessonId: null, tasks: [] };
+    if (!res.ok) return { lessonId: null, tasks: [], lessons: [] };
     return res.json();
+}
+
+export async function addHomeworkLesson(studentId: number, lessonId: number): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/interactive-lessons/homework`, {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: studentId, lesson_id: lessonId }),
+    });
+    return res.ok;
+}
+
+export async function removeHomeworkLesson(homeworkId: number): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/interactive-lessons/homework/${homeworkId}`, { method: 'DELETE', credentials: 'include' });
+    return res.ok;
+}
+
+export async function patchInteractiveLesson(
+    lessonId: number,
+    fields: { is_hidden?: boolean; before_id?: number | null; position?: number },
+): Promise<boolean> {
+    const res = await apiFetch(`${API_BASE_URL}/api/interactive-lessons/${lessonId}`, {
+        method: 'PATCH', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(fields),
+    });
+    return res.ok;
 }
 
 export async function addHomeworkProblem(

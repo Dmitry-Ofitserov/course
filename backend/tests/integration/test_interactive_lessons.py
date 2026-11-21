@@ -95,3 +95,42 @@ class TestProgress:
         assert (await student.put(url, json={"state": {}, "rating": "6"})).status_code == 400
         assert (await student.put(url, json={"state": {"x": "y" * 30000}})).status_code == 400
         assert (await teacher.put(url, json={"state": {}})).status_code == 403
+
+
+class TestTutorButtons:
+    async def test_the_teacher_hides_and_moves_a_lesson(self, content, teacher, student):
+        variation = await content.variation(task=15)
+        lesson_id = await place(teacher, variation, before=variation.problem(1, 1).id)
+        await teacher.ok("PATCH", f"/api/interactive-lessons/{lesson_id}", json={"is_hidden": True})
+        assert await lessons(student) == []
+        await teacher.ok("PATCH", f"/api/interactive-lessons/{lesson_id}", json={"is_hidden": False, "before_id": None, "position": 3})
+        [lesson] = await lessons(student)
+        assert (lesson["beforeId"], lesson["position"]) == (None, 3)
+        other = await content.variation(task=15)
+        assert (await teacher.patch(f"/api/interactive-lessons/{lesson_id}", json={"before_id": other.problem(1, 1).id})).status_code == 400
+
+    async def test_a_lesson_given_as_homework_is_done_once_the_student_finishes_it(self, content, teacher, student):
+        variation = await content.variation(task=15)
+        lesson_id = await place(teacher, variation)
+        me = student.user["id"]
+        await teacher.ok("POST", "/api/lessons", json={"student_id": me})
+        homework = await teacher.ok("POST", "/api/interactive-lessons/homework", json={"student_id": me, "lesson_id": lesson_id})
+        [item] = (await student.ok("GET", "/api/lessons/homework"))["lessons"]
+        assert (item["key"], item["task"], item["level"], item["solved"], item["carried"]) == ("15a1-x", 15, 1, False, False)
+        await student.ok("PUT", f"/api/interactive-lessons/{lesson_id}/progress", json={"state": SNAPSHOT, "finished": True})
+        [item] = (await student.ok("GET", "/api/lessons/homework"))["lessons"]
+        assert item["solved"] is True
+        assert (await student.delete(f"/api/interactive-lessons/homework/{homework['id']}")).status_code == 403
+        await teacher.ok("DELETE", f"/api/interactive-lessons/homework/{homework['id']}")
+        assert (await student.ok("GET", "/api/lessons/homework"))["lessons"] == []
+
+    async def test_unfinished_lesson_homework_carries_to_the_next_lesson(self, content, teacher, student):
+        variation = await content.variation(task=15)
+        lesson_id = await place(teacher, variation)
+        me = student.user["id"]
+        first = (await teacher.ok("POST", "/api/lessons", json={"student_id": me}))["id"]
+        await teacher.ok("POST", "/api/interactive-lessons/homework", json={"student_id": me, "lesson_id": lesson_id})
+        await teacher.ok("PUT", f"/api/lessons/{first}", json={"lesson_date": "2026-01-10"})
+        await teacher.ok("POST", "/api/lessons", json={"student_id": me})
+        [item] = (await student.ok("GET", "/api/lessons/homework"))["lessons"]
+        assert item["carried"] is True

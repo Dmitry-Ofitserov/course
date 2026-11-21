@@ -806,9 +806,11 @@ async def homework_overview(
     user: User = Depends(current_active_user),
     conn: asyncpg.Connection = Depends(get_db),
 ):
+    from .interactive_lessons import homework_lessons
+
     target = _resolve_target(user, student_id)
     lesson_id, tasks, _by_coords = await _homework_tasks(conn, target)
-    return {"lessonId": lesson_id, "tasks": tasks}
+    return {"lessonId": lesson_id, "tasks": tasks, "lessons": await homework_lessons(conn, target)}
 
 
 @router.post("/homework")

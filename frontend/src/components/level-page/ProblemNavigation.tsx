@@ -2,7 +2,7 @@
 import { useProgressStore, type VariationCompletion } from '@/lib/stores/useProgressStore'
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useViewedUserId } from '@/lib/stores/useViewStore';
-import { setNodeHidden, createProblem, moveProblem, deleteProblem } from '@/lib/utils/api';
+import { setNodeHidden, createProblem, moveProblem, deleteProblem, patchInteractiveLesson } from '@/lib/utils/api';
 import { useHomeworkStore, useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
 import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -14,7 +14,7 @@ import { confirmLeave } from '@/lib/utils/leaveGuard';
 import { ProblemLink, useProblemPlace } from './problemLocation';
 import ProblemPanelHeader from './ProblemPanelHeader';
 import SpawnButton from '@/components/board/SpawnButton';
-import { useTaskLessons, type InteractiveLesson } from '@/lib/stores/useInteractiveLessons';
+import { useInteractiveLessons, useTaskLessons, type InteractiveLesson } from '@/lib/stores/useInteractiveLessons';
 
 const STRIP_MARGIN = 24;
 
@@ -56,8 +56,10 @@ export default function ProblemNavigation({
     const { completionData, initializeProgress } = useProgressStore();
     const isTeacher = useAuthStore((s) => s.user?.role === 'teacher');
     const effectiveUserId = useViewedUserId();
-    const { find } = useHomeworkFlags(effectiveUserId);
+    const { find, findLesson } = useHomeworkFlags(effectiveUserId);
     const toggleHomework = useHomeworkStore((s) => s.toggle);
+    const toggleLessonHomework = useHomeworkStore((s) => s.toggleLesson);
+    const reloadLessons = useInteractiveLessons((s) => s.load);
     const loadHomework = useHomeworkStore((s) => s.load);
     const [pending, setPending] = useState<string | null>(null);
 
@@ -257,9 +259,69 @@ export default function ProblemNavigation({
         );
     };
 
-    // Интерактивный урок в полосе: стоит перед своей задачей; пройденный — зелёный.
+    // Порядок уроков уровня в полосе: группы «перед задачей», в группе — по position; в конце — уроки без своей задачи.
+    const lessonGroups = (level: number) => {
+        const normal = levels?.[`lvl${level}`]?.problems ?? [];
+        const mine = lessonsOf(level);
+        const sorted = (list: InteractiveLesson[]) => [...list].sort((a, b) => a.position - b.position || a.id - b.id);
+        const groups = normal.map((problem) => ({ before: problem.id as number | null, lessons: sorted(mine.filter((l) => l.beforeId === problem.id)) }));
+        groups.push({ before: null, lessons: sorted(mine.filter((l) => !normal.some((problem) => problem.id === l.beforeId))) });
+        return groups;
+    };
+
+    const reloadAfterLessonEdit = async () => {
+        if (effectiveUserId != null) await reloadLessons(taskId, effectiveUserId);
+        place.changed();
+    };
+
+    const moveLesson = async (lesson: InteractiveLesson, level: number, direction: -1 | 1) => {
+        const groups = lessonGroups(level);
+        const gi = groups.findIndex((g) => g.lessons.some((l) => l.id === lesson.id));
+        if (gi < 0) return;
+        const group = groups[gi].lessons, at = group.findIndex((l) => l.id === lesson.id);
+        const renumber = async (list: InteractiveLesson[], before: number | null) => {
+            for (let i = 0; i < list.length; i++) {
+                const l = list[i];
+                if (l.position !== i || l.beforeId !== before) await patchInteractiveLesson(l.id, { before_id: before, position: i });
+            }
+        };
+        if (group[at + direction]) {
+            const list = [...group];
+            [list[at], list[at + direction]] = [list[at + direction], list[at]];
+            await renumber(list, groups[gi].before);
+        } else {
+            const target = groups[gi + direction];
+            if (!target) return;
+            const rest = target.lessons.filter((l) => l.id !== lesson.id);
+            await renumber(direction < 0 ? [...rest, lesson] : [lesson, ...rest], target.before);
+        }
+        await reloadAfterLessonEdit();
+    };
+
+    const toggleLessonHidden = async (lesson: InteractiveLesson) => {
+        await patchInteractiveLesson(lesson.id, { is_hidden: !lesson.hidden });
+        await reloadAfterLessonEdit();
+    };
+
+    const handleLessonHomework = async (lesson: InteractiveLesson) => {
+        if (effectiveUserId == null) return;
+        setPending(`lesson:${lesson.id}`);
+        try {
+            await toggleLessonHomework(effectiveUserId, lesson.id);
+        } finally {
+            setPending(null);
+        }
+    };
+
+    // Интерактивный урок в полосе: стоит перед своей задачей; пройденный — зелёный. У учителя — те же кнопки, что у задачи.
     const lessonBox = (lesson: InteractiveLesson, level: number): ReactNode => {
         const current = openLesson === lesson.key && level === levelNum;
+        const homework = findLesson(lesson.id);
+        const assigned = !!homework && !homework.carried;
+        const groups = isTeacher && current ? lessonGroups(level) : [];
+        const gi = groups.findIndex((g) => g.lessons.some((l) => l.id === lesson.id));
+        const canLeft = gi > 0 || (gi === 0 && groups[0].lessons[0]?.id !== lesson.id);
+        const canRight = gi >= 0 && (gi < groups.length - 1 || groups[gi].lessons[groups[gi].lessons.length - 1]?.id !== lesson.id);
         const done = !!lesson.progress?.finished;
         const fill = done ? 'var(--success-light)' : '#fff';
         const stroke = done ? 'var(--success-dark)' : 'hsl(0 0% 76%)';
@@ -269,10 +331,10 @@ export default function ProblemNavigation({
                 key={`lesson-${lesson.id}`}
                 data-current-problem={current || undefined}
                 data-e2e="lesson-box"
-                className="interactable-element relative rounded-[6px]"
+                className="interactable-element group/nav relative rounded-[6px]"
                 style={{ opacity: lesson.hidden ? 0.5 : 1 }}
             >
-                {current && <CurrentProblemIndicator high={false} />}
+                {current && <CurrentProblemIndicator high={isTeacher} />}
                 <ProblemLink
                     to={{ level, lesson: lesson.key }}
                     title={`Урок: ${lesson.title}${done ? ' (пройден)' : ''}`}
@@ -284,6 +346,44 @@ export default function ProblemNavigation({
                         <path d="M12.6 10.4V18.4L20 14.4Z" fill={mark} stroke={mark} strokeWidth="3.4" strokeLinejoin="round" />
                     </svg>
                 </ProblemLink>
+                {homework && (
+                    <span
+                        title={homework.solved ? 'Урок из домашнего задания пройден' : homework.next ? 'Задан к следующему уроку' : 'Входит в домашнее задание'}
+                        className={`absolute -bottom-1.5 left-1 right-1 h-[3px] rounded-full ${homework.solved ? 'bg-green-500' : 'bg-red-500'}`}
+                    />
+                )}
+                {isTeacher && (
+                    <button
+                        onClick={() => handleLessonHomework(lesson)}
+                        disabled={pending === `lesson:${lesson.id}` || (!!homework && homework.carried)}
+                        title={homework ? (homework.carried ? 'Задан в прошлом уроке' : 'Убрать из домашнего задания') : 'Добавить урок в домашнее задание'}
+                        data-e2e="lesson-homework"
+                        className={`absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 w-[18px] h-[18px] flex items-center justify-center rounded-full border bg-white shadow-sm disabled:opacity-60 ${
+                            assigned ? 'border-red-400 text-red-500 hover:text-red-600' : 'border-gray-300 text-gray-500 hover:border-green-500 hover:text-green-600'
+                        }`}
+                    >
+                        {assigned ? <BookmarkX size={11} /> : <BookmarkPlus size={11} />}
+                    </button>
+                )}
+                {isTeacher && (
+                    <button
+                        onClick={() => toggleLessonHidden(lesson)}
+                        title={lesson.hidden ? 'Показать урок ученикам' : 'Скрыть урок от учеников'}
+                        className="absolute -bottom-1.5 -right-1.5 z-10 w-4 h-4 flex items-center justify-center rounded-full bg-white border border-gray-300 text-gray-600 hover:text-black"
+                    >
+                        {lesson.hidden ? <EyeOff size={10} /> : <Eye size={10} />}
+                    </button>
+                )}
+                {isTeacher && current && canLeft && (
+                    <button onClick={() => moveLesson(lesson, level, -1)} title="Переместить урок левее" className={`${editButtonClass} top-1/2 -left-2.5 -translate-y-1/2 hover:text-black`}>
+                        <ChevronLeft size={11} />
+                    </button>
+                )}
+                {isTeacher && current && canRight && (
+                    <button onClick={() => moveLesson(lesson, level, 1)} title="Переместить урок правее" className={`${editButtonClass} top-1/2 -right-2.5 -translate-y-1/2 hover:text-black`}>
+                        <ChevronRight size={11} />
+                    </button>
+                )}
             </div>
         );
     };
@@ -350,11 +450,11 @@ export default function ProblemNavigation({
                                     >
                                         {normal.map((problem, index) => (
                                             <Fragment key={problem.id}>
-                                                {lessonsOf(level).filter((lesson) => lesson.beforeId === problem.id).map((lesson) => lessonBox(lesson, level))}
+                                                {lessonGroups(level)[index].lessons.map((lesson) => lessonBox(lesson, level))}
                                                 {box(problem, level, index + 1, false, index === 0)}
                                             </Fragment>
                                         ))}
-                                        {lessonsOf(level).filter((lesson) => !normal.some((problem) => problem.id === lesson.beforeId)).map((lesson) => lessonBox(lesson, level))}
+                                        {lessonGroups(level)[normal.length].lessons.map((lesson) => lessonBox(lesson, level))}
                                     </div>
                                 )}
                                 <div

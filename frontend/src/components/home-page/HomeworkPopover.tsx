@@ -7,7 +7,7 @@ import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useBoardSpawn } from '@/lib/stores/useBoardSpawn';
 import type { Coords } from '@/lib/stores/useHomeworkStore';
-import type { HomeworkItem } from '@/lib/utils/api';
+import type { HomeworkItem, HomeworkLesson } from '@/lib/utils/api';
 import { taskIdOf } from '@/lib/utils/tasks';
 import { variationLetter } from '@/lib/utils/level';
 import { confirmLeave } from '@/lib/utils/leaveGuard';
@@ -19,7 +19,7 @@ export function unsolvedHomework(tasks: HomeworkItem[]): HomeworkItem[] {
 const byCoords = (a: Coords, b: Coords) =>
     a.task - b.task || a.variation - b.variation || a.level - b.level || a.problem - b.problem;
 
-export default function HomeworkPopover({ tasks, children }: { tasks: HomeworkItem[]; children: ReactNode }) {
+export default function HomeworkPopover({ tasks, lessons = [], children }: { tasks: HomeworkItem[]; lessons?: HomeworkLesson[]; children: ReactNode }) {
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
     const router = useRouter();
@@ -57,6 +57,32 @@ export default function HomeworkPopover({ tasks, children }: { tasks: HomeworkIt
         setOpen(false);
         router.push(`/tasks/${item.task}/variations/${item.variation}/levels/${item.level}?problem=${item.problem}`);
     };
+
+    const openLesson = (item: HomeworkLesson) => {
+        if (!confirmLeave()) return;
+        setOpen(false);
+        router.push(`/tasks/${item.task}/variations/${item.variation}/levels/${item.level}?problem=1&lesson=${encodeURIComponent(item.key)}`);
+    };
+
+    const lessonSection = (title: string, items: HomeworkLesson[]) => items.length > 0 && (
+        <div className="flex flex-col gap-1">
+            <span className="text-[11px] text-gray-500">{title}</span>
+            {items.map((item) => (
+                <button
+                    key={`lesson-${item.id}`}
+                    data-e2e="homework-lesson"
+                    onClick={() => openLesson(item)}
+                    title={item.solved ? 'Урок пройден' : item.carried ? 'Не пройден, перенесён с прошлого урока' : 'Не пройден'}
+                    className={`min-h-7 px-2 py-1 flex items-center justify-between gap-2 rounded-md border text-xs text-left hover:bg-gray-100 ${
+                        item.solved ? 'border-green-300 text-green-800' : item.carried ? 'border-red-400 text-gray-800' : 'border-gray-300 text-gray-800'
+                    }`}
+                >
+                    <span className="min-w-0"><span className="text-gray-500">Урок {label({ ...item, problem: 0 }).replace(/\.0$/, '')} · </span>{item.title}</span>
+                    {item.solved ? <Check size={13} className="shrink-0 text-green-600" /> : <Square size={12} className="shrink-0 text-gray-400" />}
+                </button>
+            ))}
+        </div>
+    );
 
     const due = tasks.filter((task) => !task.next).sort(byCoords);
     const upcoming = tasks.filter((task) => task.next).sort(byCoords);
@@ -105,7 +131,7 @@ export default function HomeworkPopover({ tasks, children }: { tasks: HomeworkIt
                     data-e2e="homework-popover"
                     className="absolute right-0 top-full mt-2 z-50 w-[340px] max-h-[70vh] overflow-y-auto thin-scroll p-3 flex flex-col gap-3 rounded-xl bg-white shadow-xl ring-1 ring-black/10"
                 >
-                    {tasks.length === 0 && <span className="text-sm text-gray-400 text-center">Домашнего задания нет</span>}
+                    {tasks.length + lessons.length === 0 && <span className="text-sm text-gray-400 text-center">Домашнего задания нет</span>}
                     {spawn && unsolved.length > 0 && (
                         <button
                             onClick={() => { spawn(unsolved); setOpen(false); }}
@@ -116,6 +142,8 @@ export default function HomeworkPopover({ tasks, children }: { tasks: HomeworkIt
                     )}
                     {section(spawn ? 'Задано к уроку — нажмите, чтобы открыть на доске' : 'Задано к уроку', due)}
                     {section('К следующему уроку', upcoming)}
+                    {lessonSection('Интерактивные уроки', lessons.filter((item) => !item.next))}
+                    {lessonSection('Уроки к следующему уроку', lessons.filter((item) => item.next))}
                 </div>
             )}
         </div>

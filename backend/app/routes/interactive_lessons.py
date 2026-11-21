@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from ..auth.backend import current_active_user, current_teacher
 from ..auth.models import User
 from ..database import get_db
+from .. import notify
 
 router = APIRouter(prefix="/api/interactive-lessons", tags=["interactive-lessons"])
 
@@ -25,6 +26,17 @@ class ProgressIn(BaseModel):
     finished: bool = False
     rating: Optional[str] = None
     comment: Optional[str] = None
+
+
+class LessonPatch(BaseModel):
+    is_hidden: Optional[bool] = None
+    before_id: Optional[int] = None
+    position: Optional[int] = None
+
+
+class HomeworkIn(BaseModel):
+    student_id: int
+    lesson_id: int
 
 
 class LessonIn(BaseModel):
@@ -133,6 +145,9 @@ async def save_progress(
     if payload.rating is not None and payload.rating not in RATINGS:
         raise HTTPException(status_code=400, detail="Оценка от 1 до 5+")
     comment = (payload.comment or "").strip()[:COMMENT_LIMIT] or None
+    newly = payload.finished and not await conn.fetchval(
+        "SELECT finished_at IS NOT NULL FROM interactive_lesson_progress WHERE user_id = $1 AND lesson_id = $2", user.id, lesson_id
+    )
     await conn.execute(
         """
         INSERT INTO interactive_lesson_progress (user_id, lesson_id, state, finished_at, rating, comment, updated_at)
@@ -146,6 +161,8 @@ async def save_progress(
         """,
         user.id, lesson_id, state, payload.finished, payload.rating, comment,
     )
+    if newly:
+        await notify.invalidate(user.id, "homework")
     return {"status": "ok"}
 
 
@@ -232,3 +249,121 @@ async def lesson_feedback(
         }
         for row in rows
     ]}
+
+
+@router.patch("/{lesson_id}")
+async def patch_lesson(
+    lesson_id: int,
+    payload: LessonPatch,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    """Кнопки учителя в полосе задач: скрыть/показать и сдвинуть (перед какой задачей стоит, порядок среди уроков)."""
+    row = await conn.fetchrow("SELECT variation_id FROM interactive_lessons WHERE id = $1", lesson_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Урок не найден")
+    sent = payload.model_fields_set
+    if "before_id" in sent and payload.before_id is not None and not await conn.fetchval(
+        "SELECT EXISTS (SELECT 1 FROM task_tree WHERE id = $1 AND parent_id = $2)", payload.before_id, row["variation_id"]
+    ):
+        raise HTTPException(status_code=400, detail="Задача перед уроком должна быть из той же вариации")
+    if "is_hidden" in sent and payload.is_hidden is not None:
+        await conn.execute("UPDATE interactive_lessons SET is_hidden = $1 WHERE id = $2", payload.is_hidden, lesson_id)
+    if "before_id" in sent:
+        await conn.execute("UPDATE interactive_lessons SET before_id = $1 WHERE id = $2", payload.before_id, lesson_id)
+    if "position" in sent and payload.position is not None:
+        await conn.execute("UPDATE interactive_lessons SET position = $1 WHERE id = $2", payload.position, lesson_id)
+    return {"status": "ok"}
+
+
+HOMEWORK_ROWS = """
+    SELECT h.id, h.lesson_id, h.interactive_lesson_id, h.carry_stop,
+           l.key, l.title, l.level, v.position AS variation, r.position AS task,
+           l.is_hidden, v.is_hidden OR r.is_hidden AS parent_hidden, p.finished_at
+    FROM lesson_interactive_tasks h
+    JOIN interactive_lessons l ON l.id = h.interactive_lesson_id
+    JOIN task_tree v ON v.id = l.variation_id
+    JOIN task_tree r ON r.id = v.parent_id
+    LEFT JOIN interactive_lesson_progress p ON p.lesson_id = l.id AND p.user_id = $2
+    WHERE h.lesson_id = ANY($1::int[])
+    ORDER BY h.position, h.id
+"""
+
+
+async def homework_lessons(conn, target: int) -> list[dict]:
+    """Уроки в домашнем задании текущего урока ученика: заданные к нему, перенесённые с прошлых (пока не пройдены)
+    и заданные к следующему (next). Пройден — значит ученик дошёл до конца урока."""
+    from .lessons import current_lesson
+
+    lessons = await conn.fetch("SELECT id, lesson_date FROM lessons WHERE student_id = $1 ORDER BY position, id", target)
+    if not lessons:
+        return []
+    order = [row["id"] for row in lessons]
+    current_id = await current_lesson(conn, target)
+    index = order.index(current_id)
+    next_id = order[-1] if index < len(order) - 1 and lessons[-1]["lesson_date"] is None else None
+    scope = order[: index + 1] + ([next_id] if next_id is not None else [])
+    rows = [row for row in await conn.fetch(HOMEWORK_ROWS, scope, target) if _visible(row)]
+
+    def item(r, carried=False, upcoming=False):
+        done = r["finished_at"] is not None
+        return {
+            "id": r["id"], "lessonId": r["interactive_lesson_id"], "key": r["key"], "title": r["title"],
+            "task": r["task"], "variation": r["variation"], "level": r["level"],
+            "solved": done, "closed": done, "carried": carried, "next": upcoming,
+        }
+
+    result: list = []
+    still_due: list = []
+    for lesson_id in order[: index + 1]:
+        assigned = [r for r in rows if r["lesson_id"] == lesson_id]
+        own = {r["interactive_lesson_id"] for r in assigned}
+        carried = [r for r in still_due if r["carry_stop"] != lesson_id and r["interactive_lesson_id"] not in own]
+        if lesson_id == current_id:
+            result = [item(r) for r in assigned] + [item(r, carried=True) for r in carried]
+        still_due = [r for r in assigned + carried if r["finished_at"] is None]
+    return result + [item(r, upcoming=True) for r in rows if r["lesson_id"] == next_id]
+
+
+@router.post("/homework")
+async def add_homework(
+    payload: HomeworkIn,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    from .lessons import _homework_lesson
+
+    if not await conn.fetchval("SELECT true FROM users WHERE id = $1 AND role = 'student'", payload.student_id):
+        raise HTTPException(status_code=404, detail="Ученик не найден")
+    if not await conn.fetchval("SELECT true FROM interactive_lessons WHERE id = $1", payload.lesson_id):
+        raise HTTPException(status_code=404, detail="Урок не найден")
+    lesson_id = await _homework_lesson(conn, payload.student_id)
+    if lesson_id is None:
+        raise HTTPException(status_code=404, detail="У ученика нет уроков")
+    position = await conn.fetchval("SELECT COALESCE(MAX(position), 0) + 1 FROM lesson_interactive_tasks WHERE lesson_id = $1", lesson_id)
+    new_id = await conn.fetchval(
+        """
+        INSERT INTO lesson_interactive_tasks (lesson_id, interactive_lesson_id, position) VALUES ($1, $2, $3)
+        ON CONFLICT (lesson_id, interactive_lesson_id) DO UPDATE SET position = lesson_interactive_tasks.position
+        RETURNING id
+        """,
+        lesson_id, payload.lesson_id, position,
+    )
+    await notify.invalidate(payload.student_id, "homework")
+    return {"id": new_id, "lessonId": lesson_id}
+
+
+@router.delete("/homework/{homework_id}")
+async def remove_homework(
+    homework_id: int,
+    teacher: User = Depends(current_teacher),
+    conn: asyncpg.Connection = Depends(get_db),
+):
+    student_id = await conn.fetchval(
+        "SELECT l.student_id FROM lesson_interactive_tasks h JOIN lessons l ON l.id = h.lesson_id WHERE h.id = $1", homework_id
+    )
+    if student_id is None:
+        raise HTTPException(status_code=404, detail="Задание не найдено")
+    await conn.execute("DELETE FROM lesson_interactive_tasks WHERE id = $1", homework_id)
+    await notify.invalidate(student_id, "homework")
+    return {"status": "ok"}

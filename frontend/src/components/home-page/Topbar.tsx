@@ -22,13 +22,13 @@ function CurrentLessonBox() {
   useConversion();
   const viewedUserId = useViewedUserId();
   const target = useLessonTarget();
-  const { tasks: all } = useHomeworkFlags(viewedUserId);
+  const { tasks: all, lessons } = useHomeworkFlags(viewedUserId);
   if (viewedUserId == null) return null;
-  const tasks = all.filter((task) => !task.next);
+  const tasks = [...all, ...lessons].filter((task) => !task.next);
   const solved = tasks.filter((task) => task.solved).length;
   return (
     <div data-e2e="current-lesson" className="flex items-stretch gap-1.5">
-      <HomeworkPopover tasks={all}>
+      <HomeworkPopover tasks={all} lessons={lessons}>
         <StatBox className="w-[54px] h-[38px]">
           <span className="text-[11px] leading-none text-gray-500">дз</span>
           <span className="text-[13px] leading-none font-semibold tabular-nums text-gray-800">

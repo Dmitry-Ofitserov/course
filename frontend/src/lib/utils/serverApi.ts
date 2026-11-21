@@ -3,6 +3,7 @@ import type { AttemptData } from '@/lib/utils/level';
 import type {
     AuthUser,
     HomeworkItem,
+    HomeworkLesson,
     MockResult,
     SolvedTest,
     Student,
@@ -94,11 +95,11 @@ export async function serverFetchMockResults(
 
 export async function serverFetchHomework(
     studentId?: number | null,
-): Promise<{ lessonId: number | null; tasks: HomeworkItem[] }> {
+): Promise<{ lessonId: number | null; tasks: HomeworkItem[]; lessons?: HomeworkLesson[] }> {
     const q = studentId != null ? `?student_id=${studentId}` : '';
-    return serverJson<{ lessonId: number | null; tasks: HomeworkItem[] }>(
+    return serverJson<{ lessonId: number | null; tasks: HomeworkItem[]; lessons?: HomeworkLesson[] }>(
         `/api/lessons/homework${q}`,
-        { lessonId: null, tasks: [] },
+        { lessonId: null, tasks: [], lessons: [] },
     );
 }
 

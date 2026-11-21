@@ -8,14 +8,14 @@ import { useTooltipStore } from '@/lib/stores/useTooltipStore';
 import { useTaskConfigStore } from '@/lib/stores/useTaskConfigStore';
 import { useAnswerCountsStore } from '@/lib/stores/useAnswerCountsStore';
 import { useConversionStore } from '@/lib/stores/useConversionStore';
-import type { AuthUser, HomeworkItem, Student, TaskGroupConfig, TooltipRecord } from '@/lib/utils/api';
+import type { AuthUser, HomeworkItem, HomeworkLesson, Student, TaskGroupConfig, TooltipRecord } from '@/lib/utils/api';
 
 export interface BootstrapData {
     user: AuthUser | null;
     students: Student[];
     userProgress: unknown;
     effectiveUserId: number | null;
-    homework: { lessonId: number | null; tasks: HomeworkItem[] } | null;
+    homework: { lessonId: number | null; tasks: HomeworkItem[]; lessons?: HomeworkLesson[] } | null;
     tooltips: TooltipRecord[] | null;
     taskGroups: TaskGroupConfig[] | null;
     answerCounts: Record<number, number> | null;
@@ -48,7 +48,7 @@ export default function StoreHydrator({ data }: { data: BootstrapData }) {
         if (data.homework && data.effectiveUserId != null) {
             useHomeworkStore
                 .getState()
-                .hydrate(data.effectiveUserId, data.homework.lessonId, data.homework.tasks);
+                .hydrate(data.effectiveUserId, data.homework.lessonId, data.homework.tasks, data.homework.lessons ?? []);
         }
         if (data.tooltips) {
             useTooltipStore.getState().hydrate(data.tooltips);
