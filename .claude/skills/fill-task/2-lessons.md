@@ -36,6 +36,12 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 - **Review questions test the idea, never recall of a number** from a slide (not «какое A было в уроке?» but «как найти наименьшее A ползунком?»). (20.11.2026)
 - **Code is built block by block**, one slide per block: the first slide has 1–2 lines that already run and show something (`for A …: print(A)`), each next slide adds one block (new lines marked), runs again and shows what the new block changed. Never show a whole program at once. (20.11.2026)
 - **A new Python tool = its own lesson** (here `all()` and generators get a lesson after the loops lesson), placed before the first problem that uses it.
+- **Nothing changes size while it animates**: slots, brackets and lines keep the width of their widest state; a value replaces a placeholder in place. (22.11.2026)
+- **Two substituted variables, two colours, everywhere**: A yellow, x blue — in the template, the slot, the source on the picture (row label, current cell and its number). (22.11.2026)
+- **Calculation stacks are filled by visible calculations**: values fly in, the part is computed in place, only the result lands in the next line. Nothing re-renders or shifts. (22.11.2026)
+- **Text appears softly**: fade in while sliding from the left, never pop or bounce. (22.11.2026)
+- **Guess before seeing**: in code and function lessons, several slides ask the student to predict the output first (e.g. «what if we write 1 instead of x?»), then show it. (22.11.2026)
+- **Fill the space**: panels fit their content (code never cut off), no big empty areas; an empty corner may hold the slide's result message. (22.11.2026)
 - **Every picture explains itself**: labelled axes, obvious meaning. If a picture needs a paragraph to be understood, it is the wrong picture. Check: would a weak student know what they see without reading?
 - **One idea per lesson.** Length follows the idea — as many slides as it needs, rarely more than 10. Never pile several ideas into one big lesson.
 - **No tedious work for the student.** Never make them calculate ranges of values or click many times. Interaction must be quick, visual and fun: dragging A to move a parabola, yes; clicking 30 cells one by one, no. Watching, doing and watch-then-do are all fine — pick what is least boring for the idea.
@@ -62,6 +68,9 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 - **First slide**: the overview — description and skill tiles (picture, title, short line). The last slide applies the idea (a question with answer tiles finishes the lesson).
 
 ## Look
+
+- **Page**: the lesson takes the whole width; step list and prev/next stand vertically at the side; no code panel and no topics table during the lesson — the learned conditions show on the last slide. (22.11.2026)
+- **The last slide ends with a rating**: 1–5 plus «5+», each with an emoji, and an optional comment. (22.11.2026)
 
 - Theory-board style (`tools/content/boardkit.py`): white slide, ink `#141a2a` 2-px outlines, solid offset shadows in the role colour, mono uppercase title tabs; titles in Unbounded (bigger on the first slide), text in Golos, maths and code in JetBrains Mono **with ligatures off** (they turn `>=` `==` `!=` into single glyphs).
 - The slide is 960×540, scaled to fit the lesson area — shrink, never scroll. Text in a box shrinks to fit.
