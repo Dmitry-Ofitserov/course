@@ -10,7 +10,6 @@ const file = process.argv[2], out = process.argv[3], only = process.argv[4];
   p.on('console', (m) => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
   await p.goto('file://' + file);
   await p.waitForTimeout(1500);
-  await p.check('#free');
   await p.waitForTimeout(300);
   const tabs = await p.$$eval('#tabs button', (bs) => bs.map((x) => x.dataset.k));
   for (const k of tabs) {
@@ -53,6 +52,8 @@ const file = process.argv[2], out = process.argv[3], only = process.argv[4];
         if (!hit) break;
         await p.waitForTimeout(900);
       }
+      const stuck = await p.evaluate((i) => { const b = document.querySelector('[data-seg="' + i + '"]'); return b.classList.contains('qz') && !b.classList.contains('d') && !!document.querySelector('.slide .qt'); }, i);
+      if (stuck) { console.log(k + ' step ' + (i + 1) + ': quiz answered but the step stays locked'); errs.push(k + ' step ' + (i + 1) + ' locked'); }
       const bad = await p.evaluate(() => {
         const s = document.querySelector('.slide'), r = [];
         s.querySelectorAll('.pn').forEach((pn) => {

@@ -13,7 +13,8 @@ var LESSONS = [
   { key: '15a2-and', title: 'Поразрядная конъюнкция &', tags: ['Поразрядная конъюнкция (&)'] }
 ];
 var ARROW = '<path d="M89 46v16M82 55l7 8 7-8" fill="none" stroke="#141a2a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
-function pending(st) { return function () { return st.done; }; }
+// читаем состояние при вызове: при загрузке прогресса объекты состояния подменяются
+function pending(S, k) { return function () { return !!S[k].done; }; }
 function mark(t) { return '<mark>' + t + '</mark>'; }
 
 /* ================= Урок 1: две переменные ================= */
@@ -232,9 +233,9 @@ LESSONS[0].steps = [
   { name: 'Обзор', build: a1 },
   { name: 'Пара чисел', build: a2 },
   { name: 'Все пары', build: a3 },
-  { name: 'Двигаем A', build: a4, done: pending(S1.pick) },
+  { name: 'Двигаем A', build: a4, done: pending(S1, 'pick') },
   { name: 'Вложенные циклы', build: a5 },
-  { name: 'Угадайте', build: a5g, done: pending(S1.g1) },
+  { name: 'Угадайте', build: a5g, done: pending(S1, 'g1') },
   { name: 'Два for', build: a6 },
   { name: 'Программа', build: a7 },
   { name: 'До 300', build: a8 },
@@ -354,8 +355,8 @@ LESSONS[1].steps = [
   { name: 'Обзор', build: b1 },
   { name: 'Слова условия', build: b2 },
   { name: 'Ноль меняет ответ', build: b3 },
-  { name: 'Угадайте', build: b4, done: pending(S2.g1) },
-  { name: 'Угадайте', build: b5, done: pending(S2.g2) },
+  { name: 'Угадайте', build: b4, done: pending(S2, 'g1') },
+  { name: 'Угадайте', build: b5, done: pending(S2, 'g2') },
   { name: 'Итоги', build: b6, done: function () { return LESSONS[1].fin; } }
 ];
 
@@ -535,10 +536,10 @@ LESSONS[2].steps = [
   { name: 'Обзор', build: c1 },
   { name: 'Остаток', build: c2 },
   { name: 'ДЕЛ в Python', build: c3 },
-  { name: 'Угадайте', build: c4, done: pending(S3.g1) },
+  { name: 'Угадайте', build: c4, done: pending(S3, 'g1') },
   { name: 'A = 4', build: c5 },
-  { name: 'Наибольшее A', build: c6, done: pending(S3.pick) },
-  { name: 'Угадайте', build: c7, done: pending(S3.g2) },
+  { name: 'Наибольшее A', build: c6, done: pending(S3, 'pick') },
+  { name: 'Угадайте', build: c7, done: pending(S3, 'g2') },
   { name: 'Программа', build: c8 },
   { name: 'Определения', build: c9 },
   { name: 'Итоги', build: c10, done: function () { return LESSONS[2].fin; } }
@@ -643,8 +644,8 @@ LESSONS[3].steps = [
   { name: 'Обзор', build: d1 },
   { name: 'x ∈ B', build: d2 },
   { name: 'В Python', build: d3 },
-  { name: 'Угадайте', build: d4, done: pending(S4.g1) },
-  { name: 'Наименьшее A', build: d5, done: pending(S4.pick) },
+  { name: 'Угадайте', build: d4, done: pending(S4, 'g1') },
+  { name: 'Наименьшее A', build: d5, done: pending(S4, 'pick') },
   { name: 'Программа', build: d6 },
   { name: 'Итоги', build: d7, done: function () { return LESSONS[3].fin; } }
 ];
@@ -790,10 +791,10 @@ LESSONS[4].state = S5;
 LESSONS[4].steps = [
   { name: 'Обзор', build: e1 },
   { name: 'Разряды', build: e2 },
-  { name: 'Угадайте', build: e3, done: pending(S5.g1) },
+  { name: 'Угадайте', build: e3, done: pending(S5, 'g1') },
   { name: 'x & 5 ≠ 0', build: e4 },
-  { name: 'Угадайте', build: e5, done: pending(S5.g2) },
-  { name: 'Наименьшее A', build: e6, done: pending(S5.pick) },
+  { name: 'Угадайте', build: e5, done: pending(S5, 'g2') },
+  { name: 'Наименьшее A', build: e6, done: pending(S5, 'pick') },
   { name: 'Программа', build: e7 },
   { name: 'Определения', build: e8 },
   { name: 'Итоги', build: e9, done: function () { return LESSONS[4].fin; } }
