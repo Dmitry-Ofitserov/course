@@ -461,10 +461,9 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
 .gr .dsel { outline: none; stroke: var(--blue) !important; stroke-width: 3.5 !important; }
 .gr text.dsel { fill: var(--blue) !important; stroke: none !important; font-weight: 800; font-size: 16px; }
 .rows .cl.sel { stroke: var(--blue); stroke-width: 3.5; }
-.sbtn .left { margin-left: 8px; padding: 1px 7px; border-radius: 6px; background: var(--ink); color: #fff; font: 700 11px/16px "JetBrains Mono", monospace; }
-.sbtn.stepb { background: #fff3c9; box-shadow: 4px 4px 0 #e0a800; animation: nudge 1.6s ease-in-out infinite; }
-@keyframes nudge { 0%, 100% { transform: none; } 50% { transform: translateY(-2px); } }
 .qt.wide { height: auto; min-height: 36px; padding: 4px 8px; font-size: .95em; line-height: 1.25; white-space: normal; }
+.sbtn.stepb { background: #fff3c9; box-shadow: 4px 4px 0 #e0a800; justify-content: flex-start; padding: 0 58px 0 18px; white-space: nowrap; }
+.sbtn .clk { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 38px; height: 24px; border-radius: 6px; background: var(--ink); color: #fff; font: 700 14px/24px "JetBrains Mono", monospace; text-align: center; font-variant-numeric: tabular-nums; }
 </style>
 
 <main class="page-wrap">
@@ -1094,6 +1093,12 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       await Promise.all(tos.map(function (t) { return flyText(c, s, from, t, html, cls, ms); }));
     } finally { all.forEach(function (e) { e.classList.remove('dsel'); }); }
   }
+  // уже показанный перенос: только подсветка — откуда и куда
+  async function glow(c, els, ms) {
+    if (c.instant) return;
+    els.forEach(function (e) { e.classList.add('dsel'); });
+    try { await wait(c, ms || 650); } finally { els.forEach(function (e) { e.classList.remove('dsel'); }); }
+  }
   function cellFly(c, s, from, to, v, math, ms) { return drag(c, s, from, to, v ? (math ? 'истина' : 'True') : (math ? 'ложь' : 'False'), 'flyv ' + (v ? 't' : 'f'), ms || 450); }
   // пошаговое проигрывание: кнопка называет следующую часть, нажатие её играет
   function stepper(btn, total) {
@@ -1101,9 +1106,9 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     var f = async function (c, label) {
       if (c.instant) return;
       var orig = btn.onclick;
-      btn.innerHTML = PLAY + '<span>' + label + '</span><span class="left">ещё ' + left-- + '</span>'; btn.disabled = false; btn.classList.add('stepb');
+      btn.innerHTML = PLAY + '<span>' + label + '</span><span class="clk">×' + left-- + '</span>'; btn.disabled = false; btn.classList.add('stepb');
       await new Promise(function (res) { btn.onclick = function () { res(); }; });
-      btn.onclick = orig; btn.disabled = true; btn.classList.remove('stepb');
+      btn.onclick = orig; btn.disabled = true; btn.classList.remove('stepb'); btn.innerHTML = PLAY + '<span>' + label + '</span>';
       if (!c.alive()) throw STOP;
     };
     f.reset = function () { left = total; };
@@ -1153,7 +1158,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       api.clear();
       if (slow && o.srcA) {
         put('A', null); pv('A').classList.add('hit');
-        await drag(c, s, o.srcA, slot('A'), String(A), 'flyv', 550);
+        if (o.known) { put('A', A); await glow(c, [o.srcA, slot('A')]); } else await drag(c, s, o.srcA, slot('A'), String(A), 'flyv', 550);
         pv('A').classList.remove('hit');
         say('На место A в шаблоне встаёт число ' + A + '.');
       }
@@ -1161,7 +1166,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       if (slow) {
         await step(c, 'Подставить x');
         pv('x').classList.add('hit'); pv('x2').classList.add('hit');
-        await drag(c, s, o.srcX, [slot('x'), slot('x2')], String(x), 'flyv', 550);
+        if (o.known) { put('x', x); put('x2', x); await glow(c, [o.srcX, slot('x'), slot('x2')]); } else await drag(c, s, o.srcX, [slot('x'), slot('x2')], String(x), 'flyv', 550);
         pv('x').classList.remove('hit'); pv('x2').classList.remove('hit');
       }
       put('x', x); put('x2', x);
@@ -1397,7 +1402,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
   function v3(s) {
     hd(s, 'Подставим A = 8', 'Возьмём A = 8 и проверим каждое x: подставим числа в шаблон, посчитаем, покрасим клетку.');
     var sub = subst(CP(s), 12, 30); sub.A = 8;
-    var btn = BTN(s, 'Подставить A');
+    var btn = BTN(s, 'Подставить A', null, null, 300);
     var nt = NOTE(s, '', 'План', 'Сначала подставим A = 8, потом по очереди x = 1, 2, 3, … Первое x разберём по шагам.');
     var row = rowsView(LP(s), ONE).add(0, 8);
     var step = stepper(btn, 6), say = function (h) { nt.set('key', 'Что происходит', h); };
@@ -1405,9 +1410,9 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       step.reset(); row.setA(8); sub.clear(); nt.set('', 'План', 'Сначала подставим A = 8, потом по очереди x = 1, 2, 3, … Первое x разберём по шагам.');
       for (var x = 1; x <= XN; x++) {
         var first = x === 1, slow = x <= 2 || x === 5 || x === 10;
-        var r = await sub.run(c, s, { x: x, srcX: row.num[x], srcA: first ? row.lab : null, slow: slow, step: first ? step : null, say: first ? say : null });
+        var r = await sub.run(c, s, { x: x, srcX: row.num[x], srcA: first ? row.lab : null, slow: slow, known: !first, step: first ? step : null, say: first ? say : null });
         if (first) await step(c, 'Покрасить клетку');
-        if (slow) await cellFly(c, s, sub.result(), row.cells[x], r, true);
+        if (first) await cellFly(c, s, sub.result(), row.cells[x], r, true); else if (slow) await glow(c, [sub.result(), row.cells[x]]);
         row.upto = x; row.paint();
         if (first) { say('x = 1: истина — клетка зелёная. Остальные x проверим так же.'); await step(c, 'Проверить остальные x'); }
         await wait(c, slow ? 600 : 300);
@@ -1429,8 +1434,8 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       for (var i = 0; i < 2; i++) {
         var r = [r2, r3][i]; r.show(true); sub.A = r.A;
         for (var x = 1; x <= XN; x++) {
-          var slow = x === 1, v = await sub.run(c, s, { x: x, srcX: r.num[x], srcA: r.lab, slow: slow });
-          if (slow) await cellFly(c, s, sub.result(), r.cells[x], v, true);
+          var slow = x === 1, v = await sub.run(c, s, { x: x, srcX: r.num[x], srcA: r.lab, slow: slow, known: true });
+          if (slow) await glow(c, [sub.result(), r.cells[x]]);
           r.upto = x; r.paint();
           if (i === 1 && x === XN - 2) nt.set('good', 'Вывод', 'Чем больше A, тем меньше красных клеток. При <b>A = 17</b> красных нет — истина при любом x ✅');
           await wait(c, slow ? 400 : 170);
@@ -1484,8 +1489,8 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     var qs = body.querySelector('.qts'), fb = body.querySelector('.fb');
     async function check9(c, a) {
       ex.pick(9); ex.set(a, false);
-      await ex.sub.run(c, s, { x: 9, srcX: ex.row.num[9], srcA: ex.row.lab, slow: true });
-      await cellFly(c, s, ex.sub.result(), ex.row.cells[9], a > 16, true);
+      await ex.sub.run(c, s, { x: 9, srcX: ex.row.num[9], srcA: ex.row.lab, slow: true, known: true });
+      await glow(c, [ex.sub.result(), ex.row.cells[9]]);
     }
     [16, 17, 18].forEach(function (v) {
       var b = H('button', 'qt' + (o.tried6[v] ? (v === 17 ? ' yes' : ' no') : ''), String(v), qs); b.type = 'button';
@@ -1581,8 +1586,8 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
         row.setA(a); sub.A = a; strip.cur(a);
         var ok = true;
         for (var x = 1; x <= XN; x++) {
-          var slow = a === 0 && x <= 2, v = await sub.run(c, s, { x: x, srcX: row.num[x], srcA: x === 1 ? row.lab : null, slow: slow });
-          if (slow) await cellFly(c, s, sub.result(), row.cells[x], v, true);
+          var slow = a === 0 && x <= 2, v = await sub.run(c, s, { x: x, srcX: row.num[x], srcA: x === 1 ? row.lab : null, slow: slow, known: true });
+          if (slow) await glow(c, [sub.result(), row.cells[x]]);
           if (!v) ok = false;
           row.upto = x; row.paint();
           await wait(c, slow ? 400 : a === 0 ? 170 : a < 3 ? 70 : 14);
