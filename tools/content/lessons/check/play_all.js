@@ -1,0 +1,77 @@
+// Проходит все шаги всех уроков страницы предпросмотра (tools/content/lessons/preview.sh): играет анимации, отвечает на вопросы, ищет вылезающий текст.
+// docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v $PWD:/w mcr.microsoft.com/playwright:v1.49.0-jammy sh -c 'cd /tmp && npm i playwright@1.49.0 && node /w/play_all.js /w/preview.html /w/shots [ключ урока]'
+const { chromium } = require('playwright');
+const file = process.argv[2], out = process.argv[3], only = process.argv[4];
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 1400, height: 860 } });
+  const errs = [];
+  p.on('pageerror', (e) => { errs.push('PAGEERR ' + e.message); console.log('PAGEERR ' + e.message); });
+  p.on('console', (m) => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
+  await p.goto('file://' + file);
+  await p.waitForTimeout(1500);
+  await p.check('#free');
+  await p.waitForTimeout(300);
+  const tabs = await p.$$eval('#tabs button', (bs) => bs.map((x) => x.dataset.k));
+  for (const k of tabs) {
+    if (only && k !== only) continue;
+    await p.click(`#tabs button[data-k="${k}"]`);
+    await p.waitForTimeout(400);
+    const n = await p.$$eval('[data-seg]', (s) => s.length);
+    for (let i = 0; i < n; i++) {
+      await p.click(`[data-seg="${i}"]`, { force: true });
+      await p.waitForTimeout(800);
+      const t0 = Date.now();
+      while (Date.now() - t0 < 90000) {
+        const st = await p.evaluate(() => {
+          const btn = document.querySelector('.slide .sbtn:not(.sm)');
+          if (!btn) return 'none';
+          if (btn.textContent.includes('Ещё раз')) return 'done';
+          if (!btn.disabled) { btn.click(); return 'clicked'; }
+          return 'busy';
+        });
+        if (st === 'none' || st === 'done') break;
+        await p.waitForTimeout(st === 'clicked' ? 300 : 500);
+      }
+      for (let round = 0; round < 6; round++) {
+        const qs = await p.$$('.slide .qt:not(:disabled)');
+        if (!qs.length) break;
+        let hit = false;
+        for (const q of qs) {
+          try { if (await q.isDisabled()) continue; await q.click(); } catch (e) { hit = true; break; }
+          await p.waitForTimeout(500);
+          for (let w = 0; w < 80; w++) {
+            const busy = await p.evaluate(() => /Проверим|Проверим…/.test((document.querySelector('.slide .fb') || {}).textContent || ''));
+            if (!busy) break;
+            await p.waitForTimeout(500);
+          }
+          await p.waitForTimeout(1500);
+          let yes = true;
+          try { yes = await q.evaluate((e) => !e.isConnected || e.classList.contains('yes')); } catch (e) { yes = true; }
+          if (yes) { hit = true; break; }
+        }
+        if (!hit) break;
+        await p.waitForTimeout(900);
+      }
+      const bad = await p.evaluate(() => {
+        const s = document.querySelector('.slide'), r = [];
+        s.querySelectorAll('.pn').forEach((pn) => {
+          const pr = pn.getBoundingClientRect();
+          pn.querySelectorAll('*').forEach((e) => {
+            const er = e.getBoundingClientRect();
+            if (er.width && getComputedStyle(e).visibility !== 'hidden' && (er.right > pr.right + 2 || er.bottom > pr.bottom + 2 || er.left < pr.left - 2))
+              r.push((pn.querySelector('.tab') || {}).textContent + ' > ' + (e.getAttribute('class') || e.tagName) + ' "' + (e.textContent || '').slice(0, 30) + '" ' + Math.round(er.right - pr.right) + ',' + Math.round(er.bottom - pr.bottom));
+          });
+        });
+        const sr = s.getBoundingClientRect();
+        s.querySelectorAll(':scope > *').forEach((e) => { const er = e.getBoundingClientRect(); if (er.right > sr.right + 2 || er.bottom > sr.bottom + 2) r.push('SLIDE > ' + e.className); });
+        return [...new Set(r)].slice(0, 5);
+      });
+      if (bad.length) console.log(k + ' step ' + (i + 1) + ' overflow: ' + bad.join(' | '));
+      if (bad.length) errs.push(k + ' step ' + (i + 1) + ' overflow: ' + bad.join(' | '));
+      await p.screenshot({ path: `${out}/${k}-${String(i + 1).padStart(2, '0')}.png`, clip: { x: 0, y: 50, width: 1400, height: 800 } });
+    }
+  }
+  console.log(errs.join('\n') || 'no errors');
+  await b.close();
+})();

@@ -5,9 +5,9 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 ## Workflow
 
 1. **Script first, as text** (the cheapest thing to fix): per slide a title, one sentence on what the student sees and does, and the numbers. Check every number by brute force. The tutor edits the script; only then build.
-2. **Build** by copying the golden example and changing its slide functions; keep the engine and the look.
-3. **Check every slide in Playwright**: play each interaction to the end, screenshot, look at it. No console errors, no text out of its box, no scrollbar.
-4. Publish as an artifact (`proposals.md`); save the page into `tools/content/lessons/`.
+2. **Build straight into the app module** (`frontend/src/lessons/taskNN<v><level>.js`, registered in `index.js`) from the shared pieces; keep the engine and the look. No separate mockup page.
+3. **Preview** with `tools/content/lessons/preview.sh <set> out.html` (one page, lesson tabs) and **check every slide**: `tools/content/lessons/check/play_all.js out.html shots/` in the Playwright image plays each step, answers each quiz, and reports overflow and console errors; look at the screenshots.
+4. Publish the preview as an artifact for the tutor; fix the module and republish per remark. Deploy and place the lessons **hidden** (`is_hidden`), the tutor unhides them with the eye in the problem strip.
 
 ## Principles (tutor, 19.11.2026)
 
@@ -86,7 +86,7 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 - Give a box the same `key(el, 'name')` on neighbouring slides and it slides into its new place (`morph`); everything else fades in. Rebuild the previous slide's end state as the next slide's start, so nothing jumps.
 - `overview(s, mark, tiles)` / `review(s, state, items)` make the first and last slides; `hd()` compact header; `subst()` the template → substituted → calculated → result box; `rowsView`/`aStrip` the cells for x and A.
 - Build a new lesson as a module next to `task15a1.js` (import what you need from `engine.js`, end with `export var lessons`), register its prefix in `lessons/index.js`, place it with `PUT /api/interactive-lessons`. Each lesson's `state` object is saved and restored; keep it plain JSON.
-- Without Docker, test in the Windows Edge: `playwright-core` in `C:\Users\Public\pw`, `chromium.launch({ executablePath: msedge.exe })`; the harness `host.html` mounts a lesson module directly.
+- `kit15.js` (task 15 levels 2–3) holds the reusable parts: `ovw` overview with any exam text, `calc` substitution into any template (brackets, computed parts, x/y/z/A slots, fixed column widths), `rowsG` cell rows over any xs, `grid2` pair grid (x right, y up), `stripG` A strip, `sliderQuiz` (slider + answer buttons, a wrong answer is shown on the picture), `rowsPic` (row + one-x substitution), `progRun` (program run with row or grid, `all`/`any`, first or count). Start a new task's lessons from these.
 
 ## Эталоны
 

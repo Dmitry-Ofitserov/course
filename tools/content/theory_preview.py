@@ -21,7 +21,7 @@ def board_css():
     return "\n".join(keep)
 
 
-def page(slides, title, lessons):
+def page(slides, title, lessons, lead="По слайду на урок, у урока «all() и генераторы» два."):
     cards = "".join(
         f'<section class="sl"><header><span class="n">{i + 1}</span><b>{html.escape(s["title"])}</b>'
         f'<span class="grp">{GROUPS.get(s["group"], s["group"])}</span><span class="les">{html.escape(lessons.get(s.get("lesson"), ""))}</span></header>'
@@ -46,7 +46,7 @@ h1 {{ font: 700 24px/1.2 Unbounded, Arial, sans-serif; margin: 0; text-wrap: bal
 .sc {{ position: absolute; left: 0; top: 0; transform-origin: 0 0; }}
 {board_css()}
 </style>
-<main><div><h1>{html.escape(title)}</h1><p class="lead">По слайду на урок, у урока «all() и генераторы» два. Отрисованы тем же renderBoardHtml, что и сайт; на сайте код ещё раскрашивается.</p></div>{cards}</main>
+<main><div><h1>{html.escape(title)}</h1><p class="lead">{html.escape(lead)} Отрисованы тем же renderBoardHtml, что и сайт; на сайте код ещё раскрашивается.</p></div>{cards}</main>
 <script>
 function fit() {{ document.querySelectorAll('.fr').forEach(function (f) {{ f.querySelector('.sc').style.transform = 'scale(' + (f.clientWidth / 720) + ')'; }}); }}
 window.addEventListener('resize', fit); fit();
@@ -57,4 +57,8 @@ if __name__ == "__main__":
     src, out, title = sys.argv[1], sys.argv[2], sys.argv[3]
     lessons = {"15.а.1.1": "Урок 1 · Логические неравенства", "15.а.1.3": "Урок 2 · Как подобрать A вручную?",
                "15.а.1.5": "Урок 3 · Как подобрать A кодом?", "15.а.1.6": "Урок 4 · all() и генераторы"}
-    open(out, "w", encoding="utf-8").write(page(json.load(open(src, encoding="utf-8")), title, lessons))
+    slides = json.load(open(src, encoding="utf-8"))
+    for s in slides:
+        lessons.setdefault(s.get("lesson"), "Урок " + s.get("lesson", "") + " · " + s["title"])
+    args = [sys.argv[4]] if len(sys.argv) > 4 else []
+    open(out, "w", encoding="utf-8").write(page(slides, title, lessons, *args))

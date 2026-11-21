@@ -523,3 +523,22 @@
 .ilesson .agen { position: absolute; display: flex; align-items: center; gap: 6px; }
 .ilesson .agen .slots { display: flex; gap: 4px; }
 .ilesson .chp.sl { position: static; width: 44px; }
+.ilesson .slv { margin-top: 6px; font-size: 12.5px; line-height: 1.4; }
+.ilesson .dots { position: absolute; }
+.ilesson .bitg { position: absolute; display: grid; gap: 6px; font: 700 18px "JetBrains Mono", monospace; }
+.ilesson .bitg .bh { font: 600 11px "Golos Text", Arial, sans-serif; color: var(--grey); text-align: center; align-self: end; }
+.ilesson .bitg .bn { text-align: right; padding-right: 8px; align-self: center; }
+.ilesson .bitg .bc { display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--ink); border-radius: 8px; background: #f6f7f9; transition: background .2s, transform .2s; }
+.ilesson .bitg .bc.one { background: #dbe5ff; }
+.ilesson .bitg .bc.on { background: #fde68a; transform: translateY(-3px); }
+.ilesson .bitg .bc.t { background: #7fdca4; }
+.ilesson .bitg .bc.f { background: #ffb3c1; }
+.ilesson .bitg .bc.off { visibility: hidden; }
+.ilesson .bitg .bline { grid-column: 1 / -1; height: 2px; background: var(--ink); }
+.ilesson .wtab { position: absolute; display: grid; grid-template-columns: 230px 190px 1fr; gap: 10px 14px; align-items: center; font-size: 15px; }
+.ilesson .wtab .wh { font: 600 12px "Golos Text", Arial, sans-serif; color: var(--grey); }
+.ilesson .wtab .wr { opacity: 0; transform: translateX(-12px); transition: opacity .4s, transform .4s; }
+.ilesson .wtab .wr.in { opacity: 1; transform: none; }
+.ilesson .cnt { position: absolute; font: 700 22px "JetBrains Mono", monospace; color: var(--ink); }
+.ilesson .cnt .big { font-size: 30px; }
+.ilesson .errl { color: #f48771; }
