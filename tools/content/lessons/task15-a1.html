@@ -461,6 +461,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
 .gr .dsel { outline: none; stroke: var(--blue) !important; stroke-width: 3.5 !important; }
 .gr text.dsel { fill: var(--blue) !important; stroke: none !important; font-weight: 800; font-size: 16px; }
 .rows .cl.sel { stroke: var(--blue); stroke-width: 3.5; }
+.sbtn .left { margin-left: 8px; padding: 1px 7px; border-radius: 6px; background: var(--ink); color: #fff; font: 700 11px/16px "JetBrains Mono", monospace; }
 .sbtn.stepb { background: #fff3c9; box-shadow: 4px 4px 0 #e0a800; animation: nudge 1.6s ease-in-out infinite; }
 @keyframes nudge { 0%, 100% { transform: none; } 50% { transform: translateY(-2px); } }
 .qt.wide { height: auto; min-height: 36px; padding: 4px 8px; font-size: .95em; line-height: 1.25; white-space: normal; }
@@ -1095,15 +1096,18 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
   }
   function cellFly(c, s, from, to, v, math, ms) { return drag(c, s, from, to, v ? (math ? 'истина' : 'True') : (math ? 'ложь' : 'False'), 'flyv ' + (v ? 't' : 'f'), ms || 450); }
   // пошаговое проигрывание: кнопка называет следующую часть, нажатие её играет
-  function stepper(btn) {
-    return async function (c, label) {
+  function stepper(btn, total) {
+    var left = total;
+    var f = async function (c, label) {
       if (c.instant) return;
       var orig = btn.onclick;
-      btn.innerHTML = PLAY + '<span>' + label + '</span>'; btn.disabled = false; btn.classList.add('stepb');
+      btn.innerHTML = PLAY + '<span>' + label + '</span><span class="left">ещё ' + left-- + '</span>'; btn.disabled = false; btn.classList.add('stepb');
       await new Promise(function (res) { btn.onclick = function () { res(); }; });
       btn.onclick = orig; btn.disabled = true; btn.classList.remove('stepb');
       if (!c.alive()) throw STOP;
     };
+    f.reset = function () { left = total; };
+    return f;
   }
 
   /* ---------- подстановка: строки стоят знак под знаком, каждая вырастает из предыдущей ---------- */
@@ -1343,7 +1347,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     hd(s, 'Какие x нужно проверить?', 'В уроке 1 x мог быть любым числом. А что сказано в этом задании?');
     var cp = CP(s, 'В задании'), t = txt(cp, '…выражение истинно при любом <span class="hm">целом положительном</span> x.', 34);
     t.style.fontSize = '19px';
-    var btn = BTN(s, 'Читаем задание');
+    var btn = BTN(s, 'Показать');
     var NOTE1 = 'В уроке 1 x мог быть любым: 2,5, 0, −1 — парабола есть при каждом. Поэтому мы красили всю прямую целиком.';
     var nt = NOTE(s, '', 'Урок 1', NOTE1);
     var lp = LP(s, 'Какие x проверяем');
@@ -1371,20 +1375,19 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     }
     function start() { axis.setAttribute('opacity', 1); odd.setAttribute('opacity', 0); grow(0, 0); cap.textContent = 'Урок 1: подходит любое x'; t.querySelector('.hm').classList.remove('on'); nt.set('', 'Урок 1', NOTE1); }
     start();
-    var step = stepper(btn);
     return { btn: btn, play: async function (c) {
       start();
       t.querySelector('.hm').classList.add('on');
       nt.set('key', 'Читаем', 'А здесь сказано: при любом <b>целом положительном</b> x. Значит, x — это только 1, 2, 3, …');
-      await step(c, 'Убрать лишние x');
+      await wait(c, 2200);
       cap.textContent = 'Дробные, ноль и отрицательные — не проверяем';
       odd.setAttribute('opacity', 1);
       nt.set('key', 'Лишние x', '2,5 — не целое, 0 и −1 — не положительные. Их проверять не нужно.');
-      await step(c, 'Что остаётся?');
+      await wait(c, 2200);
       cap.textContent = 'Остаются x = 1, 2, 3, …';
       for (var v = 1; v <= XN; v++) { cells[v].setAttribute('opacity', 1); await wait(c, 110); }
       nt.set('key', 'Остаются', 'Остаются отдельные числа 1, 2, 3, … Между ними проверять нечего — каждое x проверим по отдельности.');
-      await step(c, 'Как это нарисовать?');
+      await wait(c, 2400);
       odd.setAttribute('opacity', 0);
       await tween(c, 900, function (k) { grow(ease(k)); axis.setAttribute('opacity', 1 - 0.85 * k); });
       cap.textContent = 'Каждое x — своя клетка';
@@ -1397,9 +1400,9 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     var btn = BTN(s, 'Подставить A');
     var nt = NOTE(s, '', 'План', 'Сначала подставим A = 8, потом по очереди x = 1, 2, 3, … Первое x разберём по шагам.');
     var row = rowsView(LP(s), ONE).add(0, 8);
-    var step = stepper(btn), say = function (h) { nt.set('key', 'Что происходит', h); };
+    var step = stepper(btn, 6), say = function (h) { nt.set('key', 'Что происходит', h); };
     return { btn: btn, play: async function (c) {
-      row.setA(8); sub.clear(); nt.set('', 'План', 'Сначала подставим A = 8, потом по очереди x = 1, 2, 3, … Первое x разберём по шагам.');
+      step.reset(); row.setA(8); sub.clear(); nt.set('', 'План', 'Сначала подставим A = 8, потом по очереди x = 1, 2, 3, … Первое x разберём по шагам.');
       for (var x = 1; x <= XN; x++) {
         var first = x === 1, slow = x <= 2 || x === 5 || x === 10;
         var r = await sub.run(c, s, { x: x, srcX: row.num[x], srcA: first ? row.lab : null, slow: slow, step: first ? step : null, say: first ? say : null });
@@ -1746,11 +1749,10 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     ]);
     st.reset();
     var btn = BTN(s, 'Посчитать', 616, 96, 220);
-    var nt = NOTE(s, '', 'Шаг', 'Каждое нажатие — один шаг вычисления.', [616, 166, 312, 230]);
-    var step = stepper(btn);
+    var nt = NOTE(s, '', 'Шаг', 'Считаем по одной части за раз.', [616, 166, 312, 230]);
     return { btn: btn, play: async function (c) {
       st.reset();
-      await st.run(c, 900, step, function (h) { nt.set('key', 'Шаг', h); });
+      await st.run(c, 1300, null, function (h) { nt.set('key', 'Шаг', h); });
       nt.set('good', 'Вывод', 'and истинно, только если истинны <b>все</b> части. Хоть одна ложная — и всё выражение ложно.');
     } };
   }
