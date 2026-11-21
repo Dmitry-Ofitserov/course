@@ -67,6 +67,7 @@ KNOWN_TABLES = {
     "users", "lessons", "lesson_tasks", "lesson_tests", "lesson_custom_problems", "student_goals", "user_progress",
     "user_solutions", "submission_log", "test_answers", "test_submissions", "test_user_solutions",
     "course_settings", "task_answer_counts", "score_conversion", "usage_sessions", "usage_hours",
+    "interactive_lessons", "interactive_lesson_tags", "interactive_lesson_progress",
 }
 
 LOCK = asyncio.Lock()
@@ -116,6 +117,8 @@ def entries_for(key: str) -> list[Entry]:
             Entry("tags", f"topic_id IN ({TASK_TOPICS})", (position,)),
             Entry("topics_has_task_tree", f"task_tree_id IN ({SUBTREE})", (position,)),
             Entry("tags_has_task_tree", f"task_tree_id IN ({SUBTREE})", (position,)),
+            Entry("interactive_lessons", f"variation_id IN ({SUBTREE})", (position,)),
+            Entry("interactive_lesson_tags", f"lesson_id IN (SELECT id FROM interactive_lessons WHERE variation_id IN ({SUBTREE}))", (position,)),
             Entry("task_cards", "task_id = $1", (arg,), columns=["task_id", "title"], update_only=True),
             Entry(
                 "info_tooltips",
@@ -168,6 +171,7 @@ def entries_for(key: str) -> list[Entry]:
             Entry("test_answers", "user_id = $1", by_user),
             Entry("test_submissions", "user_id = $1", by_user),
             Entry("test_user_solutions", "user_id = $1", by_user),
+            Entry("interactive_lesson_progress", "user_id = $1", by_user),
             Entry("usage_sessions", "user_id = $1 AND guest_number IS NULL", by_user),
             Entry("usage_hours", "session_id IN (SELECT id FROM usage_sessions WHERE user_id = $1 AND guest_number IS NULL)", by_user),
         ]

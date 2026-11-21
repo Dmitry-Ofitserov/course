@@ -26,6 +26,7 @@ export default function ProblemPageClient({
     const searchParams = useSearchParams();
     const problemPosition = parseInt(searchParams.get('problem') || '1');
     const attemptParam = searchParams.get('attempt');
+    const lessonParam = searchParams.get('lesson');
 
     useEffect(() => {
         const level4 = [parseInt(id), parseInt(VariationOrder), parseInt(level), problemPosition];
@@ -40,12 +41,14 @@ export default function ProblemPageClient({
             level: parseInt(level),
             problem: problemPosition,
             attempt: attemptParam ? parseInt(attemptParam) : null,
+            lesson: lessonParam,
         };
         const href = (target: Partial<ProblemLocation>) => {
-            const next = { ...loc, attempt: null, ...target };
+            const next = { ...loc, attempt: null, lesson: null, ...target };
             const taskPart = next.task === loc.task ? id : String(next.task);
             const attemptPart = next.attempt != null ? `&attempt=${next.attempt}` : '';
-            return `/tasks/${taskPart}/variations/${next.variation}/levels/${next.level}?problem=${next.problem}${attemptPart}`;
+            const lessonPart = next.lesson ? `&lesson=${encodeURIComponent(next.lesson)}` : '';
+            return `/tasks/${taskPart}/variations/${next.variation}/levels/${next.level}?problem=${next.problem}${attemptPart}${lessonPart}`;
         };
         return {
             loc,
@@ -55,7 +58,7 @@ export default function ProblemPageClient({
             go: (target, replace = false) => navigate(router, href(target), replace),
             changed: () => {},
         };
-    }, [id, VariationOrder, level, problemPosition, attemptParam, router]);
+    }, [id, VariationOrder, level, problemPosition, attemptParam, lessonParam, router]);
 
     return (
         <ProblemPlaceContext.Provider value={place}>

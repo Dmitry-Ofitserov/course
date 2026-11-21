@@ -1,0 +1,525 @@
+/* Интерактивные уроки: всё под .ilesson, чтобы не задеть стили сайта. Слайд 960×540 масштабируется в рамку. */
+.ilesson { position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; color: var(--text); font: 500 14px/1.25 Inter, system-ui, sans-serif; box-sizing: border-box; }
+.ilesson *, .ilesson *::before, .ilesson *::after { box-sizing: border-box; }
+.ilesson button { font-family: inherit; }
+.ilesson * { box-sizing: border-box; }
+.ilesson {
+  --bg-light: hsl(0 0% 100%); --bg-dark: hsl(0 0% 90%); --bg-super-dark: hsl(0 0% 70%);
+  --success-dark: hsl(146 79% 50%); --success: hsl(146 79% 75%); --success-light: hsl(146 79% 95%); --success-text: hsl(146 72% 32%);
+  --warning-dark: hsl(348 85% 50%); --warning: hsl(348 85% 70%); --warning-light: hsl(348 85% 90%);
+  --bronze-dark: #CB7640; --bronze: #FDF2D6; --bronze-light: #FEF8EA;
+  --silver-dark: #6B8FBF; --silver: #ECF9EE; --silver-light: #F5FCF6;
+  --gold-dark: #F5BF03; --gold: #FFE794; --gold-light: #FFF3C9;
+  --lesson-dark: hsl(44 96% 52%); --lesson: hsl(50 100% 78%); --lesson-light: hsl(50 100% 93%); --lesson-text: hsl(38 90% 30%);
+  --type-color: hsl(223 100% 88%); --type-color-dark: hsl(223 100% 80%); --type-color-light: hsl(223 100% 95%);
+  --text: hsl(0 0% 15%); --text-muted: hsl(0 0% 40%);
+  --navy: #16345b; --teal: #2bb3a0; --pbl: hsl(0 0% 76%);
+}
+.ilesson button { font-family: inherit; }
+.ilesson .side { width: 60px; background: #fff; border-right: 1px solid #e5e7eb; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 14px; flex: none; }
+.ilesson .side i { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: #4b5563; }
+.ilesson .side i.on { background: #dcfce7; color: #16a34a; }
+.ilesson .side svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ilesson .col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ilesson .top { height: 48px; background: #fff; border-bottom: 1px solid #e5e7eb; display: flex; align-items: center; gap: 12px; padding: 0 16px 0 18px; flex: none; }
+.ilesson .chip1 { border: 1px solid #e5e7eb; border-radius: 8px; padding: 2px 10px; font-size: 11px; color: #6b7280; width: 150px; line-height: 1.2; }
+.ilesson .chip1 b { display: block; font-weight: 500; font-size: 12px; color: #374151; }
+.ilesson .pbarw { flex: 1; }
+.ilesson .top .ptrack { height: 26px; font: 700 18px/1 Inter, sans-serif; }
+.ilesson .score { font-weight: 600; font-size: 16px; }
+.ilesson .mini { background: #f3f4f6; border-radius: 8px; padding: 4px 12px; font-size: 11px; text-align: center; color: #4b5563; line-height: 1.25; }
+.ilesson .content { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 6px 24px 16px; }
+.ilesson .strip { display: flex; gap: 12px; height: 56px; align-items: center; flex: none; }
+.ilesson .back { width: 40px; height: 40px; border-radius: 10px; flex: none; background: var(--type-color); border: 1px solid var(--type-color-dark); display: grid; place-items: center; color: #1f2937; cursor: pointer; }
+.ilesson .back svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.ilesson .levels { flex: 1; min-width: 0; height: 56px; display: flex; align-items: center; gap: 10px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding-top: 6px; }
+.ilesson .lv { display: flex; height: 46px; flex: none; }
+.ilesson .lv .nm { display: flex; gap: 6px; padding: 5px 6px; align-items: center; background: var(--bg-light); border: 2px solid var(--pbl); border-right: 0; border-radius: 8px 0 0 8px; }
+.ilesson .lv .ct { display: flex; gap: 6px; padding: 5px 6px; align-items: center; border: 2px solid; border-radius: 0 8px 8px 0; }
+.ilesson .lv .ct .pb { border-color: var(--bg-super-dark); }
+.ilesson .pb { width: 32px; height: 32px; border-radius: 6px; border: 2px solid var(--pbl); background: var(--bg-light); display: grid; place-items: center; font-size: 13px; font-weight: 500; position: relative; flex: none; cursor: pointer; padding: 0; color: var(--text); }
+.ilesson .pb.les { border: 0; background: none; border-radius: 0; }
+.ilesson .pb.les svg.shape { width: 32px; height: 28.8px; display: block; overflow: visible; }
+.ilesson .pb .cur { position: absolute; left: 50%; top: -13px; transform: translateX(-50%); width: 15px; height: 14px; }
+.ilesson .pb.les .cur { top: -11px; }
+.ilesson .pb:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+.ilesson .lsep { width: 2px; height: 26px; background: var(--pbl); border-radius: 1px; margin: 0 1px; flex: none; }
+.ilesson .hdr { height: 56px; width: 428px; display: flex; border-radius: 14px; background: var(--type-color-light); border: 1px solid var(--type-color-dark); flex: none; overflow: hidden; }
+.ilesson .hdr .num { width: 64px; background: var(--type-color); display: grid; place-items: center; font: 700 24px/1 Inter, sans-serif; letter-spacing: -.02em; flex: none; }
+.ilesson .hdr .rows { flex: 1; min-width: 0; padding: 5px 8px; display: flex; flex-direction: column; gap: 4px; justify-content: center; }
+.ilesson .vnav { display: flex; gap: 3px; padding: 5px 5px 5px 0; flex: none; }
+.ilesson .vb { width: 24px; border: 1px solid var(--type-color-dark); background: var(--type-color); border-radius: 8px; display: grid; place-items: center; color: #1f2937; padding: 0; }
+.ilesson .vb svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ilesson .ptrack { position: relative; overflow: hidden; border-radius: 999px; background: var(--bg-dark); box-shadow: inset 0 1px 2px hsl(0 0% 0% / .16); flex: none; }
+.ilesson .ptrack .lab { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; color: var(--success-text); white-space: nowrap; transform: translateY(.055em); }
+.ilesson .ptrack.mid .lab { justify-content: center; }
+.ilesson .hdr .ptrack { font: 600 12.5px/1 Inter, sans-serif; }
+.ilesson .hdr .ptrack.t { height: 22px; }
+.ilesson .hdr .ptrack.v { height: 19px; font-weight: 500; font-size: 12px; }
+.ilesson .pfill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 999px; background: var(--success-dark); }
+.ilesson .work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 10px 46px; }
+.ilesson .work.open { grid-template-columns: minmax(0, 1.12fr) 14px minmax(0, 1fr); }
+.ilesson .grip { display: grid; place-items: center; }
+.ilesson .work.open .grip { cursor: col-resize; }
+.ilesson .work.open .grip i { width: 4px; height: 46px; border-radius: 2px; background: #cbd0d7; }
+.ilesson .left { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+.ilesson .card { background: #fff; border-radius: 12px; border: 1px solid #c3c9d3; box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.ilesson .cardbox { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.ilesson .first { display: flex; align-items: center; gap: 10px; height: 34px; flex: none; background: var(--type-color-light); padding-right: 12px; }
+.ilesson .tabs { display: flex; height: 34px; flex: none; }
+.ilesson .tabs button { border: 0; background: transparent; padding: 0 12px; display: grid; place-items: center; color: #111; }
+.ilesson .tabs button.on { background: var(--type-color); }
+.ilesson .tabs svg, .ilesson .ic svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ilesson .first .ttl { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ilesson .first .les-chip { font-size: 12px; font-weight: 600; color: var(--lesson-text); background: var(--lesson-light); border: 1.5px solid var(--lesson-dark); border-radius: 8px; padding: 2px 8px; white-space: nowrap; }
+.ilesson .first .sp { flex: 1; }
+.ilesson .code-no { font: 600 14px "JetBrains Mono", monospace; letter-spacing: -.02em; }
+.ilesson .lesson { flex: 1; min-height: 0; padding: 10px 14px; display: flex; }
+.ilesson .stage { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.ilesson .slide { --ink: #141a2a; --body: #2a3142; --grey: #566076; --blue: #2f5bd3; --green: #147b40; --green2: #1eb861; --red: #e11d48; --red2: #ee2b54; --yel: #f5bf03; --amber: #d48a00;
+  position: absolute; left: 0; top: 0; width: 960px; height: 540px; transform-origin: 0 0; background: #fff; color: var(--ink);
+  font: 400 15px/1.5 "Golos Text", Arial, sans-serif; font-variant-ligatures: none; }
+.ilesson .slide b { font-weight: 700; }
+.ilesson .s-title { position: absolute; left: 32px; top: 24px; right: 32px; font: 700 24px/1.2 Unbounded, Arial, sans-serif; letter-spacing: -.005em; text-wrap: balance; }
+.ilesson .s-title.big { top: 30px; font-size: 34px; }
+.ilesson .s-lead { position: absolute; left: 32px; top: 72px; width: 896px; color: var(--body); font-size: 15.5px; text-wrap: pretty; }
+.ilesson .s-lead.big { top: 92px; font-size: 17px; width: 860px; }
+.ilesson .m { font: 700 .95em "JetBrains Mono", monospace; white-space: nowrap; }
+.ilesson .pn { position: absolute; border: 2px solid var(--ink); border-radius: 16px; background: #fff; box-shadow: 6px 6px 0 var(--ink); }
+.ilesson .pn.key { background: #e4ebfd; box-shadow: 6px 6px 0 var(--blue); }
+.ilesson .pn.good { background: #e3f7ea; box-shadow: 6px 6px 0 var(--green2); }
+.ilesson .pn.bad { background: #ffe6eb; box-shadow: 6px 6px 0 var(--red2); }
+.ilesson .pn.warn { background: #fff3c9; box-shadow: 6px 6px 0 #e0a800; }
+.ilesson .pn > .tab { position: absolute; left: 14px; top: -14px; height: 24px; padding: 0 8px; border: 2px solid var(--ink); border-radius: 8px; background: var(--ink); color: #fff;
+  font: 700 13px/20px "JetBrains Mono", monospace; text-transform: uppercase; white-space: nowrap; z-index: 1; }
+.ilesson .pn.key > .tab { background: var(--blue); }
+.ilesson .pn.good > .tab { background: var(--green); }
+.ilesson .pn.bad > .tab { background: var(--red); }
+.ilesson .pn.warn > .tab { background: var(--yel); color: var(--ink); }
+.ilesson .pn .txt { position: absolute; left: 16px; right: 16px; top: 20px; color: var(--body); font-size: 14.5px; line-height: 1.5; text-wrap: pretty; }
+.ilesson .pn .eq { position: absolute; left: 0; right: 0; top: 8px; bottom: 0; display: flex; align-items: center; justify-content: center; font: 700 19px "JetBrains Mono", monospace; white-space: nowrap; }
+.ilesson .pn .eq.sm { font-size: 16px; }
+.ilessonear { opacity: 0; transform: translateY(10px); transition: opacity .45s, transform .45s; pointer-events: none; }
+.ilessonear.in { opacity: 1; transform: none; pointer-events: auto; }
+.ilesson .sbtn { position: absolute; height: 48px; border: 2px solid var(--ink); border-radius: 12px; background: #e4ebfd; box-shadow: 4px 4px 0 var(--blue); color: var(--ink);
+  font: 700 16px "Golos Text", Arial, sans-serif; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: transform .08s, box-shadow .08s; }
+.ilesson .sbtn:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--blue); }
+.ilesson .sbtn:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--blue); }
+.ilesson .sbtn:disabled { opacity: .5; cursor: default; }
+.ilesson .sbtn:focus-visible, .ilesson .tile:focus-visible, .ilesson .tg:focus-visible, .ilesson .qt:focus-visible, .ilesson .thumb:focus-visible { outline: 3px solid var(--yel); outline-offset: 3px; }
+.ilesson .sbtn svg { width: 14px; height: 14px; fill: currentColor; }
+.ilesson .ph { display: inline-grid; place-items: center; min-width: 34px; height: 32px; padding: 0 4px; border: 2px dashed #a3abbb; border-radius: 8px; vertical-align: middle; color: var(--ink); background: #fff; transition: background .2s, border-color .2s; }
+.ilesson .ph.on { border: 2px solid var(--ink); background: #dbe5ff; }
+.ilesson .ph.res.on { background: #fde68a; }
+.ilesson .ph.zero.on { background: #bdeccd; }
+.ilesson .fly { position: absolute; z-index: 20; display: grid; place-items: center; font: 700 16px "JetBrains Mono", monospace; border: 2px solid var(--ink); border-radius: 8px; background: #fde68a; box-shadow: 3px 3px 0 var(--ink); pointer-events: none; }
+.ilesson .fly.x { background: #dbe5ff; }
+.ilesson .pop { animation: il-pop .35s ease both; }
+@keyframes il-pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: none; } }
+@keyframes il-shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.ilesson .bt { position: absolute; display: grid; border: 2px solid var(--ink); border-radius: 10px; box-shadow: 4px 4px 0 var(--ink); background: #fff; overflow: hidden; }
+.ilesson .bt > div { height: 28px; display: grid; place-items: center; font: 700 14px "JetBrains Mono", monospace; border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); transition: background .2s; }
+.ilesson .bt > div.r { border-right: 0; }
+.ilesson .bt > div.b { border-bottom: 0; }
+.ilesson .bt > div.h { background: var(--ink); color: #fff; font-size: 13px; }
+.ilesson .bt > div.hl { background: #dbe5ff; }
+.ilesson .bt > div.g { background: #bdeccd; }
+.ilesson .bt > div.y { background: #fff3c9; }
+.ilesson .gr { position: absolute; overflow: visible; }
+.ilesson .gr text { font: 700 11px "JetBrains Mono", monospace; fill: var(--grey); dominant-baseline: central; }
+.ilesson .gr .gl { stroke: #e6e9f0; stroke-width: 1; }
+.ilesson .gr .ax { stroke: var(--ink); stroke-width: 2; }
+.ilesson .gr .cv { fill: none; stroke: var(--blue); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.ilesson .gr .cv0 { fill: none; stroke: var(--ink); stroke-width: 3; }
+.ilesson .gr .ghost { fill: none; stroke: var(--grey); stroke-width: 1.6; stroke-dasharray: 6 5; }
+.ilesson .gr .dt { fill: #fff; stroke: var(--ink); stroke-width: 2; }
+.ilesson .gr .dt.z { fill: var(--green2); }
+.ilesson .gr .proj { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.ilesson .gr .lab { font-size: 12px; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.ilesson .gr .band { stroke: var(--ink); stroke-width: 1.5; }
+.ilesson .gr .open { fill: #fff; stroke: var(--ink); stroke-width: 2.5; }
+.ilesson .tile { position: absolute; border: 2px solid var(--ink); border-radius: 16px; background: #fff; box-shadow: 6px 6px 0 var(--ink); cursor: pointer; padding: 0; text-align: left; color: var(--ink); font: inherit; transition: transform .1s, box-shadow .1s; }
+.ilesson .tile:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--ink); }
+.ilesson .tile > .tab { position: absolute; left: 14px; top: -14px; height: 24px; padding: 0 9px; border: 2px solid var(--ink); border-radius: 8px; background: var(--ink); color: #fff; font: 700 13px/20px "JetBrains Mono", monospace; }
+.ilesson .tile svg.ig { position: absolute; left: 12px; top: 22px; width: 178px; height: 138px; }
+.ilesson .tile .tt { position: absolute; left: 16px; right: 14px; top: 172px; font: 700 17px/1.25 "Golos Text", Arial, sans-serif; text-wrap: balance; }
+.ilesson .tile .td { position: absolute; left: 16px; right: 14px; top: 222px; font-size: 14px; line-height: 1.45; color: var(--body); }
+.ilesson .ig .a { stroke: var(--ink); stroke-width: 2.5; fill: none; stroke-linecap: round; }
+.ilesson .ig .c { stroke: var(--blue); stroke-width: 3.5; fill: none; stroke-linecap: round; }
+.ilesson .ig .d { stroke: var(--grey); stroke-width: 2; fill: none; stroke-dasharray: 5 4; }
+.ilesson .ig .g { fill: #7fdca4; stroke: var(--ink); stroke-width: 1.5; }
+.ilesson .ig .r { fill: #ffb3c1; stroke: var(--ink); stroke-width: 1.5; }
+.ilesson .ig .p { fill: var(--green2); stroke: var(--ink); stroke-width: 2; }
+.ilesson .ig text { font: 700 13px "JetBrains Mono", monospace; fill: var(--ink); dominant-baseline: central; }
+.ilesson .tgs { position: absolute; left: 16px; right: 16px; top: 22px; display: flex; gap: 8px; }
+.ilesson .tg { flex: 1; height: 34px; border: 2px solid var(--ink); border-radius: 9px; background: #fff; font: 700 15px "Golos Text", Arial, sans-serif; cursor: pointer; color: var(--ink); display: flex; align-items: center; justify-content: center; gap: 6px; }
+.ilesson .tg.on { background: var(--ink); color: #fff; }
+.ilesson .tg i { font-style: normal; font-size: 12px; color: var(--green2); }
+.ilesson .alab { position: absolute; left: 0; right: 0; top: 16px; text-align: center; font: 700 24px "JetBrains Mono", monospace; }
+.ilesson .track { position: absolute; left: 18px; right: 18px; top: 62px; height: 20px; display: flex; gap: 2px; padding: 2px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; cursor: pointer; touch-action: none; }
+.ilesson .track i { flex: 1; border-radius: 3px; background: #e5e8ee; transition: background .2s; }
+.ilesson .track i.f { background: #ffb3c1; }
+.ilesson .track i.t { background: #7fdca4; }
+.ilesson .thumb { position: absolute; top: -8px; width: 30px; height: 30px; margin-left: -15px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; box-shadow: 2px 2px 0 var(--ink); transition: background .2s; cursor: grab; }
+.ilesson .thumb.f { background: var(--red2); }
+.ilesson .thumb.t { background: var(--green2); }
+.ilesson .tends { position: absolute; left: 18px; right: 18px; top: 88px; display: flex; justify-content: space-between; font: 700 11px "JetBrains Mono", monospace; color: var(--grey); }
+.ilesson .qts { display: flex; gap: 8px; margin-top: 6px; }
+.ilesson .qt { flex: 1; height: 34px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; box-shadow: 3px 3px 0 var(--ink); font: 700 17px "JetBrains Mono", monospace; cursor: pointer; color: var(--ink); }
+.ilesson .qt:hover:not(:disabled) { transform: translate(-1px, -1px); }
+.ilesson .qt.no { background: #ffe6eb; animation: il-shake .35s; }
+.ilesson .qt.yes { background: #7fdca4; }
+.ilesson .qt:disabled { cursor: default; }
+.ilesson .fb { margin-top: 6px; font-size: 12.5px; line-height: 1.4; color: var(--body); }
+.ilesson .vguide { position: absolute; width: 0; border-left: 2px dashed var(--ink); z-index: 5; pointer-events: none; }
+.ilesson .pn .eq.xs { font-size: 14px; }
+.ilesson .pn .eq.two { flex-direction: column; gap: 2px; }
+.ilesson .pn .eq .sub2 { font-size: 13px; color: var(--grey); }
+.ilesson .cells .cl { fill: #eef0f4; stroke: var(--ink); stroke-width: 1.2; transition: fill .15s; }
+.ilesson .cells .cl.t { fill: #7fdca4; }
+.ilesson .cells .cl.f { fill: #ffb3c1; }
+.ilesson .cells .cl.mk { stroke: var(--blue); stroke-width: 2.8; }
+.ilesson .cells.clk .cl { cursor: pointer; }
+.ilesson .cells.clk .cl:hover { stroke-width: 2.4; }
+.ilesson .gr .pinl { stroke: var(--blue); stroke-width: 2; stroke-dasharray: 4 3; }
+.ilesson .gr .pinc { fill: var(--blue); stroke: var(--ink); stroke-width: 1.5; }
+.ilesson .gr .pint { fill: #fff; font-size: 12px; }
+.ilesson svg.gr:focus { outline: none; }
+.ilesson svg.gr:focus-visible { outline: 3px solid var(--yel); outline-offset: 4px; }
+.ilesson .sbtn.sm { height: 36px; font-size: 14px; box-shadow: 3px 3px 0 var(--blue); }
+.ilesson .xbig { font: 700 22px "JetBrains Mono", monospace; color: var(--ink); margin-bottom: 6px; }
+.ilesson .chk { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1.5px dashed #d5d9e2; font-size: 14px; }
+.ilesson .chk.tot { border-bottom: 0; font-weight: 600; }
+.ilesson .tv { font: 700 11px/1.4 "JetBrains Mono", monospace; padding: 2px 7px; border: 1.5px solid var(--ink); border-radius: 6px; text-transform: uppercase; color: var(--ink); }
+.ilesson .tv.t { background: #7fdca4; }
+.ilesson .tv.f { background: #ffb3c1; }
+.ilesson .vr { position: absolute; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px 0 12px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; cursor: pointer; color: var(--ink); font: inherit; transition: box-shadow .1s; }
+.ilesson .vr .m { font-size: 14px; }
+.ilesson .vr i { font: 700 12px "JetBrains Mono", monospace; font-style: normal; min-width: 58px; text-align: center; padding: 3px 6px; border-radius: 6px; background: #eef0f4; border: 1.5px solid var(--ink); }
+.ilesson .vr.on { box-shadow: 4px 4px 0 var(--blue); background: #e4ebfd; }
+.ilesson .vr.ok i { background: #7fdca4; }
+.ilesson .vr:focus-visible { outline: 3px solid var(--yel); outline-offset: 3px; }
+.ilesson .txt2 { position: absolute; font-size: 14px; line-height: 1.5; color: var(--body); text-wrap: pretty; }
+.ilesson .chart .bar { stroke: var(--ink); stroke-width: 1.2; transition: fill .12s; }
+.ilesson .chart .bar.t { fill: #7fdca4; }
+.ilesson .chart .bar.f { fill: #ffb3c1; }
+.ilesson .chart .bar.mk { stroke: var(--blue); stroke-width: 3.5; }
+.ilesson .chart.pick .bar { cursor: pointer; }
+.ilesson .chart.pick .bar:hover { stroke-width: 2.6; }
+.ilesson .gr .aline { stroke: var(--blue); stroke-width: 3; }
+.ilesson .gr .bv { font-size: 9px; }
+.ilesson .ig .n { fill: #eef0f4; stroke: var(--ink); stroke-width: 1.5; }
+.ilesson .code { position: absolute; background: #1f1f1f; color: #d4d4d4; border-radius: 10px; padding: 10px 0; font: 500 14px/22px "JetBrains Mono", monospace; white-space: pre; box-shadow: 4px 4px 0 var(--ink); border: 2px solid var(--ink); }
+.ilesson .code .ln { padding: 0 14px; min-height: 22px; transition: background .15s; }
+.ilesson .code .ln.on { background: #264f78; }
+.ilesson .code .no { display: inline-block; width: 22px; color: #6e7681; user-select: none; }
+.ilesson .c-k { color: #569cd6; }
+.ilesson .c-c { color: #c586c0; }
+.ilesson .c-f { color: #dcdcaa; }
+.ilesson .c-v { color: #9cdcfe; }
+.ilesson .c-n { color: #b5cea8; }
+.ilesson .c-cm { color: #6a9955; }
+.ilesson .code1 { display: inline-block; background: #1f1f1f; color: #d4d4d4; border-radius: 8px; padding: 4px 10px; font: 600 15px/1.5 "JetBrains Mono", monospace; white-space: pre; }
+.ilesson .code1.big { position: absolute; font-size: 17px; padding: 8px 14px; border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.ilesson .bignum { position: absolute; font: 700 30px/1.2 "JetBrains Mono", monospace; }
+.ilesson .cells .cl.sk { fill: #f6f7f9; stroke-dasharray: 3 2; stroke: #a3abbb; }
+.ilesson .stp { position: absolute; display: flex; align-items: center; gap: 8px; }
+.ilesson .stp .nm { font: 700 16px "JetBrains Mono", monospace; margin-right: 4px; }
+.ilesson .stp button { width: 34px; height: 34px; border: 2px solid var(--ink); border-radius: 9px; background: #fff; box-shadow: 2px 2px 0 var(--ink); font: 700 18px "Golos Text", Arial, sans-serif; cursor: pointer; color: var(--ink); }
+.ilesson .stp button:active { transform: translate(2px, 2px); box-shadow: none; }
+.ilesson .stp button:focus-visible { outline: 3px solid var(--yel); outline-offset: 2px; }
+.ilesson .stp b { min-width: 52px; text-align: center; font: 700 22px "JetBrains Mono", monospace; }
+.ilesson .evals { position: absolute; display: flex; flex-direction: column; gap: 8px; }
+.ilesson .evl { display: flex; align-items: center; gap: 10px; }
+.ilesson .evl > i { font: 700 16px "JetBrains Mono", monospace; font-style: normal; width: 14px; color: var(--grey); }
+.ilesson .evl .tv { font-size: 13px; }
+.ilesson .evn { font-size: 13.5px; color: var(--body); margin-left: 6px; }
+.ilesson .bools { position: absolute; display: flex; gap: 8px; }
+.ilesson .bool { flex: 1; height: 40px; border: 2px solid var(--ink); border-radius: 9px; font: 700 14px "JetBrains Mono", monospace; cursor: pointer; color: var(--ink); box-shadow: 2px 2px 0 var(--ink); transition: transform .15s, opacity .2s; }
+.ilesson .bool.t { background: #7fdca4; }
+.ilesson .bool.f { background: #ffb3c1; }
+.ilesson .bool.look { transform: translateY(-7px); box-shadow: 2px 6px 0 var(--blue); outline: 3px solid var(--blue); outline-offset: 1px; }
+.ilesson .bool.skip { opacity: .3; }
+.ilesson .bool:focus-visible { outline: 3px solid var(--yel); outline-offset: 2px; }
+.ilesson .bigres { position: absolute; text-align: center; }
+.ilesson .tv.xl { font-size: 26px; padding: 6px 18px; border-width: 2px; border-radius: 10px; text-transform: none; }
+.ilesson .ann { position: absolute; height: 10px; border: 3px solid; border-top: 0; border-radius: 0 0 8px 8px; }
+.ilesson .ann span { position: absolute; left: 0; top: 12px; white-space: nowrap; font: 700 12px "JetBrains Mono", monospace; }
+.ilesson .ann.a { border-color: #e0a800; }
+.ilesson .ann.a span { color: #a07600; }
+.ilesson .ann.b { border-color: var(--blue); }
+.ilesson .legend { position: absolute; display: flex; flex-direction: column; gap: 10px; font-size: 14px; color: var(--body); }
+.ilesson .legend div { display: flex; align-items: center; gap: 10px; }
+.ilesson .legend i { flex: none; width: 18px; height: 10px; border: 3px solid; border-top: 0; border-radius: 0 0 6px 6px; }
+.ilesson .legend .a i { border-color: #e0a800; }
+.ilesson .legend .b i { border-color: var(--blue); }
+.ilesson .allbox { position: absolute; border: 2px solid var(--ink); border-radius: 12px; background: #fff3c9; box-shadow: 4px 4px 0 #e0a800; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.ilesson .ab-n { font-size: 14px; color: var(--body); }
+.ilesson .ab-n b { font-family: "JetBrains Mono", monospace; }
+.ilesson .ab-r { position: absolute; font: 700 16px "JetBrains Mono", monospace; }
+.ilesson .outline { position: absolute; height: 34px; background: #181818; color: #d4d4d4; border-radius: 8px; padding: 0 12px; font: 600 17px/34px "JetBrains Mono", monospace; }
+.ilesson .qts.grid2 { display: grid; grid-template-columns: 1fr 1fr; }
+.ilesson .qts.grid2 .qt { font-size: 13px; }
+.ilesson .slide mark { background: #fde68a; color: inherit; border-radius: 4px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ilesson .pn .eq .hlp { background: #fde68a; border-radius: 6px; padding: 0 4px; box-shadow: 0 0 0 2px #e0a800; transition: background .3s; }
+.ilesson .pn .eq .sub3 { margin-left: 22px; font-size: 13px; color: var(--grey); font-weight: 600; }
+.ilesson .tile.w3 svg.ig { left: 52px; top: 18px; height: 118px; }
+.ilesson .tile.w3 .tt { top: 146px; }
+.ilesson .tile.w3 .td { top: 196px; }
+.ilesson .tile.empty { border-style: dashed; box-shadow: none; background: #fafbfc; cursor: default; }
+.ilesson .tile.empty:hover { transform: none; box-shadow: none; }
+.ilesson .tile.empty .q { position: absolute; inset: 0; display: grid; place-items: center; font: 700 44px Unbounded, Arial, sans-serif; color: #c9ced8; }
+.ilesson .tile.empty > .tab { background: #c9ced8; border-color: #c9ced8; }
+.ilesson .tile.done { background: #fff3c9; box-shadow: 6px 6px 0 #e0a800; cursor: default; }
+.ilesson .tile.done:hover { transform: none; box-shadow: 6px 6px 0 #e0a800; }
+.ilesson .tile.done > .tab { background: var(--yel); color: var(--ink); }
+.ilesson .qt.wide { font: 600 14px "Golos Text", Arial, sans-serif; height: 36px; }
+.ilesson .chart .bar { fill: #eef0f4; }
+.ilesson .chart .bar.dim { opacity: .25; }
+.ilesson .flyc { position: absolute; left: 0; top: 0; z-index: 20; pointer-events: none; }
+.ilesson .flyc .code1 { border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.ilesson .code.sm { font-size: 13px; line-height: 21px; }
+.ilesson .orw { font: 700 15px "JetBrains Mono", monospace; }
+.ilesson .pn .eq .hlA { background: #dbe5ff; border-radius: 5px; padding: 0 4px; box-shadow: 0 0 0 2px var(--blue); }
+.ilesson .calc { position: absolute; }
+.ilesson .calc .cx { font: 700 18px "JetBrains Mono", monospace; margin-bottom: 4px; }
+.ilesson .calc .chk { font-size: 15px; }
+.ilesson .ph.sm { min-width: 26px; height: 24px; }
+.ilesson .flyv { display: inline-block; padding: 2px 8px; border: 2px solid var(--ink); border-radius: 7px; background: #dbe5ff; box-shadow: 3px 3px 0 var(--ink); font: 700 15px "JetBrains Mono", monospace; color: var(--ink); white-space: nowrap; }
+.ilesson .flyv.t { background: #7fdca4; }
+.ilesson .flyv.f { background: #ffb3c1; }
+.ilesson .lnote { position: absolute; font-size: 15px; line-height: 1.5; color: var(--body); padding: 10px 14px; border-radius: 10px; border: 2px dashed #c9ced8; }
+.ilesson .lnote.bad { background: #ffe6eb; border-color: var(--red2); }
+.ilesson .lnote.good { background: #e3f7ea; border-color: var(--green2); }
+.ilesson .counter { position: absolute; font: 700 15px "JetBrains Mono", monospace; color: var(--blue); }
+.ilesson .cells .cl.cur, .ilesson .rows .cl.cur { stroke: var(--blue); stroke-width: 3; }
+.ilesson .rows .cl { fill: #eef0f4; stroke: var(--ink); stroke-width: 1.2; transition: fill .15s; }
+.ilesson .rows .cl.t { fill: #7fdca4; }
+.ilesson .rows .cl.f { fill: #ffb3c1; }
+.ilesson .rows .cl.sk { fill: #f6f7f9; stroke-dasharray: 3 2; stroke: #a3abbb; }
+.ilesson .rows g { transition: opacity .35s; }
+.ilesson .rv { margin-bottom: 10px; }
+.ilesson .dim { color: var(--grey); font-size: .9em; }
+.ilesson .sl-holder { position: absolute; }
+.ilesson .code1.abs { position: absolute; }
+.ilesson .gr text.on { fill: var(--blue); font-weight: 800; }
+.ilesson .rows .cl.seen { fill: #dbe5ff; }
+.ilesson .outline.wide { overflow: hidden; white-space: nowrap; }
+.ilesson .flag { position: absolute; height: 32px; padding: 0 10px; border: 2px solid var(--ink); border-radius: 8px; font: 700 14px/28px "JetBrains Mono", monospace; text-align: center; background: #fff; }
+.ilesson .flag.t { background: #7fdca4; }
+.ilesson .flag.f { background: #ffb3c1; }
+.ilesson .code .ln.new { background: rgba(30, 184, 97, .18); box-shadow: inset 4px 0 0 #1eb861; }
+.ilesson .code .ln.new.on { background: #264f78; }
+.ilesson .lst { position: absolute; display: flex; align-items: center; gap: 4px; }
+.ilesson .lst .chips { display: flex; gap: 4px; }
+.ilesson .chip0 { width: 30px; height: 30px; border: 2px solid var(--ink); border-radius: 6px; background: #f6f7f9; display: grid; place-items: center; font: 700 13px "JetBrains Mono", monospace; transition: transform .15s, opacity .2s; }
+.ilesson .chip0.t { background: #7fdca4; }
+.ilesson .chip0.f { background: #ffb3c1; }
+.ilesson .chip0.skip { opacity: .3; border-style: dashed; }
+.ilesson .chip0.look { transform: translateY(-6px); outline: 3px solid var(--blue); outline-offset: 1px; }
+.ilesson .abox { position: absolute; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--body); }
+.ilesson .abox .r { font: 700 15px "JetBrains Mono", monospace; }
+.ilesson .genfrom { box-shadow: none; }
+.ilesson .gento { white-space: nowrap; }
+.ilesson .slide, .ilesson .slide * { font-variant-ligatures: none !important; font-feature-settings: "calt" 0, "liga" 0 !important; }
+.ilesson .txt.tight .chk { padding: 4px 0; }
+.ilesson .gr .pop, .ilesson .bt > div.pop { transform-box: fill-box; transform-origin: center; }
+.ilesson .tp { flex: none; display: flex; flex-direction: column; gap: 3px; background: var(--type-color); border: 1px solid var(--type-color-dark); border-radius: 12px; padding: 4px; max-height: 176px; overflow-y: auto; }
+.ilesson .tphead { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: #333; height: 18px; padding-left: 2px; }
+.ilesson .tphead .chev { width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid #d1d5db; background: #fff; display: grid; place-items: center; font-size: 9px; color: #4b5563; }
+.ilesson .tphead .lg { margin-left: auto; display: flex; gap: 10px; font-weight: 500; color: #374151; padding-right: 4px; }
+.ilesson .tphead .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; border: 1.5px solid; vertical-align: -1px; margin-right: 4px; }
+.ilesson .trow { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 3px; flex: none; }
+.ilesson .tn { padding: 3px 8px; font-size: 12px; font-weight: 600; line-height: 1.2; background: var(--type-color-dark); border-radius: 8px; display: flex; align-items: center; }
+.ilesson .trow.basic .tn { background: var(--type-color-light); }
+.ilesson .trow.les .tn { background: var(--lesson); }
+.ilesson .tc { padding: 3px; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 3px; background: rgba(255, 255, 255, .65); border-radius: 8px; align-content: start; }
+.ilesson .trow.basic .tc { background: color-mix(in srgb, var(--type-color-light) 55%, transparent); }
+.ilesson .trow.les .tc { background: var(--lesson-light); }
+.ilesson .cc { background: #fff; border: 1.5px solid hsl(0 0% 80%); border-radius: 6px; padding: 0 7px; min-height: 22px; font-size: 12px; font-weight: 500; line-height: 1.25; color: #404040; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ilesson .cc.les { background: var(--lesson); border-color: var(--lesson-dark); color: var(--text); }
+.ilesson .cc.ok { background: var(--success); border-color: var(--success-dark); color: var(--text); }
+.ilesson .cc svg { width: 11px; height: 11px; flex: none; }
+.ilesson .cc .newtag { margin-left: auto; font-size: 10px; font-weight: 600; color: #6b7280; }
+.ilesson .cc.fresh { animation: il-fresh 2.4s ease both; }
+@keyframes il-fresh { 0%, 30% { box-shadow: 0 0 0 3px hsl(44 96% 52% / .85); transform: scale(1.04); } 100% { box-shadow: 0 0 0 0 transparent; transform: none; } }
+.ilesson .lbar { padding: 6px 10px; display: flex; align-items: center; gap: 10px; flex: none; border-bottom: 1px solid #e5e7eb; }
+.ilesson .lsegs { display: flex; gap: 5px; flex: 1; min-width: 0; }
+.ilesson .lsegs button { flex: 1 1 0; min-width: 0; height: 40px; border: 1.5px solid #e5e7eb; border-radius: 9px; background: #f9fafb; cursor: pointer; display: flex; align-items: center; gap: 7px; padding: 0 9px; color: #6b7280; font: 500 12.5px Inter, sans-serif; text-align: left; overflow: hidden; }
+.ilesson .lsegs button:hover { border-color: #9ca3af; color: #111; }
+.ilesson .lsegs button .sn { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 700 11px "JetBrains Mono", monospace; background: #e5e7eb; color: #4b5563; }
+.ilesson .lsegs button .st { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ilesson .lsegs button.d { background: var(--success-light); border-color: var(--success-dark); color: #14532d; }
+.ilesson .lsegs button.d .sn { background: var(--success-dark); color: #fff; }
+.ilesson .lsegs button.c { border-color: #111827; color: #111; box-shadow: inset 0 0 0 1px #111827; background: #fff; }
+.ilesson .lsegs button.c .sn { background: #111827; color: #fff; }
+.ilesson .lsegs button.c.d { background: var(--success-light); }
+.ilesson .lsegs button:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+.ilesson .lc { font: 700 14px "JetBrains Mono", monospace; min-width: 48px; text-align: center; }
+.ilesson .lb { height: 40px; border-radius: 10px; border: 1px solid var(--type-color-dark); background: var(--type-color-light); padding: 0 18px; font: 500 15px Inter, sans-serif; display: inline-flex; align-items: center; gap: 6px; position: relative; cursor: pointer; color: #111; white-space: nowrap; }
+.ilesson .lb:hover:not(:disabled) { background: var(--type-color); }
+.ilesson .lb.sq { width: 44px; padding: 0; justify-content: center; }
+.ilesson .lb.hint { background: #fff; border-color: #f0ae1b; color: #92610a; }
+.ilesson .lb.next { background: var(--teal); border-color: var(--teal); color: #fff; }
+.ilesson .lb.next:hover:not(:disabled) { background: #22a090; }
+.ilesson .lb.fin { background: var(--lesson); border-color: var(--lesson-dark); color: #3f2d00; font-weight: 600; }
+.ilesson .lb.fin:hover:not(:disabled) { background: var(--lesson-dark); }
+.ilesson .lb:disabled { opacity: .45; cursor: default; }
+.ilesson #right > .card { flex: 1; min-height: 0; }
+.ilesson .foldcol { display: flex; flex-direction: column; align-items: center; padding-top: 12px; gap: 12px; cursor: pointer; border: 1px solid #c3c9d3; }
+.ilesson .foldcol:hover { background: var(--type-color-light); }
+.ilesson .foldcol svg { width: 18px; height: 18px; stroke: #374151; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ilesson .foldcol .vt { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 600; font-size: 13px; color: #374151; letter-spacing: .04em; }
+.ilesson .ws { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.ilesson .wsh { display: flex; align-items: center; flex: none; padding-right: 8px; gap: 6px; height: 34px; background: var(--type-color-light); }
+.ilesson .wsh .sp { flex: 1; }
+.ilesson .wsh .nm { font-size: 12.5px; color: #4b5563; }
+.ilesson .tb { height: 26px; min-width: 26px; padding: 0 7px; border-radius: 7px; border: 1px solid transparent; background: transparent; color: #111; font: 600 13px Inter, sans-serif; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.ilesson .tb:hover { background: rgb(0 0 0 / .07); }
+.ilesson .tb.on { background: #fff; border-color: var(--type-color-dark); }
+.ilesson .tb svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ilesson .run { height: 26px; width: 34px; padding: 0; justify-content: center; border-radius: 8px; border: 0; background: var(--success-dark); color: #052e16; display: inline-flex; align-items: center; cursor: pointer; }
+.ilesson .run.stop { background: #fff; color: #b91c1c; border: 1.5px solid #fecaca; }
+.ilesson .run svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+.ilesson .run:disabled { opacity: .5; cursor: default; }
+.ilesson .editor { flex: 1.3; min-height: 0; background: #1f1f1f; color: #d4d4d4; border: 0; resize: none; font: 500 14px/1.7 "JetBrains Mono", monospace; padding: 10px 14px; outline: none; tab-size: 4; }
+.ilesson .editor.nowrap { white-space: pre; overflow-x: auto; }
+.ilesson .split { height: 8px; background: #2b2b2b; display: grid; place-items: center; flex: none; }
+.ilesson .split i { width: 40px; height: 3px; border-radius: 2px; background: #555; }
+.ilesson .out { flex: .7; min-height: 0; background: #181818; color: #d4d4d4; font: 500 13.5px/1.6 "JetBrains Mono", monospace; padding: 8px 14px 10px; overflow: auto; white-space: pre-wrap; margin: 0; }
+.ilesson .out .err { color: #f87171; }
+.ilesson .out .dim { color: #6e7681; }
+.ilesson .toast { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); background: #111827; color: #fff; font: 500 13px/1.3 Inter, sans-serif; padding: 8px 14px; border-radius: 8px; z-index: 30; box-shadow: 0 6px 18px rgb(0 0 0 / .25); pointer-events: none; }
+.ilesson .s-title.cmp { top: 18px; font-size: 22px; }
+.ilesson .s-lead.cmp { top: 54px; font-size: 15px; }
+.ilesson .sub { position: absolute; display: flex; flex-direction: column; gap: 8px; }
+.ilesson .sub .sr { display: flex; align-items: center; min-height: 32px; transition: opacity .3s; }
+.ilesson .sub .sr.off { opacity: 0; }
+.ilesson .sub .lbl { flex: none; width: 86px; font: 600 12px/1.2 "Golos Text", Arial, sans-serif; color: var(--grey); }
+.ilesson .sub .ex { font: 700 16px "JetBrains Mono", monospace; white-space: pre; }
+.ilesson .sub .pv { color: var(--blue); border-radius: 4px; transition: background .2s, box-shadow .2s; }
+.ilesson .sub .pv.hit { background: #dbe5ff; box-shadow: 0 0 0 2px var(--blue); }
+.ilesson .sub .ph { min-width: 28px; height: 28px; }
+.ilesson .wk { background: rgba(224, 168, 0, .28); box-shadow: 0 0 0 2px #e0a800; border-radius: 4px; }
+.ilesson .got { display: inline-block; background: #fde68a; border-radius: 4px; padding: 0 3px; animation: il-pop .35s ease both; }
+.ilesson .code u { text-decoration: none; background: rgba(30, 184, 97, .3); box-shadow: 0 0 0 2px #1eb861; border-radius: 4px; }
+.ilesson .code.big2 { font-size: 17px; line-height: 40px; padding: 6px 0; }
+.ilesson .code .ln.off { visibility: hidden; }
+.ilesson .hm { border-radius: 4px; padding: 0 2px; transition: background .3s, box-shadow .3s; }
+.ilesson .hm.on { background: #fde68a; box-shadow: 0 0 0 2px #e0a800; }
+.ilesson .gr .nl { fill: none; stroke: var(--blue); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.ilesson .gr .oddd { fill: #fff; stroke: var(--red); stroke-width: 2.5; }
+.ilesson .gr .bnd { stroke: var(--blue); stroke-width: 3; stroke-dasharray: 5 3; }
+.ilesson .gr .bndt { fill: var(--blue); font-size: 13px; }
+.ilesson .rows .cl.cur { stroke: var(--blue); stroke-width: 3; }
+.ilesson .con { position: absolute; left: 12px; right: 12px; top: 22px; bottom: 12px; background: #181818; color: #d4d4d4; border-radius: 8px; padding: 2px 12px; font: 600 15px/25px "JetBrains Mono", monospace; white-space: pre; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+.ilesson .chp { position: absolute; height: 30px; border: 2px solid var(--ink); border-radius: 6px; background: #f6f7f9; font: 700 10.5px/26px "JetBrains Mono", monospace; text-align: center; transition: transform .15s, opacity .2s; }
+.ilesson .chp.wide { font-size: 13px; }
+.ilesson .chp.t { background: #7fdca4; }
+.ilesson .chp.f { background: #ffb3c1; }
+.ilesson .chp.skip { opacity: .3; border-style: dashed; }
+.ilesson .chp.look { transform: translateY(-6px); outline: 3px solid var(--blue); outline-offset: 1px; }
+.ilesson .qbox { position: absolute; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 12px; background: #fff3c9; box-shadow: 4px 4px 0 #e0a800; font: 700 24px "JetBrains Mono", monospace; }
+.ilesson .qbox.named { background: #e3f7ea; box-shadow: 4px 4px 0 var(--green2); }
+.ilesson .qbox.think { animation: il-shake .5s; }
+.ilesson .qres { position: absolute; display: flex; align-items: center; justify-content: center; gap: 8px; font: 700 18px "JetBrains Mono", monospace; min-height: 44px; }
+.ilesson .typed { position: absolute; left: 14px; background: #1f1f1f; color: #d4d4d4; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); border-radius: 10px; padding: 8px 14px; font: 600 16px/1.6 "JetBrains Mono", monospace; white-space: pre-wrap; word-break: break-word; min-height: 46px; }
+.ilesson .caret { display: inline-block; width: 2px; height: 1.1em; background: #d4d4d4; vertical-align: -0.15em; margin-left: 1px; }
+.ilesson .lcell { position: absolute; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 8px; background: #f6f7f9; font: 700 17px "JetBrains Mono", monospace; transition: background .2s; }
+.ilesson .lcell.on { background: #dbe5ff; }
+.ilesson .lcell.t { background: #7fdca4; font-size: 13px; }
+.ilesson .lcell.f { background: #ffb3c1; font-size: 13px; }
+.ilesson .xind { position: absolute; font: 700 17px "JetBrains Mono", monospace; color: var(--ink); }
+.ilesson .xind b { color: var(--blue); }
+.ilesson .ghost { visibility: hidden; }
+.ilesson .hlY { background: rgba(224, 168, 0, .28); box-shadow: 0 0 0 2px #e0a800; border-radius: 4px; }
+.ilesson .hlB { background: rgba(47, 91, 211, .3); box-shadow: 0 0 0 2px #6d8fe8; border-radius: 4px; }
+.ilesson .code1.mid { font-size: 15px; }
+.ilesson .sub2 { position: absolute; display: grid; grid-auto-columns: auto; column-gap: 3px; row-gap: 10px; align-items: center; justify-items: center; font: 700 16px "JetBrains Mono", monospace; white-space: nowrap; }
+.ilesson .sub2 .it { position: relative; z-index: 1; min-height: 30px; display: flex; align-items: center; white-space: pre; }
+.ilesson .sub2 .lbl { justify-self: start; font: 600 12px/1.2 "Golos Text", Arial, sans-serif; color: var(--grey); white-space: nowrap; }
+.ilesson .sub2 .bk { z-index: 0; justify-self: stretch; align-self: stretch; margin: -3px -5px; border-radius: 8px; border: 2px solid transparent; transition: background .35s, border-color .35s; }
+.ilesson .sub2 .bk.t { background: #c9f0d6; border-color: var(--green2); }
+.ilesson .sub2 .bk.f { background: #ffd6de; border-color: var(--red2); }
+.ilesson .sub2 .r3, .ilesson .sub2 .r4 { visibility: hidden; }
+.ilesson .sub2.s3 .r3, .ilesson .sub2.s4 .r4 { visibility: visible; }
+.ilesson .sub2 .res { justify-self: start; padding-left: 8px; gap: 6px; }
+.ilesson .sub2 .pv { color: var(--blue); border-radius: 4px; padding: 0 2px; transition: background .2s, box-shadow .2s; }
+.ilesson .sub2 .pv.hit { background: #dbe5ff; box-shadow: 0 0 0 2px var(--blue); }
+.ilesson .sub2 .ph { min-width: 28px; height: 28px; }
+.ilesson .dsel { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+.ilesson .gr .dsel { outline: none; stroke: var(--blue) !important; stroke-width: 3.5 !important; }
+.ilesson .gr text.dsel { fill: var(--blue) !important; stroke: none !important; font-weight: 800; font-size: 16px; }
+.ilesson .rows .cl.sel { stroke: var(--blue); stroke-width: 3.5; }
+.ilesson .qt.wide { height: auto; min-height: 36px; padding: 4px 8px; font-size: .95em; line-height: 1.25; white-space: normal; }
+.ilesson .sbtn.stepb { background: #fff3c9; box-shadow: 4px 4px 0 #e0a800; justify-content: flex-start; padding: 0 58px 0 18px; white-space: nowrap; }
+.ilesson .sbtn .clk { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 38px; height: 24px; border-radius: 6px; background: var(--ink); color: #fff; font: 700 14px/24px "JetBrains Mono", monospace; text-align: center; font-variant-numeric: tabular-nums; }
+.ilesson .code.fit { box-sizing: border-box; }
+.ilesson .rv.slin { animation: il-slin .55s ease-out both; }
+@keyframes il-slin { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: none; } }
+.ilesson .sub2 .pv.a { color: #92400e; background: #fde68a; }
+.ilesson .sub2 .pv.xv { color: #1e3a8a; background: #dbe5ff; }
+.ilesson .sub2 .pv.a.hit { box-shadow: 0 0 0 2px #e0a800; }
+.ilesson .sub2 .pv.xv.hit { box-shadow: 0 0 0 2px var(--blue); }
+.ilesson .sub2 .ph.sa.on { background: #fde68a; border-color: #e0a800; }
+.ilesson .sub2 .ph.sx.on { background: #dbe5ff; border-color: var(--blue); }
+.ilesson .sub2 .va { color: #92400e; }
+.ilesson .sub2 .vx { color: #1e3a8a; }
+.ilesson .gr .ahl { fill: #fde68a; stroke: #e0a800; stroke-width: 1.5; }
+.ilesson .gr .fx { fill: none; stroke: var(--blue); stroke-width: 3; }
+.ilesson .gr text.xon { fill: var(--blue); font-weight: 800; font-size: 13px; }
+.ilesson .rows .cl.acur { stroke: #e0a800; stroke-width: 3.5; }
+.ilesson .gr text.aon { fill: #b45309; font-weight: 800; }
+.ilesson .tile.rv3 svg.ig { top: 14px; height: 100px; }
+.ilesson .tile.rv3 .tt { top: 122px; }
+.ilesson .tile.rv3 .td { top: 168px; }
+.ilesson .rate { display: flex; gap: 8px; margin-top: 8px; }
+.ilesson .rt { flex: 1; height: 42px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; box-shadow: 3px 3px 0 var(--ink); display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; font: 700 15px "JetBrains Mono", monospace; color: var(--ink); }
+.ilesson .rt .em { font-size: 21px; line-height: 1; }
+.ilesson .rt.on { background: #fde68a; box-shadow: 3px 3px 0 #e0a800; }
+.ilesson .cmt { display: flex; gap: 8px; margin-top: 8px; align-items: center; min-height: 34px; }
+.ilesson .cmt input { flex: 1; height: 34px; border: 2px solid var(--ink); border-radius: 8px; padding: 0 10px; font: 400 14px "Golos Text", Arial, sans-serif; color: var(--ink); background: #fff; }
+.ilesson .cbtn { height: 34px; padding: 0 14px; border: 2px solid var(--ink); border-radius: 8px; background: #e4ebfd; box-shadow: 3px 3px 0 var(--blue); font: 700 14px "Golos Text", Arial, sans-serif; cursor: pointer; color: var(--ink); }
+.ilesson .thx { font-weight: 600; color: var(--green); }
+.ilesson .code.big3 { font-size: 19px; line-height: 60px; padding: 4px 0; }
+.ilesson .code .slotv { visibility: hidden; }
+.ilesson .code .nv { background: rgba(30, 184, 97, .3); box-shadow: 0 0 0 2px #1eb861; border-radius: 4px; }
+.ilesson .part { position: absolute; left: 14px; right: 14px; top: 28px; display: flex; flex-direction: column; gap: 6px; font: 700 20px "JetBrains Mono", monospace; color: var(--ink); }
+.ilesson .part .got { background: #c9f0d6; box-shadow: 0 0 0 2px var(--green2); }
+.ilesson .qts.col { flex-direction: column; }
+.ilesson .gq { position: absolute; display: flex; align-items: center; gap: 14px; }
+.ilesson .gq .chp { position: static; width: 70px; }
+.ilesson .qres2 { display: flex; align-items: center; gap: 8px; font: 700 18px "JetBrains Mono", monospace; }
+.ilesson .work:not(.open) { grid-template-columns: minmax(0, 1fr); }
+.ilesson .work:not(.open) > .grip, .ilesson .work:not(.open) > #right { display: none !important; }
+.ilesson .lrow { flex: 1; min-height: 0; display: flex; }
+.ilesson .lnav { width: 196px; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-right: 1px solid #e5e7eb; overflow: hidden; }
+.ilesson .lnav .lsegs { flex: none; flex-direction: column; gap: 4px; }
+.ilesson .lnav .lsegs button { flex: none; height: 34px; }
+.ilesson .lpn { margin-top: auto; display: flex; gap: 6px; }
+.ilesson .lpn .next { flex: 1; }
+.ilesson .lconds { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.ilesson .lch { font-size: 11px; font-weight: 600; color: #6b7280; }
+.ilesson .lconds .lcn { font-size: 11px; color: #6b7280; line-height: 1.3; }
+.ilesson .lsegs button .qi { margin-left: auto; flex: none; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; background: #fde68a; color: #92400e; font-size: 12px; }
+.ilesson .lsegs button.qz { border-style: dashed; border-color: #e0a800; background: #fffbeb; }
+.ilesson .lsegs button.qz.d { border-style: solid; border-color: var(--success-dark); background: var(--success-light); }
+.ilesson .lsegs button.qz.d .qi { background: var(--success-dark); color: #fff; }
+.ilesson .lsegs button.lk { opacity: .45; cursor: not-allowed; }
+.ilesson .brst { position: absolute; z-index: 30; pointer-events: none; font-size: 24px; line-height: 1; }
+.ilesson .brst.cf { width: 9px; height: 14px; border-radius: 2px; }
+.ilesson .sent { flex: 1; min-width: 0; font-size: 14px; color: var(--body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ilesson .defn { position: absolute; left: 16px; top: 26px; display: flex; flex-direction: column; gap: 14px; }
+.ilesson .defn .dh { padding-bottom: 10px; border-bottom: 2px dashed #9db3ee; }
+.ilesson .defn .dh .code1 { font-size: 19px; }
+.ilesson .defn .dexr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ilesson .defn .dr { display: grid; grid-template-columns: 104px 1fr; gap: 10px; font-size: 15.5px; line-height: 1.45; color: var(--body); }
+.ilesson .defn .dl { font: 700 12px/1.9 "JetBrains Mono", monospace; text-transform: uppercase; color: var(--blue); }
+.ilesson .defn .dex { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.ilesson .defn .dex .dl { width: 104px; }
+.ilesson .defn .arr { font: 700 18px "JetBrains Mono", monospace; }
+.ilesson .gr text.xtag { font-size: 15px; fill: var(--ink); font-weight: 800; }
+.ilesson .gr text.xtag.xon { fill: var(--blue); font-size: 15px; }
+.ilesson .agen { position: absolute; display: flex; align-items: center; gap: 6px; }
+.ilesson .agen .slots { display: flex; gap: 4px; }
+.ilesson .chp.sl { position: static; width: 44px; }

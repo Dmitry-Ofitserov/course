@@ -5,7 +5,7 @@ import { useViewedUserId } from '@/lib/stores/useViewStore';
 import { setNodeHidden, createProblem, moveProblem, deleteProblem } from '@/lib/utils/api';
 import { useHomeworkStore, useHomeworkFlags } from '@/lib/stores/useHomeworkStore';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Eye, EyeOff, Plus, BookmarkPlus, BookmarkX, ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react';
 import Medal from '../Medal';
 import { getLevelMedal } from '@/lib/utils/level';
@@ -14,6 +14,7 @@ import { confirmLeave } from '@/lib/utils/leaveGuard';
 import { ProblemLink, useProblemPlace } from './problemLocation';
 import ProblemPanelHeader from './ProblemPanelHeader';
 import SpawnButton from '@/components/board/SpawnButton';
+import { useTaskLessons, type InteractiveLesson } from '@/lib/stores/useInteractiveLessons';
 
 const STRIP_MARGIN = 24;
 
@@ -137,6 +138,10 @@ export default function ProblemNavigation({
         place.go({ problem: Math.max(1, position - 1) }, true);
     };
 
+    const variationId = completionData?.tasks?.[taskId]?.variations?.[variationOrder]?.id;
+    const allLessons = useTaskLessons(taskId);
+    const openLesson = place.loc.lesson ?? null;
+    const lessonsOf = (level: number) => place.embedded ? [] : allLessons.filter((lesson) => lesson.variationId === variationId && lesson.level === level);
     const levels = completionData?.tasks?.[taskId]?.variations?.[variationOrder]?.levels;
     const levelData = levels?.[`lvl${levelNum}`];
 
@@ -148,7 +153,7 @@ export default function ProblemNavigation({
         const item = current.getBoundingClientRect();
         if (item.left - STRIP_MARGIN < box.left) strip.scrollLeft -= box.left - item.left + STRIP_MARGIN;
         else if (item.right + STRIP_MARGIN > box.right) strip.scrollLeft += item.right + STRIP_MARGIN - box.right;
-    }, [currentProblemPosition, levelNum, levelData]);
+    }, [currentProblemPosition, levelNum, levelData, openLesson]);
 
     const filter = place.filter;
     const editButtonClass = 'absolute z-20 w-4 h-4 flex items-center justify-center rounded-full bg-white border border-gray-300 text-gray-600';
@@ -158,7 +163,7 @@ export default function ProblemNavigation({
         const tryNumber = level === levelNum
             ? shownTry(problem, solved ? problem.solvedAttempt : problem.progress)
             : solved ? problem.solvedAttempt : problem.progress;
-        const current = level === levelNum && currentProblemPosition === position;
+        const current = level === levelNum && currentProblemPosition === position && !openLesson;
         const medal = getLevelMedal(level);
         const colours = {
             backgroundColor: solved ? 'var(--success-light)' : control ? `var(--${medal}-light)` : 'var(--bg-light)',
@@ -252,6 +257,37 @@ export default function ProblemNavigation({
         );
     };
 
+    // Интерактивный урок в полосе: стоит перед своей задачей; пройденный — зелёный.
+    const lessonBox = (lesson: InteractiveLesson, level: number): ReactNode => {
+        const current = openLesson === lesson.key && level === levelNum;
+        const done = !!lesson.progress?.finished;
+        const fill = done ? 'var(--success-light)' : '#fff';
+        const stroke = done ? 'var(--success-dark)' : 'hsl(0 0% 76%)';
+        const mark = done ? 'var(--success-dark)' : 'hsl(0 0% 40%)';
+        return (
+            <div
+                key={`lesson-${lesson.id}`}
+                data-current-problem={current || undefined}
+                data-e2e="lesson-box"
+                className="interactable-element relative rounded-[6px]"
+                style={{ opacity: lesson.hidden ? 0.5 : 1 }}
+            >
+                {current && <CurrentProblemIndicator high={false} />}
+                <ProblemLink
+                    to={{ level, lesson: lesson.key }}
+                    title={`Урок: ${lesson.title}${done ? ' (пройден)' : ''}`}
+                    label={`Урок: ${lesson.title}`}
+                    className="w-[32px] h-[32px] grid place-items-center hover:scale-110 transition-transform"
+                >
+                    <svg width="32" height="28.8" viewBox="0 0 32 28.8" aria-hidden="true" className="overflow-visible">
+                        <path d="M7.5 1Q16 -.5 24.5 1Q29.5 1.6 31 7Q32 14.4 31 21.8Q29.5 27.2 24.5 27.8Q16 29.3 7.5 27.8Q2.5 27.2 1 21.8Q0 14.4 1 7Q2.5 1.6 7.5 1Z" fill={fill} stroke={stroke} strokeWidth="2" />
+                        <path d="M12.6 10.4V18.4L20 14.4Z" fill={mark} stroke={mark} strokeWidth="3.4" strokeLinejoin="round" />
+                    </svg>
+                </ProblemLink>
+            </div>
+        );
+    };
+
     return (
         <div className="shrink-0 flex items-end gap-3 mb-[10px]">
             <div className="relative shrink-0 self-center">
@@ -312,7 +348,13 @@ export default function ProblemNavigation({
                                         className="flex items-center gap-[6px] p-[6px] border-2 border-r-0 rounded-l-[8px]"
                                         style={{ backgroundColor: 'var(--bg-light)', borderColor: 'hsl(0 0% 76%)' }}
                                     >
-                                        {normal.map((problem, index) => box(problem, level, index + 1, false, index === 0))}
+                                        {normal.map((problem, index) => (
+                                            <Fragment key={problem.id}>
+                                                {lessonsOf(level).filter((lesson) => lesson.beforeId === problem.id).map((lesson) => lessonBox(lesson, level))}
+                                                {box(problem, level, index + 1, false, index === 0)}
+                                            </Fragment>
+                                        ))}
+                                        {lessonsOf(level).filter((lesson) => !normal.some((problem) => problem.id === lesson.beforeId)).map((lesson) => lessonBox(lesson, level))}
                                     </div>
                                 )}
                                 <div

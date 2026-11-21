@@ -20,6 +20,8 @@ import { taskIdOf, taskNumberOf } from "@/lib/utils/tasks"
 import { produce } from "immer"
 import { useEffect, useState, useRef } from 'react'
 import { useProblemPlace } from "./problemLocation"
+import LessonPlayer from "./LessonPlayer"
+import { useTaskLessons } from "@/lib/stores/useInteractiveLessons"
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
@@ -169,6 +171,16 @@ export default function ProblemWorkspace({
 
     const folded = collapsedPanel === 'bottom';
     const variations = completionData?.tasks?.[taskId]?.variations;
+    const lessons = useTaskLessons(taskId);
+    const openLesson = place.loc.lesson && !place.embedded ? lessons.find((lesson) => lesson.key === place.loc.lesson) : undefined;
+    // После урока — к задаче, перед которой он стоит (или к первой контрольной, если он в конце уровня).
+    const afterLesson = () => {
+        if (!openLesson) return;
+        const level = completionData?.tasks?.[taskId]?.variations?.[variationOrder]?.levels?.[`lvl${openLesson.level}`];
+        const normal = level?.problems ?? [];
+        const index = normal.findIndex((problem) => problem.id === openLesson.beforeId);
+        place.go({ level: openLesson.level, problem: index >= 0 ? index + 1 : normal.length + 1 });
+    };
 
     return (
         <div className={`flex flex-col h-full ${place.embedded ? 'p-[12px]' : 'px-[24px] pt-[6px] pb-[16px]'} overflow-hidden`}>
@@ -183,6 +195,9 @@ export default function ProblemWorkspace({
                     onReload={reloadProblems}
                 />
             )}
+            {openLesson ? (
+                <LessonPlayer taskId={taskId} lesson={openLesson} onAfter={afterLesson} />
+            ) : (
             <div ref={columnsRef} className="flex-1 min-h-0 flex" style={{ containerType: 'size' }}>
                 <div
                     data-e2e="problem-column"
@@ -274,6 +289,7 @@ export default function ProblemWorkspace({
                     </div>
                 </div>
             </div>
+            )}
         </div>
     )
 }

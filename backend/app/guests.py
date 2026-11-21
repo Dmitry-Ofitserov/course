@@ -177,7 +177,8 @@ async def wipe(conn, user_id: int) -> list[str]:
     images = await _board_images(conn, user_id)
     lesson_ids = [row["id"] for row in await conn.fetch("SELECT id FROM lessons WHERE student_id = $1", user_id)]
     await conn.execute("DELETE FROM lessons WHERE student_id = $1", user_id)
-    for table in ("user_progress", "user_solutions", "submission_log", "test_answers", "test_submissions", "test_user_solutions"):
+    for table in ("user_progress", "user_solutions", "submission_log", "test_answers", "test_submissions", "test_user_solutions",
+                  "interactive_lesson_progress"):
         await conn.execute(f"DELETE FROM {table} WHERE user_id = $1", user_id)
     await conn.execute("DELETE FROM student_goals WHERE student_id = $1", user_id)
     await conn.execute("UPDATE guest_accounts SET wrong_test_tasks = '{}' WHERE user_id = $1", user_id)

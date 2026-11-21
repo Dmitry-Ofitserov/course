@@ -12,11 +12,13 @@ import { problemMarks, solvedSet, tagLearned, topicComplete, useFreshStyle } fro
 import { variationLayerShown, variationLetter } from '@/lib/utils/level';
 import { typeClassOf, useProblemPlace } from './problemLocation';
 import Grip from './Grip';
+import { lessonTagIds, useTaskLessons } from '@/lib/stores/useInteractiveLessons';
 
 const DEFAULT_MAX = 176;
 const MIN_HEIGHT = 48;
 
-function TagChip({ tag, learned, subject }: { tag: TagInfo; learned: boolean; subject: ReturnType<typeof tagSubject> }) {
+// Условие, разобранное на интерактивном уроке, но ещё не решённое, — жёлтое.
+function TagChip({ tag, learned, lesson, subject }: { tag: TagInfo; learned: boolean; lesson: boolean; subject: ReturnType<typeof tagSubject> }) {
     const fresh = useFreshStyle(`tag:${tag.id}`);
     return (
         <TooltipTarget
@@ -25,8 +27,8 @@ function TagChip({ tag, learned, subject }: { tag: TagInfo; learned: boolean; su
             className={`min-w-0 min-h-[22px] px-[7px] rounded-[6px] border-[1.5px] text-[12px] font-medium leading-[1.25] flex items-center gap-1 ${learned ? fresh.className : ''}`}
             style={{
                 ...(learned ? fresh.style : {}),
-                backgroundColor: learned ? 'var(--success)' : 'white',
-                borderColor: learned ? 'var(--success-dark)' : 'hsl(0 0% 80%)',
+                backgroundColor: learned ? 'var(--success)' : lesson ? 'hsl(50 100% 78%)' : 'white',
+                borderColor: learned ? 'var(--success-dark)' : lesson ? 'hsl(44 96% 52%)' : 'hsl(0 0% 80%)',
                 color: learned ? 'var(--text)' : '#404040',
             }}
         >
@@ -41,12 +43,14 @@ function TopicRow({
     tags,
     complete,
     solved,
+    lessonTags,
     subjects,
 }: {
     topic: TopicInfo;
     tags: TagInfo[];
     complete: boolean;
     solved: Set<number>;
+    lessonTags: Set<number>;
     subjects: { topic: ReturnType<typeof topicSubject>; tag: (tag: TagInfo) => ReturnType<typeof tagSubject> };
 }) {
     const fresh = useFreshStyle(`topic:${topic.id}`);
@@ -73,7 +77,7 @@ function TopicRow({
                 }}
             >
                 {tags.map((tag) => (
-                    <TagChip key={tag.id} tag={tag} learned={tagLearned(tag, solved)} subject={subjects.tag(tag)} />
+                    <TagChip key={tag.id} tag={tag} learned={tagLearned(tag, solved)} lesson={lessonTags.has(tag.id)} subject={subjects.tag(tag)} />
                 ))}
             </div>
         </div>
@@ -107,6 +111,7 @@ export default function ProblemTopics({
     const drag = useRef<{ start: number; scale: number; natural: number } | null>(null);
     const locked = !isTeacher && !closed;
     const marks = locked ? [] : problemMarks(variation, problemId);
+    const lessonTags = lessonTagIds(useTaskLessons(taskId), variation?.id);
 
     const naturalHeight = () => {
         const box = boxRef.current;
@@ -209,6 +214,7 @@ export default function ProblemTopics({
                         tags={tags}
                         complete={topicComplete(topic, solved)}
                         solved={solved}
+                        lessonTags={lessonTags}
                         subjects={subjects(topic)}
                     />
                 ))}

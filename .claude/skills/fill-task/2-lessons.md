@@ -81,11 +81,12 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 - The lesson's step bar sits right under the card header: wide, clickable steps; prev / next there. The right solution panel is folded by default and can be opened (code in the lesson can open in it).
 - Code looks like VS Code Dark Modern (CLAUDE.md «Code looks the same everywhere»).
 
-## Engine notes (tools/content/lessons/task15-a1.html)
+## Engine notes (frontend/src/lessons — see CLAUDE.md «Интерактивные уроки»)
 
 - Give a box the same `key(el, 'name')` on neighbouring slides and it slides into its new place (`morph`); everything else fades in. Rebuild the previous slide's end state as the next slide's start, so nothing jumps.
 - `overview(s, mark, tiles)` / `review(s, state, items)` make the first and last slides; `hd()` compact header; `subst()` the template → substituted → calculated → result box; `rowsView`/`aStrip` the cells for x and A.
-- Without Docker, test in the Windows Edge: `playwright-core` in `C:\Users\Public\pw`, `chromium.launch({ executablePath: msedge.exe })`.
+- Build a new lesson as a module next to `task15a1.js` (import what you need from `engine.js`, end with `export var lessons`), register its prefix in `lessons/index.js`, place it with `PUT /api/interactive-lessons`. Each lesson's `state` object is saved and restored; keep it plain JSON.
+- Without Docker, test in the Windows Edge: `playwright-core` in `C:\Users\Public\pw`, `chromium.launch({ executablePath: msedge.exe })`; the harness `host.html` mounts a lesson module directly.
 
 ## Эталоны
 

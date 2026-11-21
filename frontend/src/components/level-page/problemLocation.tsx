@@ -12,6 +12,8 @@ export interface ProblemLocation {
     level: number;
     problem: number;
     attempt: number | null;
+    // Открытый интерактивный урок (его ключ) вместо задачи; у виджета на доске уроков нет.
+    lesson?: string | null;
 }
 
 export type SolutionTab = 'theory' | 'code' | 'analytical' | 'spreadsheet';
