@@ -506,6 +506,23 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
 .lconds { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .lch { font-size: 11px; font-weight: 600; color: #6b7280; }
 .lconds .lcn { font-size: 11px; color: #6b7280; line-height: 1.3; }
+
+.lsegs button .qi { margin-left: auto; flex: none; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; background: #fde68a; color: #92400e; font-size: 12px; }
+.lsegs button.qz { border-style: dashed; border-color: #e0a800; background: #fffbeb; }
+.lsegs button.qz.d { border-style: solid; border-color: var(--success-dark); background: var(--success-light); }
+.lsegs button.qz.d .qi { background: var(--success-dark); color: #fff; }
+.lsegs button.lk { opacity: .45; cursor: not-allowed; }
+.brst { position: absolute; z-index: 30; pointer-events: none; font-size: 24px; line-height: 1; }
+.brst.cf { width: 9px; height: 14px; border-radius: 2px; }
+.sent { flex: 1; min-width: 0; font-size: 14px; color: var(--body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.defn { position: absolute; left: 16px; top: 26px; display: flex; flex-direction: column; gap: 14px; }
+.defn .dh { padding-bottom: 10px; border-bottom: 2px dashed #9db3ee; } .defn .dh .code1 { font-size: 19px; }
+.defn .dexr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.defn .dr { display: grid; grid-template-columns: 104px 1fr; gap: 10px; font-size: 15.5px; line-height: 1.45; color: var(--body); }
+.defn .dl { font: 700 12px/1.9 "JetBrains Mono", monospace; text-transform: uppercase; color: var(--blue); }
+.defn .dex { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.defn .dex .dl { width: 104px; }
+.defn .arr { font: 700 18px "JetBrains Mono", monospace; }
 </style>
 
 <main class="page-wrap">
@@ -1068,15 +1085,42 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     return {};
   }
   var RATES = [['1', '😫'], ['2', '😕'], ['3', '😐'], ['4', '🙂'], ['5', '😀'], ['5+', '🤩']];
-  function rating(box, st) {
-    box.innerHTML = '<div class="rate">' + RATES.map(function (r) { return '<button type="button" class="rt' + (st.rate === r[0] ? ' on' : '') + '" data-r="' + r[0] + '"><span class="em">' + r[1] + '</span><b>' + r[0] + '</b></button>'; }).join('') + '</div>' +
-      '<div class="cmt"><input type="text" maxlength="300" placeholder="Что понравилось, а что нет? Можно не писать"><button type="button" class="cbtn">Отправить</button></div>';
-    var inp = box.querySelector('input'), send = box.querySelector('.cbtn');
-    inp.value = st.comment || '';
-    box.querySelectorAll('.rt').forEach(function (b) { b.onclick = function () { st.rate = b.dataset.r; box.querySelectorAll('.rt').forEach(function (e) { e.classList.toggle('on', e === b); }); }; });
-    function thanks() { box.querySelector('.cmt').innerHTML = '<span class="thx">Спасибо! ' + (st.rate ? 'Ваша оценка: ' + st.rate + '. ' : '') + 'Это поможет сделать уроки лучше 💛</span>'; }
-    send.onclick = function () { st.comment = inp.value; st.sent = true; thanks(); };
-    if (st.sent) thanks();
+  var BURST = [
+    { n: 6, dir: 1, spin: 0 }, { n: 7, dir: 1, spin: 0 }, { n: 8, dir: -0.4, spin: 0 },
+    { n: 10, dir: -1, spin: 90 }, { n: 14, dir: -1, spin: 180 }, { n: 22, dir: -1.3, spin: 360, confetti: true }];
+  function burst(s, b, k) {
+    if (!s.animate) return;
+    var r = pos(b, s), cx = r.x + r.w / 2, cy = r.y + r.h / 2, cfg = BURST[k], em = RATES[k][1];
+    var cols = ['#f5bf03', '#1eb861', '#2f5bd3', '#ee2b54', '#a855f7'];
+    for (var i = 0; i < cfg.n; i++) {
+      var conf = cfg.confetti && i % 2, e = H('div', 'brst' + (conf ? ' cf' : ''), conf ? '' : em, s);
+      if (conf) e.style.background = cols[i % cols.length];
+      var ang = (cfg.dir < 0 ? -Math.PI / 2 : Math.PI / 2) + (Math.random() - 0.5) * (cfg.dir < 0 ? 2.4 : 1.4);
+      var dist = (cfg.dir < 0 ? 90 + Math.random() * 120 : 40 + Math.random() * 50) * Math.abs(cfg.dir);
+      var dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist + (cfg.dir > 0 ? 30 : 0);
+      e.style.left = cx + 'px'; e.style.top = cy + 'px';
+      var an = e.animate([{ transform: 'translate(-50%,-50%) scale(.4) rotate(0)', opacity: 1 },
+        { transform: 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px)) scale(' + (cfg.dir < 0 ? 1.2 : 0.9) + ') rotate(' + (cfg.spin * (Math.random() - 0.5) * 2) + 'deg)', opacity: 0 }],
+        { duration: cfg.dir > 0 ? 1400 : 1000 + Math.random() * 400, easing: cfg.dir > 0 ? 'ease-in' : 'cubic-bezier(.2,.7,.3,1)', delay: Math.random() * 120, fill: 'forwards' });
+      an.onfinish = (function (el) { return function () { el.remove(); }; })(e);
+    }
+    if (k === 5) b.animate([{ boxShadow: '0 0 0 0 rgba(245,191,3,.9)' }, { boxShadow: '0 0 0 18px rgba(245,191,3,0)' }], { duration: 900 });
+    else if (k <= 1) b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 400 });
+  }
+  function rating(box, st, s) {
+    box.innerHTML = '<div class="rate">' + RATES.map(function (r) { return '<button type="button" class="rt' + (st.rate === r[0] ? ' on' : '') + '" data-r="' + r[0] + '"><span class="em">' + r[1] + '</span><b>' + r[0] + '</b></button>'; }).join('') + '</div><div class="cmt"></div>';
+    var cm = box.querySelector('.cmt');
+    box.querySelectorAll('.rt').forEach(function (b, k) { b.onclick = function () { st.rate = b.dataset.r; box.querySelectorAll('.rt').forEach(function (e) { e.classList.toggle('on', e === b); }); burst(s, b, k); }; });
+    function edit() {
+      cm.innerHTML = '<input type="text" maxlength="300" placeholder="Можете поделиться впечатлениями: что понравилось? Что было непонятно?"><button type="button" class="cbtn">Отправить</button>';
+      var inp = cm.querySelector('input'); inp.value = st.comment || '';
+      cm.querySelector('.cbtn').onclick = function () { st.comment = inp.value.trim(); st.sent = true; shown(); fitTexts(s); };
+    }
+    function shown() {
+      cm.innerHTML = '<span class="sent">' + (st.comment ? 'Ваш отзыв: «' + esc(st.comment) + '»' : 'Спасибо за оценку!') + '</span><button type="button" class="cbtn">Изменить</button>';
+      cm.querySelector('.cbtn').onclick = function () { edit(); fitTexts(s); };
+    }
+    if (st.sent) shown(); else edit();
   }
   function review(s, st, items) {
     title(s, 'Итоги урока', true);
@@ -1092,8 +1136,8 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       body.style.fontSize = '';
       if (st.rev >= items.length) {
         setRole(qp, 'good', 'Урок пройден');
-        body.innerHTML = '<b>Урок пройден ✅</b> Как вам урок?<div class="rbox"></div>';
-        rating(body.querySelector('.rbox'), st);
+        body.innerHTML = '<b>Урок пройден ✅</b> Оцените, насколько понятен был урок 🤔<div class="rbox"></div>';
+        rating(body.querySelector('.rbox'), st, s);
         if (!L().fin) finish();
         fitTexts(s);
         return;
@@ -1235,7 +1279,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       }
       cv('calc').innerHTML = slow ? '<span class="got">' + rv + '</span>' : String(rv);
       e.classList.add('s3');
-      say('2' + mul + x + minus + '2 = ' + rv + '. Теперь в каждой скобке - просто сравнение двух чисел.');
+      say('Считаем: 2' + mul + x + minus + '2 = ' + rv + '. Теперь в каждой скобке осталось просто сравнить два числа.');
       if (slow) await step(c, 'Какая скобка истинна?');
       e.classList.add('s4');
       async function colour(k, v) {
@@ -1243,11 +1287,11 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
         if (slow) { ch(k).firstChild.classList.add('pop'); await wait(c, 750); }
       }
       await colour('L', lt); await colour('R', rt);
-      say(x + ge + '10 - ' + word(lt) + '; ' + A + ' &gt; ' + rv + ' - ' + word(rt) + '.');
+      say('Левая скобка: ' + x + ge + '10, это ' + word(lt) + '. Правая скобка: ' + A + ' &gt; ' + rv + ', это ' + word(rt) + '.');
       if (slow) await step(c, 'Итог');
       ch('res').innerHTML = '→ ' + B(r);
       if (slow) { ch('res').querySelector('.tv').classList.add('pop'); await wait(c, 450); }
-      say(r ? 'Хотя бы одна скобка истинна - значит, всё выражение истинно.' : 'Обе скобки ложны - значит, всё выражение ложно.');
+      say(r ? 'Хотя бы одна скобка истинна, поэтому всё выражение истинно.' : 'Обе скобки ложны, поэтому всё выражение ложно.');
       return r;
     };
     return api;
@@ -1318,8 +1362,9 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
   }
   function codeP(s, lines, fresh, g) {
     g = g || [32, 96, 440];
-    var h = lines.length * 22 + 54, p = key(panel(s, g[0], g[1], g[2], h, '', 'Программа'), 'code');
-    var cb = codeBlock(p, 14, 22, g[2] - 32, lines); cb.el.classList.add('fit');
+    var h = lines.length * 22 + 68, p = key(panel(s, g[0], g[1], g[2], h, '', 'Программа'), 'code');
+    var cb = codeBlock(p, 16, 24, g[2] - 44, lines); cb.el.classList.add('fit');
+    if (Math.max.apply(null, lines.map(function (l) { return l.length; })) * 8.4 + 48 > g[2] - 44) cb.el.classList.add('sm');
     cb.el.querySelectorAll('.ln').forEach(function (l, i) { if (fresh && fresh.indexOf(i) >= 0) l.classList.add('new'); });
     return { p: p, cb: cb, bottom: g[1] + h };
   }
@@ -1370,12 +1415,12 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
   var PROG = ['for A in range(0, 18):', '    if all(' + COND + ' for x in range(1, 13)):', '        print(A)', '        break'];
   function progSlide(s, o) {
     hd(s, o.title, o.lead);
-    var code = codeP(s, PROG, o.fresh, [32, 96, 896]);
-    var btn = key(sbtn(s, 32, 252, 200, 'Запустить'), 'btn');
-    editorBtn(s, 252, 258, 200, PROG.join('\n').replace('range(0, 18)', 'range(0, 100)').replace('range(1, 13)', 'range(1, 100)') + '\n');
-    var np = key(panel(s, 32, 324, 440, 196, '', o.tab), 'note'), body = txt(np, '', 20);
-    var con = conBox(s, [496, 252, 432, 84], 2);
-    var pic = picP(s, [496, 360, 432, 160]), row = pic.row, strip = pic.strip;
+    var code = codeP(s, PROG, o.fresh, [32, 96, 896]), B0 = code.bottom;
+    var btn = key(sbtn(s, 32, B0 + 14, 200, 'Запустить'), 'btn');
+    editorBtn(s, 252, B0 + 20, 200, PROG.join('\n').replace('range(0, 18)', 'range(0, 100)').replace('range(1, 13)', 'range(1, 100)') + '\n');
+    var np = key(panel(s, 32, B0 + 80, 440, 440 - B0, '', o.tab), 'note'), body = txt(np, '', 20);
+    var con = conBox(s, [496, B0 + 14, 432, 80], 2);
+    var pic = picP(s, [496, B0 + 112, 432, 408 - B0]), row = pic.row, strip = pic.strip;
     function say(i) { if (body.children.length > i) return; body.insertAdjacentHTML('beforeend', '<div class="rv slin">' + o.notes[i] + '</div>'); fitTexts(s); }
     return { btn: btn, play: async function (c) {
       body.innerHTML = ''; con.clear(); strip.reset();
@@ -1412,7 +1457,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     var cp = CP(s, 'В задании'), t = txt(cp, '…выражение истинно при любом <span class="hm">целом положительном</span> x.', 34);
     t.style.fontSize = '19px';
     var btn = BTN(s, 'Показать');
-    var NOTE1 = 'В уроке 1 x мог быть любым: 2,5, 0, −1 - парабола есть при каждом. Поэтому мы красили всю прямую целиком.';
+    var NOTE1 = 'В уроке 1 x мог быть любым числом: 2,5, 0, −1. Парабола есть при каждом x, поэтому мы красили всю прямую целиком.';
     var nt = NOTE(s, '', 'Урок 1', NOTE1);
     var lp = LP(s, 'Какие x проверяем');
     var X0 = 150, CW = 48, CY = 100, X = function (v) { return X0 + (v - 0.5) * CW; };
@@ -1442,61 +1487,61 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     return { btn: btn, play: async function (c) {
       start();
       t.querySelector('.hm').classList.add('on');
-      nt.set('key', 'Читаем', 'А здесь сказано: при любом <b>целом положительном</b> x. Значит, x - это только 1, 2, 3, …');
+      nt.set('key', 'Читаем', 'А здесь сказано: при любом <b>целом положительном</b> x. Значит, x может быть только 1, 2, 3 и так далее.');
       await wait(c, 2200);
       cap.textContent = 'Дробные, ноль и отрицательные - не проверяем';
       odd.setAttribute('opacity', 1);
-      nt.set('key', 'Лишние x', '2,5 - не целое, 0 и −1 - не положительные. Их проверять не нужно.');
+      nt.set('key', 'Лишние x', '2,5 не целое число, а 0 и −1 не положительные. Их проверять не нужно.');
       await wait(c, 2200);
       cap.textContent = 'Остаются x = 1, 2, 3, …';
       for (var v = 1; v <= XN; v++) { cells[v].setAttribute('opacity', 1); await wait(c, 110); }
-      nt.set('key', 'Остаются', 'Остаются отдельные числа 1, 2, 3, … Между ними проверять нечего - каждое x проверим по отдельности.');
+      nt.set('key', 'Остаются', 'Остаются отдельные числа 1, 2, 3 и так далее. Между ними проверять нечего, поэтому каждое x проверим по отдельности.');
       await wait(c, 2400);
       odd.setAttribute('opacity', 0);
       await tween(c, 900, function (k) { grow(ease(k)); axis.setAttribute('opacity', 1 - 0.85 * k); });
       cap.textContent = 'Каждое x - своя клетка';
-      nt.set('good', 'Рисуем', 'Чтобы каждое x было видно отдельно, нарисуем его клеткой. Зелёная - выражение истинно, красная - ложно.');
+      nt.set('good', 'Рисуем', 'Чтобы каждое x было видно отдельно, нарисуем его клеткой. Зелёная клетка значит, что выражение истинно, а красная, что ложно.');
     } };
   }
   function v3(s) {
     hd(s, 'Подставим A = 8', 'Возьмём A = 8 и проверим каждое x: подставим числа в шаблон, посчитаем, покрасим клетку.');
     var sub = subst(CP(s), 12, 30); sub.A = 8;
     var btn = BTN(s, 'Подставить A', null, null, 300);
-    var nt = NOTE(s, '', 'План', 'Сначала подставим A = 8, потом по очереди x = 1, 2, 3, … Первое x разберём по шагам.');
+    var nt = NOTE(s, '', 'План', 'Сначала подставим A = 8, а потом по очереди x = 1, 2, 3 и так далее. Первое x разберём по шагам.');
     var row = rowsView(LP(s), ONE).add(0, 8);
     var step = stepper(btn, 6), say = function (h) { nt.set('key', 'Что происходит', h); };
     return { btn: btn, play: async function (c) {
-      step.reset(); row.setA(8); sub.clear(); nt.set('', 'План', 'Сначала подставим A = 8, потом по очереди x = 1, 2, 3, … Первое x разберём по шагам.');
+      step.reset(); row.setA(8); sub.clear(); nt.set('', 'План', 'Сначала подставим A = 8, а потом по очереди x = 1, 2, 3 и так далее. Первое x разберём по шагам.');
       for (var x = 1; x <= XN; x++) {
         var first = x === 1, slow = x <= 2 || x === 5 || x === 10;
         var r = await sub.run(c, s, { row: row, x: x, srcX: row.num[x], srcA: first ? row.lab : null, slow: slow, known: !first, step: first ? step : null, say: first ? say : null });
         if (first) await step(c, 'Покрасить клетку');
         if (first) await cellFly(c, s, sub.result(), row.cells[x], r, true); else if (slow) await glow(c, [sub.result(), row.cells[x]]);
         row.upto = x; row.paint();
-        if (first) { say('x = 1: истина - клетка зелёная. Остальные x проверим так же.'); await step(c, 'Проверить остальные x'); }
+        if (first) { say('При x = 1 выражение истинно, поэтому клетка зелёная. Остальные x проверим так же.'); await step(c, 'Проверить остальные x'); }
         await wait(c, slow ? 600 : 300);
       }
       row.done(false); row.focusX(null);
-      nt.set('bad', 'Вывод', 'При A = 8 ложь при <span class="m">x = 5 … 9</span>, а нужно - при любом x. Значит, A = 8 <b>не подходит</b>.');
+      nt.set('bad', 'Вывод', 'При A = 8 получается <b>ложь</b>, когда x = 5, 6, 7, 8, 9.<br>Но нам нужно, чтобы подходил любой целый x.<br>Значит, A = 8 <b>не подходит</b>.');
     } };
   }
   function v4(s) {
     hd(s, 'Другие A - другие x', 'Сделаем то же самое для A = 12 и A = 17 - каждое A на своей строке.');
     var sub = subst(CP(s), 12, 30); sub.A = 8;
     var btn = BTN(s, 'Проверить ещё A');
-    var nt = NOTE(s, '', 'Сравним', 'Строка для A = 8 уже есть. Добавим ещё две.');
+    var nt = NOTE(s, '', 'Сравним', 'Строка для A = 8 у нас уже есть. Добавим ещё две строки: для A = 12 и для A = 17.');
     var rv = rowsView(LP(s), { rows: 3 }), r1 = rv.add(0, 8), r2 = rv.add(1, 12), r3 = rv.add(2, 17);
     r1.upto = XN; r1.paint(); r1.done(false); r2.show(false); r3.show(false);
     return { btn: btn, play: async function (c) {
       [r2, r3].forEach(function (r) { r.setA(r.A); r.show(false); });
-      nt.set('', 'Сравним', 'Строка для A = 8 уже есть. Добавим ещё две.');
+      nt.set('', 'Сравним', 'Строка для A = 8 у нас уже есть. Добавим ещё две строки: для A = 12 и для A = 17.');
       for (var i = 0; i < 2; i++) {
         var r = [r2, r3][i]; r.show(true); sub.A = r.A;
         for (var x = 1; x <= XN; x++) {
           var slow = x === 1, v = await sub.run(c, s, { row: r, x: x, srcX: r.num[x], srcA: r.lab, slow: slow, known: true });
           if (slow) await glow(c, [sub.result(), r.cells[x]]);
           r.upto = x; r.paint();
-          if (i === 1 && x === XN - 2) nt.set('good', 'Вывод', 'Чем больше A, тем меньше красных клеток. При <b>A = 17</b> красных нет - истина при любом x ✅');
+          if (i === 1 && x === XN - 2) nt.set('good', 'Вывод', 'Чем больше A, тем меньше красных клеток.<br>При <b>A = 17</b> красных клеток нет: выражение истинно при любом x ✅');
           await wait(c, slow ? 400 : 170);
         }
         r.done(i === 1); r.focusX(null); r.focusA(false);
@@ -1530,8 +1575,8 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     var nt = NOTE(s, '', 'Сейчас', '', [548, 96, 380, 190]);
     var ex = explorer(s, o.ex5, function (a, bad, x, user) {
       nt.set(Object.keys(o.ex5.seen).length ? (bad.length ? 'bad' : 'good') : '', 'Сейчас',
-        (bad.length ? 'Красные x: ' + badTxt(bad) + ' - там обе скобки ложны.' : 'Красных x нет ✅ Выражение истинно при любом x.') +
-        '<br><span class="dim">Слева - проверка x = ' + x + '.</span>');
+        (bad.length ? 'Выражение ложно, когда x = ' + bad.join(', ') + '. При этих x обе скобки ложны.' : 'Красных клеток нет ✅ Выражение истинно при любом x.') +
+        '<br><span class="dim">Слева подробно проверяется x = ' + x + '. Нажмите на любую клетку, чтобы проверить её.</span>');
       if (!bad.length && user && Object.keys(o.ex5.seen).some(function (k) { return firstBad(+k) != null; }) && !o.v5) { o.v5 = true; renderBar(); }
     });
     ex.set(o.ex5.A, false);
@@ -1624,22 +1669,22 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     var nt = NOTE(s, 'appear', 'А если…', '');
     var rv = rowsView(LP(s), { rows: 3 });
     [8, 12, 17].forEach(function (a, i) { var r = rv.add(i, a); r.upto = XN; r.paint(); r.done(a === 17); });
-    var lines = ['1. Брали A - одно за другим.', '2. Для каждого A проверяли <b>все x</b>.', '3. Вся строка зелёная - A подходит.'];
+    var lines = ['1. Брали значения A одно за другим.', '2. Для каждого A проверяли <b>все x</b>.', '3. Если вся строка зелёная, A подходит.'];
     return { btn: btn, play: async function (c) {
       st.innerHTML = ''; nt.p.classList.remove('in');
       for (var i = 0; i < lines.length; i++) { st.insertAdjacentHTML('beforeend', '<div class="rv slin">' + lines[i] + '</div>'); fitTexts(s); await wait(c, 1000); }
-      nt.set('key', 'А если…', 'А если ответ - 1000? Тысяча строк руками - долго 😩 Как бы нам перебрать всё быстро? Поручим это программе!');
+      nt.set('key', 'А если…', 'А если бы ответ был 1000? Проверять тысячу строк руками очень долго 😩 Как перебрать всё быстро? Поручим это программе!');
     } };
   }
   function w3(s) {
     hd(s, 'Как перебрать всё?', 'Будем брать A = 0, 1, 2, … и для каждого проверять все x - как руками, только быстро.');
     var sub = subst(CP(s), 12, 30); sub.A = 0;
     var btn = BTN(s, 'Перебрать');
-    var nt = NOTE(s, '', 'Правило', 'Есть красная клетка - A не подходит, берём следующее A.');
+    var nt = NOTE(s, '', 'Правило', 'Если в строке есть красная клетка, A не подходит. Тогда берём следующее A.');
     var lp = LP(s, 'Строка для текущего A'), row = rowsView(lp, { h: 70 }).add(0, 0);
     var strip = aStrip(lp, 6, 116, 880);
     return { btn: btn, play: async function (c) {
-      strip.reset(); nt.set('', 'Правило', 'Есть красная клетка - A не подходит, берём следующее A.');
+      strip.reset(); nt.set('', 'Правило', 'Если в строке есть красная клетка, A не подходит. Тогда берём следующее A.');
       for (var a = 0; a <= AMAX; a++) {
         row.setA(a); sub.A = a; strip.cur(a);
         var ok = true;
@@ -1654,7 +1699,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
         await wait(c, a < 3 ? 600 : 60);
       }
       strip.cur(null);
-      nt.set('good', 'Ответ', 'Первое A, при котором вся строка зелёная, - <b>17</b> ✅ Теперь научим этому программу.');
+      nt.set('good', 'Ответ', 'Первое A, при котором вся строка зелёная, это <b>17</b> ✅ Теперь научим программу делать то же самое.');
     } };
   }
   function codeSlide(s, o) {
@@ -1686,7 +1731,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     } };
   }
   function w5(s) {
-    var k = codeSlide(s, { title: 'Блок 2: для каждого A - все x', lead: 'Вложим второй цикл: для каждого A он переберёт x = 1 … 12.', keys: ['forA', 'forX', 'printAX'], fresh: ['forX', 'printAX'],
+    var k = codeSlide(s, { title: 'Блок 2: для каждого A перебираем все x', lead: 'Вложим второй цикл: для каждого A он переберёт x = 1 … 12.', keys: ['forA', 'forX', 'printAX'], fresh: ['forX', 'printAX'],
       done: 'Для каждого A программа перебрала все 12 x. Всего 18 × 12 = 216 пар ✅' });
     return { btn: k.btn, play: async function (c) {
       k.start(); k.con.clear(); k.strip.reset();
@@ -1723,8 +1768,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
         var c = ctx(false);
         try {
           qs.querySelectorAll('.qt').forEach(function (e) { e.disabled = true; });
-          fb.innerHTML = 'Проверим…'; fitTexts(s);
-          pic.reset(); await pic.show(c);
+          if (j === o.ok) { fb.innerHTML = 'Проверим…'; fitTexts(s); pic.reset(); await pic.show(c); }
           if (j === o.ok) { b.className = 'qt wide yes'; fb.innerHTML = '<b>Верно!</b> ' + o.right; st.done = true; setRole(qp, 'good', 'Верно'); renderBar(); }
           else { b.className = 'qt wide no'; fb.innerHTML = o.why[j]; qs.querySelectorAll('.qt').forEach(function (e, k) { e.disabled = !!st.tried[k]; }); }
         } catch (e) { swallow(e); }
@@ -1739,7 +1783,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       q: 'Какую строку программа напечатает последней?', opts: ['18 13', '17 12', '12 17'], ok: 1,
       why: { 0: 'Не так: range(0, 18) заканчивается на 17, а range(1, 13) на 12. Правая граница не входит.', 2: 'Не так: первым печатается A, потом x.' },
       right: 'Последняя пара: A = 17 и x = 12.',
-      qg: [32, 96 + 3 * 22 + 54 + 24, 440, 520 - (96 + 3 * 22 + 54 + 24)],
+      qg: [32, 96 + 3 * 22 + 68 + 24, 440, 520 - (96 + 3 * 22 + 68 + 24)],
       build: function (s) {
         var con = conBox(s, [496, 96, 432, 112], 3), pic = picP(s);
         return { reset: function () { con.clear(); pic.strip.reset(); },
@@ -1755,7 +1799,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
   }
   function w6(s) {
     var k = codeSlide(s, { title: 'Блок 3: считаем выражение', lead: 'Для каждой пары подставим A и x в выражение и напечатаем, что получилось.', keys: ['forA', 'forX', 'printCheck'], fresh: ['printCheck'] });
-    var sub = subst(CP(s, 'Подставляем', [32, k.bottom + 88, 464, 520 - k.bottom - 88]), 12, 30, true); sub.A = 0;
+    var sub = subst(CP(s, 'Подставляем', [32, k.bottom + 84, 452, 520 - k.bottom - 84]), 10, 30, true); sub.A = 0;
     var line = k.cb.el.querySelectorAll('.ln')[2];
     return { btn: k.btn, play: async function (c) {
       k.con.clear(); k.strip.reset(); sub.clear();
@@ -1796,14 +1840,14 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     }
     return { btn: btn, play: async function (c) {
       setRole(lp, '', 'Строка для A = 8'); row.setA(8); row.upto = XN; row.paint(); chips.clear(); qb.className = 'qbox appear'; qb.textContent = '???'; res.innerHTML = '';
-      nt.set('', 'Идея', 'Сначала выпишем, что напечатала программа для A = 8.');
+      nt.set('', 'Идея', 'Сначала выпишем, что программа напечатала для A = 8.');
       for (var x = 1; x <= XN; x++) { var v = EX(x, 8); await cellFly(c, s, row.cells[x], chips.items[x - 1], v, false, x <= 2 ? 420 : 130); chips.set(x - 1, v); }
       await wait(c, 400);
-      nt.set('key', 'Идея', '12 значений, а ответ нужен один. A подходит, только если <b>все</b> значения True. Нам нужна функция, которая из всей строки сделает один ответ.');
+      nt.set('key', 'Идея', '12 значений, а ответ нужен один. A подходит, только если <b>все</b> значения True. Нам нужна функция, которая из целой строки сделает один ответ.');
       await wait(c, 1800);
       qb.classList.add('in'); await wait(c, 600);
       await feed(c, false);
-      nt.set('key', 'Идея', 'Есть хоть одно False - ответ False. А если все True?');
+      nt.set('key', 'Идея', 'Есть хоть одно False, поэтому ответ False. А что будет, если все значения True?');
       await wait(c, 1500);
       setRole(lp, '', 'Строка для A = 17'); row.setA(17); chips.clear(); res.innerHTML = '';
       for (var x2 = 1; x2 <= XN; x2++) { row.upto = x2; row.paint(); chips.set(x2 - 1, true); await wait(c, 80); }
@@ -1811,12 +1855,34 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       await feed(c, true);
       await wait(c, 600);
       qb.textContent = 'all( )'; qb.classList.add('named'); if (!c.instant) { qb.classList.remove('pop'); void qb.offsetWidth; qb.classList.add('pop'); }
-      nt.set('good', 'Это all()', 'Такая функция в Python есть - <b>all()</b>, «все»: True, только если все значения True. Как её записать - разберём в следующем уроке.');
+      nt.set('good', 'Это all()', 'Такая функция в Python есть, она называется <b>all()</b> («все»). Она даёт True, только если все значения True. Как её записывать, разберём в следующем уроке.');
     } };
   }
   function w8(s) {
-    return progSlide(s, { title: 'Вся программа', lead: 'Вместо печати всей строки спросим all(): все ли значения True? Первое такое A - ответ.', fresh: [1, 2, 3], tab: 'Что нового',
-      notes: ['<span class="m">all(… for x in range(1, 13))</span> - все ли значения строки True.', '<span class="m">break</span> - останавливаем перебор: первое подходящее A и есть наименьшее.', 'Как устроена запись внутри all() - в следующем уроке 👉'] });
+    return progSlide(s, { title: 'Вся программа', lead: 'Вместо печати всей строки спросим у all(), все ли значения True. Первое такое A и будет ответом.', fresh: [1, 2, 3], tab: 'Что нового',
+      notes: ['<span class="m">all(… for x in range(1, 13))</span> проверяет, все ли значения в строке True.', '<span class="m">break</span> останавливает перебор. Первое подходящее A и есть наименьшее.', 'Как устроена запись внутри all(), разберём в следующем уроке 👉'] });
+  }
+  // строгое определение: что принимает, что возвращает, что делает
+  function defSlide(s, o) {
+    hd(s, o.title, o.lead);
+    o.cards.forEach(function (c, i) {
+      var p = key(panel(s, 32 + i * 464, 96, 432, 424, 'key', c.name), 'def' + i);
+      at(H('div', 'defn', '<div class="dh"><span class="code1">' + py(c.head) + '</span></div>' + c.rows.map(function (r) { return '<div class="dr"><span class="dl">' + r[0] + '</span><span class="dt2">' + r[1] + '</span></div>'; }).join('') +
+        '<div class="dr"><span class="dl">Пример</span><span class="dexr"><span class="code1">' + py(c.ex[0]) + '</span><span class="arr">→</span><span class="' + (c.ex[2] ? 'dt2' : 'code1') + '">' + (c.ex[2] ? c.ex[1] : py(c.ex[1])) + '</span></span></div>', p), 16, 26).style.right = '16px';
+    });
+    return {};
+  }
+  function w8d(s) {
+    return defSlide(s, { title: 'Определения: range и break', lead: 'Соберём строго всё новое из этого урока.', cards: [
+      { name: 'range(a, b)', head: 'range(a, b)', rows: [['Принимает', 'Два целых числа: начало a и конец b.'], ['Возвращает', 'Последовательность целых чисел a, a + 1, … , b − 1. Само b в неё не входит.'], ['Что делает', 'Выдаёт циклу for числа по одному, по порядку.']], ex: ['range(1, 5)', '1, 2, 3, 4'] },
+      { name: 'break', head: 'break', rows: [['Что это', 'Не функция, а команда. Она ничего не принимает и ничего не возвращает.'], ['Что делает', 'Сразу завершает цикл, внутри которого стоит. Строки цикла после неё уже не выполняются.'], ['Зачем нам', 'Остановиться на первом подходящем A.']], ex: ['if all(…): print(A); break', 'печатает первое подходящее A и выходит из цикла', 1] }
+    ] });
+  }
+  function u8d(s) {
+    return defSlide(s, { title: 'Определения: all() и генератор', lead: 'Соберём строго всё новое из этого урока.', cards: [
+      { name: 'all(набор)', head: 'all(набор)', rows: [['Принимает', 'Одно значение: набор (список или генератор) из любого числа элементов.'], ['Возвращает', 'True или False (тип bool).'], ['Что делает', 'Смотрит элементы по очереди. Встретил ложный, сразу возвращает False. Если ложных нет, возвращает True. Для пустого набора тоже True.']], ex: ['all([True, True, False])', 'False'] },
+      { name: 'Генератор', head: 'выражение for x in набор', rows: [['Что это', 'Не функция, а запись внутри скобок.'], ['Берёт', 'Переменную x, набор, откуда брать x (например, range(1, 6)), и выражение с x.'], ['Выдаёт', 'Значения выражения по одному, для каждого x по порядку. В [ ] получается список, внутри all( ) скобки не нужны.']], ex: ['[x * 2 for x in range(1, 4)]', '[2, 4, 6]'] }
+    ] });
   }
   function w9(s) {
     return review(s, L3, [
@@ -1838,6 +1904,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     { name: 'Блок 3', build: w6 },
     { name: 'Один ответ', build: w7 },
     { name: 'Программа', build: w8 },
+    { name: 'Определения', build: w8d },
     { name: 'Итоги', build: w9, done: function () { return LESSONS[2].fin; } }
   ];
 
@@ -1859,10 +1926,10 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     var p = key(panel(s, 32, 96, 560, 424, '', 'Считаем по шагам'), 'calc');
     var first = '3 < 7 and 10 % 2 == 0 and 4 > 9';
     var steps = [
-      { pre: '', from: '3 < 7', to: 'True', post: ' and 10 % 2 == 0 and 4 > 9', say: '3 &lt; 7 - верно, значит <b>True</b>.' },
-      { pre: 'True and ', from: '10 % 2', to: '0', post: ' == 0 and 4 > 9', say: '10 % 2 - это остаток от деления 10 на 2. Он равен <b>0</b>.' },
-      { pre: 'True and ', from: '0 == 0', to: 'True', post: ' and 4 > 9', say: '0 == 0 - верно, значит <b>True</b>.' },
-      { pre: 'True and True and ', from: '4 > 9', to: 'False', post: '', say: '4 &gt; 9 - неверно, значит <b>False</b>.' },
+      { pre: '', from: '3 < 7', to: 'True', post: ' and 10 % 2 == 0 and 4 > 9', say: '3 &lt; 7 верно, поэтому получаем <b>True</b>.' },
+      { pre: 'True and ', from: '10 % 2', to: '0', post: ' == 0 and 4 > 9', say: '10 % 2 это остаток от деления 10 на 2. Он равен <b>0</b>.' },
+      { pre: 'True and ', from: '0 == 0', to: 'True', post: ' and 4 > 9', say: '0 == 0 верно, поэтому получаем <b>True</b>.' },
+      { pre: 'True and True and ', from: '4 > 9', to: 'False', post: '', say: '4 &gt; 9 неверно, поэтому получаем <b>False</b>.' },
       { pre: '', from: 'True and True and False', to: 'False', post: '', say: 'Одна часть False, поэтому всё выражение False.' }
     ];
     var box = at(H('div', 'code fit big3', '', p), 14, 26, 528), lines = [];
@@ -1891,7 +1958,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
         part.innerHTML = '';
         await wait(c, 300);
       }
-      nt.set('good', 'Вывод', 'and истинно, только если истинны <b>все</b> части. Хоть одна ложная, и всё выражение ложно.');
+      nt.set('good', 'Вывод', 'and истинно, только если истинны <b>все</b> части. Если хоть одна часть ложна, всё выражение ложно.');
     } };
   }
   function u3(s) {
@@ -1914,12 +1981,12 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       for (var i = 0; i < parts.length; i++) {
         text += (i ? ' and ' : '') + parts[i];
         ae.innerHTML = py(text);
-        if (i === 4) { await wait(c, 900); nt.set('bad', 'Идея', 'А если чисел 100? Или мы заранее не знаем, сколько их? 😩'); }
+        if (i === 4) { await wait(c, 900); nt.set('bad', 'Идея', 'А если чисел 100? Или мы заранее не знаем, сколько их будет? Через and это уже не записать 😩'); }
         await wait(c, i < 5 ? 450 : 160);
       }
       ae.innerHTML = py(text + ' and …');
       await wait(c, 1200);
-      nt.set('key', 'Идея', 'Соберём проверки в список и отдадим одной функции - all().');
+      nt.set('key', 'Идея', 'Соберём все проверки в один список и отдадим его функции all().');
       line.style.visibility = ''; if (!c.instant) { line.classList.remove('pop'); void line.offsetWidth; line.classList.add('pop'); }
       await wait(c, 800);
       for (var k = 0; k < nums.length; k++) {
@@ -1934,7 +2001,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
         if (nums[j] % 2) { for (var r = j + 1; r < nums.length; r++) setChip(r, 'skip'); break; }
       }
       res.innerHTML = '→ <b class="tv xl f' + (c.instant ? '' : ' pop') + '">False</b>';
-      nt.set('good', 'Вывод', 'all() - это and для целого списка: True, только если все значения True. Сколько бы их ни было.');
+      nt.set('good', 'Вывод', 'all() работает как and для целого списка: даёт True, только если все значения True. И неважно, сколько их.');
     } };
   }
   function guessChips(s, parts, vals, total) {
@@ -2022,7 +2089,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       await typeIn(c, t2, long, function (i) { return Math.max(6, 70 - i); });
       t2.innerHTML = py(long + ', …');
       await wait(c, 500);
-      nt.set('bad', 'Итог', 'До 100 - уже утомительно, а до 1000? Руками долго, и легко ошибиться 😩 Пусть список заполнит цикл.');
+      nt.set('bad', 'Итог', 'До 100 писать уже утомительно, а если нужно до 1000? Руками это долго, и легко ошибиться 😩 Пусть список заполнит цикл.');
     } };
   }
   function u5(s) {
@@ -2062,26 +2129,26 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       }
       code.cb.mark(4); con.print(lst(a)); await wait(c, 500);
       code.cb.mark(null);
-      nt.set('good', 'Итог', 'Готово! Нужен список до 100 - меняем 6 на 101. Никакой ручной работы ✅');
+      nt.set('good', 'Итог', 'Готово! Если нужен список до 100, меняем 6 на 101. Никакой ручной работы ✅');
     } };
   }
   function u6(s) {
     hd(s, 'Тот же цикл - в одну строку', 'Перенесём части цикла в одну строку: сначала что кладём в список, потом для каких x.');
-    var cp = key(panel(s, 32, 96, 440, 122, '', 'Цикл'), 'code');
-    var src = at(H('div', 'code sm fit', '<div class="ln">' + py('a = []') + '</div><div class="ln"><span data-g="for">' + py('for x in range(1, 6)') + '</span>' + py(':') + '</div><div class="ln">' + py('    a = a + [') + '<span data-g="what">' + py('x') + '</span>' + py(']') + '</div>', cp), 14, 22, 408);
-    var gp = key(panel(s, 496, 96, 432, 122, '', 'Генератор'), 'calc');
+    var cp = key(panel(s, 32, 96, 440, 132, '', 'Цикл'), 'code');
+    var src = at(H('div', 'code sm fit', '<div class="ln">' + py('a = []') + '</div><div class="ln"><span data-g="for">' + py('for x in range(1, 6)') + '</span>' + py(':') + '</div><div class="ln">' + py('    a = a + [') + '<span data-g="what">' + py('x') + '</span>' + py(']') + '</div>', cp), 16, 24, 396);
+    var gp = key(panel(s, 496, 96, 432, 132, '', 'Генератор'), 'calc');
     var tgt = at(H('div', 'code1 big mid', py('a = [') + '<span data-g="what">' + py('x') + '</span> <span data-g="for">' + py('for x in range(1, 6)') + '</span>' + py(']'), gp), 14, 34);
-    var btn = key(sbtn(s, 32, 240, 200, 'Собрать'), 'btn');
-    var rp = key(panel(s, 32, 316, 896, 106, '', 'Получился список'), 'list');
+    var btn = key(sbtn(s, 32, 248, 200, 'Собрать'), 'btn');
+    var rp = key(panel(s, 32, 322, 896, 104, '', 'Получился список'), 'list');
     at(H('div', 'xind', 'a =', rp), 18, 44);
     var cells = range(0, 4).map(function (i) { return at(H('div', 'lcell', '', rp), 66 + i * 76, 34, 68, 48); });
-    var nt = NOTE(s, '', 'Читаем', '', [32, 446, 896, 74]);
+    var nt = NOTE(s, '', 'Читаем', '', [32, 450, 896, 70]);
     var g = function (root, k) { return root.querySelector('[data-g="' + k + '"]'); };
     function start() {
       ['what', 'for'].forEach(function (k) { g(src, k).className = ''; g(tgt, k).className = 'ghost'; });
       g(tgt, 'what').innerHTML = py('x'); tgt.classList.remove('pop');
       cells.forEach(function (e) { e.className = 'lcell'; e.textContent = ''; });
-      nt.set('', 'Читаем', 'Квадратные скобки - значит, получится список.');
+      nt.set('', 'Читаем', 'Квадратные скобки означают, что получится список.');
     }
     start();
     return { btn: btn, play: async function (c) {
@@ -2092,15 +2159,15 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
       g(src, 'for').className = 'hlB'; await wait(c, 600);
       await drag(c, s, g(src, 'for'), g(tgt, 'for'), py('for x in range(1, 6)'), 'code1', 900);
       g(tgt, 'for').className = 'hlB';
-      nt.set('key', 'Читаем', 'Читаем: «положить <b>x</b> - для каждого x из range(1, 6)». Тот же цикл, только в одну строку.');
+      nt.set('key', 'Читаем', 'Читаем так: «положить <b>x</b> для каждого x из range(1, 6)». Это тот же цикл, только записанный в одну строку.');
       await wait(c, 1200);
       for (var x = 1; x <= 5; x++) { await drag(c, s, g(tgt, 'for'), cells[x - 1], String(x), 'flyv', x <= 2 ? 450 : 250); cells[x - 1].className = 'lcell on'; cells[x - 1].textContent = x; }
       await wait(c, 1400);
       g(tgt, 'what').innerHTML = py('x % 2 == 0'); if (!c.instant) { g(tgt, 'what').classList.remove('pop'); void tgt.offsetWidth; g(tgt, 'what').classList.add('pop'); }
-      nt.set('key', 'Читаем', 'Вместо x можно вычислять что угодно. Например, <span class="m">x % 2 == 0</span> - чётное ли x?');
+      nt.set('key', 'Читаем', 'Вместо x можно вычислять что угодно. Например, <span class="m">x % 2 == 0</span> проверяет, чётное ли x.');
       await wait(c, 1000);
       for (var y = 1; y <= 5; y++) { var v = y % 2 === 0; cells[y - 1].className = 'lcell ' + (v ? 't' : 'f'); cells[y - 1].textContent = v ? 'True' : 'False'; await wait(c, 300); }
-      nt.set('good', 'Читаем', 'Получился список из True и False - ровно то, что нужно для all().');
+      nt.set('good', 'Читаем', 'Получился список из True и False. Именно такой список нужен для all().');
     } };
   }
   function u7(s) {
@@ -2124,7 +2191,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
         ap.set('', 'all()', 'Получено значений: <b>' + x + '</b>, все True.');
         if (!v) {
           for (var k = x + 1; k <= XN; k++) row.cell(k, 'sk');
-          ap.set('bad', 'all()', 'При x = ' + x + ' - False, и all() сразу отвечает ' + boolTxt(false) + '. Остальные x даже не считаются.<br><span class="dim">Без квадратных скобок значения идут прямо в all(), по одному.</span>');
+          ap.set('bad', 'all()', 'При x = ' + x + ' получилось False, и all() сразу отвечает ' + boolTxt(false) + '. Остальные x даже не вычисляются.<br><span class="dim">Без квадратных скобок значения идут прямо в all(), по одному.</span>');
           break;
         }
         await wait(c, slow ? 500 : 250);
@@ -2133,7 +2200,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
   }
   function u8(s) {
     return progSlide(s, { title: 'Программа целиком', lead: 'Соберём всё вместе: цикл по A и одна строка с all() внутри.', fresh: [1], tab: 'Как читать', skip: true,
-      notes: ['Снаружи - цикл по A, как в уроке 3.', 'Внутри - all() с генератором: все ли x дают True? На первом False он сразу останавливается.', 'Первое A, где all() дал True, - ответ: печатаем и break ✅'] });
+      notes: ['Снаружи стоит цикл по A, как в уроке 3.', 'Внутри одна строка: all() с генератором проверяет, все ли x дают True. На первом False он сразу останавливается.', 'Первое A, при котором all() дал True, и есть ответ. Печатаем его и выходим через break ✅'] });
   }
   function u9(s) {
     return review(s, L4, [
@@ -2157,6 +2224,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     { name: 'В all()', build: u7 },
     { name: 'Угадайте', build: g4c, done: function () { return L4.gc.done; } },
     { name: 'Программа', build: u8 },
+    { name: 'Определения', build: u8d },
     { name: 'Итоги', build: u9, done: function () { return LESSONS[3].fin; } }
   ];
 
@@ -2254,10 +2322,13 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     return h + '</div>';
   }
   function stepDone(i) { var s = L().steps[i]; return s.done ? !!s.done() : !!ST.done[i]; }
+  function isQuiz(i) { return !!L().steps[i].done; }
+  function lockAt() { for (var i = 0; i < L().steps.length; i++) if (isQuiz(i) && !stepDone(i)) return i; return L().steps.length; }
   function barHtml() {
     var p = ST.pos, last = p === L().steps.length - 1;
-    var segs = L().steps.map(function (s, i) { return '<button data-seg="' + i + '" class="' + (stepDone(i) ? 'd' : '') + (i === p ? ' c' : '') + '" title="Шаг ' + (i + 1) + ': ' + s.name + '"><span class="sn">' + (i + 1) + '</span><span class="st">' + s.name + '</span></button>'; }).join('');
-    var next = !last ? '<button class="lb next" id="next">Далее →</button>'
+    var lk = lockAt();
+    var segs = L().steps.map(function (s, i) { var q = isQuiz(i); return '<button data-seg="' + i + '" class="' + (stepDone(i) ? 'd' : '') + (i === p ? ' c' : '') + (q ? ' qz' : '') + (i > lk ? ' lk' : '') + '" title="Шаг ' + (i + 1) + ': ' + s.name + (q ? ' (задание)' : '') + (i > lk ? '. Откроется, когда выполните задание на шаге ' + (lk + 1) : '') + '"><span class="sn">' + (i + 1) + '</span><span class="st">' + s.name + '</span>' + (q ? '<span class="qi">✎</span>' : '') + '</button>'; }).join('');
+    var next = !last ? '<button class="lb next" id="next"' + (p >= lk ? ' disabled title="Сначала выполните задание на этом шаге"' : '') + '>Далее →</button>'
       : ST.fin ? '<button class="lb next" id="after">К задаче →</button>'
       : '<button class="lb next" id="next" disabled title="Ответьте на вопросы на слайде">Далее →</button>';
     var conds = '';
@@ -2309,7 +2380,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     st.innerHTML = '';
     var s = H('div', 'slide', null, st);
     var obj = L().steps[p].build(s) || {}, key = obj.key != null ? obj.key : p;
-    if (!obj.play && !L().steps[p].done) ST.done[key] = true;
+    if (!L().steps[p].done) { var li = ST.li; setTimeout(function () { if (ST.li === li && ST.pos === p && !ST.done[p]) { ST.done[p] = true; renderBar(); } }, 1000); }
     fitStage(); fitTitle(s); fitTexts(s);
     if (prev) morph(s, prev);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (s.isConnected) { fitTitle(s); fitTexts(s); } });
@@ -2330,7 +2401,7 @@ svg.gr:focus { outline: none; } svg.gr:focus-visible { outline: 3px solid var(--
     s.style.transform = 'translate(' + (w - 960 * K) / 2 + 'px,' + (h - 540 * K) / 2 + 'px) scale(' + K + ')';
   }
   function goLesson(i) { ST.li = i; ST.fresh = {}; renderStrip(); showSlide(false); }
-  function go(i) { if (i < 0 || i >= L().steps.length) return; ST.pos = i; showSlide(false); }
+  function go(i) { if (i < 0 || i >= L().steps.length) return; var lk = lockAt(); if (i > lk) { toast('Сначала выполните задание на шаге ' + (lk + 1) + '.'); return; } ST.pos = i; showSlide(false); }
   function finish() {
     ST.fin = true; ST.fresh = {};
     L().marks.forEach(function (m) { m[1].forEach(function (t) { ST.fresh[t[0]] = 1; }); });

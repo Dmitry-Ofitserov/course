@@ -42,6 +42,10 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 - **Text appears softly**: fade in while sliding from the left, never pop or bounce. (22.11.2026)
 - **Guess before seeing**: in code and function lessons, several slides ask the student to predict the output first (e.g. «what if we write 1 instead of x?»), then show it. (22.11.2026)
 - **Fill the space**: panels fit their content (code never cut off), no big empty areas; an empty corner may hold the slide's result message. (22.11.2026)
+- **Full sentences, nothing clipped**: write the whole thought («При A = 8 получается ложь, когда x = 5, 6, 7, 8, 9. Но нам нужно, чтобы подходил любой целый x. Значит, A = 8 не подходит»), never telegraphic fragments. There is room. (22.11.2026)
+- **Quiz steps**: any step that needs the student's own action (a question, a guess, a slider goal) is a quiz: marked differently in the step list, green only when solved, and nothing after it opens until it is. Other steps turn green by themselves after a short look. (22.11.2026)
+- **A guess answered wrong gets only the explanation**; the picture plays once, for the right answer. (22.11.2026)
+- **Strict definition before the final quiz**: every code element the lesson introduces gets a definition slide — what it takes (how many values, which types), what it returns (anything? which type), what it does. (22.11.2026)
 - **Every picture explains itself**: labelled axes, obvious meaning. If a picture needs a paragraph to be understood, it is the wrong picture. Check: would a weak student know what they see without reading?
 - **One idea per lesson.** Length follows the idea — as many slides as it needs, rarely more than 10. Never pile several ideas into one big lesson.
 - **No tedious work for the student.** Never make them calculate ranges of values or click many times. Interaction must be quick, visual and fun: dragging A to move a parabola, yes; clicking 30 cells one by one, no. Watching, doing and watch-then-do are all fine — pick what is least boring for the idea.
@@ -70,7 +74,7 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 ## Look
 
 - **Page**: the lesson takes the whole width; step list and prev/next stand vertically at the side; no code panel and no topics table during the lesson — the learned conditions show on the last slide. (22.11.2026)
-- **The last slide ends with a rating**: 1–5 plus «5+», each with an emoji, and an optional comment. (22.11.2026)
+- **The last slide ends with a rating**: «Оцените, насколько понятен был урок 🤔», 1–5 plus «5+» with emojis and an effect on click matching the mark; an optional comment that stays shown and can be edited. (22.11.2026)
 
 - Theory-board style (`tools/content/boardkit.py`): white slide, ink `#141a2a` 2-px outlines, solid offset shadows in the role colour, mono uppercase title tabs; titles in Unbounded (bigger on the first slide), text in Golos, maths and code in JetBrains Mono **with ligatures off** (they turn `>=` `==` `!=` into single glyphs).
 - The slide is 960×540, scaled to fit the lesson area — shrink, never scroll. Text in a box shrinks to fit.
