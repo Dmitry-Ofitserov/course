@@ -7,6 +7,7 @@
 import json
 import math
 import os
+import shlex
 import subprocess
 import uuid
 
@@ -152,8 +153,9 @@ class Board:
         return {"v": 1, "objects": self.objects, "stage": {"x": 0, "y": 0, "w": W, "h": H}, "free": False}
 
     def html(self):
-        script = os.path.join(ROOT, "tools", "content", "render_board.sh")
-        return subprocess.run([script], input=json.dumps(self.board()), capture_output=True, text=True, check=True).stdout
+        # RENDER_BOARD_CMD: другой запуск того же renderBoardHtml (например, без Docker), иначе render_board.sh
+        cmd = shlex.split(os.environ["RENDER_BOARD_CMD"]) if os.environ.get("RENDER_BOARD_CMD") else [os.path.join(ROOT, "tools", "content", "render_board.sh")]
+        return subprocess.run(cmd, input=json.dumps(self.board()), capture_output=True, text=True, encoding="utf-8", check=True).stdout
 
     def payload(self):
         return {"text": self.html(), "board": self.board()}
