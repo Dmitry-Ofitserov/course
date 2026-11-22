@@ -1,19 +1,31 @@
 #!/bin/sh
-# Предпросмотр набора интерактивных уроков одной HTML-страницей — из тех же модулей, что и на сайте.
-#   tools/content/lessons/preview.sh 15a2 [out.html]
-# Берёт frontend/src/lessons/engine.js + модуль набора (по SETS в index.js) + lessons.css, собирает esbuild
+# Предпросмотр уроков одной HTML-страницей — из тех же модулей, что и на сайте.
+#   tools/content/lessons/preview.sh 15a2 [out.html]                 все уроки с этим префиксом (или старый набор из SETS)
+#   tools/content/lessons/preview.sh 15a2-xy,15a2-start [out.html]   партия уроков по ключам
+# Берёт engine.js + модули уроков (по LESSON_FILES / SETS в index.js) + lessons.css, собирает esbuild
 # в образе course-fe-deps (docker build --target deps -t course-fe-deps frontend) и пишет страницу
 # с переключателем уроков. Её публикуют артефактом для репетитора; правки — только в модулях.
 set -e
-set_key=${1:?набор уроков, например 15a2}
+set_key=${1:?префикс или ключи уроков, например 15a2 или 15a2-xy,15a2-start}
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-out=${2:-$root/tools/content/lessons/preview-$set_key.html}
-module=$(sed -n "s|^ *'$set_key': () => import('./\([a-z0-9]*\)').*|\1|p" "$root/frontend/src/lessons/index.js")
-[ -n "$module" ] || { echo "набор $set_key не найден в frontend/src/lessons/index.js" >&2; exit 1; }
+out=${2:-$root/tools/content/lessons/preview-$(echo "$set_key" | tr ',' '+').html}
+index="$root/frontend/src/lessons/index.js"
+module=$(sed -n "s|^ *'$set_key': () => import('./\([a-z0-9]*\)').*|\1|p" "$index")
+if [ -n "$module" ]; then
+  entry="import { lessons } from '/lessons/$module.js';"
+else
+  # уроки по одному файлу: в порядке LESSON_FILES, подходящие под префикс или список ключей
+  files=$(sed -n "s|^ *'\([^']*\)': () => import('./\([^']*\)').*|\1 \2|p" "$index" | while read -r k f; do
+    case ",$set_key," in *",$k,"*) echo "$k $f"; continue;; esac
+    case "$k" in "$set_key"-*) echo "$k $f";; esac
+  done)
+  [ -n "$files" ] || { echo "уроки $set_key не найдены в $index" >&2; exit 1; }
+  entry=$(echo "$files" | awk '{ printf "import { lesson as L%d } from \047/lessons/%s.js\047;\n", NR, $2 } END { printf "var lessons = {}; [" ; for (i = 1; i <= NR; i++) printf "L%d,", i; printf "].forEach(function (l) { lessons[l.key] = l; });\n" }')
+fi
 js=$(docker run --rm -v "$root/frontend/src/lessons:/lessons:ro" course-fe-deps sh -c "
-cat > /tmp/entry.js <<EOF
+cat > /tmp/entry.js <<'EOF'
 import { mountLesson } from '/lessons/engine.js';
-import { lessons } from '/lessons/$module.js';
+$entry
 window.PREVIEW = { mountLesson, lessons };
 EOF
 node_modules/.bin/esbuild /tmp/entry.js --bundle --format=iife --minify-syntax --log-level=error")

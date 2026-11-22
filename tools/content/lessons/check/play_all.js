@@ -1,6 +1,8 @@
 // Проходит все шаги всех уроков страницы предпросмотра (tools/content/lessons/preview.sh): играет анимации, отвечает на вопросы, ищет вылезающий текст.
-// docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v $PWD:/w mcr.microsoft.com/playwright:v1.49.0-jammy sh -c 'cd /tmp && npm i playwright@1.49.0 && node /w/play_all.js /w/preview.html /w/shots [ключ урока]'
+// docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v $PWD:/w mcr.microsoft.com/playwright:v1.49.0-jammy sh -c 'cd /tmp && npm i -s playwright@1.49.0 && cp /w/play_all.js /tmp/ && node /tmp/play_all.js /w/preview.html /w/shots [ключ,ключ]'
+// На каждый урок - <ключ>-sheet.png: все слайды на одной картинке, слайды с замечаниями в красной рамке. Смотреть сначала его.
 const { chromium } = require('playwright');
+const fs = require('fs');
 const file = process.argv[2], out = process.argv[3], only = process.argv[4];
 const segDone = (p, i) => p.evaluate((i) => document.querySelector('[data-seg="' + i + '"]').classList.contains('d'), i);
 // свободное перетаскивание (запись отрезка): известное решение
@@ -53,6 +55,12 @@ async function solve(p, k, i) {
       await p.click('.slide .sbtn:not(.sm)');
       for (let w = 0; w < 60; w++) { await p.waitForTimeout(400); if (await p.$eval('.slide .sbtn:not(.sm)', (b) => !b.disabled)) break; }
     }
+    // ползунок без кнопки ответа: пройти все значения
+    if (await p.$('.slide .thumb') && !(await p.$('.slide .qt.ans'))) {
+      await p.focus('.slide .thumb');
+      for (let n = 0; n < 30; n++) await p.keyboard.press('ArrowLeft');
+      for (let n = 0; n < 30 && !(await segDone(p, i)); n++) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(60); }
+    }
     if (await p.$('.slide .thumb') && await p.$('.slide .qt.ans')) {
       await p.focus('.slide .thumb');
       for (let n = 0; n < 40; n++) await p.keyboard.press('ArrowLeft');
@@ -90,7 +98,8 @@ async function solve(p, k, i) {
   await p.waitForTimeout(300);
   const tabs = await p.$$eval('#tabs button', (bs) => bs.map((x) => x.dataset.k));
   for (const k of tabs) {
-    if (only && k !== only) continue;
+    if (only && !only.split(',').includes(k)) continue;
+    const shots = [];
     await p.click(`#tabs button[data-k="${k}"]`);
     await p.waitForTimeout(400);
     const n = await p.$$eval('[data-seg]', (s) => s.length);
@@ -134,8 +143,8 @@ async function solve(p, k, i) {
         if (!hit) break;
         await p.waitForTimeout(900);
       }
-      const stuck = await p.evaluate((i) => { const b = document.querySelector('[data-seg="' + i + '"]'); return b.classList.contains('qz') && !b.classList.contains('d') && !!document.querySelector('.slide .qt'); }, i);
-      if (stuck) { console.log(k + ' step ' + (i + 1) + ': quiz answered but the step stays locked'); errs.push(k + ' step ' + (i + 1) + ' locked'); }
+      const stuck = await p.evaluate((i) => { const b = document.querySelector('[data-seg="' + i + '"]'); return b.classList.contains('qz') && !b.classList.contains('d'); }, i);
+      if (stuck) { console.log(k + ' step ' + (i + 1) + ': task not solved, the next steps stay locked'); errs.push(k + ' step ' + (i + 1) + ' locked'); }
       const bad = await p.evaluate(() => {
         const s = document.querySelector('.slide'), r = [];
         s.querySelectorAll('.pn').forEach((pn) => {
@@ -169,8 +178,16 @@ async function solve(p, k, i) {
       });
       if (bad.length) console.log(k + ' step ' + (i + 1) + ' overflow: ' + bad.join(' | '));
       if (bad.length) errs.push(k + ' step ' + (i + 1) + ' overflow: ' + bad.join(' | '));
-      await p.screenshot({ path: `${out}/${k}-${String(i + 1).padStart(2, '0')}.png`, clip: { x: 0, y: 50, width: 1400, height: 800 } });
+      const shot = `${out}/${k}-${String(i + 1).padStart(2, '0')}.png`;
+      await p.screenshot({ path: shot, clip: await p.$eval('.slide', (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }) });
+      shots.push({ shot, name: (i + 1) + '. ' + (await p.$eval('[data-seg="' + i + '"] .st', (e) => e.textContent)), bad: bad.length > 0 });
     }
+    // лист урока: все слайды мелко на одной картинке, слайды с замечаниями - в красной рамке
+    const sheet = await b.newPage({ viewport: { width: 1500, height: 400 } });
+    await sheet.setContent('<body style="margin:8px;font:13px sans-serif;display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' + shots.map((x) =>
+      '<figure style="margin:0"><img style="width:100%;border:3px solid ' + (x.bad ? '#e11d48' : '#ccc') + '" src="data:image/png;base64,' + fs.readFileSync(x.shot).toString('base64') + '"><figcaption>' + x.name + '</figcaption></figure>').join('') + '</body>');
+    await sheet.screenshot({ path: `${out}/${k}-sheet.png`, fullPage: true });
+    await sheet.close();
   }
   console.log(errs.join('\n') || 'no errors');
   await b.close();

@@ -349,6 +349,28 @@ export function rowIg(rows) {
 export function hd(s, t, l) { H('div', 's-title cmp', t, s); if (l) H('div', 's-lead cmp', l, s); }
 export function CP(s, tab, g) { g = g || [32, 96, 500, 190]; return key(panel(s, g[0], g[1], g[2], g[3], '', tab || 'Подставляем'), 'calc'); }
 export function LP(s, tab) { return key(panel(s, 32, 308, 896, 212, '', tab || 'Какие x подходят'), 'line'); }
+/* ---------- сетка слайда: рамки ставятся строками, ширина - доли строки, координат руками нет ----------
+   rows: [{ h: высота px (без h строки делят остаток поровну), cells: [{ k: ключ, w: доля (1) | px: ширина, role, tab, btn: надпись }] }]
+   Поле от y = 96 до 520 (o.top / o.bottom), зазор 24: вкладка рамки (14 px над краем) никогда не наезжает на соседа.
+   btn - кнопка запуска вместо рамки (высота строки 48). Возвращает { ключ: элемент, rect: { ключ: [x, y, w, h] } }. */
+export function grid(s, rows, o) {
+  o = o || {};
+  var X0 = 32, W = 896, top = o.top || 96, bottom = o.bottom || 520, G = 24, fixed = 0, free = 0;
+  rows.forEach(function (r) { if (r.h) fixed += r.h; else free++; });
+  var restH = free ? (bottom - top - fixed - G * (rows.length - 1)) / free : 0, y = top, out = { rect: {} };
+  rows.forEach(function (r) {
+    var h = r.h || restH, fw = 0, fr = 0;
+    r.cells.forEach(function (c) { if (c.px) fw += c.px; else fr += c.w || 1; });
+    var unit = fr ? (W - fw - G * (r.cells.length - 1)) / fr : 0, x = X0;
+    r.cells.forEach(function (c) {
+      var w = c.px || unit * (c.w || 1), g = [Math.round(x), Math.round(y), Math.round(w), Math.round(c.btn ? 48 : h)];
+      out[c.k] = c.btn ? key(sbtn(s, g[0], g[1], g[2], c.btn), c.k) : key(panel(s, g[0], g[1], g[2], g[3], c.role || '', c.tab), c.k);
+      out.rect[c.k] = g; x += w + G;
+    });
+    y += h + G;
+  });
+  return out;
+}
 export function BTN(s, label, x, y, w) { return key(sbtn(s, x == null ? 548 : x, y == null ? 96 : y, w || 220, label), 'btn'); }
 export function NOTE(s, role, tab, html, g) {
   g = g || [548, 166, 380, 120];

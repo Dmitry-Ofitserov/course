@@ -4,6 +4,7 @@
 import { BTN, H, L, NOTE, PLAY, STOP, onDrag, pos, tween, ease, S, T, TV, aSlider, at, boolTxt, codeP, conBox, ctx, drag, editorBtn, esc, fitTexts, glow, go, hd, key, panel, py, range, renderBar, sbtn, setRole, swallow, title, txt, wait } from './engine';
 
 /* ---------- урок: заголовок, ключ, условия; init() из начального состояния ---------- */
+export function lessonOf(l) { return lessonsOf([l])[l.key]; }
 export function lessonsOf(list) {
   var out = {};
   list.forEach(function (l) { var snap = JSON.stringify(l.state); l.init = function () { return JSON.parse(snap); }; out[l.key] = l; });
@@ -266,8 +267,10 @@ export function sliderQuiz(s, o) {
 }
 
 /* ---------- заметка, которая только дописывается: прочитанное не исчезает ---------- */
+// g: [x, y, w, h] - своя рамка, или готовая рамка из grid()
 export function logNote(s, role, tab, g) {
-  var n = NOTE(s, role, tab, '', g);
+  var n = g && g.nodeType ? { p: g, t: txt(g, '', 20) } : NOTE(s, role, tab, '', g);
+  if (g && g.nodeType) setRole(g, role, tab);
   var last = null;
   var api = { p: n.p, t: n.t,
     // показать ровно эти строки; если они не изменились - ничего не трогаем (иначе текст мигает заново)
