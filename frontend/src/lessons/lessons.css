@@ -443,7 +443,7 @@
 .ilesson .sub2 .bk.f { background: #ffd6de; border-color: var(--red2); }
 .ilesson .sub2 .r3, .ilesson .sub2 .r4 { visibility: hidden; }
 .ilesson .sub2.s3 .r3, .ilesson .sub2.s4 .r4 { visibility: visible; }
-.ilesson .sub2 .res { justify-self: start; padding-left: 8px; gap: 6px; }
+.ilesson .sub2 .res { justify-self: start; padding-left: 3px; gap: 5px; }
 .ilesson .sub2 .pv { color: var(--blue); border-radius: 4px; padding: 0 2px; transition: background .2s, box-shadow .2s; }
 .ilesson .sub2 .pv.hit { background: #dbe5ff; box-shadow: 0 0 0 2px var(--blue); }
 .ilesson .sub2 .ph { min-width: 28px; height: 28px; }
@@ -613,3 +613,25 @@
 .ilesson .abit.sm { width: 86px; height: 86px; font-size: 17px; }
 .ilesson .vres { position: absolute; display: flex; flex-direction: column; gap: 22px; font-size: 18px; }
 .ilesson .bp-top, .ilesson .bp-track, .ilesson .bp-log, .ilesson .bp-fb, .ilesson .psum { position: absolute; }
+.ilesson .bp-ans { position: absolute; }
+.ilesson .bp-row { grid-template-columns: 170px 1fr 110px; font-size: 13.5px; }
+.ilesson .bp-row.bp-head { font: 600 12px "Golos Text", Arial, sans-serif; color: var(--grey); animation: none; position: absolute; }
+.ilesson .bp-top { font-size: 15px; }
+.ilesson .qmark { display: inline-block; min-width: 22px; text-align: center; color: var(--ink); background: var(--yel); border-radius: 5px; font-weight: 800; }
+.ilesson .con.sm13 { font-size: 12.5px; }
+.ilesson .pyout { border-radius: 8px; padding: 6px 12px; font: 600 15px/1.5 "JetBrains Mono", monospace; }
+.ilesson .delt { font-size: 14px; line-height: 1.5; }
+.ilesson .delt .ok, .ilesson .bp-n .ok { color: var(--green); } .ilesson .delt .no { color: var(--red); }
+.ilesson .atab { grid-template-columns: 50px 50px 100px 30px; }
+.ilesson .atab div { color: var(--ink); padding: 2px 0; border-radius: 6px; }
+.ilesson .atab div.t { color: var(--green); } .ilesson .atab div.f { color: var(--red); }
+.ilesson .atab div.cur { background: #fde68a; }
+.ilesson .atab div.mk { color: transparent; } .ilesson .atab div.mk.seen { color: var(--green); }
+.ilesson .bitg .xb.tgl { border-color: var(--blue); box-shadow: 3px 3px 0 var(--blue); animation: il-tog 1.6s ease-in-out infinite; }
+.ilesson .calcn { font-size: 12px; }
+.ilesson .con.pyout { bottom: auto; right: auto; height: 62px; }
+.ilesson .binbox { position: absolute; }
+.ilesson .tile.w3 svg.ig, .ilesson .tile.rv3 svg.ig { left: 12px; top: 12px; width: calc(100% - 24px); height: 130px; }
+.ilesson .tile.rv3 svg.ig { height: 112px; }
+.ilesson .tile.rv3 .tt { top: 128px; }
+.ilesson .tile.rv3 .td { top: 166px; }

@@ -146,6 +146,21 @@ async function solve(p, k, i) {
               r.push((pn.querySelector('.tab') || {}).textContent + ' > ' + (e.getAttribute('class') || e.tagName) + ' "' + (e.textContent || '').slice(0, 30) + '" ' + Math.round(er.right - pr.right) + ',' + Math.round(er.bottom - pr.bottom));
           });
         });
+        // перекрытия: рамки и кнопки слайда друг с другом, содержимое рамки с её вкладкой
+        const hit = (a, b, m) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;
+        const blocks = [...s.querySelectorAll(':scope > .pn, :scope > .sbtn')].filter((e) => getComputedStyle(e).display !== 'none');
+        for (let x = 0; x < blocks.length; x++) for (let y = x + 1; y < blocks.length; y++)
+          if (hit(blocks[x].getBoundingClientRect(), blocks[y].getBoundingClientRect(), 3)) r.push('OVERLAP ' + ((blocks[x].querySelector('.tab') || blocks[x]).textContent.slice(0, 20)) + ' × ' + ((blocks[y].querySelector('.tab') || blocks[y]).textContent.slice(0, 20)));
+        s.querySelectorAll('.pn > .tab').forEach((tab) => {
+          const tr = tab.getBoundingClientRect();
+          tab.parentNode.querySelectorAll('*').forEach((e) => {
+            if (e === tab || tab.contains(e) || e.contains(tab) || e.closest('.dchip') || getComputedStyle(e).visibility === 'hidden') return;
+            const er = e.getBoundingClientRect();
+            if (er.width && er.height && hit(tr, er, 2) && e.children.length === 0) r.push('ON TAB ' + tab.textContent.slice(0, 20) + ' > ' + (e.getAttribute('class') || e.tagName) + ' "' + (e.textContent || '').slice(0, 20) + '"');
+          });
+        });
+        // всё, что кладётся в рамку координатами, должно быть absolute: иначе встаёт под вкладку
+        s.querySelectorAll('.pn > *:not(.tab)').forEach((e) => { const ps = getComputedStyle(e).position; if (ps === 'static' && e.getBoundingClientRect().height) r.push('STATIC in ' + ((e.parentNode.querySelector('.tab') || {}).textContent || '').slice(0, 20) + ' > ' + (e.getAttribute('class') || e.tagName)); });
         const ld = s.querySelector('.s-lead.cmp'), kk = s.getBoundingClientRect().width / 960;
         if (ld && (ld.getBoundingClientRect().bottom - s.getBoundingClientRect().top) / kk > 82) r.push('LEAD too long: ' + ld.textContent.slice(0, 40));
         const sr = s.getBoundingClientRect();

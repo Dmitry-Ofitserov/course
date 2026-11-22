@@ -378,36 +378,39 @@ export function fixCode(s, o) {
     play: async function (c) { var ok = await o.run(c, st.vals.slice()); if (ok && !st.done) { st.done = true; renderBar(); } } };
 }
 
-/* ---------- выбор границы перебора: ползунок по готовым значениям, каждое испробованное остаётся строкой ----------
-   o: st {i, tried, done}, values, count(n) → проверок, limit, ok (верное значение), unit (подпись), g */
+/* ---------- выбор границы перебора: три рамки - выбор, что уже попробовали, ответ ----------
+   o: st {i, tried, done}, values, count(n) → проверок, limit, ok (верное значение), vars ('x и y'), code(n), formula(n), right */
 export function boundPick(s, o) {
   var st = o.st; if (st.i == null) st.i = 0; if (!st.tried) st.tried = {};
-  var g = o.g || [32, 96, 896, 424];
-  var p = key(panel(s, g[0], g[1], g[2], g[3], '', o.tab || 'Подберите границу'), 'calc');
-  var top = at(H('div', 'bp-top', '', p), 20, 30); top.style.right = '20px';
-  var track = at(H('div', 'bp-track', o.values.map(function (v, i) { return '<button type="button" data-i="' + i + '">' + v.toLocaleString('ru-RU') + '</button>'; }).join(''), p), 20, 92); track.style.right = '20px';
-  var log = at(H('div', 'bp-log', '', p), 20, 150); log.style.right = '20px';
-  var btn = H('button', 'qt wide ans', '', p); btn.type = 'button'; at(btn, 20, g[3] - 58, 300);
-  var fb = at(H('div', 'txt2 bp-fb', '', p), 340, g[3] - 62); fb.style.right = '20px';
+  var tp = key(panel(s, 32, 96, 896, 124, '', '1 · Выберите границу перебора'), 'calc');
+  var track = at(H('div', 'bp-track', o.values.map(function (v, i) { return '<button type="button" data-i="' + i + '">' + v.toLocaleString('ru-RU') + '</button>'; }).join(''), tp), 18, 26); track.style.right = '18px';
+  var top = at(H('div', 'bp-top', '', tp), 18, 78); top.style.right = '18px';
+  var lp = key(panel(s, 32, 244, 560, 276, '', '2 · Что уже попробовали'), 'line');
+  at(H('div', 'bp-row bp-head', '<span>Граница</span><span>Проверок на одно A</span><span></span>', lp), 18, 26).style.right = '18px';
+  var log = at(H('div', 'bp-log', '', lp), 18, 54); log.style.right = '18px';
+  var ap = key(panel(s, 616, 244, 312, 276, 'warn', '3 · Ответ'), 'note');
+  var btn = H('button', 'qt wide ans bp-ans', '', ap); btn.type = 'button'; at(btn, 18, 30, 276);
+  var fb = at(H('div', 'txt2 bp-fb', '', ap), 18, 90); fb.style.width = '276px';
   function fmt(n) { return n.toLocaleString('ru-RU'); }
-  function row(v) { var n = o.count(v), ok = n <= o.limit; return '<div class="bp-row ' + (ok ? 't' : 'f') + '" data-v="' + v + '"><span class="code1">' + py(o.code(v)) + '</span><span>' + o.formula(v) + ' = <b>' + fmt(n) + '</b> проверок</span><span>' + (ok ? 'успеет ✅' : 'слишком долго 😩') + '</span></div>'; }
+  function row(v) { var n = o.count(v), ok = n <= o.limit; return '<div class="bp-row ' + (ok ? 't' : 'f') + '" data-v="' + v + '"><span class="code1">' + py(o.code(v)) + '</span><span>' + o.formula(v) + ' = <b>' + fmt(n) + '</b></span><span>' + (ok ? 'успеет ✅' : 'долго 😩') + '</span></div>'; }
   function draw() {
     var v = o.values[st.i], n = o.count(v);
     track.querySelectorAll('button').forEach(function (b, i) { b.className = (i === st.i ? 'on ' : '') + (st.tried[o.values[i]] ? (o.count(o.values[i]) <= o.limit ? 't' : 'f') : ''); });
-    top.innerHTML = '<span class="code1">' + py(o.code(v)) + '</span> <span class="bp-n">' + o.formula(v) + ' = <b class="' + (n <= o.limit ? 'ok' : 'no') + '">' + fmt(n) + '</b></span>';
+    top.innerHTML = o.vars + ' из <span class="code1">' + py(o.code(v)) + '</span>: ' + o.formula(v) + ' = <b class="' + (n <= o.limit ? 'ok' : 'no') + '">' + fmt(n) + '</b> проверок на одно A';
     o.values.forEach(function (x) { if (st.tried[x] && !log.querySelector('[data-v="' + x + '"]')) log.insertAdjacentHTML('beforeend', row(x)); });
-    btn.innerHTML = st.done ? 'Граница: ' + fmt(o.ok) + ' ✅' : 'Беру границу ' + fmt(v); btn.disabled = !!st.done;
-    btn.className = 'qt wide ans' + (st.done ? ' yes' : '');
+    btn.innerHTML = st.done ? 'Граница ' + fmt(o.ok) + ' ✅' : 'Беру границу ' + fmt(v); btn.disabled = !!st.done;
+    btn.className = 'qt wide ans bp-ans' + (st.done ? ' yes' : '');
     fitTexts(s);
   }
   track.querySelectorAll('button').forEach(function (b) { b.onclick = function () { st.i = +b.dataset.i; st.tried[o.values[st.i]] = true; fb.innerHTML = ''; draw(); }; });
   btn.onclick = function () {
     var v = o.values[st.i]; st.tried[v] = true;
-    if (v === o.ok) { st.done = true; fb.innerHTML = '<b>Верно!</b> ' + o.right; renderBar(); }
+    if (v === o.ok) { st.done = true; setRole(ap, 'good', '3 · Верно'); fb.innerHTML = o.right; renderBar(); }
     else { btn.classList.remove('no'); void btn.offsetWidth; btn.classList.add('no'); fb.innerHTML = o.count(v) > o.limit ? 'Это ' + fmt(o.count(v)) + ' проверок на каждое A: слишком долго.' : 'Успеет, но граница маловата: можно взять больше и всё ещё успеть.'; }
     draw();
   };
-  if (st.done) fb.innerHTML = '<b>Верно!</b> ' + o.right;
+  if (st.done) { setRole(ap, 'good', '3 · Верно'); fb.innerHTML = o.right; }
+  st.tried[o.values[st.i]] = true;
   draw();
   return {};
 }
@@ -423,8 +426,8 @@ export function progRun(s, o) {
   var As = o.As, sorted = As.slice().sort(function (a, b) { return a - b; }), np, con, pp, strip, pic;
   if (o.pic === 'grid') {
     // сетке нужна высота: она справа во весь остаток, полоска A - рядом с ней, вывод - под пояснением
-    np = key(panel(s, 32, B0 + 80, 440, 376 - B0, '', o.tab || 'Как читать'), 'note');
-    con = conBox(s, [32, 470, 440, 50], 1);
+    np = key(panel(s, 32, B0 + 80, 440, 424 - B0 - 80, '', o.tab || 'Как читать'), 'note');
+    con = conBox(s, [32, 446, 440, 74], 1);
     pp = key(panel(s, 496, B0 + 14, 432, 506 - B0, '', 'Что сейчас проверяем'), 'line');
     var gc = Math.min(24, Math.floor((506 - B0 - 22 - 70) / o.ys.length));
     pic = grid2(pp, { xs: o.xs, ys: o.ys, cw: gc, ex: o.ex, left: 6, top: 20 });
@@ -477,8 +480,12 @@ export function gridIg(cols, rows, fill) {
   for (var y = 0; y < rows; y++) for (var x = 0; x < cols; x++) { var f = fill(x, rows - 1 - y); r += '<rect class="' + (f === true ? 'g' : f === false ? 'r' : 'n') + '" x="' + (40 + x * (w + 2)) + '" y="' + (8 + y * (w + 2)) + '" width="' + w + '" height="' + w + '" rx="3"/>'; }
   return r;
 }
-export function codeIg(lines, y0) {
-  return lines.map(function (l, i) { return '<text x="10" y="' + ((y0 || 26) + i * 22) + '" style="font:600 12px JetBrains Mono,monospace;fill:#141a2a">' + esc(l) + '</text>'; }).join('');
+// код в плитке: шрифт как можно крупнее (до 16 px), блок по центру
+export function codeIg(lines) {
+  var len = Math.max.apply(null, lines.map(function (l) { return l.length; }));
+  var size = Math.min(16, 168 / (len * 0.6), 126 / (lines.length * 1.45)), lh = size * 1.45;
+  var x0 = (178 - len * 0.6 * size) / 2, y0 = (138 - lines.length * lh) / 2 + lh / 2;
+  return lines.map(function (l, i) { return '<text x="' + x0.toFixed(1) + '" y="' + (y0 + i * lh).toFixed(1) + '" style="font:600 ' + size.toFixed(1) + 'px JetBrains Mono,monospace;fill:#141a2a;white-space:pre" xml:space="preserve">' + esc(l) + '</text>'; }).join('');
 }
 
 /* ---------- картинка «строка клеток + подстановка одного x» для ползунка (как в уроке 2 уровня 1) ----------

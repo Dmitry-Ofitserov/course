@@ -151,7 +151,11 @@ export function fitTexts(s) {
 }
 export function title(s, text, big) { H('div', 's-title' + (big ? ' big' : ''), text, s); }
 export function lead(s, html, big) { H('div', 's-lead' + (big ? ' big' : ''), html, s); }
-export function ig(inner) { return '<svg class="ig" viewBox="0 0 178 138" aria-hidden="true">' + inner + '</svg>'; }
+export function ig(inner) {
+  // подписи по центру - не мельче 13 px: плитки должны читаться
+  inner = inner.replace(/(text-anchor="middle" style="font-size:)(\d+(?:\.\d+)?)px/g, function (m, a, b) { return a + Math.max(14, +b) + 'px'; });
+  return '<svg class="ig" viewBox="0 0 178 138" aria-hidden="true">' + inner + '</svg>';
+}
 /* ---------- плавный переход: рамки с тем же data-k переезжают на новое место, остальное проявляется ---------- */
 export var LAST = null;
 export function key(el, k) { el.dataset.k = k; return el; }

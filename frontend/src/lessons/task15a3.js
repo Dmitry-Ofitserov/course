@@ -6,12 +6,12 @@ import { BTN, H, NOTE, S, T, aSlider, at, boolTxt, cellsIg, chipRow, codeP, conB
 import { boundPick, calc, codeIg, dnd, fixCode, lessonsOf, logNote, ovw, progRun, rowsG, rowsPic, sliderQuiz, stripG } from './kit15';
 
 var LESSONS = [
-  { key: '15a3-xyz', title: 'Три переменные', tags: ['Три переменные'] },
-  { key: '15a3-false', title: 'Тождественно ложно', tags: ['Тождественно ложно'] },
-  { key: '15a3-own', title: 'Своя функция: МИН, МАКС, остаток', tags: ['Своя функция'] },
-  { key: '15a3-big', title: 'Ответ больше границы перебора', tags: ['Наибольшее A больше 1000'] },
-  { key: '15a3-count', title: 'Сколько существует A?', tags: ['Количество A'] },
-  { key: '15a3-any', title: 'Хотя бы при одном x: any()', tags: ['Хотя бы при одном x'] }
+  { key: '15a3-xyz', title: 'Как перебрать все тройки x, y и z, если переменных три?', tags: ['Три переменные'] },
+  { key: '15a3-false', title: 'Как найти A, при котором выражение тождественно ложно?', tags: ['Тождественно ложно'] },
+  { key: '15a3-own', title: 'Как перевести в Python функции из условия: МАКС, МИН и mod?', tags: ['Своя функция'] },
+  { key: '15a3-big', title: 'Что делать, если ответ совпал с границей перебора?', tags: ['Наибольшее A больше 1000'] },
+  { key: '15a3-count', title: 'Как посчитать, сколько существует подходящих A?', tags: ['Количество A'] },
+  { key: '15a3-any', title: 'Как найти A, при котором выражение истинно хотя бы при одном x?', tags: ['Хотя бы при одном x'] }
 ];
 var ARROW = '<path d="M89 46v16M82 55l7 8 7-8" fill="none" stroke="#141a2a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
 // читаем состояние при вызове: при загрузке прогресса объекты состояния подменяются
@@ -41,7 +41,7 @@ var XYZ_SPEC = { size: 15, names: ['Левая скобка', 'Правая ск
 var T1 = { lim: { i: 0, tried: {}, done: false }, rev: 0 };
 var IG1 = {
   triple: ig('<text x="89" y="24" text-anchor="middle" style="font-size:12px;fill:#2f5bd3">(x + y + z &gt; 3) ∨ (x &lt; A)</text><text x="89" y="48" text-anchor="middle" style="font-size:12px">(3 + 0 + 0 &gt; 3) ∨ (3 &lt; 2)</text>' + ARROW.replace(/46/g, '58') + '<rect class="r" x="56" y="84" width="66" height="26" rx="5"/><text x="89" y="97" text-anchor="middle" style="font-size:12px">ложь</text>'),
-  gen: ig(codeIg(['all(…', '  for x in range(60)', '  for y in range(60)', '  for z in range(60))'], 26)),
+  gen: ig(codeIg(['all(…', ' for x in …', ' for y in …', ' for z in …)'])),
   speed: ig('<text x="10" y="34" style="font-size:12px">300³ = 27 000 000</text><text x="150" y="34" style="font-size:14px;fill:#e11d48">✗</text><text x="10" y="74" style="font-size:12px">60³ = 216 000</text><text x="150" y="74" style="font-size:14px;fill:#147b40">✓</text>')
 };
 var TILES1 = [
@@ -84,9 +84,9 @@ function a3(s) {
 }
 function a4(s) {
   hd(s, 'До какого числа перебирать x, y и z?', 'Теперь для каждого A программа проверяет все тройки. Как и с парами, на одно A должно быть не больше 250 000 проверок. Выберите самую большую границу, которая укладывается.');
-  return boundPick(s, { st: T1.lim, values: [10, 30, 60, 100, 300], limit: 250000, ok: 60, g: [32, 96, 896, 424],
+  return boundPick(s, { st: T1.lim, values: [10, 30, 60, 100, 300], limit: 250000, ok: 60, vars: 'x, y и z',
     count: function (n) { return n * n * n; }, code: function (n) { return 'range(0, ' + n + ')'; }, formula: function (n) { return n + ' · ' + n + ' · ' + n; },
-    right: '60 · 60 · 60 = 216 000 троек - успевает. А 100 · 100 · 100 - это уже миллион. Чтобы убедиться, что 60 хватает, потом запустим ещё раз до 80: ответ должен совпасть.' });
+    right: '<b>Верно!</b> 60 · 60 · 60 = 216 000 троек - успевает. А 100 · 100 · 100 - это уже миллион. Чтобы убедиться, что 60 хватает, потом запустим ещё раз до 80: ответ должен совпасть.' });
 }
 var PROG_XYZ = ['for A in range(0, 100):', '    if all(x + y + z > 3 or x < A', '           for x in range(0, 60)', '           for y in range(0, 60)', '           for z in range(0, 60)):', '        print(A)', '        break'];
 function a6(s) {
@@ -134,7 +134,7 @@ var T2 = { pick: { A: 5, seen: {}, tried: {}, done: false }, not: { at: {}, done
 var IG2 = {
   red: ig(cellsIg(40, 'rrrrrrrrrrrr', 7, 12, 2, 24) + '<text x="89" y="96" text-anchor="middle" style="font-size:12px">вся строка красная ✓</text>'),
   not: ig('<text x="89" y="30" text-anchor="middle" style="font-size:13px">False → not → True</text>' + ARROW.replace(/46/g, '50') + '<text x="89" y="90" text-anchor="middle" style="font-size:13px;fill:#2f5bd3">all(not …)</text>'),
-  code: ig(codeIg(['if all(not (…)', '       for x in …):'], 50))
+  code: ig(codeIg(['all(not (…)', '  for x in …)']))
 };
 var TILES2 = [
   { title: 'Нужна вся ложь', text: 'Теперь A подходит, если вся строка красная.', ig: IG2.red, go: 1 },
@@ -373,7 +373,7 @@ var BIG_OK = function (A) { for (var x = 1; x <= 40; x++) if (!BIG(x, A)) return
 var T4 = { fix: { runs: {}, done: false }, rev: 0 };
 var IG4 = {
   trap: ig('<text x="10" y="30" style="font-size:12px">range(10, 0, -1)</text><text x="10" y="60" style="font-size:12px">→ 10 ✅ ?</text><text x="10" y="96" style="font-size:12px;fill:#e11d48">а 11 … 14 не проверили</text>'),
-  check: ig(codeIg(['range(10)   → 10', 'range(100)  → 14', 'range(1000) → 14 ✓'], 34))
+  check: ig(codeIg(['10   → 10', '100  → 14', '1000 → 14 ✓']))
 };
 var TILES4 = [
   { title: 'Ловушка', text: 'Ответ равен границе перебора - подозрительно.', ig: IG4.trap, go: 1 },
@@ -536,7 +536,7 @@ var T6 = { pick: { A: 10, seen: {}, tried: {}, done: false }, vals: { v: [1, 1, 
 var IG6 = {
   one: ig(cellsIg(40, 'rrrrrgrrrrrr', 7, 12, 2, 24) + '<text x="89" y="96" text-anchor="middle" style="font-size:12px">одной зелёной хватит ✓</text>'),
   any: ig('<text x="89" y="30" text-anchor="middle" style="font-size:12px">False or False or True</text>' + ARROW.replace(/46/g, '50') + '<text x="89" y="90" text-anchor="middle" style="font-size:13px;fill:#2f5bd3">any(…) → True</text>'),
-  code: ig(codeIg(['for A in range(…, -1, -1):', '    if any(…):'], 50))
+  code: ig(codeIg(['for A in …:', '  if any(…):']))
 };
 var TILES6 = [
   { title: 'Одной клетки хватит', text: 'A подходит, если в строке есть хоть одна зелёная клетка.', ig: IG6.one, go: 1 },

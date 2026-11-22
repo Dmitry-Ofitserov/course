@@ -315,7 +315,7 @@ function subst(p, left, top, pyMode) {
   for (var r = 1; r <= 4; r++) item(r, cOp, OP, r > 2 ? 'r' + r : '');
   item(4, spanL, '', 'r4', ' data-ch="L"'); item(4, spanR, '', 'r4', ' data-ch="R"'); item(4, cRes, '', 'r4 res', ' data-ch="res"');
   var e = at(H('div', 'sub2', h, p), left, top);
-  e.style.gridTemplateColumns = (pyMode ? [76, 34, 28, 24, 26, 34, 16, 88, 74] : [76, 12, 34, 18, 24, 12, 18, 12, 34, 16, 88, 12, 74]).map(function (w) { return w + 'px'; }).join(' ');
+  e.style.gridTemplateColumns = (pyMode ? [72, 34, 28, 24, 26, 34, 16, 88, 74] : [72, 12, 34, 18, 24, 12, 18, 12, 34, 16, 88, 12, 74]).map(function (w) { return w + 'px'; }).join(' ');
   var q = function (sel) { return e.querySelector(sel); };
   var slot = function (k) { return q('[data-s="' + k + '"]'); }, cv = function (k) { return q('[data-c="' + k + '"]'); };
   var ch = function (k) { return q('[data-ch="' + k + '"]'); }, bk = function (k) { return q('[data-bk="' + k + '"]'); }, pv = function (k) { return q('[data-v="' + k + '"]'); };
