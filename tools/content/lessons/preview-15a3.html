@@ -554,6 +554,77 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
 .ilesson .cnt { position: absolute; font: 700 22px "JetBrains Mono", monospace; color: var(--ink); }
 .ilesson .cnt .big { font-size: 30px; }
 .ilesson .errl { color: #f48771; }
+/* перетаскивание, переключатели в коде, выбор границы */
+.ilesson .dchip { position: absolute; z-index: 15; cursor: grab; user-select: none; touch-action: none; font: 600 15px/1.5 "JetBrains Mono", monospace; background: #1f1f1f; color: #d4d4d4; border: 2px solid var(--ink); border-radius: 8px; padding: 2px 10px; box-shadow: 3px 3px 0 var(--ink); white-space: pre; transition: box-shadow .15s; }
+.ilesson .dchip.word { background: #fff; color: var(--ink); font: 600 15px/1.5 "Golos Text", Arial, sans-serif; }
+.ilesson .dchip.drag { cursor: grabbing; z-index: 30; box-shadow: 6px 6px 0 var(--blue); }
+.ilesson .dchip.in { position: relative; box-shadow: none; border-color: #5b8def; }
+.ilesson .dchip.word.in { border-color: var(--ink); }
+.ilesson .dslot { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; border: 2px dashed #8a93a6; border-radius: 8px; background: rgba(127, 140, 170, .12); transition: background .15s, border-color .15s; }
+.ilesson .dslot.full { border-color: transparent; background: none; }
+.ilesson .dslot.hot { border-color: var(--blue); background: rgba(47, 91, 211, .22); }
+.ilesson .dslot.bin { display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: flex-start; gap: 8px; padding: 8px; }
+.ilesson .code.tall .ln { line-height: 26px; }
+.ilesson .tog { font: inherit; line-height: 20px; color: #b5cea8; background: #2b3a55; border: 2px solid #5b8def; border-radius: 6px; padding: 0 6px; margin: 0 1px; cursor: pointer; animation: il-tog 1.6s ease-in-out infinite; }
+.ilesson .tog:hover { background: #36507e; }
+.ilesson .tog.chg { color: #fde68a; border-color: var(--yel); }
+@keyframes il-tog { 0%, 100% { box-shadow: 0 0 0 0 rgba(91, 141, 239, .0); } 50% { box-shadow: 0 0 0 4px rgba(91, 141, 239, .35); } }
+.ilesson .qt.ans { flex: none; width: 100%; }
+.ilesson .bp-top { font-size: 17px; display: flex; align-items: center; gap: 14px; }
+.ilesson .bp-n b.ok { color: var(--green); } .ilesson .bp-n b.no { color: var(--red); }
+.ilesson .bp-track { display: flex; gap: 8px; }
+.ilesson .bp-track button { flex: 1; height: 38px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; font: 700 15px "JetBrains Mono", monospace; cursor: pointer; color: var(--ink); }
+.ilesson .bp-track button.t { background: #c9f0d8; } .ilesson .bp-track button.f { background: #ffd6de; }
+.ilesson .bp-track button.on { outline: 3px solid var(--blue); outline-offset: 2px; }
+.ilesson .bp-log { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.ilesson .bp-row { display: grid; grid-template-columns: 300px 1fr 150px; align-items: center; gap: 10px; animation: il-slin .45s ease-out both; }
+.ilesson .bp-row.t b { color: var(--green); } .ilesson .bp-row.f b { color: var(--red); }
+.ilesson .bp-fb { font-size: 14px; line-height: 1.35; }
+.ilesson .zerr { background: #7a1d2c; outline: 2px solid #f48771; border-radius: 4px; }
+.ilesson .qrow { display: flex; align-items: center; gap: 16px; }
+.ilesson .qrow .ans { width: 300px; flex: none; }
+.ilesson .qrow .fb { flex: 1; margin: 0; font-size: 14px; line-height: 1.35; }
+.ilesson .binh { font-size: 16px; }
+/* and с переключателями */
+.ilesson .andbox { position: absolute; display: flex; align-items: center; gap: 18px; }
+.ilesson .abit { width: 110px; height: 110px; border: 2px solid var(--ink); border-radius: 14px; box-shadow: 4px 4px 0 var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: 700 20px "JetBrains Mono", monospace; color: var(--ink); background: #fff; }
+.ilesson button.abit { cursor: pointer; }
+.ilesson button.abit:hover { transform: translate(-1px, -1px); }
+.ilesson .abit i { font-style: normal; font-size: 30px; }
+.ilesson .abit.t { background: #c9f0d8; } .ilesson .abit.f { background: #ffd6de; }
+.ilesson .abit.res { box-shadow: 4px 4px 0 var(--blue); }
+.ilesson .aop { font: 700 22px "JetBrains Mono", monospace; }
+.ilesson .atab { position: absolute; display: grid; grid-template-columns: 70px 70px 110px; gap: 8px; font: 700 18px "JetBrains Mono", monospace; text-align: center; }
+.ilesson .atab .ah { font: 600 12px "Golos Text", Arial, sans-serif; color: var(--grey); }
+.ilesson .atab div { color: #b8bfcc; } .ilesson .atab div.in { color: var(--ink); animation: il-slin .4s ease-out both; }
+.ilesson .atab div.t { color: var(--green); } .ilesson .atab div.f { color: var(--red); }
+/* разряды руками */
+.ilesson .bitg.big { font-size: 22px; gap: 8px; }
+.ilesson .bitg.big .bc { width: 54px; height: 54px; }
+.ilesson .bitg .bc.empty { border-style: dashed; background: #fff; }
+.ilesson .bitg .bc.cur { outline: 3px solid var(--blue); outline-offset: 2px; }
+.ilesson .bitg .bw { border: 2px solid transparent; border-radius: 8px; background: none; height: 28px; font: 700 14px "Golos Text", Arial, sans-serif; color: var(--grey); cursor: default; }
+.ilesson .bitg .bw.pick { border-color: var(--blue); color: var(--blue); cursor: pointer; animation: il-tog 1.6s ease-in-out infinite; }
+.ilesson .bitg .bw.got { background: #7fdca4; border-color: var(--ink); color: var(--ink); }
+.ilesson .bitg button.xb { cursor: pointer; font: inherit; color: var(--ink); }
+.ilesson .bitg button.xb:hover { transform: translateY(-2px); }
+.ilesson .pq { font-size: 15px; line-height: 1.4; }
+.ilesson .pbtns { display: flex; gap: 12px; margin: 14px 0; }
+.ilesson .pbtns .qt { height: 48px; font-size: 22px; }
+.ilesson .plog { font: 600 13px "JetBrains Mono", monospace; line-height: 1.6; }
+.ilesson .plog .bad, .ilesson .psum .bad { color: var(--red); font-family: "Golos Text", Arial, sans-serif; }
+.ilesson .psum { font: 700 18px "JetBrains Mono", monospace; }
+.ilesson .psum .dim { font: 500 14px "Golos Text", Arial, sans-serif; }
+.ilesson .code1.sm2 { font-size: 14px; }
+.ilesson .code1.wline { white-space: pre; line-height: 34px; }
+.ilesson .code.gen .ln { min-height: 34px; line-height: 34px; white-space: pre; }
+.ilesson .nres { position: absolute; display: flex; flex-direction: column; gap: 10px; font-size: 16px; }
+.ilesson .nrow { display: grid; grid-template-columns: 90px 250px 1fr; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--ink); }
+.ilesson .nrow.t { background: #e3f7eb; } .ilesson .nrow.f { background: #ffe6eb; }
+.ilesson .vrow { position: absolute; display: flex; gap: 14px; }
+.ilesson .abit.sm { width: 86px; height: 86px; font-size: 17px; }
+.ilesson .vres { position: absolute; display: flex; flex-direction: column; gap: 22px; font-size: 18px; }
+.ilesson .bp-top, .ilesson .bp-track, .ilesson .bp-log, .ilesson .bp-fb, .ilesson .psum { position: absolute; }
 </style>
 <div class="pv-top"><h1>Уроки 15a3</h1><span id="tabs" style="display:contents"></span><label><input type="checkbox" id="free"> свободный переход по шагам</label></div>
 <div id="host"></div>
@@ -719,7 +790,7 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
       o.set(clamp(o.get() + d), !0);
     }), { draw: function() {
       var A = o.get(), inner = track.clientWidth - 4, segw = (inner - 2 * (n - 1)) / n;
-      alab.textContent = "A = " + A, segs.forEach(function(e, i) {
+      alab.textContent = (o.name || "A") + " = " + A, segs.forEach(function(e, i) {
         var v = min + i;
         e.className = o.seen[v] ? o.good(v) ? "t" : "f" : "";
       }), thumb.style.left = 2 + (A - min) * (segw + 2) + segw / 2 + "px", thumb.className = "thumb" + (o.seen[A] ? o.good(A) ? " t" : " f" : ""), thumb.setAttribute("aria-valuenow", A);
@@ -749,18 +820,24 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     } };
   }
   var CODE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16"/></svg>';
-  function editorBtn(p, x, y, w, code2) {
+  function editorBtn(p, x, y, w, code) {
     var b = at(H("button", "sbtn sm", CODE_ICON + "<span>\u0412 \u0440\u0435\u0434\u0430\u043A\u0442\u043E\u0440</span>", p), x, y, w);
     return b.type = "button", b.title = "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043A\u043E\u0434 \u0432 \u043F\u0430\u043D\u0435\u043B\u0438 \u0441\u043F\u0440\u0430\u0432\u0430 \u0438 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0441\u0430\u043C\u043E\u043C\u0443", OPTS.onCode ? b.onclick = function() {
-      OPTS.onCode(code2);
+      OPTS.onCode(code);
     } : b.style.display = "none", b;
   }
   function flyText(c, s, from, to, html, cls, ms) {
     if (c.instant) return Promise.resolve();
-    var e = H("div", "flyc", '<span class="' + (cls || "code1") + '">' + html + "</span>", s), w = e.offsetWidth, h = e.offsetHeight, a = pos(from, s), b = pos(to, s), ax = a.x + a.w / 2 - w / 2, ay = a.y + a.h / 2 - h / 2, bx = b.x + b.w / 2 - w / 2, by = b.y + b.h / 2 - h / 2;
-    return e.style.transform = "translate(" + ax + "px," + ay + "px)", tween(c, ms, function(t) {
-      var k = ease(t);
-      e.style.transform = "translate(" + (ax + (bx - ax) * k) + "px," + (ay + (by - ay) * k - Math.sin(Math.PI * t) * 26) + "px)";
+    cls = cls || "code1";
+    var e = H("div", "flyc", '<span class="' + cls + '"><i class="fi">' + html + "</i></span>", s), box = e.firstChild, inner = box.firstChild, w = e.offsetWidth, h = e.offsetHeight, a = pos(from, s), b = pos(to, s), ax = a.x + a.w / 2 - w / 2, ay = a.y + a.h / 2 - h / 2, bx, by, k = 1;
+    if (/code1/.test(cls)) {
+      var chip = to.classList && to.classList.contains("code1"), rw = chip ? w : inner.offsetWidth, rh = chip ? h : inner.offsetHeight, rx = chip ? 0 : inner.offsetLeft + box.offsetLeft, ry = chip ? 0 : inner.offsetTop + box.offsetTop;
+      k = Math.max(0.55, Math.min(1.8, b.w / rw)), bx = b.x - rx * k, by = b.y + (b.h - rh * k) / 2 - ry * k;
+    } else
+      bx = b.x + b.w / 2 - w / 2, by = b.y + b.h / 2 - h / 2;
+    return e.style.transformOrigin = "0 0", e.style.transform = "translate(" + ax + "px," + ay + "px)", tween(c, ms, function(t) {
+      var q = ease(t), sc = 1 + (k - 1) * q;
+      e.style.transform = "translate(" + (ax + (bx - ax) * q) + "px," + (ay + (by - ay) * q - Math.sin(Math.PI * t) * 26) + "px) scale(" + sc + ")";
     }).then(function() {
       e.remove();
     }, function(err) {
@@ -960,40 +1037,6 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
       }
     };
   }
-  function guessSlide(s, o) {
-    hd(s, o.title, o.lead || "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u043E\u0434\u0443\u043C\u0430\u0439\u0442\u0435, \u043F\u043E\u0442\u043E\u043C \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043E\u0442\u0432\u0435\u0442. \u041A\u0430\u0440\u0442\u0438\u043D\u043A\u0430 \u043F\u043E\u043A\u0430\u0436\u0435\u0442, \u043A\u0430\u043A \u043D\u0430 \u0441\u0430\u043C\u043E\u043C \u0434\u0435\u043B\u0435.");
-    var top = 96;
-    if (o.lines) {
-      var code2 = codeP(s, o.lines, null);
-      top = code2.bottom + 24;
-    }
-    if (o.line) {
-      var lp = key(panel(s, 32, 96, 896, 76, "", "\u041A\u043E\u0434"), "code");
-      o.lineEl = at(H("div", "code1 big", o.line, lp), 14, 22), top = 196;
-    }
-    var qg = o.qg || (o.rows ? [32, top, 896, 120] : [32, top, 440, 520 - top]), qp = key(panel(s, qg[0], qg[1], qg[2], qg[3], "warn", "\u0423\u0433\u0430\u0434\u0430\u0439\u0442\u0435"), "note"), body = txt(qp, "", 20), pic = o.build(s, o);
-    body.innerHTML = "<b>" + o.q + '</b><div class="qts' + (o.rows ? "" : " col") + '"></div><div class="fb"></div>';
-    var qs = body.querySelector(".qts"), fb = body.querySelector(".fb"), busy = !1, st = o.st;
-    return o.opts.forEach(function(t, j) {
-      var b = H("button", "qt wide" + (st.tried[j] ? j === o.ok ? " yes" : " no" : ""), esc(t), qs);
-      b.type = "button", (st.done || st.tried[j]) && (b.disabled = !0), b.onclick = async function() {
-        if (!busy) {
-          busy = !0, st.tried[j] = !0;
-          var c = ctx(!1);
-          try {
-            qs.querySelectorAll(".qt").forEach(function(e) {
-              e.disabled = !0;
-            }), j === o.ok && (fb.innerHTML = "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u043C\u2026", fitTexts(s), pic.reset(), await pic.show(c)), j === o.ok ? (b.className = "qt wide yes", fb.innerHTML = "<b>\u0412\u0435\u0440\u043D\u043E!</b> " + o.right, st.done = !0, setRole(qp, "good", "\u0412\u0435\u0440\u043D\u043E"), renderBar()) : (b.className = "qt wide no", fb.innerHTML = o.why[j], qs.querySelectorAll(".qt").forEach(function(e, k) {
-              e.disabled = !!st.tried[k];
-            }));
-          } catch (e) {
-            swallow(e);
-          }
-          busy = !1, fitTexts(s);
-        }
-      };
-    }), st.done && (pic.show(ctx(!0)).catch(swallow), fb.innerHTML = "<b>\u0412\u0435\u0440\u043D\u043E!</b> " + o.right, setRole(qp, "good", "\u0412\u0435\u0440\u043D\u043E")), {};
-  }
   function defSlide(s, o) {
     return hd(s, o.title), o.cards.forEach(function(c, i) {
       var p = key(panel(s, 32 + i * 464, 76, 432, 444, "key", c.name), "def" + i);
@@ -1003,6 +1046,8 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     }), {};
   }
   function fitTitle(s) {
+    var l = s.querySelector(".s-lead.cmp");
+    l && l.offsetHeight > 26 && (l.style.fontSize = "13.5px", l.style.lineHeight = "1.25", l.style.top = "47px");
     var t = s.querySelector(".s-title");
     if (t)
       for (var size = parseFloat(getComputedStyle(t).fontSize), line = size * 1.2; t.offsetHeight > line * 1.4 && size > 16; )
@@ -1159,7 +1204,7 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     }), out;
   }
   function ovw(s, exam, tiles) {
-    title(s, "\u041E\u0431\u0437\u043E\u0440 \u0443\u0440\u043E\u043A\u0430", !0);
+    title(s, L().title, !0);
     var t = txt(key(panel(s, 32, 104, 896, 116, "", "\u0417\u0430\u0434\u0430\u043D\u0438\u0435 \u0415\u0413\u042D"), "dano"), exam, 20);
     t.style.fontSize = "16px";
     var n = tiles.length, w = n === 2 ? 436 : 282, gap = n === 2 ? 24 : 25;
@@ -1374,7 +1419,7 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     };
     return g.lab = T(svg, X0, 12, "", { style: "fill:#141a2a;font-size:15px" }), xs.forEach(function(x) {
       g.xn[x] = T(svg, cx(x) + CW / 2, Y0 + ys.length * CW + 13, x, { "text-anchor": "middle", style: "font-size:12px" }), ys.forEach(function(y) {
-        var r = S("rect", { x: cx(x) + 1.5, y: cy(y) + 1.5, width: CW - 3, height: CW - 3, rx: 5, class: "cl" }, svg);
+        var r = S("rect", { x: cx(x) + 1.5, y: cy(y) + 1.5, width: CW - 3, height: CW - 3, rx: 5, class: "cl", "data-xy": x + "," + y }, svg);
         g.cells[x + "," + y] = r, o.click && (r.style.cursor = "pointer", r.addEventListener("click", function() {
           o.click(x, y);
         }));
@@ -1431,47 +1476,244 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     }, st;
   }
   function sliderQuiz(s, o) {
-    var st = o.st, qg = o.qg || [548, 96, 380, 190], q = NOTE(s, "warn", "\u0412\u043E\u043F\u0440\u043E\u0441", "", qg), body = q.t, pic = o.pic(s), holder = at(H("div", "sl-holder", null, pic.host), pic.sx, pic.sy, pic.sw, 116), sl = aSlider(holder, o.min, o.max, { get: function() {
+    var st = o.st, qg = o.qg || [548, 96, 380, 190], q = NOTE(s, "warn", "\u041D\u0430\u0439\u0434\u0438\u0442\u0435", "", qg), body = q.t, pic = o.pic(s), holder = at(H("div", "sl-holder", null, pic.host), pic.sx, pic.sy, pic.sw, 116), sl = aSlider(holder, o.min, o.max, { get: function() {
       return st.A;
     }, set: function(a, u) {
       set(a, u);
     }, seen: st.seen, good: o.good }), live = H("div", "dim slv", "", null);
-    function set(a, user) {
-      st.A = a, user && (st.seen[a] = !0), pic.set(a), sl.draw(), o.say && (live.innerHTML = o.say(a), fitTexts(s));
-    }
     body.innerHTML = "<b>" + o.q + '</b><div class="qts"></div><div class="fb"></div>', body.appendChild(live);
-    var qs = body.querySelector(".qts"), fb = body.querySelector(".fb"), busy = !1;
-    return o.opts.forEach(function(v) {
-      var b = H("button", "qt" + (st.tried[v] ? v === o.ok ? " yes" : " no" : ""), String(v), qs);
-      b.type = "button", st.done && (b.disabled = !0), b.onclick = async function() {
-        if (!(busy || st.done)) {
-          busy = !0, st.tried[v] = !0;
-          var c = ctx(!1);
-          try {
-            if (set(v, !1), st.seen[v] = !0, sl.draw(), qs.querySelectorAll(".qt").forEach(function(e) {
-              e.disabled = !0;
-            }), fb.innerHTML = "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u043C\u2026", fitTexts(s), pic.check && await pic.check(c, v), qs.querySelectorAll(".qt").forEach(function(e) {
-              e.disabled = !!st.done;
-            }), v === o.ok)
-              qs.querySelectorAll(".qt").forEach(function(e) {
-                e.disabled = !0;
-              }), b.className = "qt yes", fb.innerHTML = "<b>\u0412\u0435\u0440\u043D\u043E!</b> " + o.right, st.done = !0, setRole(q.p, "good", "\u0412\u0435\u0440\u043D\u043E"), live.innerHTML = "", renderBar();
-            else {
-              b.className = "qt no";
-              var better = o.good(v);
-              fb.innerHTML = better ? "A = " + v + " \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442, \u043D\u043E \u0435\u0441\u0442\u044C " + (o.kind === "max" ? "\u0431\u043E\u043B\u044C\u0448\u0435" : "\u043C\u0435\u043D\u044C\u0448\u0435") + ". \u041F\u043E\u0434\u0432\u0438\u0433\u0430\u0439\u0442\u0435 \u043F\u043E\u043B\u0437\u0443\u043D\u043E\u043A." : pic.bad(v) || "\u041F\u0440\u0438 A = " + v + " \u0443\u0441\u043B\u043E\u0432\u0438\u0435 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u0435\u0442\u0441\u044F.";
-            }
-          } catch (e) {
-            swallow(e);
-          }
-          busy = !1, fitTexts(s);
+    var qs = body.querySelector(".qts"), fb = body.querySelector(".fb"), busy = !1, ans = H("button", "qt wide ans", "", qs);
+    ans.type = "button";
+    function label() {
+      ans.innerHTML = st.done ? "\u041E\u0442\u0432\u0435\u0442: A = " + o.ok + " \u2705" : "\u042D\u0442\u043E \u043E\u0442\u0432\u0435\u0442: A = " + st.A;
+    }
+    function set(a, user) {
+      st.A = a, user && (st.seen[a] = !0), pic.set(a), sl.draw(), busy || label(), o.say && (live.innerHTML = o.say(a), fitTexts(s));
+    }
+    return ans.onclick = async function() {
+      if (!(busy || st.done)) {
+        busy = !0;
+        var v = st.A, c = ctx(!1);
+        st.tried[v] = !0, st.seen[v] = !0, sl.draw();
+        try {
+          ans.disabled = !0, fb.innerHTML = "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u043C A = " + v + "\u2026", fitTexts(s), pic.check && await pic.check(c, v), v === o.ok ? (st.done = !0, ans.className = "qt wide ans yes", label(), fb.innerHTML = "<b>\u0412\u0435\u0440\u043D\u043E!</b> " + o.right, setRole(q.p, "good", "\u0412\u0435\u0440\u043D\u043E"), live.innerHTML = "", renderBar()) : (ans.disabled = !1, ans.className = "qt wide ans", ans.offsetWidth, ans.className = "qt wide ans no", fb.innerHTML = o.good(v) ? "A = " + v + " \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442, \u043D\u043E \u0435\u0441\u0442\u044C " + (o.kind === "max" ? "\u0431\u043E\u043B\u044C\u0448\u0435" : "\u043C\u0435\u043D\u044C\u0448\u0435") + ". \u041F\u043E\u0434\u0432\u0438\u0433\u0430\u0439\u0442\u0435 \u043F\u043E\u043B\u0437\u0443\u043D\u043E\u043A." : pic.bad(v) || "\u041F\u0440\u0438 A = " + v + " \u0443\u0441\u043B\u043E\u0432\u0438\u0435 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u0435\u0442\u0441\u044F.");
+        } catch (e) {
+          swallow(e);
         }
+        busy = !1, label(), fitTexts(s);
+      }
+    }, st.done && (st.A = o.ok, ans.disabled = !0, ans.className = "qt wide ans yes", fb.innerHTML = "<b>\u0412\u0435\u0440\u043D\u043E!</b> " + o.right, setRole(q.p, "good", "\u0412\u0435\u0440\u043D\u043E")), set(st.A, !1), { set, pic };
+  }
+  function logNote(s, role, tab, g) {
+    var n = NOTE(s, role, tab, "", g), last = null, api = {
+      p: n.p,
+      t: n.t,
+      // показать ровно эти строки; если они не изменились - ничего не трогаем (иначе текст мигает заново)
+      put: function(lines, r, tb) {
+        var k = [].concat(lines).join("|") + "|" + r + "|" + tb;
+        k !== last && (api.clear(r, tb), [].concat(lines).forEach(function(h) {
+          api.add(h);
+        }), last = k);
+      },
+      clear: function(r, tb) {
+        last = null, setRole(n.p, r || role, tb || tab), n.t.style.fontSize = "", n.t.innerHTML = "";
+      },
+      add: function(html, r, tb) {
+        last = null, r != null && setRole(n.p, r, tb), n.t.insertAdjacentHTML("beforeend", '<div class="rv slin">' + html + "</div>"), fitTexts(s);
+      }
+    };
+    return api;
+  }
+  function dnd(s, o) {
+    var st = o.st;
+    st.at || (st.at = {});
+    var chips = {}, slots = {};
+    o.slots.forEach(function(sl) {
+      slots[sl.id] = sl, sl.el.classList.add("dslot"), sl.el.dataset.slot = sl.id, sl.many && sl.el.classList.add("bin");
+    });
+    function k() {
+      return s.getBoundingClientRect().width / 960 || 1;
+    }
+    function lift(e) {
+      if (e.parentNode !== s) {
+        var r = pos(e, s);
+        s.appendChild(e), e.classList.remove("in"), at(e, r.x, r.y);
+      }
+    }
+    function mark2() {
+      Object.keys(slots).forEach(function(sid) {
+        slots[sid].el.classList.toggle("full", !slots[sid].many && Object.keys(st.at).some(function(c) {
+          return st.at[c] === sid;
+        }));
+      });
+    }
+    function home(id, anim) {
+      var ch = chips[id], e = ch.el;
+      if (lift(e), delete st.at[id], mark2(), !anim)
+        return at(e, ch.c.x, ch.c.y), Promise.resolve();
+      var x0 = e.offsetLeft, y0 = e.offsetTop;
+      return tween(ctx(!1), 260, function(t) {
+        var q = ease(t);
+        at(e, x0 + (ch.c.x - x0) * q, y0 + (ch.c.y - y0) * q);
+      }).catch(function() {
+        at(e, ch.c.x, ch.c.y);
+      });
+    }
+    function put(sid, id, anim) {
+      var sl = slots[sid], e = chips[id].el;
+      sl.many || Object.keys(st.at).forEach(function(c) {
+        c !== id && st.at[c] === sid && home(c, anim);
+      }), st.at[id] = sid, mark2();
+      function land() {
+        sl.many || (sl.el.innerHTML = ""), sl.el.appendChild(e), e.classList.add("in"), e.style.left = "", e.style.top = "";
+      }
+      if (!anim)
+        return land(), Promise.resolve();
+      var b = pos(sl.el, s), x0 = e.offsetLeft, y0 = e.offsetTop, bx = b.x + (b.w - e.offsetWidth) / 2, by = b.y + (b.h - e.offsetHeight) / 2;
+      return sl.many && (bx = b.x + 10, by = b.y + 10), tween(ctx(!1), 200, function(t) {
+        var q = ease(t);
+        at(e, x0 + (bx - x0) * q, y0 + (by - y0) * q);
+      }).then(land, land);
+    }
+    function slotAt(e) {
+      var r = pos(e, s), cx = r.x + r.w / 2, cy = r.y + r.h / 2, best = null, bd = 1e9;
+      return Object.keys(slots).forEach(function(sid) {
+        var b = pos(slots[sid].el, s), pad = 18;
+        if (!(cx < b.x - pad || cx > b.x + b.w + pad || cy < b.y - pad || cy > b.y + b.h + pad)) {
+          var d = Math.abs(cx - b.x - b.w / 2) + Math.abs(cy - b.y - b.h / 2);
+          d < bd && (bd = d, best = sid);
+        }
+      }), best;
+    }
+    o.chips.forEach(function(c) {
+      var e = at(H("div", "dchip" + (c.cls ? " " + c.cls : ""), c.html, s), c.x, c.y);
+      e.dataset.chip = c.id, chips[c.id] = { el: e, c };
+      var sx, sy, ex, ey, hot = null;
+      onDrag(e, function(ev) {
+        if (st.done && !o.free) return !1;
+        lift(e), sx = ev.clientX, sy = ev.clientY, ex = e.offsetLeft, ey = e.offsetTop, e.classList.add("drag");
+        var up = function() {
+          e.removeEventListener("pointerup", up), e.removeEventListener("pointercancel", up), e.classList.remove("drag"), hot && (slots[hot].el.classList.remove("hot"), hot = null);
+          var sid = slotAt(e);
+          if (!sid) {
+            home(c.id, !0), changed();
+            return;
+          }
+          var ok = o.fits ? o.fits(sid, c.id) : !0;
+          if (ok !== !0) {
+            home(c.id, !0), o.say && ok && o.say(ok, "bad"), changed();
+            return;
+          }
+          put(sid, c.id, !0).then(changed);
+        };
+        e.addEventListener("pointerup", up), e.addEventListener("pointercancel", up);
+      }, function(ev) {
+        var kk = k();
+        at(e, ex + (ev.clientX - sx) / kk, ey + (ev.clientY - sy) / kk);
+        var sid = slotAt(e);
+        sid !== hot && (hot && slots[hot].el.classList.remove("hot"), hot = sid, hot && slots[hot].el.classList.add("hot"));
+      });
+    }), o.slots.forEach(function(sl) {
+      if (!sl.many) {
+        var w = 0, h = 0;
+        (sl.size ? [].concat(sl.size) : Object.keys(chips)).forEach(function(id) {
+          var e = chips[id].el;
+          w = Math.max(w, e.offsetWidth), h = Math.max(h, e.offsetHeight);
+        }), sl.el.style.minWidth = w + "px", sl.el.style.minHeight = h + "px";
+      }
+    });
+    function changed() {
+      var all = o.change ? o.change(st.at) : !1;
+      all && !st.done && (st.done = !0, renderBar());
+    }
+    return Object.keys(st.at).forEach(function(id) {
+      chips[id] && slots[st.at[id]] ? put(st.at[id], id, !1) : delete st.at[id];
+    }), o.change && o.change(st.at), { chips, slots };
+  }
+  function fixCode(s, o) {
+    var st = o.st, g = o.g || [32, 96, 440];
+    st.vals || (st.vals = o.opts.map(function(v) {
+      return v[0];
+    }));
+    var h = o.lines.length * 26 + 64, p = key(panel(s, g[0], g[1], g[2], h, "", "\u041F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430"), "code"), html = o.lines.map(function(l, i) {
+      var parts = l.split(/⟦(\d+)⟧/), out = "";
+      return parts.forEach(function(part, j) {
+        out += j % 2 ? '<button type="button" class="tog" data-t="' + part + '"></button>' : py(part);
+      }), '<div class="ln"><span class="no">' + (i + 1) + "</span>" + out + "</div>";
+    }).join(""), cb = at(H("div", "code fit tall", html, p), 16, 24, g[2] - 44), togs = Array.prototype.slice.call(cb.querySelectorAll(".tog"));
+    function draw() {
+      togs.forEach(function(t) {
+        var i = +t.dataset.t;
+        t.textContent = st.vals[i], t.classList.toggle("chg", st.vals[i] !== o.opts[i][0]);
+      });
+    }
+    togs.forEach(function(t) {
+      t.title = "\u041D\u0430\u0436\u043C\u0438\u0442\u0435, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043C\u0435\u043D\u044F\u0442\u044C", t.onclick = function() {
+        var i = +t.dataset.t, list = o.opts[i];
+        st.vals[i] = list[(list.indexOf(st.vals[i]) + 1) % list.length], draw(), o.onToggle && o.onToggle(st.vals);
       };
-    }), st.done && (st.A = o.ok, fb.innerHTML = "<b>\u0412\u0435\u0440\u043D\u043E!</b> " + o.right, setRole(q.p, "good", "\u0412\u0435\u0440\u043D\u043E")), set(st.A, !1), { set, pic };
+    }), draw();
+    var btn = key(sbtn(s, g[0], g[1] + h + 14, Math.min(220, g[2]), "\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C"), "btn");
+    return st.done && setTimeout(function() {
+      p.isConnected && o.run(ctx(!0), st.vals.slice()).catch(swallow);
+    }, 0), {
+      p,
+      cb,
+      bottom: g[1] + h,
+      btn,
+      mark: function(n) {
+        cb.querySelectorAll(".ln").forEach(function(l, i) {
+          l.classList.toggle("on", i + 1 === n);
+        });
+      },
+      play: async function(c) {
+        var ok = await o.run(c, st.vals.slice());
+        ok && !st.done && (st.done = !0, renderBar());
+      }
+    };
+  }
+  function boundPick(s, o) {
+    var st = o.st;
+    st.i == null && (st.i = 0), st.tried || (st.tried = {});
+    var g = o.g || [32, 96, 896, 424], p = key(panel(s, g[0], g[1], g[2], g[3], "", o.tab || "\u041F\u043E\u0434\u0431\u0435\u0440\u0438\u0442\u0435 \u0433\u0440\u0430\u043D\u0438\u0446\u0443"), "calc"), top = at(H("div", "bp-top", "", p), 20, 30);
+    top.style.right = "20px";
+    var track = at(H("div", "bp-track", o.values.map(function(v, i) {
+      return '<button type="button" data-i="' + i + '">' + v.toLocaleString("ru-RU") + "</button>";
+    }).join(""), p), 20, 92);
+    track.style.right = "20px";
+    var log = at(H("div", "bp-log", "", p), 20, 150);
+    log.style.right = "20px";
+    var btn = H("button", "qt wide ans", "", p);
+    btn.type = "button", at(btn, 20, g[3] - 58, 300);
+    var fb = at(H("div", "txt2 bp-fb", "", p), 340, g[3] - 62);
+    fb.style.right = "20px";
+    function fmt2(n) {
+      return n.toLocaleString("ru-RU");
+    }
+    function row(v) {
+      var n = o.count(v), ok = n <= o.limit;
+      return '<div class="bp-row ' + (ok ? "t" : "f") + '" data-v="' + v + '"><span class="code1">' + py(o.code(v)) + "</span><span>" + o.formula(v) + " = <b>" + fmt2(n) + "</b> \u043F\u0440\u043E\u0432\u0435\u0440\u043E\u043A</span><span>" + (ok ? "\u0443\u0441\u043F\u0435\u0435\u0442 \u2705" : "\u0441\u043B\u0438\u0448\u043A\u043E\u043C \u0434\u043E\u043B\u0433\u043E \u{1F629}") + "</span></div>";
+    }
+    function draw() {
+      var v = o.values[st.i], n = o.count(v);
+      track.querySelectorAll("button").forEach(function(b, i) {
+        b.className = (i === st.i ? "on " : "") + (st.tried[o.values[i]] ? o.count(o.values[i]) <= o.limit ? "t" : "f" : "");
+      }), top.innerHTML = '<span class="code1">' + py(o.code(v)) + '</span> <span class="bp-n">' + o.formula(v) + ' = <b class="' + (n <= o.limit ? "ok" : "no") + '">' + fmt2(n) + "</b></span>", o.values.forEach(function(x) {
+        st.tried[x] && !log.querySelector('[data-v="' + x + '"]') && log.insertAdjacentHTML("beforeend", row(x));
+      }), btn.innerHTML = st.done ? "\u0413\u0440\u0430\u043D\u0438\u0446\u0430: " + fmt2(o.ok) + " \u2705" : "\u0411\u0435\u0440\u0443 \u0433\u0440\u0430\u043D\u0438\u0446\u0443 " + fmt2(v), btn.disabled = !!st.done, btn.className = "qt wide ans" + (st.done ? " yes" : ""), fitTexts(s);
+    }
+    return track.querySelectorAll("button").forEach(function(b) {
+      b.onclick = function() {
+        st.i = +b.dataset.i, st.tried[o.values[st.i]] = !0, fb.innerHTML = "", draw();
+      };
+    }), btn.onclick = function() {
+      var v = o.values[st.i];
+      st.tried[v] = !0, v === o.ok ? (st.done = !0, fb.innerHTML = "<b>\u0412\u0435\u0440\u043D\u043E!</b> " + o.right, renderBar()) : (btn.classList.remove("no"), btn.offsetWidth, btn.classList.add("no"), fb.innerHTML = o.count(v) > o.limit ? "\u042D\u0442\u043E " + fmt2(o.count(v)) + " \u043F\u0440\u043E\u0432\u0435\u0440\u043E\u043A \u043D\u0430 \u043A\u0430\u0436\u0434\u043E\u0435 A: \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u0434\u043E\u043B\u0433\u043E." : "\u0423\u0441\u043F\u0435\u0435\u0442, \u043D\u043E \u0433\u0440\u0430\u043D\u0438\u0446\u0430 \u043C\u0430\u043B\u043E\u0432\u0430\u0442\u0430: \u043C\u043E\u0436\u043D\u043E \u0432\u0437\u044F\u0442\u044C \u0431\u043E\u043B\u044C\u0448\u0435 \u0438 \u0432\u0441\u0451 \u0435\u0449\u0451 \u0443\u0441\u043F\u0435\u0442\u044C."), draw();
+    }, st.done && (fb.innerHTML = "<b>\u0412\u0435\u0440\u043D\u043E!</b> " + o.right), draw(), {};
   }
   function progRun(s, o) {
     hd(s, o.title, o.lead);
-    var code2 = codeP(s, o.lines, o.fresh, [32, 96, 896]), B0 = code2.bottom, btn = key(sbtn(s, 32, B0 + 14, 200, "\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C"), "btn");
+    var code = codeP(s, o.lines, o.fresh, [32, 96, 896]), B0 = code.bottom, btn = key(sbtn(s, 32, B0 + 14, 200, "\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C"), "btn");
     o.editor && editorBtn(s, 252, B0 + 20, 200, o.editor);
     var As = o.As, sorted = As.slice().sort(function(a, b) {
       return a - b;
@@ -1506,10 +1748,10 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     return { btn, play: async function(c) {
       body.innerHTML = "", con.clear(), strip.reset();
       var count = 0;
-      o.mode === "count" && (code2.cb.mark(M.k0 || 1), await wait(c, 500));
+      o.mode === "count" && (code.cb.mark(M.k0 || 1), await wait(c, 500));
       for (var i = 0; i < As.length; i++) {
         var a = As[i], slow = i < 2;
-        code2.cb.mark(M.a), strip.cur(a), pic.setA(a), await wait(c, slow ? 350 : 25), code2.cb.mark(M.test);
+        code.cb.mark(M.a), strip.cur(a), pic.setA(a), await wait(c, slow ? 350 : 25), code.cb.mark(M.test);
         for (var list = o.cells(a), ok = o.agg !== "any", stopAt = -1, j = 0; j < list.length; j++) {
           var it = list[j], kk = keyOf(it.k);
           if (stopAt >= 0) {
@@ -1518,12 +1760,12 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
           }
           pic.cell.apply(null, kk.concat([it.v])), (o.agg === "any" ? it.ok : !it.ok) && (stopAt = j, ok = o.agg === "any"), await wait(c, slow ? 70 : 3);
         }
-        if (pic.done(ok), strip.mark(a, ok), i === 0 && say(0), await wait(c, slow ? 450 : 30), ok && o.mode === "count" && (code2.cb.mark(M.act), count++, con.print("A = " + a + " \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442, k = " + count), await wait(c, 450)), ok && o.mode !== "count") {
-          code2.cb.mark(M.act), con.print(a + "   \u2705"), await wait(c, 650), code2.cb.mark(M.brk), say(1), await wait(c, 650);
+        if (pic.done(ok), strip.mark(a, ok), i === 0 && say(0), await wait(c, slow ? 450 : 30), ok && o.mode === "count" && (code.cb.mark(M.act), count++, con.print("A = " + a + " \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442, k = " + count), await wait(c, 450)), ok && o.mode !== "count") {
+          code.cb.mark(M.act), con.print(a + "   \u2705"), await wait(c, 650), code.cb.mark(M.brk), say(1), await wait(c, 650);
           break;
         }
       }
-      o.mode === "count" && (code2.cb.mark(M.out), con.print("k = " + count + "   \u2705"), say(1), await wait(c, 500)), code2.cb.mark(null), strip.cur(null), say(2);
+      o.mode === "count" && (code.cb.mark(M.out), con.print("k = " + count + "   \u2705"), say(1), await wait(c, 500)), code.cb.mark(null), strip.cur(null), say(2);
     } };
   }
   function codeIg(lines, y0) {
@@ -1583,32 +1825,15 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     { key: "15a3-count", title: "\u0421\u043A\u043E\u043B\u044C\u043A\u043E \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u0435\u0442 A?", tags: ["\u041A\u043E\u043B\u0438\u0447\u0435\u0441\u0442\u0432\u043E A"] },
     { key: "15a3-any", title: "\u0425\u043E\u0442\u044F \u0431\u044B \u043F\u0440\u0438 \u043E\u0434\u043D\u043E\u043C x: any()", tags: ["\u0425\u043E\u0442\u044F \u0431\u044B \u043F\u0440\u0438 \u043E\u0434\u043D\u043E\u043C x"] }
   ], ARROW = '<path d="M89 46v16M82 55l7 8 7-8" fill="none" stroke="#141a2a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
-  function pending(S3, k) {
+  function pending(S2, k) {
     return function() {
-      return !!S3[k].done;
+      return !!S2[k].done;
     };
   }
   function mark(t) {
     return "<mark>" + t + "</mark>";
   }
   var X12 = range(1, 12);
-  function revealLines(p, texts, left, top, gap) {
-    var els = texts.map(function(t, i) {
-      return at(H("div", "code1 abs", py(t), p), left, top + i * (gap || 50));
-    });
-    return {
-      els,
-      reset: function() {
-        els.forEach(function(e, i) {
-          e.style.visibility = i ? "hidden" : "";
-        });
-      },
-      show: async function(c, ms) {
-        for (var i = 1; i < els.length; i++)
-          await wait(c, ms || 700), els[i].style.visibility = "";
-      }
-    };
-  }
   function table3(p, head, rowsD, cols) {
     var tab = at(H("div", "wtab", head.map(function(h) {
       return '<div class="wh">' + h + "</div>";
@@ -1631,9 +1856,6 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
       }
     };
   }
-  function code(t) {
-    return '<span class="code1">' + py(t) + "</span>";
-  }
   var XYZ = function(x, y, z, A) {
     return x + y + z > 3 || x < A;
   }, XYZ_SPEC = { size: 15, names: ["\u041B\u0435\u0432\u0430\u044F \u0441\u043A\u043E\u0431\u043A\u0430", "\u041F\u0440\u0430\u0432\u0430\u044F \u0441\u043A\u043E\u0431\u043A\u0430"], parts: [
@@ -1648,14 +1870,14 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     } }
   ], total: function(v) {
     return v[0] || v[1];
-  } }, T1 = { g1: { tried: {} }, rev: 0 }, IG1 = {
+  } }, T1 = { lim: { i: 0, tried: {}, done: !1 }, rev: 0 }, IG1 = {
     triple: ig('<text x="89" y="24" text-anchor="middle" style="font-size:12px;fill:#2f5bd3">(x + y + z &gt; 3) \u2228 (x &lt; A)</text><text x="89" y="48" text-anchor="middle" style="font-size:12px">(3 + 0 + 0 &gt; 3) \u2228 (3 &lt; 2)</text>' + ARROW.replace(/46/g, "58") + '<rect class="r" x="56" y="84" width="66" height="26" rx="5"/><text x="89" y="97" text-anchor="middle" style="font-size:12px">\u043B\u043E\u0436\u044C</text>'),
     gen: ig(codeIg(["all(\u2026", "  for x in range(60)", "  for y in range(60)", "  for z in range(60))"], 26)),
     speed: ig('<text x="10" y="34" style="font-size:12px">300\xB3 = 27 000 000</text><text x="150" y="34" style="font-size:14px;fill:#e11d48">\u2717</text><text x="10" y="74" style="font-size:12px">60\xB3 = 216 000</text><text x="150" y="74" style="font-size:14px;fill:#147b40">\u2713</text>')
   }, TILES1 = [
     { title: "\u0422\u0440\u043E\u0439\u043A\u0430 \u0447\u0438\u0441\u0435\u043B", text: "\u041F\u043E\u0434\u0441\u0442\u0430\u0432\u043B\u044F\u0435\u043C \u0441\u0440\u0430\u0437\u0443 x, y \u0438 z.", ig: IG1.triple, go: 1 },
     { title: "\u0422\u0440\u0438 for", text: "\u0412 \u0433\u0435\u043D\u0435\u0440\u0430\u0442\u043E\u0440 \u0434\u043E\u0431\u0430\u0432\u043B\u044F\u0435\u043C \u0435\u0449\u0451 \u043E\u0434\u0438\u043D for.", ig: IG1.gen, go: 2 },
-    { title: "\u0414\u043E 60", text: "\u0427\u0442\u043E\u0431\u044B \u043D\u0435 \u0436\u0434\u0430\u0442\u044C \u0432\u0435\u0447\u043D\u043E, x, y \u0438 z \u0431\u0435\u0440\u0451\u043C \u0434\u043E 60.", ig: IG1.speed, go: 4 }
+    { title: "\u0414\u043E 60", text: "\u0427\u0442\u043E\u0431\u044B \u043D\u0435 \u0436\u0434\u0430\u0442\u044C \u0432\u0435\u0447\u043D\u043E, x, y \u0438 z \u0431\u0435\u0440\u0451\u043C \u0434\u043E 60.", ig: IG1.speed, go: 3 }
   ];
   function a1(s) {
     return ovw(s, '\u0414\u043B\u044F \u043A\u0430\u043A\u043E\u0433\u043E \u043D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0433\u043E \u0446\u0435\u043B\u043E\u0433\u043E \u043D\u0435\u043E\u0442\u0440\u0438\u0446\u0430\u0442\u0435\u043B\u044C\u043D\u043E\u0433\u043E \u0447\u0438\u0441\u043B\u0430 A \u0432\u044B\u0440\u0430\u0436\u0435\u043D\u0438\u0435 <span class="m">(x + y + z &gt; 3) \u2228 (x &lt; A)</span> \u0442\u043E\u0436\u0434\u0435\u0441\u0442\u0432\u0435\u043D\u043D\u043E \u0438\u0441\u0442\u0438\u043D\u043D\u043E ' + mark("\u043F\u0440\u0438 \u043B\u044E\u0431\u044B\u0445 \u0446\u0435\u043B\u044B\u0445 \u043D\u0435\u043E\u0442\u0440\u0438\u0446\u0430\u0442\u0435\u043B\u044C\u043D\u044B\u0445 x, y \u0438 z") + "?", TILES1);
@@ -1684,44 +1906,23 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     } };
   }
   function a4(s) {
-    return guessSlide(s, {
-      st: T1.g1,
-      title: "\u0423\u0433\u0430\u0434\u0430\u0439\u0442\u0435: \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0442\u0440\u043E\u0435\u043A?",
-      line: py("for x in range(60) for y in range(60) for z in range(60)"),
-      q: "\u0421\u043A\u043E\u043B\u044C\u043A\u043E \u0442\u0440\u043E\u0435\u043A \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442 all() \u0434\u043B\u044F \u043E\u0434\u043D\u043E\u0433\u043E A?",
-      opts: ["180", "3 600", "216 000"],
-      ok: 2,
-      why: { 0: "60 + 60 + 60 \u0431\u044B\u043B\u043E \u0431\u044B, \u0435\u0441\u043B\u0438 \u0431\u044B \u0446\u0438\u043A\u043B\u044B \u0448\u043B\u0438 \u0434\u0440\u0443\u0433 \u0437\u0430 \u0434\u0440\u0443\u0433\u043E\u043C. \u0410 \u043E\u043D\u0438 \u0432\u043B\u043E\u0436\u0435\u043D\u044B.", 1: "60 \xB7 60 - \u044D\u0442\u043E \u043F\u0430\u0440\u044B. \u0421 \u0442\u0440\u0435\u0442\u044C\u0438\u043C for \u043A\u0430\u0436\u0434\u0443\u044E \u043F\u0430\u0440\u0443 \u043F\u0440\u043E\u0445\u043E\u0434\u0438\u043C \u0435\u0449\u0451 60 \u0440\u0430\u0437." },
-      right: "60 \xB7 60 \xB7 60 = 216 000 \u0442\u0440\u043E\u0435\u043A.",
-      build: function(s2) {
-        var gp = key(panel(s2, 496, 196, 432, 324, "", "\u0421\u0447\u0438\u0442\u0430\u0435\u043C"), "line"), r = revealLines(gp, ["60", "60 \xB7 60 = 3 600", "60 \xB7 60 \xB7 60 = 216 000"], 20, 34, 60);
-        return { reset: r.reset, show: function(c) {
-          return r.show(c, 700);
-        } };
-      }
+    return hd(s, "\u0414\u043E \u043A\u0430\u043A\u043E\u0433\u043E \u0447\u0438\u0441\u043B\u0430 \u043F\u0435\u0440\u0435\u0431\u0438\u0440\u0430\u0442\u044C x, y \u0438 z?", "\u0422\u0435\u043F\u0435\u0440\u044C \u0434\u043B\u044F \u043A\u0430\u0436\u0434\u043E\u0433\u043E A \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u0442 \u0432\u0441\u0435 \u0442\u0440\u043E\u0439\u043A\u0438. \u041A\u0430\u043A \u0438 \u0441 \u043F\u0430\u0440\u0430\u043C\u0438, \u043D\u0430 \u043E\u0434\u043D\u043E A \u0434\u043E\u043B\u0436\u043D\u043E \u0431\u044B\u0442\u044C \u043D\u0435 \u0431\u043E\u043B\u044C\u0448\u0435 250 000 \u043F\u0440\u043E\u0432\u0435\u0440\u043E\u043A. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0441\u0430\u043C\u0443\u044E \u0431\u043E\u043B\u044C\u0448\u0443\u044E \u0433\u0440\u0430\u043D\u0438\u0446\u0443, \u043A\u043E\u0442\u043E\u0440\u0430\u044F \u0443\u043A\u043B\u0430\u0434\u044B\u0432\u0430\u0435\u0442\u0441\u044F."), boundPick(s, {
+      st: T1.lim,
+      values: [10, 30, 60, 100, 300],
+      limit: 25e4,
+      ok: 60,
+      g: [32, 96, 896, 424],
+      count: function(n) {
+        return n * n * n;
+      },
+      code: function(n) {
+        return "range(0, " + n + ")";
+      },
+      formula: function(n) {
+        return n + " \xB7 " + n + " \xB7 " + n;
+      },
+      right: "60 \xB7 60 \xB7 60 = 216 000 \u0442\u0440\u043E\u0435\u043A - \u0443\u0441\u043F\u0435\u0432\u0430\u0435\u0442. \u0410 100 \xB7 100 \xB7 100 - \u044D\u0442\u043E \u0443\u0436\u0435 \u043C\u0438\u043B\u043B\u0438\u043E\u043D. \u0427\u0442\u043E\u0431\u044B \u0443\u0431\u0435\u0434\u0438\u0442\u044C\u0441\u044F, \u0447\u0442\u043E 60 \u0445\u0432\u0430\u0442\u0430\u0435\u0442, \u043F\u043E\u0442\u043E\u043C \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u043C \u0435\u0449\u0451 \u0440\u0430\u0437 \u0434\u043E 80: \u043E\u0442\u0432\u0435\u0442 \u0434\u043E\u043B\u0436\u0435\u043D \u0441\u043E\u0432\u043F\u0430\u0441\u0442\u044C."
     });
-  }
-  function a5(s) {
-    hd(s, "\u041F\u043E\u0447\u0435\u043C\u0443 \u0434\u043E 60?", "\u0421 \u0442\u0440\u0435\u043C\u044F \u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u044B\u043C\u0438 \u0447\u0438\u0441\u043B\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u043E\u043A \u0440\u0430\u0441\u0442\u0451\u0442 \u043E\u0447\u0435\u043D\u044C \u0431\u044B\u0441\u0442\u0440\u043E. \u0421\u0440\u0430\u0432\u043D\u0438\u043C.");
-    var p = key(panel(s, 32, 96, 896, 220, "", "\u041F\u0440\u043E\u0432\u0435\u0440\u043E\u043A \u043D\u0430 \u043E\u0434\u043D\u043E A"), "calc"), t = table3(p, ["\u041F\u0435\u0440\u0435\u0431\u043E\u0440", "\u041F\u0440\u043E\u0432\u0435\u0440\u043E\u043A", ""], [[code("range(300) \xD7 3"), '<b class="m" data-n="0">0</b>', "\u043E\u0447\u0435\u043D\u044C \u0434\u043E\u043B\u0433\u043E \u{1F629}"], [code("range(60) \xD7 3"), '<b class="m" data-n="1">0</b>', "\u043A\u0430\u043A \u0440\u0430\u043D\u044C\u0448\u0435 \u2705"]], "260px 260px 1fr"), btn = key(sbtn(s, 32, 340, 220, "\u041F\u043E\u0441\u0447\u0438\u0442\u0430\u0442\u044C"), "btn"), nt = NOTE(s, "", "\u0425\u0432\u0430\u0442\u0438\u0442 \u043B\u0438 60?", "", [276, 340, 652, 180]), totals = [27e6, 216e3];
-    function start() {
-      t.reset(), [0, 1].forEach(function(i) {
-        t.el.querySelector('[data-n="' + i + '"]').textContent = "0";
-      }), nt.set("", "\u0425\u0432\u0430\u0442\u0438\u0442 \u043B\u0438 60?", "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u043E\u0441\u0447\u0438\u0442\u0430\u0435\u043C.");
-    }
-    return start(), { btn, play: async function(c) {
-      start();
-      for (var i = 0; i < 2; i++) {
-        t.row(i).forEach(function(e) {
-          e.classList.add("in");
-        }), await wait(c, 400);
-        var n = t.el.querySelector('[data-n="' + i + '"]');
-        await tween(c, 1200, function(k) {
-          n.textContent = Math.round(totals[i] * ease(k)).toLocaleString("ru-RU");
-        }), await wait(c, 700);
-      }
-      nt.set("key", "\u0425\u0432\u0430\u0442\u0438\u0442 \u043B\u0438 60?", "\u0421 \u0442\u0440\u0435\u043C\u044F \u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u044B\u043C\u0438 \u0431\u0435\u0440\u0451\u043C x, y \u0438 z \u0434\u043E 60. \u0427\u0442\u043E\u0431\u044B \u0443\u0431\u0435\u0434\u0438\u0442\u044C\u0441\u044F, \u0447\u0442\u043E \u044D\u0442\u043E\u0433\u043E \u0445\u0432\u0430\u0442\u0430\u0435\u0442, \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u043C \u0435\u0449\u0451 \u0440\u0430\u0437 \u0434\u043E 80: \u0435\u0441\u043B\u0438 \u043E\u0442\u0432\u0435\u0442 \u0442\u043E\u0442 \u0436\u0435, \u0432\u0441\u0451 \u0432 \u043F\u043E\u0440\u044F\u0434\u043A\u0435.");
-    } };
   }
   var PROG_XYZ = ["for A in range(0, 100):", "    if all(x + y + z > 3 or x < A", "           for x in range(0, 60)", "           for y in range(0, 60)", "           for z in range(0, 60)):", "        print(A)", "        break"];
   function a6(s) {
@@ -1782,8 +1983,7 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     { name: "\u041E\u0431\u0437\u043E\u0440", build: a1 },
     { name: "\u0422\u0440\u043E\u0439\u043A\u0430", build: a2 },
     { name: "\u0422\u0440\u0435\u0442\u0438\u0439 for", build: a3 },
-    { name: "\u0423\u0433\u0430\u0434\u0430\u0439\u0442\u0435", build: a4, done: pending(T1, "g1") },
-    { name: "\u0414\u043E 60", build: a5 },
+    { name: "\u0414\u043E 60", build: a4, done: pending(T1, "lim") },
     { name: "\u041F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430", build: a6 },
     { name: "\u0418\u0442\u043E\u0433\u0438", build: a7, done: function() {
       return LESSONS[0].fin;
@@ -1808,7 +2008,7 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     why: function(v, r) {
       return r ? "\u041E\u0431\u0435 \u0441\u043A\u043E\u0431\u043A\u0438 \u0438\u0441\u0442\u0438\u043D\u043D\u044B, \u0432\u044B\u0440\u0430\u0436\u0435\u043D\u0438\u0435 \u0438\u0441\u0442\u0438\u043D\u043D\u043E. \u0410 \u043D\u0430\u043C \u043D\u0443\u0436\u043D\u0430 \u043B\u043E\u0436\u044C." : "\u0425\u043E\u0442\u044F \u0431\u044B \u043E\u0434\u043D\u0430 \u0441\u043A\u043E\u0431\u043A\u0430 \u043B\u043E\u0436\u043D\u0430, \u0432\u044B\u0440\u0430\u0436\u0435\u043D\u0438\u0435 \u043B\u043E\u0436\u043D\u043E. \u042D\u0442\u043E \u0442\u043E, \u0447\u0442\u043E \u043D\u0443\u0436\u043D\u043E.";
     }
-  }, T22 = { pick: { A: 5, seen: {}, tried: {}, done: !1 }, g1: { tried: {} }, rev: 0 }, IG2 = {
+  }, T2 = { pick: { A: 5, seen: {}, tried: {}, done: !1 }, not: { at: {}, done: !1 }, rev: 0 }, IG2 = {
     red: ig(cellsIg(40, "rrrrrrrrrrrr", 7, 12, 2, 24) + '<text x="89" y="96" text-anchor="middle" style="font-size:12px">\u0432\u0441\u044F \u0441\u0442\u0440\u043E\u043A\u0430 \u043A\u0440\u0430\u0441\u043D\u0430\u044F \u2713</text>'),
     not: ig('<text x="89" y="30" text-anchor="middle" style="font-size:13px">False \u2192 not \u2192 True</text>' + ARROW.replace(/46/g, "50") + '<text x="89" y="90" text-anchor="middle" style="font-size:13px;fill:#2f5bd3">all(not \u2026)</text>'),
     code: ig(codeIg(["if all(not (\u2026)", "       for x in \u2026):"], 50))
@@ -1825,7 +2025,7 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
       xs: X12,
       ex: FL,
       spec: FL_SPEC,
-      A: T22.pick.A,
+      A: T2.pick.A,
       isBad: function(x, A) {
         return FL(x, A);
       },
@@ -1853,13 +2053,13 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
   }
   function b3(s) {
     return hd(s, "\u041D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0435 A", "\u0414\u0432\u0438\u0433\u0430\u0439\u0442\u0435 A, \u043F\u043E\u043A\u0430 \u0437\u0435\u043B\u0451\u043D\u044B\u0435 \u043A\u043B\u0435\u0442\u043A\u0438 \u043D\u0435 \u0438\u0441\u0447\u0435\u0437\u043D\u0443\u0442 \u0441\u043E\u0432\u0441\u0435\u043C."), sliderQuiz(s, {
-      st: T22.pick,
+      st: T2.pick,
       min: 0,
       max: 12,
       kind: "min",
       opts: [8, 9, 10],
       ok: 9,
-      q: "\u041D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0435 A, \u043F\u0440\u0438 \u043A\u043E\u0442\u043E\u0440\u043E\u043C \u0432\u0441\u044F \u0441\u0442\u0440\u043E\u043A\u0430 \u043A\u0440\u0430\u0441\u043D\u0430\u044F?",
+      q: "\u041F\u043E\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u043F\u043E\u043B\u0437\u0443\u043D\u043A\u043E\u043C \u043D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0435 A, \u043F\u0440\u0438 \u043A\u043E\u0442\u043E\u0440\u043E\u043C \u0432\u0441\u044F \u0441\u0442\u0440\u043E\u043A\u0430 \u043A\u0440\u0430\u0441\u043D\u0430\u044F, \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u042D\u0442\u043E \u043E\u0442\u0432\u0435\u0442\xBB.",
       right: "\u041F\u0440\u0438 A = 9 \u043D\u0435 \u043D\u0430\u0439\u0442\u0438 x, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0431\u043E\u043B\u044C\u0448\u0435 9 \u0438 \u043C\u0435\u043D\u044C\u0448\u0435 10. \u0412\u044B\u0440\u0430\u0436\u0435\u043D\u0438\u0435 \u043B\u043E\u0436\u043D\u043E \u043F\u0440\u0438 \u043B\u044E\u0431\u043E\u043C x \u2705",
       good: function(A) {
         return X12.every(function(x) {
@@ -1875,36 +2075,61 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     row.full();
     var op = key(panel(s, 32, 226, 896, 190, "", "\u0427\u0442\u043E \u043F\u043E\u043B\u0443\u0447\u0438\u0442 all()"), "out");
     at(H("div", "txt2", "\u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F:", op), 22, 34), at(H("div", "txt2", "\u043F\u043E\u0441\u043B\u0435 not:", op), 22, 108);
-    var c12 = chipRow(op, 126, 30, 56, 12), c22 = chipRow(op, 126, 104, 56, 12), btn = key(sbtn(s, 32, 438, 220, "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C"), "btn"), nt = NOTE(s, "", "\u0418\u0434\u0435\u044F", "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u043F\u0438\u0448\u0435\u043C \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F \u0432\u044B\u0440\u0430\u0436\u0435\u043D\u0438\u044F.", [276, 438, 652, 82]);
-    return { btn, play: async function(c) {
-      c12.clear(), c22.clear(), nt.set("", "\u0418\u0434\u0435\u044F", "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u043F\u0438\u0448\u0435\u043C \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F \u0432\u044B\u0440\u0430\u0436\u0435\u043D\u0438\u044F.");
+    var c12 = chipRow(op, 126, 30, 56, 12), c22 = chipRow(op, 126, 104, 56, 12), btn = key(sbtn(s, 32, 438, 220, "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C"), "btn"), log = logNote(s, "", "\u0418\u0434\u0435\u044F", [276, 438, 652, 82]);
+    function start() {
+      c12.clear(), c22.clear(), log.clear("", "\u0418\u0434\u0435\u044F");
+    }
+    return start(), { btn, play: async function(c) {
+      start();
       for (var i = 0; i < 12; i++) {
         var v = FL(X12[i], 9);
         i < 2 && await drag(c, s, row.cells[X12[i]], c12.items[i], "False", "flyv f", 400), c12.set(i, v), await wait(c, 60);
       }
-      nt.set("key", "\u0418\u0434\u0435\u044F", "\u0412\u0441\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F False, \u0438 \u044D\u0442\u043E \u0445\u043E\u0440\u043E\u0448\u043E. \u041D\u043E all() \u0432\u0435\u0440\u043D\u0443\u043B \u0431\u044B False. \u041F\u0435\u0440\u0435\u0432\u0435\u0440\u043D\u0451\u043C \u043A\u0430\u0436\u0434\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435 \u0447\u0435\u0440\u0435\u0437 not."), await wait(c, 1500);
+      log.add("\u0412\u0441\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F False, \u0438 \u044D\u0442\u043E \u0445\u043E\u0440\u043E\u0448\u043E. \u041D\u043E all() \u0432\u0435\u0440\u043D\u0443\u043B \u0431\u044B False. \u041F\u0435\u0440\u0435\u0432\u0435\u0440\u043D\u0451\u043C \u043A\u0430\u0436\u0434\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435 \u0447\u0435\u0440\u0435\u0437 not."), await wait(c, 2500);
       for (var j = 0; j < 12; j++)
         j < 2 && await drag(c, s, c12.items[j], c22.items[j], "True", "flyv t", 400), c22.set(j, !FL(X12[j], 9)), await wait(c, 60);
-      nt.set("good", "\u0418\u0434\u0435\u044F", "\u0422\u0435\u043F\u0435\u0440\u044C \u0432\u0441\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F True, \u0438 all(not \u2026) \u0432\u0435\u0440\u043D\u0451\u0442 " + boolTxt(!0) + ". \u0417\u043D\u0430\u0447\u0438\u0442, \u0432\u044B\u0440\u0430\u0436\u0435\u043D\u0438\u0435 \u043B\u043E\u0436\u043D\u043E \u043F\u0440\u0438 \u043B\u044E\u0431\u043E\u043C x.");
+      log.add("\u0422\u0435\u043F\u0435\u0440\u044C \u0432\u0441\u0435 True, \u0438 all(not \u2026) \u0432\u0435\u0440\u043D\u0451\u0442 " + boolTxt(!0) + ": \u0432\u044B\u0440\u0430\u0436\u0435\u043D\u0438\u0435 \u043B\u043E\u0436\u043D\u043E \u043F\u0440\u0438 \u043B\u044E\u0431\u043E\u043C x.", "good");
     } };
   }
   function b5(s) {
-    return guessSlide(s, {
-      st: T22.g1,
-      title: "\u0423\u0433\u0430\u0434\u0430\u0439\u0442\u0435: \u043A\u0430\u043A\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u0432\u0435\u0440\u043D\u0430?",
-      line: py("\u0432\u044B\u0440\u0430\u0436\u0435\u043D\u0438\u0435 \u043B\u043E\u0436\u043D\u043E \u043F\u0440\u0438 \u043B\u044E\u0431\u043E\u043C x"),
-      q: "\u041A\u0430\u043A\u0430\u044F \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043E\u0437\u043D\u0430\u0447\u0430\u0435\u0442 \xAB\u043B\u043E\u0436\u043D\u043E \u043F\u0440\u0438 \u043B\u044E\u0431\u043E\u043C x\xBB?",
-      opts: ["not all(f(x) for x in \u2026)", "all(not f(x) for x in \u2026)", "all(f(x) for x in \u2026)"],
-      ok: 1,
-      why: { 0: "not all(\u2026) - \u044D\u0442\u043E \xAB\u0445\u043E\u0442\u044F \u0431\u044B \u043F\u0440\u0438 \u043E\u0434\u043D\u043E\u043C x \u043B\u043E\u0436\u043D\u043E\xBB. \u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440, \u043F\u0440\u0438 A = 5 \u0432\u044B\u0440\u0430\u0436\u0435\u043D\u0438\u0435 \u043B\u043E\u0436\u043D\u043E \u043F\u0440\u0438 x = 1, \u043D\u043E \u0438\u0441\u0442\u0438\u043D\u043D\u043E \u043F\u0440\u0438 x = 7.", 2: "\u042D\u0442\u043E \xAB\u0438\u0441\u0442\u0438\u043D\u043D\u043E \u043F\u0440\u0438 \u043B\u044E\u0431\u043E\u043C x\xBB - \u043A\u0430\u043A \u0440\u0430\u0437 \u043D\u0430\u043E\u0431\u043E\u0440\u043E\u0442." },
-      right: "not \u0441\u0442\u043E\u0438\u0442 \u0432\u043D\u0443\u0442\u0440\u0438: \u043F\u0435\u0440\u0435\u0432\u043E\u0440\u0430\u0447\u0438\u0432\u0430\u0435\u043C \u043A\u0430\u0436\u0434\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435, \u0438 all() \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u0442, \u0447\u0442\u043E \u0432\u0441\u0435 \u043E\u043D\u0438 \u0431\u044B\u043B\u0438 \u043B\u043E\u0436\u043D\u044B\u043C\u0438.",
-      build: function(s2) {
-        var gp = key(panel(s2, 496, 196, 432, 324, "", "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u043C \u043F\u0440\u0438 A = 5"), "line"), r = revealLines(gp, ["all(not f(x) for x in \u2026)", "\u2192 \u043F\u0440\u0438 x = 6: not True = False", "\u2192 all() \u0434\u0430\u0451\u0442 False", "A = 5 \u043D\u0435 \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442 \u2713"], 16, 30, 56);
-        return { reset: r.reset, show: function(c) {
-          return r.show(c, 650);
-        } };
+    hd(s, "\u041A\u0443\u0434\u0430 \u043F\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C not?", "\u041F\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 not \u0432 \u043E\u0434\u043D\u043E \u0438\u0437 \u0442\u0440\u0451\u0445 \u0433\u043D\u0451\u0437\u0434. \u041D\u0438\u0436\u0435 \u0441\u0440\u0430\u0437\u0443 \u0432\u0438\u0434\u043D\u043E, \u0447\u0442\u043E \u043E\u0442\u0432\u0435\u0442\u0438\u0442 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043F\u0440\u0438 A = 5 (\u043E\u043D\u043E \u043D\u0435 \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442) \u0438 \u043F\u0440\u0438 A = 9 (\u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442).");
+    var st = T2.not, cp = key(panel(s, 32, 96, 760, 96, "", "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430"), "code"), line = at(H("div", "code1 big wline", '<span data-s="s0"></span> ' + py("all(") + '<span data-s="s1"></span>' + py(" (x > A and ") + '<span data-s="s2"></span>' + py(" x < 10) for x in range(1, 13))"), cp), 16, 26);
+    key(panel(s, 816, 96, 112, 96, "", "\u0424\u0438\u0448\u043A\u0430"), "parts");
+    var rp = key(panel(s, 32, 216, 896, 170, "", "\u0427\u0442\u043E \u043E\u0442\u0432\u0435\u0442\u0438\u0442 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430"), "line"), res = at(H("div", "nres", "", rp), 20, 34);
+    res.style.right = "20px";
+    var log = logNote(s, "", "\u0427\u0442\u043E \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C", [32, 410, 896, 110]);
+    function check(slot, A) {
+      return slot === "s0" ? !X12.every(function(x) {
+        return FL(x, A);
+      }) : slot === "s1" ? X12.every(function(x) {
+        return !FL(x, A);
+      }) : X12.every(function(x) {
+        return x > A && !(x < 10);
+      });
+    }
+    var WHY = {
+      s0: "not \u043F\u0435\u0440\u0435\u0434 all() \u043F\u0435\u0440\u0435\u0432\u043E\u0440\u0430\u0447\u0438\u0432\u0430\u0435\u0442 \u043E\u0442\u0432\u0435\u0442 all(), \u0430 \u043D\u0435 \u043A\u0430\u0436\u0434\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435. \u041F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \xAB\u0445\u043E\u0442\u044F \u0431\u044B \u043F\u0440\u0438 \u043E\u0434\u043D\u043E\u043C x \u043B\u043E\u0436\u043D\u043E\xBB: \u043F\u0440\u0438 A = 5 \u044D\u0442\u043E \u0442\u0430\u043A (x = 1), \u0445\u043E\u0442\u044F \u043F\u0440\u0438 x = 7 \u0432\u044B\u0440\u0430\u0436\u0435\u043D\u0438\u0435 \u0438\u0441\u0442\u0438\u043D\u043D\u043E.",
+      s2: "\u0422\u0430\u043A not \u043F\u0435\u0440\u0435\u0432\u0435\u0440\u043D\u0443\u043B \u0442\u043E\u043B\u044C\u043A\u043E x &lt; 10, \u0438 \u0432\u044B\u0440\u0430\u0436\u0435\u043D\u0438\u0435 \u0441\u0442\u0430\u043B\u043E \u0434\u0440\u0443\u0433\u0438\u043C. \u041F\u0440\u0438 A = 9 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0434\u0430\u043B\u0430 False, \u0445\u043E\u0442\u044F A = 9 \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442."
+    };
+    return dnd(s, {
+      st,
+      free: !0,
+      chips: [{ id: "not", html: py("not"), x: 846, y: 136 }],
+      slots: ["s0", "s1", "s2"].map(function(k) {
+        return { id: k, el: line.querySelector('[data-s="' + k + '"]') };
+      }),
+      change: function(a) {
+        var slot = a.not;
+        if (!slot)
+          return res.innerHTML = '<div class="dim">\u041F\u043E\u0441\u0442\u0430\u0432\u044C\u0442\u0435 not \u0432 \u043E\u0434\u043D\u043E \u0438\u0437 \u0433\u043D\u0451\u0437\u0434.</div>', log.clear("", "\u0427\u0442\u043E \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C"), log.add("\u041D\u0443\u0436\u043D\u043E, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0434\u0430\u043B\u0430 False \u043F\u0440\u0438 A = 5 \u0438 True \u043F\u0440\u0438 A = 9."), !1;
+        res.innerHTML = [[5, !1], [9, !0]].map(function(q) {
+          var got = check(slot, q[0]), ok = got === q[1];
+          return '<div class="nrow ' + (ok ? "t" : "f") + '"><b>A = ' + q[0] + "</b><span>\u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0434\u0430\u0451\u0442 " + boolTxt(got) + "</span><span>" + (ok ? "\u0432\u0435\u0440\u043D\u043E \u2705" : "\u043D\u0435\u0432\u0435\u0440\u043D\u043E: A = " + q[0] + (q[1] ? " \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442" : " \u043D\u0435 \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442")) + "</span></div>";
+        }).join("");
+        var good = slot === "s1";
+        return log.clear(good ? "good" : "bad", good ? "\u0412\u0435\u0440\u043D\u043E" : "\u041F\u043E\u043A\u0430 \u043D\u0435 \u0442\u043E"), log.add(good ? "not \u0441\u0442\u043E\u0438\u0442 \u0432\u043D\u0443\u0442\u0440\u0438: \u043F\u0435\u0440\u0435\u0432\u043E\u0440\u0430\u0447\u0438\u0432\u0430\u0435\u043C \u043A\u0430\u0436\u0434\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435, \u0438 all() \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u0442, \u0447\u0442\u043E \u0432\u0441\u0435 \u043E\u043D\u0438 \u0431\u044B\u043B\u0438 \u043B\u043E\u0436\u043D\u044B\u043C\u0438. \u0422\u0430\u043A \u0438 \u0437\u0430\u043F\u0438\u0441\u044B\u0432\u0430\u0435\u043C: all(not (\u2026) for x in \u2026)." : WHY[slot]), good;
       }
-    });
+    }), {};
   }
   var PROG_FL = ["for A in range(0, 13):", "    if all(not (x > A and x < 10) for x in range(1, 13)):", "        print(A)", "        break"];
   function b6(s) {
@@ -1931,7 +2156,7 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     });
   }
   function b7(s) {
-    return review(s, T22, [
+    return review(s, T2, [
       {
         q: "\xAB\u0422\u043E\u0436\u0434\u0435\u0441\u0442\u0432\u0435\u043D\u043D\u043E \u043B\u043E\u0436\u043D\u043E\xBB - \u043A\u0430\u043A\u0430\u044F \u0441\u0442\u0440\u043E\u043A\u0430 \u0445\u043E\u0440\u043E\u0448\u0430\u044F?",
         opts: ["\u0412\u0441\u044F \u0437\u0435\u043B\u0451\u043D\u0430\u044F", "\u0412\u0441\u044F \u043A\u0440\u0430\u0441\u043D\u0430\u044F", "\u0425\u043E\u0442\u044F \u0431\u044B \u043E\u0434\u043D\u0430 \u043A\u0440\u0430\u0441\u043D\u0430\u044F"],
@@ -1961,13 +2186,13 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
       }
     ]);
   }
-  LESSONS[1].state = T22;
+  LESSONS[1].state = T2;
   LESSONS[1].steps = [
     { name: "\u041E\u0431\u0437\u043E\u0440", build: b1 },
     { name: "\u041D\u0443\u0436\u043D\u0430 \u043B\u043E\u0436\u044C", build: b2 },
-    { name: "\u041D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0435 A", build: b3, done: pending(T22, "pick") },
+    { name: "\u041D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0435 A", build: b3, done: pending(T2, "pick") },
     { name: "not", build: b4 },
-    { name: "\u0423\u0433\u0430\u0434\u0430\u0439\u0442\u0435", build: b5, done: pending(T22, "g1") },
+    { name: "\u041A\u0443\u0434\u0430 not", build: b5, done: pending(T2, "not") },
     { name: "\u041F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430", build: b6 },
     { name: "\u0418\u0442\u043E\u0433\u0438", build: b7, done: function() {
       return LESSONS[1].fin;
@@ -1995,7 +2220,7 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     why: function(v, r) {
       return v[0] ? r ? "\u041E\u0431\u0435 \u0447\u0430\u0441\u0442\u0438 \u0438\u0441\u0442\u0438\u043D\u043D\u044B: \u0438\u043C\u043F\u043B\u0438\u043A\u0430\u0446\u0438\u044F \u0438\u0441\u0442\u0438\u043D\u043D\u0430." : "\u041B\u0435\u0432\u0430\u044F \u0447\u0430\u0441\u0442\u044C \u0438\u0441\u0442\u0438\u043D\u043D\u0430, \u0430 \u043F\u0440\u0430\u0432\u0430\u044F \u043B\u043E\u0436\u043D\u0430: \u0438\u043C\u043F\u043B\u0438\u043A\u0430\u0446\u0438\u044F \u043B\u043E\u0436\u043D\u0430." : "\u041B\u0435\u0432\u0430\u044F \u0447\u0430\u0441\u0442\u044C \u043B\u043E\u0436\u043D\u0430, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0438\u043C\u043F\u043B\u0438\u043A\u0430\u0446\u0438\u044F \u0438\u0441\u0442\u0438\u043D\u043D\u0430.";
     }
-  }, T3 = { pick: { A: 5, seen: {}, tried: {}, done: !1 }, g1: { tried: {} }, rev: 0 }, IG3 = {
+  }, T3 = { pick: { A: 5, seen: {}, tried: {}, done: !1 }, map: { at: {}, done: !1 }, mx: { x: 1, seen: {}, done: !1 }, rev: 0 }, IG3 = {
     mm: ig('<text x="89" y="30" text-anchor="middle" style="font-size:13px">\u041C\u0410\u041A\u0421(3, 7) = 7</text><text x="89" y="62" text-anchor="middle" style="font-size:13px">\u041C\u0418\u041D(3, 7) = 3</text><text x="89" y="100" text-anchor="middle" style="font-size:12px;fill:#2f5bd3">max(3, 7), min(3, 7)</text>'),
     mod: ig('<text x="89" y="40" text-anchor="middle" style="font-size:13px">mod(17, 5) = 2</text>' + ARROW.replace(/46/g, "54") + '<text x="89" y="96" text-anchor="middle" style="font-size:13px;fill:#2f5bd3">17 % 5</text>'),
     pick: ig(cellsIg(40, "ggggggggggggg".slice(0, 12), 7, 12, 2, 24) + '<text x="89" y="96" text-anchor="middle" style="font-size:12px">\u043D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0435 A = 8</text>')
@@ -2008,41 +2233,74 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     return ovw(s, mark("\u041E\u0431\u043E\u0437\u043D\u0430\u0447\u0438\u043C \u0447\u0435\u0440\u0435\u0437 \u041C\u0410\u041A\u0421(a, b) \u043D\u0430\u0438\u0431\u043E\u043B\u044C\u0448\u0435\u0435 \u0438\u0437 \u0447\u0438\u0441\u0435\u043B a \u0438 b.") + ' \u0414\u043B\u044F \u043A\u0430\u043A\u043E\u0433\u043E \u043D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0433\u043E \u043D\u0430\u0442\u0443\u0440\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u0447\u0438\u0441\u043B\u0430 A \u0432\u044B\u0440\u0430\u0436\u0435\u043D\u0438\u0435 <span class="m">(\u041C\u0410\u041A\u0421(x, 4) &lt; 8) \u2192 (x &lt; A)</span> \u0442\u043E\u0436\u0434\u0435\u0441\u0442\u0432\u0435\u043D\u043D\u043E \u0438\u0441\u0442\u0438\u043D\u043D\u043E \u043F\u0440\u0438 \u043B\u044E\u0431\u043E\u043C \u043D\u0430\u0442\u0443\u0440\u0430\u043B\u044C\u043D\u043E\u043C x?', TILES3);
   }
   function c2(s) {
-    hd(s, "\u0424\u0443\u043D\u043A\u0446\u0438\u0438 \u0438\u0437 \u0443\u0441\u043B\u043E\u0432\u0438\u044F \u0432 Python", "\u0418\u043D\u043E\u0433\u0434\u0430 \u0443\u0441\u043B\u043E\u0432\u0438\u0435 \u0432\u0432\u043E\u0434\u0438\u0442 \u0441\u0432\u043E\u044E \u0444\u0443\u043D\u043A\u0446\u0438\u044E. \u0414\u043B\u044F \u0441\u0430\u043C\u044B\u0445 \u0447\u0430\u0441\u0442\u044B\u0445 \u0432 Python \u0443\u0436\u0435 \u0435\u0441\u0442\u044C \u0433\u043E\u0442\u043E\u0432\u044B\u0435.");
-    var p = key(panel(s, 32, 96, 896, 260, "", "\u041F\u0435\u0440\u0435\u0432\u043E\u0434\u0438\u043C"), "calc"), t = table3(p, ["\u0412 \u0443\u0441\u043B\u043E\u0432\u0438\u0438", "\u0427\u0442\u043E \u0437\u043D\u0430\u0447\u0438\u0442", "\u0412 Python"], [
-      ['<b class="m">\u041C\u0410\u041A\u0421(a, b)</b>', "\u043D\u0430\u0438\u0431\u043E\u043B\u044C\u0448\u0435\u0435 \u0438\u0437 a \u0438 b", code("max(a, b)")],
-      ['<b class="m">\u041C\u0418\u041D(a, b)</b>', "\u043D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0435 \u0438\u0437 a \u0438 b", code("min(a, b)")],
-      ['<b class="m">mod(m, n)</b>', "\u043E\u0441\u0442\u0430\u0442\u043E\u043A \u043E\u0442 \u0434\u0435\u043B\u0435\u043D\u0438\u044F m \u043D\u0430 n", code("m % n")]
-    ], "200px 280px 1fr"), btn = key(sbtn(s, 32, 380, 220, "\u041F\u0435\u0440\u0435\u0432\u0435\u0441\u0442\u0438"), "btn"), nt = NOTE(s, "", "\u041F\u0440\u0438\u043C\u0435\u0440", "", [276, 380, 652, 140]);
-    function start() {
-      t.reset(), nt.set("", "\u041F\u0440\u0438\u043C\u0435\u0440", "\u041F\u0435\u0440\u0435\u0432\u0435\u0434\u0451\u043C \u0442\u0440\u0438 \u0444\u0443\u043D\u043A\u0446\u0438\u0438.");
-    }
-    return start(), { btn, play: async function(c) {
-      start();
-      for (var i = 0; i < 3; i++)
-        t.row(i).forEach(function(e) {
-          e.classList.add("in");
-        }), await wait(c, 1e3);
-      nt.set("good", "\u041F\u0440\u0438\u043C\u0435\u0440", "max(3, 7) = 7, min(3, 7) = 3, 17 % 5 = 2. \u0415\u0441\u043B\u0438 \u0433\u043E\u0442\u043E\u0432\u043E\u0439 \u0444\u0443\u043D\u043A\u0446\u0438\u0438 \u043D\u0435\u0442, \u043F\u0438\u0448\u0435\u043C \u0441\u0432\u043E\u044E \u0447\u0435\u0440\u0435\u0437 def, \u043A\u0430\u043A d(n, m) \u0434\u043B\u044F \u0414\u0415\u041B.");
-    } };
+    hd(s, "\u0424\u0443\u043D\u043A\u0446\u0438\u0438 \u0438\u0437 \u0443\u0441\u043B\u043E\u0432\u0438\u044F \u0432 Python", "\u0418\u043D\u043E\u0433\u0434\u0430 \u0443\u0441\u043B\u043E\u0432\u0438\u0435 \u0432\u0432\u043E\u0434\u0438\u0442 \u0441\u0432\u043E\u044E \u0444\u0443\u043D\u043A\u0446\u0438\u044E. \u0414\u043B\u044F \u0441\u0430\u043C\u044B\u0445 \u0447\u0430\u0441\u0442\u044B\u0445 \u0432 Python \u0443\u0436\u0435 \u0435\u0441\u0442\u044C \u0433\u043E\u0442\u043E\u0432\u044B\u0435. \u041F\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u043A\u0430\u0436\u0434\u0443\u044E \u0437\u0430\u043F\u0438\u0441\u044C Python \u043A \u0435\u0451 \u0444\u0443\u043D\u043A\u0446\u0438\u0438.");
+    var st = T3.map, p = key(panel(s, 32, 96, 896, 250, "", "\u041F\u0435\u0440\u0435\u0432\u043E\u0434\u0438\u043C"), "calc"), t = table3(p, ["\u0412 \u0443\u0441\u043B\u043E\u0432\u0438\u0438", "\u0427\u0442\u043E \u0437\u043D\u0430\u0447\u0438\u0442", "\u0412 Python"], [
+      ['<b class="m">\u041C\u0410\u041A\u0421(a, b)</b>', "\u043D\u0430\u0438\u0431\u043E\u043B\u044C\u0448\u0435\u0435 \u0438\u0437 a \u0438 b", '<span data-s="max"></span>'],
+      ['<b class="m">\u041C\u0418\u041D(a, b)</b>', "\u043D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0435 \u0438\u0437 a \u0438 b", '<span data-s="min"></span>'],
+      ['<b class="m">mod(m, n)</b>', "\u043E\u0441\u0442\u0430\u0442\u043E\u043A \u043E\u0442 \u0434\u0435\u043B\u0435\u043D\u0438\u044F m \u043D\u0430 n", '<span data-s="mod"></span>']
+    ], "200px 280px 1fr");
+    [0, 1, 2].forEach(function(i) {
+      t.row(i).forEach(function(e) {
+        e.classList.add("in");
+      });
+    }), key(panel(s, 32, 366, 896, 70, "", "\u0417\u0430\u043F\u0438\u0441\u0438 Python"), "parts");
+    var log = logNote(s, "", "\u041F\u0435\u0440\u0435\u0432\u043E\u0434", [32, 456, 896, 64]), WHY = { max: "max \u0432\u044B\u0431\u0438\u0440\u0430\u0435\u0442 \u043D\u0430\u0438\u0431\u043E\u043B\u044C\u0448\u0435\u0435 - \u044D\u0442\u043E \u041C\u0410\u041A\u0421.", min: "min \u0432\u044B\u0431\u0438\u0440\u0430\u0435\u0442 \u043D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0435 - \u044D\u0442\u043E \u041C\u0418\u041D.", mod: "% - \u044D\u0442\u043E \u043E\u0441\u0442\u0430\u0442\u043E\u043A \u043E\u0442 \u0434\u0435\u043B\u0435\u043D\u0438\u044F, \u043A\u0430\u043A mod.", div: "// - \u044D\u0442\u043E \u0446\u0435\u043B\u0430\u044F \u0447\u0430\u0441\u0442\u044C \u043E\u0442 \u0434\u0435\u043B\u0435\u043D\u0438\u044F, \u0430 \u043D\u0435 \u043E\u0441\u0442\u0430\u0442\u043E\u043A. \u041E\u0441\u0442\u0430\u0442\u043E\u043A - \u044D\u0442\u043E %." };
+    return dnd(s, {
+      st,
+      chips: [
+        { id: "mod", html: py("m % n"), x: 60, y: 396 },
+        { id: "div", html: py("m // n"), x: 230, y: 396 },
+        { id: "max", html: py("max(a, b)"), x: 420, y: 396 },
+        { id: "min", html: py("min(a, b)"), x: 640, y: 396 }
+      ],
+      slots: ["max", "min", "mod"].map(function(k) {
+        return { id: k, el: t.el.querySelector('[data-s="' + k + '"]') };
+      }),
+      fits: function(slot, chip) {
+        return slot === chip ? !0 : WHY[chip];
+      },
+      say: function(h) {
+        log.clear("bad", "\u041D\u0435 \u0442\u0443\u0434\u0430"), log.add(h);
+      },
+      change: function(a) {
+        return ["max", "min", "mod"].every(function(k) {
+          return a[k] === k;
+        }) ? (log.clear("good", "\u041F\u0435\u0440\u0435\u0432\u043E\u0434"), log.add("max(3, 7) = 7, min(3, 7) = 3, 17 % 5 = 2. \u0415\u0441\u043B\u0438 \u0433\u043E\u0442\u043E\u0432\u043E\u0439 \u0444\u0443\u043D\u043A\u0446\u0438\u0438 \u043D\u0435\u0442, \u043F\u0438\u0448\u0435\u043C \u0441\u0432\u043E\u044E \u0447\u0435\u0440\u0435\u0437 def, \u043A\u0430\u043A d(n, m) \u0434\u043B\u044F \u0414\u0415\u041B."), !0) : !1;
+      }
+    }), {};
   }
   function c3(s) {
-    return guessSlide(s, {
-      st: T3.g1,
-      title: "\u0423\u0433\u0430\u0434\u0430\u0439\u0442\u0435: min \u043E\u0442 \u0434\u0432\u0443\u0445 \u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0434\u0435\u043D\u0438\u0439",
-      line: py("min(x * x, x * y)") + '<span style="color:#9aa3b5">   x = 3, y = 2</span>',
-      q: "\u0427\u0442\u043E \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u0441\u044F?",
-      opts: ["9", "6", "2"],
-      ok: 1,
-      why: { 0: "9 = 3 \xB7 3 - \u044D\u0442\u043E \u0431\u043E\u043B\u044C\u0448\u0435\u0435 \u0438\u0437 \u0434\u0432\u0443\u0445 \u0447\u0438\u0441\u0435\u043B. min \u0431\u0435\u0440\u0451\u0442 \u043C\u0435\u043D\u044C\u0448\u0435\u0435.", 2: "2 - \u044D\u0442\u043E y, \u0430 min \u0441\u0440\u0430\u0432\u043D\u0438\u0432\u0430\u0435\u0442 \u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0434\u0435\u043D\u0438\u044F." },
-      right: "x \xB7 x = 9, x \xB7 y = 6. \u041C\u0435\u043D\u044C\u0448\u0435\u0435 \u0438\u0437 \u043D\u0438\u0445 - 6.",
-      build: function(s2) {
-        var gp = key(panel(s2, 496, 196, 432, 324, "", "\u0421\u0447\u0438\u0442\u0430\u0435\u043C"), "line"), r = revealLines(gp, ["min(x * x, x * y)", "min(3 * 3, 3 * 2)", "min(9, 6)", "6"], 20, 30, 60);
-        return { reset: r.reset, show: function(c) {
-          return r.show(c, 650);
-        } };
-      }
-    });
+    hd(s, "\u041A\u0430\u043A \u0441\u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F \u041C\u0410\u041A\u0421(x, 4)?", "\u0414\u0432\u0438\u0433\u0430\u0439\u0442\u0435 x \u043F\u043E\u043B\u0437\u0443\u043D\u043A\u043E\u043C: \u0441\u0442\u043E\u043B\u0431\u0438\u043A\u0438 \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u044E\u0442 x \u0438 4, \u0430 \u041C\u0410\u041A\u0421 \u0431\u0435\u0440\u0451\u0442 \u0431\u043E\u043B\u044C\u0448\u0438\u0439 \u0438\u0437 \u043D\u0438\u0445. \u041F\u0440\u043E\u0439\u0434\u0438\u0442\u0435 \u0432\u0441\u0435 x \u043E\u0442 1 \u0434\u043E 12 \u0438 \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435, \u043A\u043E\u0433\u0434\u0430 \u041C\u0410\u041A\u0421(x, 4) &lt; 8.");
+    var st = T3.mx, p = key(panel(s, 32, 96, 560, 300, "", "\u041C\u0410\u041A\u0421(x, 4)"), "calc"), svg = S("svg", { width: 540, height: 230, viewBox: "0 0 540 230", class: "gr" }, p);
+    svg.style.left = "10px", svg.style.top = "24px";
+    var base = 200, U = 14;
+    S("line", { x1: 20, x2: 300, y1: base, y2: base, class: "ax" }, svg), S("line", { x1: 20, x2: 300, y1: base - 8 * U, y2: base - 8 * U, class: "bnd" }, svg), T(svg, 304, base - 8 * U, "8", { class: "bndt" });
+    var bx = S("rect", { x: 60, width: 70, rx: 6, fill: "#dbe5ff", stroke: "#141a2a", "stroke-width": 2 }, svg), b42 = S("rect", { x: 190, width: 70, rx: 6, y: base - 4 * U, height: 4 * U, fill: "#dbe5ff", stroke: "#141a2a", "stroke-width": 2 }, svg), lx = T(svg, 95, base + 18, "x", { "text-anchor": "middle", style: "font-size:15px" });
+    T(svg, 225, base + 18, "4", { "text-anchor": "middle", style: "font-size:15px" });
+    var vx = T(svg, 95, 0, "", { "text-anchor": "middle", style: "font-size:15px;font-weight:700" });
+    T(svg, 225, base - 4 * U - 10, "4", { "text-anchor": "middle", style: "font-size:15px;font-weight:700" });
+    var out = T(svg, 330, 70, "", { style: "font-size:18px;font-weight:700;fill:#141a2a" }), cmp = T(svg, 330, 110, "", { style: "font-size:17px" }), sp = key(panel(s, 616, 96, 312, 150, "", "x"), "sl"), holder = at(H("div", "sl-holder", null, sp), 16, 18, 280, 116), log = logNote(s, "", "\u0427\u0442\u043E \u0432\u0438\u0434\u043D\u043E", [616, 270, 312, 126]), lp = key(panel(s, 32, 416, 896, 104, "", "\u041C\u0410\u041A\u0421(x, 4) < 8"), "line"), row = rowsG(lp, { xs: X12, ex: function(x) {
+      return Math.max(x, 4) < 8;
+    }, cw: 56, h: 64, x0: 120, label: function() {
+      return "";
+    } }).add(0, 0), left = function(x) {
+      return Math.max(x, 4) < 8;
+    }, sl = aSlider(holder, 1, 12, { name: "x", get: function() {
+      return st.x;
+    }, set: function(v, u) {
+      st.x = v, u && (st.seen[v] = !0), draw();
+    }, seen: st.seen, good: left });
+    function draw() {
+      var x = st.x, m = Math.max(x, 4);
+      bx.setAttribute("y", base - x * U), bx.setAttribute("height", x * U), vx.setAttribute("y", base - x * U - 10), vx.textContent = x, bx.setAttribute("fill", x >= 4 ? "#7fdca4" : "#dbe5ff"), b42.setAttribute("fill", x <= 4 ? "#7fdca4" : "#dbe5ff"), out.textContent = "\u041C\u0410\u041A\u0421(" + x + ", 4) = " + m, cmp.textContent = m + " < 8 \u2192 " + (m < 8 ? "\u0438\u0441\u0442\u0438\u043D\u0430" : "\u043B\u043E\u0436\u044C"), cmp.style.fill = m < 8 ? "#147b40" : "#e11d48", X12.forEach(function(v) {
+        row.cell(v, st.seen[v] ? left(v) : null);
+      }), row.focusX(x), sl.draw();
+      var n = X12.filter(function(v) {
+        return st.seen[v];
+      }).length;
+      n < 12 ? log.put("\u041F\u0440\u043E\u0439\u0434\u0435\u043D\u043E x: " + n + " \u0438\u0437 12.", "", "\u0427\u0442\u043E \u0432\u0438\u0434\u043D\u043E") : (log.put("\u041F\u043E\u043A\u0430 x \u043C\u0435\u043D\u044C\u0448\u0435 4, \u041C\u0410\u041A\u0421 \u0440\u0430\u0432\u0435\u043D 4. \u0414\u0430\u043B\u044C\u0448\u0435 \u041C\u0410\u041A\u0421 \u0440\u0430\u0432\u0435\u043D \u0441\u0430\u043C\u043E\u043C\u0443 x. \u041F\u043E\u044D\u0442\u043E\u043C\u0443 \u041C\u0410\u041A\u0421(x, 4) &lt; 8 \u043F\u0440\u0438 x \u043E\u0442 1 \u0434\u043E 7, \u0430 \u0441 x = 8 \u0443\u0436\u0435 \u043B\u043E\u0436\u044C.", "good", "\u0427\u0442\u043E \u0432\u0438\u0434\u043D\u043E"), st.done || (st.done = !0, renderBar()));
+    }
+    return st.seen[st.x] = !0, draw(), {};
   }
   function ownPic(s) {
     return rowsPic(s, { xs: X12, ex: OWN, spec: OWN_SPEC, A: T3.pick.A, cpw: 600, probe: function() {
@@ -2058,7 +2316,7 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
       opts: [7, 8, 9],
       ok: 8,
       qg: [656, 96, 272, 190],
-      q: "\u041D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0435 A \u0431\u0435\u0437 \u043A\u0440\u0430\u0441\u043D\u044B\u0445 \u043A\u043B\u0435\u0442\u043E\u043A?",
+      q: "\u041F\u043E\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u043F\u043E\u043B\u0437\u0443\u043D\u043A\u043E\u043C \u043D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0435 A, \u043F\u0440\u0438 \u043A\u043E\u0442\u043E\u0440\u043E\u043C \u043A\u0440\u0430\u0441\u043D\u044B\u0445 \u043A\u043B\u0435\u0442\u043E\u043A \u043D\u0435\u0442, \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u042D\u0442\u043E \u043E\u0442\u0432\u0435\u0442\xBB.",
       right: "\u041C\u0410\u041A\u0421(x, 4) &lt; 8 \u043F\u0440\u0438 x \u0434\u043E 7. \u0414\u043B\u044F \u043D\u0438\u0445 \u043D\u0443\u0436\u043D\u043E x &lt; A, \u0430 \u0441\u0430\u043C\u043E\u0435 \u0431\u043E\u043B\u044C\u0448\u043E\u0435 \u0442\u0430\u043A\u043E\u0435 x - 7. \u0417\u043D\u0430\u0447\u0438\u0442, A = 8.",
       good: function(A) {
         return X12.every(function(x) {
@@ -2132,8 +2390,8 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
   LESSONS[2].state = T3;
   LESSONS[2].steps = [
     { name: "\u041E\u0431\u0437\u043E\u0440", build: c1 },
-    { name: "\u0412 Python", build: c2 },
-    { name: "\u0423\u0433\u0430\u0434\u0430\u0439\u0442\u0435", build: c3, done: pending(T3, "g1") },
+    { name: "\u0412 Python", build: c2, done: pending(T3, "map") },
+    { name: "\u041C\u0410\u041A\u0421(x, 4)", build: c3, done: pending(T3, "mx") },
     { name: "\u041D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0435 A", build: c4, done: pending(T3, "pick") },
     { name: "\u041F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430", build: c5 },
     { name: "\u041E\u043F\u0440\u0435\u0434\u0435\u043B\u0435\u043D\u0438\u044F", build: c6 },
@@ -2146,64 +2404,57 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
   }, BIG_OK = function(A) {
     for (var x = 1; x <= 40; x++) if (!BIG(x, A)) return !1;
     return !0;
-  }, T4 = { g1: { tried: {} }, rev: 0 }, IG4 = {
+  }, T4 = { fix: { runs: {}, done: !1 }, rev: 0 }, IG4 = {
     trap: ig('<text x="10" y="30" style="font-size:12px">range(10, 0, -1)</text><text x="10" y="60" style="font-size:12px">\u2192 10 \u2705 ?</text><text x="10" y="96" style="font-size:12px;fill:#e11d48">\u0430 11 \u2026 14 \u043D\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u043B\u0438</text>'),
     check: ig(codeIg(["range(10)   \u2192 10", "range(100)  \u2192 14", "range(1000) \u2192 14 \u2713"], 34))
   }, TILES4 = [
     { title: "\u041B\u043E\u0432\u0443\u0448\u043A\u0430", text: "\u041E\u0442\u0432\u0435\u0442 \u0440\u0430\u0432\u0435\u043D \u0433\u0440\u0430\u043D\u0438\u0446\u0435 \u043F\u0435\u0440\u0435\u0431\u043E\u0440\u0430 - \u043F\u043E\u0434\u043E\u0437\u0440\u0438\u0442\u0435\u043B\u044C\u043D\u043E.", ig: IG4.trap, go: 1 },
-    { title: "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430", text: "\u0420\u0430\u0441\u0448\u0438\u0440\u044F\u0435\u043C \u043F\u0435\u0440\u0435\u0431\u043E\u0440, \u043F\u043E\u043A\u0430 \u043E\u0442\u0432\u0435\u0442 \u043D\u0435 \u043F\u0435\u0440\u0435\u0441\u0442\u0430\u043D\u0435\u0442 \u043C\u0435\u043D\u044F\u0442\u044C\u0441\u044F.", ig: IG4.check, go: 3 }
+    { title: "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430", text: "\u0420\u0430\u0441\u0448\u0438\u0440\u044F\u0435\u043C \u043F\u0435\u0440\u0435\u0431\u043E\u0440, \u043F\u043E\u043A\u0430 \u043E\u0442\u0432\u0435\u0442 \u043D\u0435 \u043F\u0435\u0440\u0435\u0441\u0442\u0430\u043D\u0435\u0442 \u043C\u0435\u043D\u044F\u0442\u044C\u0441\u044F.", ig: IG4.check, go: 2 }
   ];
   function d1(s) {
     return ovw(s, "\u0414\u043B\u044F \u043A\u0430\u043A\u043E\u0433\u043E " + mark("\u043D\u0430\u0438\u0431\u043E\u043B\u044C\u0448\u0435\u0433\u043E") + ' \u043D\u0430\u0442\u0443\u0440\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u0447\u0438\u0441\u043B\u0430 A \u0432\u044B\u0440\u0430\u0436\u0435\u043D\u0438\u0435 <span class="m">(x \u2265 15) \u2192 (x &gt; A)</span> \u0438\u0441\u0442\u0438\u043D\u043D\u043E \u043F\u0440\u0438 \u043B\u044E\u0431\u043E\u043C \u043D\u0430\u0442\u0443\u0440\u0430\u043B\u044C\u043D\u043E\u043C x?', TILES4);
   }
   function d2(s) {
     hd(s, "\u0427\u0442\u043E, \u0435\u0441\u043B\u0438 \u043E\u0442\u0432\u0435\u0442 \u0431\u043E\u043B\u044C\u0448\u0435, \u0447\u0435\u043C \u043C\u044B \u043F\u0435\u0440\u0435\u0431\u0438\u0440\u0430\u0435\u043C?", "\u041F\u0443\u0441\u0442\u044C \u043C\u044B \u043F\u043E \u043F\u0440\u0438\u0432\u044B\u0447\u043A\u0435 \u043D\u0430\u0447\u0430\u043B\u0438 \u043F\u0435\u0440\u0435\u0431\u043E\u0440 A \u0441 10 \u0438 \u043F\u043E\u0448\u043B\u0438 \u0432\u043D\u0438\u0437.");
-    var cd = codeP(s, ["for A in range(10, 0, -1):", "    if all((x >= 15) <= (x > A) for x in range(1, 100)):", "        print(A)", "        break"], null, [32, 96, 896]), p = key(panel(s, 32, cd.bottom + 20, 896, 120, "", "\u041A\u0430\u043A\u0438\u0435 A \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u043B\u0438"), "line"), As = range(1, 20), strip = stripG(p, 8, 40, 880, As, { x0: 40, cw: 42 }), br = at(H("div", "txt2", "", p), 48, 86), btn = key(sbtn(s, 32, cd.bottom + 160, 220, "\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C"), "btn"), con = conBox(s, [276, cd.bottom + 160, 260, 520 - cd.bottom - 160], 2), nt = NOTE(s, "", "\u0427\u0442\u043E \u0432\u0438\u0434\u043D\u043E", "", [560, cd.bottom + 160, 368, 520 - cd.bottom - 160]);
+    var cd = codeP(s, ["for A in range(10, 0, -1):", "    if all((x >= 15) <= (x > A) for x in range(1, 100)):", "        print(A)", "        break"], null, [32, 96, 896]), p = key(panel(s, 32, cd.bottom + 20, 896, 120, "", "\u041A\u0430\u043A\u0438\u0435 A \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u043B\u0438"), "line"), As = range(1, 20), strip = stripG(p, 8, 40, 880, As, { x0: 40, cw: 42 }), br = at(H("div", "txt2", "", p), 48, 86), btn = key(sbtn(s, 32, cd.bottom + 160, 220, "\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C"), "btn"), con = conBox(s, [276, cd.bottom + 160, 260, 520 - cd.bottom - 160], 2), log = logNote(s, "", "\u0427\u0442\u043E \u0432\u0438\u0434\u043D\u043E", [560, cd.bottom + 160, 368, 520 - cd.bottom - 160]);
     function start() {
-      strip.reset(), con.clear(), br.textContent = "", nt.set("", "\u0427\u0442\u043E \u0432\u0438\u0434\u043D\u043E", "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C A \u0441\u0432\u0435\u0440\u0445\u0443 \u0432\u043D\u0438\u0437, \u043D\u0430\u0447\u0438\u043D\u0430\u044F \u0441 10.");
+      strip.reset(), con.clear(), br.textContent = "", log.clear("", "\u0427\u0442\u043E \u0432\u0438\u0434\u043D\u043E");
     }
     return start(), { btn, play: async function(c) {
-      start(), cd.cb.mark(1), strip.cur(10), await wait(c, 600), cd.cb.mark(2), await wait(c, 500), strip.mark(10, !0), cd.cb.mark(3), con.print("10   \u2705"), await wait(c, 500), cd.cb.mark(4), strip.cur(null), cd.cb.mark(null), nt.set("key", "\u0427\u0442\u043E \u0432\u0438\u0434\u043D\u043E", "\u041F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430 \u043D\u0430\u043F\u0435\u0447\u0430\u0442\u0430\u043B\u0430 10 - \u0440\u043E\u0432\u043D\u043E \u0432\u0435\u0440\u0445\u043D\u044E\u044E \u0433\u0440\u0430\u043D\u0438\u0446\u0443. \u041D\u043E A \u0431\u043E\u043B\u044C\u0448\u0435 10 \u043C\u044B \u0432\u043E\u043E\u0431\u0449\u0435 \u043D\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u043B\u0438!"), await wait(c, 2200);
+      start(), cd.cb.mark(1), strip.cur(10), await wait(c, 600), cd.cb.mark(2), await wait(c, 500), strip.mark(10, !0), cd.cb.mark(3), con.print("10   \u2705"), await wait(c, 500), cd.cb.mark(4), strip.cur(null), cd.cb.mark(null), log.add("\u041F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430 \u043D\u0430\u043F\u0435\u0447\u0430\u0442\u0430\u043B\u0430 10 - \u0440\u043E\u0432\u043D\u043E \u0432\u0435\u0440\u0445\u043D\u044E\u044E \u0433\u0440\u0430\u043D\u0438\u0446\u0443. \u041D\u043E A \u0431\u043E\u043B\u044C\u0448\u0435 10 \u043E\u043D\u0430 \u0432\u043E\u043E\u0431\u0449\u0435 \u043D\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u043B\u0430!"), await wait(c, 2500);
       for (var A = 20; A >= 11; A--)
         strip.cur(A), strip.mark(A, BIG_OK(A)), await wait(c, 350);
-      strip.cur(null), nt.set("bad", "\u0418\u0442\u043E\u0433", "A = 11, 12, 13, 14 \u0442\u043E\u0436\u0435 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0442. \u041D\u0430\u0441\u0442\u043E\u044F\u0449\u0438\u0439 \u043E\u0442\u0432\u0435\u0442 <b>14</b>, \u0430 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430 \u0432\u044B\u0434\u0430\u043B\u0430 10, \u043F\u043E\u0442\u043E\u043C\u0443 \u0447\u0442\u043E \u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u0435\u0440\u0435\u0431\u043E\u0440 \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u043D\u0438\u0437\u043A\u043E.");
+      strip.cur(null), log.add("A = 11, 12, 13, 14 \u0442\u043E\u0436\u0435 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0442. \u041D\u0430\u0441\u0442\u043E\u044F\u0449\u0438\u0439 \u043E\u0442\u0432\u0435\u0442 <b>14</b>.", "bad", "\u0418\u0442\u043E\u0433");
     } };
   }
   function d3(s) {
-    return guessSlide(s, {
-      st: T4.g1,
-      title: "\u0423\u0433\u0430\u0434\u0430\u0439\u0442\u0435: \u043C\u043E\u0436\u043D\u043E \u043B\u0438 \u0432\u0435\u0440\u0438\u0442\u044C \u043E\u0442\u0432\u0435\u0442\u0443?",
-      lines: ["for A in range(1000, 0, -1):", "    if all(\u2026):", "        print(A)", "        break"],
-      lead: "\u0418\u0449\u0435\u043C \u043D\u0430\u0438\u0431\u043E\u043B\u044C\u0448\u0435\u0435 A. \u041F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430 \u043D\u0430\u043F\u0435\u0447\u0430\u0442\u0430\u043B\u0430 1000.",
-      q: "\u0427\u0442\u043E \u044D\u0442\u043E \u0437\u043D\u0430\u0447\u0438\u0442?",
-      opts: ["\u041E\u0442\u0432\u0435\u0442 1000", "\u041D\u0443\u0436\u043D\u043E \u0440\u0430\u0441\u0448\u0438\u0440\u0438\u0442\u044C \u043F\u0435\u0440\u0435\u0431\u043E\u0440 \u0438 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0441\u043D\u043E\u0432\u0430", "\u0412 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0435 \u043E\u0448\u0438\u0431\u043A\u0430"],
-      ok: 1,
-      why: { 0: "1000 - \u044D\u0442\u043E \u0433\u0440\u0430\u043D\u0438\u0446\u0430 \u043F\u0435\u0440\u0435\u0431\u043E\u0440\u0430. \u0411\u043E\u043B\u044C\u0448\u0438\u0435 A \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430 \u043F\u0440\u043E\u0441\u0442\u043E \u043D\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u043B\u0430.", 2: "\u041E\u0448\u0438\u0431\u043A\u0438 \u043D\u0435\u0442: \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430 \u0447\u0435\u0441\u0442\u043D\u043E \u043D\u0430\u0448\u043B\u0430 \u043B\u0443\u0447\u0448\u0435\u0435 A \u0441\u0440\u0435\u0434\u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043D\u044B\u0445." },
-      right: "\u041E\u0442\u0432\u0435\u0442 \u0441\u043E\u0432\u043F\u0430\u043B \u0441 \u0433\u0440\u0430\u043D\u0438\u0446\u0435\u0439 - \u0437\u043D\u0430\u0447\u0438\u0442, \u043D\u0430\u0441\u0442\u043E\u044F\u0449\u0438\u0439 \u043E\u0442\u0432\u0435\u0442 \u043C\u043E\u0436\u0435\u0442 \u0431\u044B\u0442\u044C \u0431\u043E\u043B\u044C\u0448\u0435. \u0417\u0430\u043F\u0443\u0441\u043A\u0430\u0435\u043C \u0441 range(10000, 0, -1).",
-      build: function(s2) {
-        var con = conBox(s2, [496, 96, 432, 200], 4);
-        return { reset: function() {
-          con.clear();
-        }, show: async function(c) {
-          con.print("range(1000, 0, -1)  \u2192 1000 ?"), await wait(c, 700), con.print("range(10000, 0, -1) \u2192 1019"), await wait(c, 700), con.print("range(20000, 0, -1) \u2192 1019 \u2713");
-        } };
+    hd(s, "\u0420\u0430\u0441\u0448\u0438\u0440\u044F\u0439\u0442\u0435, \u043F\u043E\u043A\u0430 \u043E\u0442\u0432\u0435\u0442 \u043D\u0435 \u043F\u0435\u0440\u0435\u0441\u0442\u0430\u043D\u0435\u0442 \u043C\u0435\u043D\u044F\u0442\u044C\u0441\u044F", "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u043D\u0430\u0447\u0430\u043B\u043E \u043F\u0435\u0440\u0435\u0431\u043E\u0440\u0430 A, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043C\u0435\u043D\u044F\u0442\u044C \u0435\u0433\u043E, \u0438 \u0437\u0430\u043F\u0443\u0441\u043A\u0430\u0439\u0442\u0435. \u041D\u0430\u0439\u0434\u0438\u0442\u0435 \u043D\u0430\u0441\u0442\u043E\u044F\u0449\u0438\u0439 \u043E\u0442\u0432\u0435\u0442 \u0438 \u0443\u0431\u0435\u0434\u0438\u0442\u0435\u0441\u044C, \u0447\u0442\u043E \u0435\u043C\u0443 \u043C\u043E\u0436\u043D\u043E \u0432\u0435\u0440\u0438\u0442\u044C.");
+    var st = T4.fix, con = conBox(s, [32, 350, 300, 66], 1), log = logNote(s, "", "\u0417\u0430\u043F\u0443\u0441\u043A\u0438", [356, 290, 572, 230]);
+    function verdict(start, ans) {
+      return ans === start ? "\u0441\u043E\u0432\u043F\u0430\u043B \u0441 \u0433\u0440\u0430\u043D\u0438\u0446\u0435\u0439 - \u043F\u043E\u0434\u043E\u0437\u0440\u0438\u0442\u0435\u043B\u044C\u043D\u043E, \u0440\u0430\u0441\u0448\u0438\u0440\u044F\u0435\u043C" : st.runs[100] != null && st.runs[1e3] != null ? "\u043D\u0435 \u043C\u0435\u043D\u044F\u0435\u0442\u0441\u044F - \u043E\u0442\u0432\u0435\u0442\u0443 \u043C\u043E\u0436\u043D\u043E \u0432\u0435\u0440\u0438\u0442\u044C \u2705" : "\u043C\u0435\u043D\u044C\u0448\u0435 \u0433\u0440\u0430\u043D\u0438\u0446\u044B, \u043D\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u043C \u0435\u0449\u0451 \u0448\u0438\u0440\u0435";
+    }
+    function show() {
+      log.clear(st.done ? "good" : "", st.done ? "\u041F\u0440\u0430\u0432\u0438\u043B\u043E" : "\u0417\u0430\u043F\u0443\u0441\u043A\u0438"), ["10", "100", "1000"].forEach(function(k) {
+        st.runs[k] != null && log.add('<span class="code1">' + py("range(" + k + ", 0, -1)") + "</span> \u2192 <b>" + st.runs[k] + "</b>: " + verdict(+k, st.runs[k]));
+      }), st.done && log.add("\u0414\u043B\u044F \u043D\u0430\u0438\u0431\u043E\u043B\u044C\u0448\u0435\u0433\u043E A: \u0435\u0441\u043B\u0438 \u043E\u0442\u0432\u0435\u0442 \u0440\u0430\u0432\u0435\u043D \u0432\u0435\u0440\u0445\u043D\u0435\u0439 \u0433\u0440\u0430\u043D\u0438\u0446\u0435, \u0440\u0430\u0441\u0448\u0438\u0440\u044F\u0435\u043C \u043F\u0435\u0440\u0435\u0431\u043E\u0440. \u0412 \u043A\u043E\u043D\u0446\u0435 \u0437\u0430\u043F\u0443\u0441\u043A\u0430\u0435\u043C \u0441 \u0431\u043E\u043B\u044C\u0448\u0438\u043C \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D\u043E\u043C \u0438 \u0441\u0432\u0435\u0440\u044F\u0435\u043C.");
+    }
+    var fc = fixCode(s, {
+      st,
+      g: [32, 96, 896],
+      opts: [["10", "100", "1000"]],
+      lines: ["for A in range(\u27E60\u27E7, 0, -1):", "    if all((x >= 15) <= (x > A) for x in range(1, 100)):", "        print(A)", "        break"],
+      onToggle: function() {
+        con.clear();
+      },
+      run: async function(c, v) {
+        con.clear();
+        var start = +v[0], ans = Math.min(start, 14);
+        fc.mark(1), await wait(c, 400), fc.mark(2), await wait(c, 500), fc.mark(3), con.print(String(ans)), await wait(c, 400), fc.mark(null), st.runs[v[0]] = ans;
+        var ok = st.runs[100] != null && st.runs[1e3] != null;
+        return ok && (st.done = !0), show(), ok;
       }
     });
-  }
-  function d4(s) {
-    hd(s, "\u041F\u0440\u0430\u0432\u0438\u043B\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438", "\u041E\u0442\u0432\u0435\u0442\u0443 \u043C\u043E\u0436\u043D\u043E \u0432\u0435\u0440\u0438\u0442\u044C, \u043A\u043E\u0433\u0434\u0430 \u043E\u043D \u043D\u0435 \u043C\u0435\u043D\u044F\u0435\u0442\u0441\u044F \u043F\u0440\u0438 \u0440\u0430\u0441\u0448\u0438\u0440\u0435\u043D\u0438\u0438 \u043F\u0435\u0440\u0435\u0431\u043E\u0440\u0430.");
-    var p = key(panel(s, 32, 96, 896, 250, "", "\u0417\u0430\u043F\u0443\u0441\u043A\u0430\u0435\u043C \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0440\u0430\u0437"), "calc"), t = table3(p, ["\u041F\u0435\u0440\u0435\u0431\u043E\u0440", "\u041E\u0442\u0432\u0435\u0442", ""], [[code("range(10, 0, -1)"), '<b class="m">10</b>', "\u0441\u043E\u0432\u043F\u0430\u043B \u0441 \u0433\u0440\u0430\u043D\u0438\u0446\u0435\u0439 - \u043F\u043E\u0434\u043E\u0437\u0440\u0438\u0442\u0435\u043B\u044C\u043D\u043E"], [code("range(100, 0, -1)"), '<b class="m">14</b>', "\u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F - \u0440\u0430\u0441\u0448\u0438\u0440\u044F\u0435\u043C \u0435\u0449\u0451"], [code("range(1000, 0, -1)"), '<b class="m">14</b>', "\u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F \u2705"]], "260px 100px 1fr"), btn = key(sbtn(s, 32, 370, 220, "\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C"), "btn"), nt = NOTE(s, "", "\u041F\u0440\u0430\u0432\u0438\u043B\u043E", "", [276, 370, 652, 150]);
-    function start() {
-      t.reset(), nt.set("", "\u041F\u0440\u0430\u0432\u0438\u043B\u043E", "\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u043C \u0442\u0440\u0438\u0436\u0434\u044B.");
-    }
-    return start(), { btn, play: async function(c) {
-      start();
-      for (var i = 0; i < 3; i++)
-        t.row(i).forEach(function(e) {
-          e.classList.add("in");
-        }), await wait(c, 1100);
-      nt.set("good", "\u041F\u0440\u0430\u0432\u0438\u043B\u043E", "\u0414\u043B\u044F \u043D\u0430\u0438\u0431\u043E\u043B\u044C\u0448\u0435\u0433\u043E A: \u0435\u0441\u043B\u0438 \u043E\u0442\u0432\u0435\u0442 \u0440\u0430\u0432\u0435\u043D \u0432\u0435\u0440\u0445\u043D\u0435\u0439 \u0433\u0440\u0430\u043D\u0438\u0446\u0435, \u0440\u0430\u0441\u0448\u0438\u0440\u044F\u0435\u043C. \u0414\u043B\u044F \u043D\u0430\u0438\u043C\u0435\u043D\u044C\u0448\u0435\u0433\u043E: \u0435\u0441\u043B\u0438 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043D\u0430\u043F\u0435\u0447\u0430\u0442\u0430\u043B\u0430, \u0440\u0430\u0441\u0448\u0438\u0440\u044F\u0435\u043C. \u0412 \u043A\u043E\u043D\u0446\u0435 \u0437\u0430\u043F\u0443\u0441\u043A\u0430\u0435\u043C \u0435\u0449\u0451 \u0440\u0430\u0437 \u0441 \u0431\u043E\u043B\u044C\u0448\u0438\u043C \u0434\u0438\u0430\u043F\u0430\u0437\u043E\u043D\u043E\u043C \u0438 \u0441\u0432\u0435\u0440\u044F\u0435\u043C.");
-    } };
+    return show(), { btn: fc.btn, play: fc.play };
   }
   function d5(s) {
     return review(s, T4, [
@@ -2231,8 +2482,7 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
   LESSONS[3].steps = [
     { name: "\u041E\u0431\u0437\u043E\u0440", build: d1 },
     { name: "\u041B\u043E\u0432\u0443\u0448\u043A\u0430", build: d2 },
-    { name: "\u0423\u0433\u0430\u0434\u0430\u0439\u0442\u0435", build: d3, done: pending(T4, "g1") },
-    { name: "\u041F\u0440\u0430\u0432\u0438\u043B\u043E", build: d4 },
+    { name: "\u0420\u0430\u0441\u0448\u0438\u0440\u044F\u0435\u043C", build: d3, done: pending(T4, "fix") },
     { name: "\u0418\u0442\u043E\u0433\u0438", build: d5, done: function() {
       return LESSONS[3].fin;
     } }
@@ -2242,7 +2492,7 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
   }, DEL_OK = function(A) {
     for (var x = 1; x <= 60; x++) if (!DEL(x, A)) return !1;
     return !0;
-  }, DEL_PY = "(x % 2 == 0 and x % 3 == 0) <= (x % A == 0)", T5 = { g1: { tried: {} }, rev: 0 }, IG5 = {
+  }, DEL_PY = "(x % 2 == 0 and x % 3 == 0) <= (x % A == 0)", T5 = { cnt: { at: {}, done: !1 }, rev: 0 }, IG5 = {
     many: ig(range(0, 12).map(function(i) {
       var ok = [0, 1, 2, 5].indexOf(i) >= 0;
       return '<rect class="' + (ok ? "g" : "r") + '" x="' + (8 + i * 14) + '" y="40" width="12" height="24" rx="3"/>';
@@ -2257,9 +2507,9 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
   }
   function e2(s) {
     hd(s, "\u041F\u043E\u0434\u0445\u043E\u0434\u0438\u0442 \u043D\u0435 \u043E\u0434\u043D\u043E A", "\u0412\u043E\u0437\u044C\u043C\u0451\u043C \u043F\u0440\u0438\u043C\u0435\u0440 \u0438\u0437 \u0443\u0440\u043E\u043A\u0430 \u043F\u0440\u043E \u0414\u0415\u041B. \u0422\u043E\u0433\u0434\u0430 \u043C\u044B \u0438\u0441\u043A\u0430\u043B\u0438 \u043D\u0430\u0438\u0431\u043E\u043B\u044C\u0448\u0435\u0435 A. \u0422\u0435\u043F\u0435\u0440\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u043C \u0432\u0441\u0435 A \u043E\u0442 1 \u0434\u043E 12.");
-    var lp = key(panel(s, 32, 96, 896, 190, "", "\u0427\u0442\u043E \u0441\u0435\u0439\u0447\u0430\u0441 \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C"), "line"), row = rowsG(lp, { xs: X12, ex: DEL, w: 880, x0: 120, cw: 56, h: 70 }).add(0, 1), strip = stripG(lp, 8, 110, 880, range(1, 12), { x0: 120, cw: 56 }), btn = key(sbtn(s, 32, 310, 220, "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0432\u0441\u0435 A"), "btn"), nt = NOTE(s, "", "\u0421\u0447\u0438\u0442\u0430\u0435\u043C", "", [276, 310, 652, 210]);
+    var lp = key(panel(s, 32, 96, 896, 190, "", "\u0427\u0442\u043E \u0441\u0435\u0439\u0447\u0430\u0441 \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C"), "line"), row = rowsG(lp, { xs: X12, ex: DEL, w: 880, x0: 120, cw: 56, h: 70 }).add(0, 1), strip = stripG(lp, 8, 110, 880, range(1, 12), { x0: 120, cw: 56 }), btn = key(sbtn(s, 32, 310, 220, "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0432\u0441\u0435 A"), "btn"), log = logNote(s, "", "\u0421\u0447\u0438\u0442\u0430\u0435\u043C", [276, 310, 652, 210]), cnt = at(H("div", "cnt", "", lp), 760, 116);
     function start() {
-      strip.reset(), row.setA(1), nt.set("", "\u0421\u0447\u0438\u0442\u0430\u0435\u043C", "\u0414\u043B\u044F \u043A\u0430\u0436\u0434\u043E\u0433\u043E A \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u043C \u0432\u0441\u0435 x.");
+      strip.reset(), row.setA(1), cnt.innerHTML = '\u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0442: <span class="big">0</span>', log.clear("", "\u0421\u0447\u0438\u0442\u0430\u0435\u043C"), log.add("\u0414\u043B\u044F \u043A\u0430\u0436\u0434\u043E\u0433\u043E A \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u043C \u0432\u0441\u0435 x. \u041F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0438\u0435 A \u043F\u043E\u0441\u0447\u0438\u0442\u0430\u0435\u043C.");
     }
     return start(), { btn, play: async function(c) {
       start();
@@ -2268,36 +2518,45 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
         for (var i = 0; i < X12.length; i++)
           row.cell(X12[i], DEL(X12[i], A)), await wait(c, A < 3 ? 60 : 15);
         var ok = DEL_OK(A);
-        row.done(ok), strip.mark(A, ok), ok && n++, nt.set(ok ? "good" : "", "\u0421\u0447\u0438\u0442\u0430\u0435\u043C", "A = " + A + (ok ? " \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442." : " \u043D\u0435 \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442.") + " \u041F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0438\u0445 \u043F\u043E\u043A\u0430: <b>" + n + "</b>."), await wait(c, A < 3 ? 700 : 300);
+        row.done(ok), strip.mark(A, ok), ok && (n++, cnt.innerHTML = '\u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0442: <span class="big">' + n + "</span>"), await wait(c, A < 3 ? 700 : 300);
       }
-      strip.cur(null), nt.set("good", "\u0412\u044B\u0432\u043E\u0434", "\u041F\u043E\u0434\u0445\u043E\u0434\u044F\u0442 A = 1, 2, 3 \u0438 6 - \u0432\u0441\u0435 \u0434\u0435\u043B\u0438\u0442\u0435\u043B\u0438 \u0447\u0438\u0441\u043B\u0430 6. \u0412\u0441\u0435\u0433\u043E <b>4</b> \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F. \u041E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0442\u044C\u0441\u044F \u043D\u0430 \u043F\u0435\u0440\u0432\u043E\u043C \u043D\u0435\u043B\u044C\u0437\u044F: \u043D\u0443\u0436\u043D\u043E \u043F\u0440\u043E\u0439\u0442\u0438 \u0432\u0441\u0435 A \u0438 \u043F\u043E\u0441\u0447\u0438\u0442\u0430\u0442\u044C.");
+      strip.cur(null), log.add("\u041F\u043E\u0434\u0445\u043E\u0434\u044F\u0442 A = 1, 2, 3 \u0438 6 - \u0432\u0441\u0435 \u0434\u0435\u043B\u0438\u0442\u0435\u043B\u0438 \u0447\u0438\u0441\u043B\u0430 6. \u0412\u0441\u0435\u0433\u043E <b>4</b> \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F. \u041E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0442\u044C\u0441\u044F \u043D\u0430 \u043F\u0435\u0440\u0432\u043E\u043C \u043D\u0435\u043B\u044C\u0437\u044F: \u043D\u0443\u0436\u043D\u043E \u043F\u0440\u043E\u0439\u0442\u0438 \u0432\u0441\u0435 A \u0438 \u043F\u043E\u0441\u0447\u0438\u0442\u0430\u0442\u044C.", "good", "\u0412\u044B\u0432\u043E\u0434");
     } };
   }
   function e3(s) {
-    hd(s, "\u0412\u043C\u0435\u0441\u0442\u043E break - \u0441\u0447\u0451\u0442\u0447\u0438\u043A", "\u041F\u0435\u0440\u0435\u0441\u0442\u0440\u043E\u0438\u043C \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0443: break \u0443\u0431\u0438\u0440\u0430\u0435\u043C, \u0430 \u043A\u0430\u0436\u0434\u043E\u0435 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0435\u0435 A \u0441\u0447\u0438\u0442\u0430\u0435\u043C.");
-    var lines = ["k = 0", "for A in range(1, 1000):", "    if all(" + DEL_PY, "           for x in range(1, 10000)):", "        k += 1", "print(k)"], cd = codeP(s, lines, [0, 4, 5], [32, 96, 896]), nt = NOTE(s, "", "\u0427\u0442\u043E \u043F\u043E\u043C\u0435\u043D\u044F\u043B\u043E\u0441\u044C", "<b>k = 0</b> - \u0441\u0447\u0451\u0442\u0447\u0438\u043A, \u043F\u043E\u043A\u0430 \u043D\u043E\u043B\u044C.<br><b>k += 1</b> - \u043D\u0430\u0448\u043B\u0438 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0435\u0435 A, \u043F\u0440\u0438\u0431\u0430\u0432\u0438\u043B\u0438 \u0435\u0434\u0438\u043D\u0438\u0446\u0443.<br><b>print(k)</b> - \u043F\u043E\u0441\u043B\u0435 \u0446\u0438\u043A\u043B\u0430, \u0431\u0435\u0437 \u043E\u0442\u0441\u0442\u0443\u043F\u0430: \u043F\u0435\u0447\u0430\u0442\u0430\u0435\u043C \u043E\u0434\u0438\u043D \u0440\u0430\u0437, \u043A\u043E\u0433\u0434\u0430 \u0432\u0441\u0435 A \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u044B.", [32, cd.bottom + 24, 896, 520 - cd.bottom - 24]);
-    return {};
-  }
-  function e4(s) {
-    return guessSlide(s, {
-      st: T5.g1,
-      title: "\u0423\u0433\u0430\u0434\u0430\u0439\u0442\u0435: print \u0432\u043D\u0443\u0442\u0440\u0438 \u0446\u0438\u043A\u043B\u0430",
-      lines: ["k = 0", "for A in range(1, 13):", "    if all(\u2026):", "        k += 1", "        print(k)"],
-      q: "\u0427\u0442\u043E \u043D\u0430\u043F\u0435\u0447\u0430\u0442\u0430\u0435\u0442 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430, \u0435\u0441\u043B\u0438 print(k) \u0441\u0442\u043E\u0438\u0442 \u0432\u043D\u0443\u0442\u0440\u0438 if?",
-      opts: ["4", "1, 2, 3, 4 - \u043A\u0430\u0436\u0434\u043E\u0435 \u043D\u0430 \u0441\u0432\u043E\u0435\u0439 \u0441\u0442\u0440\u043E\u043A\u0435", "12"],
-      ok: 1,
-      why: { 0: "print \u0432\u043D\u0443\u0442\u0440\u0438 if \u0441\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u0435\u0442 \u043F\u0440\u0438 \u043A\u0430\u0436\u0434\u043E\u043C \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0435\u043C A, \u0430 \u043D\u0435 \u043E\u0434\u0438\u043D \u0440\u0430\u0437.", 2: "12 - \u044D\u0442\u043E \u0432\u0441\u0435 A, \u0430 k \u0440\u0430\u0441\u0442\u0451\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0438\u0445." },
-      right: "print \u0432\u043D\u0443\u0442\u0440\u0438 if \u043F\u0435\u0447\u0430\u0442\u0430\u0435\u0442 \u0441\u0447\u0451\u0442\u0447\u0438\u043A \u043A\u0430\u0436\u0434\u044B\u0439 \u0440\u0430\u0437, \u043A\u043E\u0433\u0434\u0430 \u043E\u043D \u0440\u0430\u0441\u0442\u0451\u0442. \u041D\u0443\u0436\u0435\u043D print(k) \u043F\u043E\u0441\u043B\u0435 \u0446\u0438\u043A\u043B\u0430, \u0431\u0435\u0437 \u043E\u0442\u0441\u0442\u0443\u043F\u0430.",
-      build: function(s2) {
-        var con = conBox(s2, [496, 96, 432, 180], 4);
-        return { reset: function() {
-          con.clear();
-        }, show: async function(c) {
-          for (var i = 1; i <= 4; i++)
-            con.print(String(i)), await wait(c, 500);
-        } };
+    hd(s, "\u0412\u043C\u0435\u0441\u0442\u043E break - \u0441\u0447\u0451\u0442\u0447\u0438\u043A", "break \u043E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u043B \u043F\u0435\u0440\u0435\u0431\u043E\u0440 \u043D\u0430 \u043F\u0435\u0440\u0432\u043E\u043C \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0435\u043C A. \u0422\u0435\u043F\u0435\u0440\u044C break \u0443\u0431\u0440\u0430\u043D. \u041F\u0435\u0440\u0435\u0442\u0430\u0449\u0438\u0442\u0435 \u0442\u0440\u0438 \u0441\u0442\u0440\u043E\u043A\u0438 \u0441\u0447\u0451\u0442\u0447\u0438\u043A\u0430 \u0442\u0443\u0434\u0430, \u0433\u0434\u0435 \u043E\u043D\u0438 \u0434\u043E\u043B\u0436\u043D\u044B \u0441\u0442\u043E\u044F\u0442\u044C.");
+    var st = T5.cnt, cp = key(panel(s, 32, 96, 640, 272, "", "\u041F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430"), "code"), el2 = at(H("div", "code fit tall gen", '<div class="ln"><span class="no">1</span><span data-s="k0"></span></div><div class="ln"><span class="no">2</span>' + py("for A in range(1, 13):") + '</div><div class="ln"><span class="no">3</span>' + py("    if all(" + DEL_PY) + '</div><div class="ln"><span class="no">4</span>' + py("           for x in range(1, 13)):") + '</div><div class="ln"><span class="no">5</span>' + py("        ") + '<span data-s="inc"></span></div><div class="ln"><span class="no">6</span><span data-s="out"></span></div>', cp), 16, 26, 600);
+    key(panel(s, 696, 96, 232, 272, "", "\u0421\u0442\u0440\u043E\u043A\u0438"), "parts");
+    var log = logNote(s, "", "\u0427\u0442\u043E \u0434\u0435\u043B\u0430\u0435\u0442 \u043A\u0430\u0436\u0434\u0430\u044F \u0441\u0442\u0440\u043E\u043A\u0430", [32, 392, 896, 128]), WHY = {
+      "inc:k0": "\u0417\u0434\u0435\u0441\u044C k \u043E\u0431\u043D\u0443\u043B\u044F\u043B\u0441\u044F \u0431\u044B \u043F\u0440\u0438 \u043A\u0430\u0436\u0434\u043E\u043C \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0435\u043C A \u0438 \u043D\u0438\u043A\u043E\u0433\u0434\u0430 \u043D\u0435 \u0432\u044B\u0440\u043E\u0441 \u0431\u044B.",
+      "inc:out": "\u0422\u043E\u0433\u0434\u0430 k \u043F\u0435\u0447\u0430\u0442\u0430\u043B\u043E\u0441\u044C \u0431\u044B \u043F\u0440\u0438 \u043A\u0430\u0436\u0434\u043E\u043C \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0435\u043C A: 1, 2, 3, 4. \u0410 \u043D\u0443\u0436\u043D\u043E \u043E\u0434\u043D\u043E \u0447\u0438\u0441\u043B\u043E \u0432 \u043A\u043E\u043D\u0446\u0435.",
+      "out:inc": "\u041F\u043E\u0441\u043B\u0435 \u0446\u0438\u043A\u043B\u0430 \u0435\u0434\u0438\u043D\u0438\u0446\u0430 \u043F\u0440\u0438\u0431\u0430\u0432\u0438\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u043E\u0434\u0438\u043D \u0440\u0430\u0437. \u0410 \u043F\u0440\u0438\u0431\u0430\u0432\u043B\u044F\u0442\u044C \u043D\u0443\u0436\u043D\u043E \u043F\u0440\u0438 \u043A\u0430\u0436\u0434\u043E\u043C \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0435\u043C A.",
+      "out:k0": "\u041F\u043E\u0441\u043B\u0435 \u0446\u0438\u043A\u043B\u0430 \u043E\u0431\u043D\u0443\u043B\u044F\u0442\u044C \u043F\u043E\u0437\u0434\u043D\u043E: \u0432\u0441\u0451 \u0443\u0436\u0435 \u043F\u043E\u0441\u0447\u0438\u0442\u0430\u043D\u043E.",
+      "k0:inc": "\u041F\u0440\u0438\u0431\u0430\u0432\u043B\u044F\u0442\u044C \u043A k \u043C\u043E\u0436\u043D\u043E, \u0442\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u0433\u0434\u0430 k \u0443\u0436\u0435 \u0441\u043E\u0437\u0434\u0430\u043D. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 k = 0.",
+      "k0:out": "\u0414\u043E \u0446\u0438\u043A\u043B\u0430 k \u0435\u0449\u0451 \u043D\u043E\u043B\u044C: \u043F\u0435\u0447\u0430\u0442\u0430\u0442\u044C \u0440\u0430\u043D\u043E."
+    };
+    return dnd(s, {
+      st,
+      chips: [
+        { id: "out", html: py("print(k)"), x: 724, y: 140 },
+        { id: "inc", html: py("k += 1"), x: 724, y: 200 },
+        { id: "k0", html: py("k = 0"), x: 724, y: 260 }
+      ],
+      slots: ["k0", "inc", "out"].map(function(k) {
+        return { id: k, el: el2.querySelector('[data-s="' + k + '"]') };
+      }),
+      fits: function(slot, chip) {
+        return slot === chip ? !0 : WHY[slot + ":" + chip];
+      },
+      say: function(h) {
+        log.clear("bad", "\u041D\u0435 \u0442\u0443\u0434\u0430"), log.add(h);
+      },
+      change: function(a) {
+        return ["k0", "inc", "out"].every(function(k) {
+          return a[k] === k;
+        }) ? (log.clear("good", "\u0427\u0442\u043E \u0434\u0435\u043B\u0430\u0435\u0442 \u043A\u0430\u0436\u0434\u0430\u044F \u0441\u0442\u0440\u043E\u043A\u0430"), log.add("<b>k = 0</b> - \u0441\u0447\u0451\u0442\u0447\u0438\u043A, \u043F\u043E\u043A\u0430 \u043D\u043E\u043B\u044C. <b>k += 1</b> - \u043D\u0430\u0448\u043B\u0438 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0435\u0435 A, \u043F\u0440\u0438\u0431\u0430\u0432\u0438\u043B\u0438 \u0435\u0434\u0438\u043D\u0438\u0446\u0443. <b>print(k)</b> - \u043F\u043E\u0441\u043B\u0435 \u0446\u0438\u043A\u043B\u0430, \u0431\u0435\u0437 \u043E\u0442\u0441\u0442\u0443\u043F\u0430: \u043F\u0435\u0447\u0430\u0442\u0430\u0435\u043C \u043E\u0434\u0438\u043D \u0440\u0430\u0437, \u043A\u043E\u0433\u0434\u0430 \u0432\u0441\u0435 A \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u044B."), !0) : !1;
       }
-    });
+    }), {};
   }
   var PROG_CNT = ["k = 0", "for A in range(1, 13):", "    if all(" + DEL_PY + " for x in range(1, 13)):", "        k += 1", "print(k)"];
   function e5(s) {
@@ -2351,14 +2610,13 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
   LESSONS[4].steps = [
     { name: "\u041E\u0431\u0437\u043E\u0440", build: e1 },
     { name: "\u0412\u0441\u0435 A", build: e2 },
-    { name: "\u0421\u0447\u0451\u0442\u0447\u0438\u043A", build: e3 },
-    { name: "\u0423\u0433\u0430\u0434\u0430\u0439\u0442\u0435", build: e4, done: pending(T5, "g1") },
+    { name: "\u0421\u0447\u0451\u0442\u0447\u0438\u043A", build: e3, done: pending(T5, "cnt") },
     { name: "\u041F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430", build: e5 },
     { name: "\u0418\u0442\u043E\u0433\u0438", build: e6, done: function() {
       return LESSONS[4].fin;
     } }
   ];
-  var ANY_SPEC = FL_SPEC, T6 = { pick: { A: 10, seen: {}, tried: {}, done: !1 }, g1: { tried: {} }, rev: 0 }, IG6 = {
+  var ANY_SPEC = FL_SPEC, T6 = { pick: { A: 10, seen: {}, tried: {}, done: !1 }, vals: { v: [1, 1, 1, 1, 1], t1: !1, done: !1 }, rev: 0 }, IG6 = {
     one: ig(cellsIg(40, "rrrrrgrrrrrr", 7, 12, 2, 24) + '<text x="89" y="96" text-anchor="middle" style="font-size:12px">\u043E\u0434\u043D\u043E\u0439 \u0437\u0435\u043B\u0451\u043D\u043E\u0439 \u0445\u0432\u0430\u0442\u0438\u0442 \u2713</text>'),
     any: ig('<text x="89" y="30" text-anchor="middle" style="font-size:12px">False or False or True</text>' + ARROW.replace(/46/g, "50") + '<text x="89" y="90" text-anchor="middle" style="font-size:13px;fill:#2f5bd3">any(\u2026) \u2192 True</text>'),
     code: ig(codeIg(["for A in range(\u2026, -1, -1):", "    if any(\u2026):"], 50))
@@ -2414,7 +2672,7 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
       kind: "max",
       opts: [8, 9, 12],
       ok: 8,
-      q: "\u041D\u0430\u0438\u0431\u043E\u043B\u044C\u0448\u0435\u0435 A, \u043F\u0440\u0438 \u043A\u043E\u0442\u043E\u0440\u043E\u043C \u0435\u0441\u0442\u044C \u0437\u0435\u043B\u0451\u043D\u0430\u044F \u043A\u043B\u0435\u0442\u043A\u0430?",
+      q: "\u041F\u043E\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u043F\u043E\u043B\u0437\u0443\u043D\u043A\u043E\u043C \u043D\u0430\u0438\u0431\u043E\u043B\u044C\u0448\u0435\u0435 A, \u043F\u0440\u0438 \u043A\u043E\u0442\u043E\u0440\u043E\u043C \u0432 \u0441\u0442\u0440\u043E\u043A\u0435 \u0435\u0441\u0442\u044C \u0437\u0435\u043B\u0451\u043D\u0430\u044F \u043A\u043B\u0435\u0442\u043A\u0430, \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u042D\u0442\u043E \u043E\u0442\u0432\u0435\u0442\xBB.",
       right: "\u041F\u0440\u0438 A = 8 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F x = 9: 9 &gt; 8 \u0438 9 &lt; 10. \u041F\u0440\u0438 A = 9 \u0442\u0430\u043A\u043E\u0433\u043E x \u0443\u0436\u0435 \u043D\u0435\u0442.",
       good: function(A) {
         return X12.some(function(x) {
@@ -2430,12 +2688,14 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     row.full();
     var op = key(panel(s, 32, 224, 896, 160, "", "\u0427\u0442\u043E \u043F\u043E\u043B\u0443\u0447\u0438\u0442 \u0444\u0443\u043D\u043A\u0446\u0438\u044F"), "out");
     at(H("div", "txt2", "\u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F:", op), 22, 34);
-    var chips = chipRow(op, 126, 30, 44, 12), qb = at(H("div", "qbox appear", "???", op), 712, 18, 160, 54), res = at(H("div", "qres", "", op), 712, 84, 160), btn = BTN(s, "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C", 736, 96, 192), nt = NOTE(s, "", "\u0418\u0434\u0435\u044F", "", [32, 408, 896, 112]);
+    var chips = chipRow(op, 126, 30, 44, 12), qb = at(H("div", "qbox appear", "???", op), 712, 18, 160, 54), res = at(H("div", "qres", "", op), 712, 84, 160), btn = BTN(s, "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C", 736, 96, 192), log = logNote(s, "", "\u0418\u0434\u0435\u044F", [32, 408, 896, 112]), nt = { set: function(r, tb, h) {
+      log.add(h, r, tb);
+    } };
     return { btn, play: async function(c) {
-      chips.clear(), qb.className = "qbox appear", qb.textContent = "???", res.innerHTML = "", nt.set("", "\u0418\u0434\u0435\u044F", "\u0412\u044B\u043F\u0438\u0448\u0435\u043C \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F \u0434\u043B\u044F A = 8.");
+      chips.clear(), qb.className = "qbox appear", qb.textContent = "???", res.innerHTML = "", log.clear("", "\u0418\u0434\u0435\u044F"), log.add("\u0412\u044B\u043F\u0438\u0448\u0435\u043C \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F \u0434\u043B\u044F A = 8.");
       for (var i = 0; i < 12; i++)
         chips.set(i, FL(X12[i], 8)), await wait(c, 90);
-      await wait(c, 500), nt.set("key", "\u0418\u0434\u0435\u044F", "\u041F\u043E\u0447\u0442\u0438 \u0432\u0441\u0435 False, \u043D\u043E \u043F\u0440\u0438 x = 9 \u0435\u0441\u0442\u044C True. \u041D\u0443\u0436\u043D\u0430 \u0444\u0443\u043D\u043A\u0446\u0438\u044F, \u043A\u043E\u0442\u043E\u0440\u0430\u044F \u043E\u0442\u0432\u0435\u0442\u0438\u0442 True, \u0435\u0441\u043B\u0438 True \u0435\u0441\u0442\u044C \u0445\u043E\u0442\u044C \u043E\u0434\u043D\u043E."), qb.classList.add("in"), await wait(c, 1e3);
+      await wait(c, 500), nt.set("key", "\u0418\u0434\u0435\u044F", "\u041F\u043E\u0447\u0442\u0438 \u0432\u0441\u0435 False, \u043D\u043E \u043F\u0440\u0438 x = 9 \u0435\u0441\u0442\u044C True. \u041D\u0443\u0436\u043D\u0430 \u0444\u0443\u043D\u043A\u0446\u0438\u044F, \u043A\u043E\u0442\u043E\u0440\u0430\u044F \u043E\u0442\u0432\u0435\u0442\u0438\u0442 True, \u0435\u0441\u043B\u0438 True \u0435\u0441\u0442\u044C \u0445\u043E\u0442\u044C \u043E\u0434\u043D\u043E."), qb.classList.add("in"), await wait(c, 2200);
       for (var j = 0; j < 12; j++) {
         chips.look(j);
         var v = FL(X12[j], 8);
@@ -2444,26 +2704,32 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
           break;
         }
       }
-      chips.look(-1), qb.classList.add("think"), await wait(c, 700), res.innerHTML = '<b class="tv xl t' + (c.instant ? "" : " pop") + '">True</b>', await wait(c, 600), qb.textContent = "any( )", qb.classList.add("named"), nt.set("good", "\u042D\u0442\u043E any()", "\u0412 Python \u043E\u043D\u0430 \u043D\u0430\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F <b>any()</b> (\xAB\u0445\u043E\u0442\u044C \u043E\u0434\u0438\u043D\xBB). \u041E\u043D\u0430 \u0434\u0430\u0451\u0442 True, \u0435\u0441\u043B\u0438 True \u0435\u0441\u0442\u044C \u0445\u043E\u0442\u044F \u0431\u044B \u043E\u0434\u043D\u043E, \u0438 \u043E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u043D\u0430 \u043F\u0435\u0440\u0432\u043E\u043C \u0436\u0435 True. \u042D\u0442\u043E or \u0434\u043B\u044F \u0446\u0435\u043B\u043E\u0433\u043E \u043D\u0430\u0431\u043E\u0440\u0430.");
+      chips.look(-1), qb.classList.add("think"), await wait(c, 700), res.innerHTML = '<b class="tv xl t' + (c.instant ? "" : " pop") + '">True</b>', await wait(c, 600), qb.textContent = "any( )", qb.classList.add("named"), nt.set("good", "\u042D\u0442\u043E any()", "\u0412 Python \u043E\u043D\u0430 \u043D\u0430\u0437\u044B\u0432\u0430\u0435\u0442\u0441\u044F <b>any()</b> (\xAB\u0445\u043E\u0442\u044C \u043E\u0434\u0438\u043D\xBB): True, \u0435\u0441\u043B\u0438 True \u0435\u0441\u0442\u044C \u0445\u043E\u0442\u044F \u0431\u044B \u043E\u0434\u043D\u043E. \u041E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u043D\u0430 \u043F\u0435\u0440\u0432\u043E\u043C True. \u042D\u0442\u043E or \u0434\u043B\u044F \u0446\u0435\u043B\u043E\u0433\u043E \u043D\u0430\u0431\u043E\u0440\u0430.");
     } };
   }
   function f5(s) {
-    return guessSlide(s, {
-      st: T6.g1,
-      title: "\u0423\u0433\u0430\u0434\u0430\u0439\u0442\u0435: \u0447\u0442\u043E \u043E\u0442\u0432\u0435\u0442\u0438\u0442 any()?",
-      line: py("any([5 > 7, 2 == 3, 4 % 2 == 0])"),
-      q: "\u0427\u0442\u043E \u0432\u0435\u0440\u043D\u0451\u0442 \u044D\u0442\u0430 \u0441\u0442\u0440\u043E\u043A\u0430?",
-      opts: ["True", "False"],
-      ok: 0,
-      why: { 1: "\u041D\u0435 \u0442\u0430\u043A: 4 % 2 == 0 \u0432\u0435\u0440\u043D\u043E. \u041E\u0434\u043D\u043E\u0433\u043E True \u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E." },
-      right: "5 &gt; 7 \u0438 2 == 3 \u043B\u043E\u0436\u043D\u044B, \u043D\u043E 4 % 2 == 0 \u0438\u0441\u0442\u0438\u043D\u043D\u043E. any() \u0434\u0430\u0451\u0442 True.",
-      build: function(s2) {
-        var gp = key(panel(s2, 496, 196, 432, 324, "", "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u043C"), "line"), r = revealLines(gp, ["5 > 7      \u2192 False", "2 == 3     \u2192 False", "4 % 2 == 0 \u2192 True", "any(\u2026)     \u2192 True"], 20, 30, 56);
-        return { reset: r.reset, show: function(c) {
-          return r.show(c, 600);
-        } };
-      }
-    });
+    hd(s, "all() \u0438 any() \u043D\u0430 \u0441\u0432\u043E\u0438\u0445 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F\u0445", "\u041D\u0430\u0436\u0438\u043C\u0430\u0439\u0442\u0435 \u043D\u0430 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F, \u0447\u0442\u043E\u0431\u044B \u043C\u0435\u043D\u044F\u0442\u044C True \u0438 False. \u0421\u043F\u0440\u0430\u0432\u0430 \u0441\u0440\u0430\u0437\u0443 \u0432\u0438\u0434\u043D\u043E, \u0447\u0442\u043E \u043E\u0442\u0432\u0435\u0442\u044F\u0442 all() \u0438 any(). \u0412\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u0435 \u043E\u0431\u0430 \u0437\u0430\u0434\u0430\u043D\u0438\u044F.");
+    var st = T6.vals, p = key(panel(s, 32, 96, 560, 200, "", "\u041D\u0430\u0431\u043E\u0440 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0439"), "calc"), row = at(H("div", "vrow", "", p), 24, 50), rp = key(panel(s, 616, 96, 312, 200, "", "\u041E\u0442\u0432\u0435\u0442\u044B"), "out"), rs = at(H("div", "vres", "", rp), 20, 40);
+    rs.style.right = "20px";
+    var q = logNote(s, "warn", "\u0417\u0430\u0434\u0430\u043D\u0438\u044F", [32, 320, 896, 200]);
+    function draw() {
+      row.innerHTML = st.v.map(function(v, i) {
+        return '<button type="button" class="abit sm ' + (v ? "t" : "f") + '" data-i="' + i + '"><b>' + (v ? "True" : "False") + "</b></button>";
+      }).join("");
+      var all = st.v.every(Boolean), any = st.v.some(Boolean);
+      rs.innerHTML = '<div><span class="code1">' + py("all(\u2026)") + "</span> \u2192 " + boolTxt(all) + '</div><div><span class="code1">' + py("any(\u2026)") + "</span> \u2192 " + boolTxt(any) + "</div>", row.querySelectorAll("button").forEach(function(b) {
+        b.onclick = function() {
+          st.v[+b.dataset.i] = st.v[+b.dataset.i] ? 0 : 1, check(), draw();
+        };
+      });
+      var lines = [(st.t1 ? "\u2705 " : "1. ") + "\u0421\u0434\u0435\u043B\u0430\u0439\u0442\u0435 \u0442\u0430\u043A, \u0447\u0442\u043E\u0431\u044B all() \u0434\u0430\u043B False, \u0430 any() \u0434\u0430\u043B True."];
+      st.t1 && lines.push((st.done ? "\u2705 " : "2. ") + "\u0422\u0435\u043F\u0435\u0440\u044C \u0441\u0434\u0435\u043B\u0430\u0439\u0442\u0435 \u0442\u0430\u043A, \u0447\u0442\u043E\u0431\u044B \u0438 any() \u0434\u0430\u043B False."), st.done && lines.push("all() \u043D\u0443\u0436\u043D\u044B \u0432\u0441\u0435 True: \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043E\u0434\u043D\u043E\u0433\u043E False, \u0447\u0442\u043E\u0431\u044B \u043E\u043D \u043E\u0442\u0432\u0435\u0442\u0438\u043B False. any() \u043D\u0443\u0436\u0435\u043D \u0445\u043E\u0442\u044C \u043E\u0434\u0438\u043D True: \u043E\u043D \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442 False, \u0442\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u0433\u0434\u0430 \u0432\u0441\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F False."), q.put(lines, st.done ? "good" : "warn", st.done ? "\u0413\u043E\u0442\u043E\u0432\u043E" : "\u0417\u0430\u0434\u0430\u043D\u0438\u044F");
+    }
+    function check() {
+      var all = st.v.every(Boolean), any = st.v.some(Boolean);
+      !st.t1 && !all && any && (st.t1 = !0), st.t1 && !any && !st.done && (st.done = !0, renderBar());
+    }
+    return draw(), {};
   }
   var PROG_ANY = ["for A in range(12, -1, -1):", "    if any(x > A and x < 10 for x in range(1, 13)):", "        print(A)", "        break"];
   function f6(s) {
@@ -2532,7 +2798,7 @@ body { background: var(--pv-bg); color: var(--pv-ink); font-family: "Golos Text"
     { name: "\u041E\u0434\u043D\u043E x", build: f2 },
     { name: "\u041D\u0430\u0438\u0431\u043E\u043B\u044C\u0448\u0435\u0435 A", build: f3, done: pending(T6, "pick") },
     { name: "any()", build: f4 },
-    { name: "\u0423\u0433\u0430\u0434\u0430\u0439\u0442\u0435", build: f5, done: pending(T6, "g1") },
+    { name: "all \u0438 any", build: f5, done: pending(T6, "vals") },
     { name: "\u041F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u0430", build: f6 },
     { name: "\u041E\u043F\u0440\u0435\u0434\u0435\u043B\u0435\u043D\u0438\u044F", build: f7 },
     { name: "\u0418\u0442\u043E\u0433\u0438", build: f8, done: function() {

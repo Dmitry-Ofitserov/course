@@ -208,7 +208,7 @@ export function aSlider(p, min, max, o) {
   arrows(thumb, function (d) { o.set(clamp(o.get() + d), true); });
   return { draw: function () {
     var A = o.get(), inner = track.clientWidth - 4, segw = (inner - 2 * (n - 1)) / n;
-    alab.textContent = 'A = ' + A;
+    alab.textContent = (o.name || 'A') + ' = ' + A;
     segs.forEach(function (e, i) { var v = min + i; e.className = o.seen[v] ? (o.good(v) ? 't' : 'f') : ''; });
     thumb.style.left = (2 + (A - min) * (segw + 2) + segw / 2) + 'px';
     thumb.className = 'thumb' + (o.seen[A] ? (o.good(A) ? ' t' : ' f') : '');
@@ -238,14 +238,23 @@ export function editorBtn(p, x, y, w, code) {
   if (OPTS.onCode) b.onclick = function () { OPTS.onCode(code); }; else b.style.display = 'none';
   return b;
 }
-// летящий кусочек (ширина по тексту): код или значение
+// летящий кусочек: код или значение. Код приземляется ровно на место своего текста (тот же размер), значение - в центр гнезда
 export function flyText(c, s, from, to, html, cls, ms) {
   if (c.instant) return Promise.resolve();
-  var e = H('div', 'flyc', '<span class="' + (cls || 'code1') + '">' + html + '</span>', s);
+  cls = cls || 'code1';
+  var e = H('div', 'flyc', '<span class="' + cls + '"><i class="fi">' + html + '</i></span>', s);
+  var box = e.firstChild, inner = box.firstChild;
   var w = e.offsetWidth, h = e.offsetHeight, a = pos(from, s), b = pos(to, s);
-  var ax = a.x + a.w / 2 - w / 2, ay = a.y + a.h / 2 - h / 2, bx = b.x + b.w / 2 - w / 2, by = b.y + b.h / 2 - h / 2;
+  var ax = a.x + a.w / 2 - w / 2, ay = a.y + a.h / 2 - h / 2, bx, by, k = 1;
+  if (/code1/.test(cls)) {
+    var chip = to.classList && to.classList.contains('code1');
+    var rw = chip ? w : inner.offsetWidth, rh = chip ? h : inner.offsetHeight, rx = chip ? 0 : inner.offsetLeft + box.offsetLeft, ry = chip ? 0 : inner.offsetTop + box.offsetTop;
+    k = Math.max(0.55, Math.min(1.8, b.w / rw));
+    bx = b.x - rx * k; by = b.y + (b.h - rh * k) / 2 - ry * k;
+  } else { bx = b.x + b.w / 2 - w / 2; by = b.y + b.h / 2 - h / 2; }
+  e.style.transformOrigin = '0 0';
   e.style.transform = 'translate(' + ax + 'px,' + ay + 'px)';
-  return tween(c, ms, function (t) { var k = ease(t); e.style.transform = 'translate(' + (ax + (bx - ax) * k) + 'px,' + (ay + (by - ay) * k - Math.sin(Math.PI * t) * 26) + 'px)'; })
+  return tween(c, ms, function (t) { var q = ease(t), sc = 1 + (k - 1) * q; e.style.transform = 'translate(' + (ax + (bx - ax) * q) + 'px,' + (ay + (by - ay) * q - Math.sin(Math.PI * t) * 26) + 'px) scale(' + sc + ')'; })
     .then(function () { e.remove(); }, function (err) { e.remove(); throw err; });
 }
 export var RATES = [['1', '😫'], ['2', '😕'], ['3', '😐'], ['4', '🙂'], ['5', '😀'], ['5+', '🤩']];
@@ -464,6 +473,9 @@ export function defSlide(s, o) {
   return {};
 }
 export function fitTitle(s) {
+  // описание в две строки: чуть мельче и выше, чтобы не наезжать на рамки
+  var l = s.querySelector('.s-lead.cmp');
+  if (l && l.offsetHeight > 26) { l.style.fontSize = '13.5px'; l.style.lineHeight = '1.25'; l.style.top = '47px'; }
   var t = s.querySelector('.s-title'); if (!t) return;
   var size = parseFloat(getComputedStyle(t).fontSize), line = size * 1.2;
   while (t.offsetHeight > line * 1.4 && size > 16) { size -= 1; line = size * 1.2; t.style.fontSize = size + 'px'; }

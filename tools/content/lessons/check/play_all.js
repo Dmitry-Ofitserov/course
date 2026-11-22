@@ -2,6 +2,83 @@
 // docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v $PWD:/w mcr.microsoft.com/playwright:v1.49.0-jammy sh -c 'cd /tmp && npm i playwright@1.49.0 && node /w/play_all.js /w/preview.html /w/shots [ключ урока]'
 const { chromium } = require('playwright');
 const file = process.argv[2], out = process.argv[3], only = process.argv[4];
+const segDone = (p, i) => p.evaluate((i) => document.querySelector('[data-seg="' + i + '"]').classList.contains('d'), i);
+// свободное перетаскивание (запись отрезка): известное решение
+const FREE = { n5: 'a', le1: 'o1', le2: 'o2', n9: 'b', not: 's1' };
+async function dragTo(p, from, to) {
+  if (!from || !to) return;
+  const a = await from.boundingBox(), b = await to.boundingBox();
+  if (!a || !b) return;
+  await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await p.mouse.down();
+  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 }); await p.mouse.up();
+  await p.waitForTimeout(350);
+}
+async function myTurn(p) { return p.$$eval('.slide .pn.warn .tab', (t) => t.some((e) => e.textContent === 'Ваш ход')); }
+// интерактивные задания слайда: пробуем по очереди, пока шаг не засчитан
+async function solve(p, k, i) {
+  const quiz = await p.evaluate((i) => document.querySelector('[data-seg="' + i + '"]').classList.contains('qz'), i);
+  if (!quiz) return;
+  for (let round = 0; round < 3 && !(await segDone(p, i)); round++) {
+    const chips = await p.$$('.slide .dchip');
+    if (chips.length) {
+      const free = await p.$$eval('.slide .dchip', (cs) => cs.some((c) => ['le1', 'not'].includes(c.dataset.chip)));
+      if (free) { for (const [c, sl] of Object.entries(FREE)) await dragTo(p, await p.$('.slide [data-chip="' + c + '"]'), await p.$('.slide [data-slot="' + sl + '"]')); }
+      else {
+        for (const id of await p.$$eval('.slide .dchip', (cs) => cs.map((c) => c.dataset.chip))) {
+          for (const sl of await p.$$eval('.slide [data-slot]', (ss) => ss.map((x) => x.dataset.slot))) {
+            const placed = await p.$eval('.slide [data-chip="' + id + '"]', (c) => !!c.closest('[data-slot]'));
+            if (placed) break;
+            await dragTo(p, await p.$('.slide [data-chip="' + id + '"]'), await p.$('.slide [data-slot="' + sl + '"]'));
+          }
+        }
+      }
+    }
+    const nt = (await p.$$('.slide .tog')).length;
+    for (let mask = 0; nt && mask < (1 << nt) && !(await segDone(p, i)); mask++) {
+      for (let t = 0; t < nt; t++) {
+        const want = (mask >> t) & 1;
+        for (let n = 0; n < 3; n++) {
+          const tog = (await p.$$('.slide .tog'))[t];
+          const cur = await tog.evaluate((e) => e.classList.contains('chg') ? 1 : 0);
+          if (cur === want) break;
+          await tog.click();
+        }
+      }
+      await p.click('.slide .sbtn:not(.sm)');
+      for (let w = 0; w < 60; w++) { await p.waitForTimeout(400); if (await p.$eval('.slide .sbtn:not(.sm)', (b) => !b.disabled)) break; }
+    }
+    // переключатель с тремя значениями: каждое значение по очереди, с запуском
+    for (let n = 0; nt === 1 && n < 4 && !(await segDone(p, i)); n++) {
+      await (await p.$('.slide .tog')).click();
+      await p.click('.slide .sbtn:not(.sm)');
+      for (let w = 0; w < 60; w++) { await p.waitForTimeout(400); if (await p.$eval('.slide .sbtn:not(.sm)', (b) => !b.disabled)) break; }
+    }
+    if (await p.$('.slide .thumb') && await p.$('.slide .qt.ans')) {
+      await p.focus('.slide .thumb');
+      for (let n = 0; n < 40; n++) await p.keyboard.press('ArrowLeft');
+      for (let n = 0; n < 40 && !(await segDone(p, i)); n++) {
+        await p.click('.slide .qt.ans');
+        for (let w = 0; w < 60; w++) { await p.waitForTimeout(300); if (await p.evaluate(() => !/Проверим/.test((document.querySelector('.slide .fb') || {}).textContent || ''))) break; }
+        if (await segDone(p, i)) break;
+        await p.focus('.slide .thumb'); await p.keyboard.press('ArrowRight');
+      }
+    }
+    for (const b of await p.$$('.slide .bp-track button')) {
+      if (await segDone(p, i)) break;
+      await b.click(); await p.waitForTimeout(150);
+      const ans = await p.$('.slide .qt.ans'); if (ans && !(await ans.isDisabled())) { await ans.click(); await p.waitForTimeout(250); }
+    }
+    for (const c of await p.$$('.slide rect.cl.f[data-xy]')) { await c.click({ force: true }); await p.waitForTimeout(150); }
+    for (const b of await p.$$('.slide > button.sbtn:not(:has(svg))')) { if (!(await b.isDisabled())) { await b.click(); await p.waitForTimeout(300); } }
+    for (let n = 0; n < 8 && (await p.$('.slide button.abit')) && !(await segDone(p, i)); n++) { const bs = await p.$$('.slide button.abit'); await bs[n % bs.length].click(); await p.waitForTimeout(120); }
+    for (let n = 0; n < 10 && (await p.$('.slide .pbtns')); n++) {
+      for (const b of await p.$$('.slide .pbtns .qt')) { if (await b.isVisible()) { await b.click(); await p.waitForTimeout(150); } }
+    }
+    for (const b of await p.$$('.slide .bw')) { await b.click(); await p.waitForTimeout(120); }
+    const xb = await p.$$('.slide .xb');
+    if (xb.length) for (let n = 1; n < 16; n++) { const bit = Math.log2(n & -n); await xb[3 - bit].click(); await p.waitForTimeout(80); }
+  }
+}
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1400, height: 860 } });
@@ -30,8 +107,13 @@ const file = process.argv[2], out = process.argv[3], only = process.argv[4];
           return 'busy';
         });
         if (st === 'none' || st === 'done') break;
+        // программа ждёт хода ученика на сетке: нажимаем клетки по очереди
+        if (st === 'busy' && await myTurn(p)) {
+          for (const c of await p.$$('.slide [data-xy]')) { try { await c.click({ force: true }); } catch (e) {} await p.waitForTimeout(60); if (await segDone(p, i)) break; }
+        }
         await p.waitForTimeout(st === 'clicked' ? 300 : 500);
       }
+      try { await solve(p, k, i); } catch (e) { console.log(k + ' step ' + (i + 1) + ' solver: ' + e.message.split('\n')[0]); }
       for (let round = 0; round < 6; round++) {
         const qs = await p.$$('.slide .qt:not(:disabled)');
         if (!qs.length) break;
@@ -64,6 +146,8 @@ const file = process.argv[2], out = process.argv[3], only = process.argv[4];
               r.push((pn.querySelector('.tab') || {}).textContent + ' > ' + (e.getAttribute('class') || e.tagName) + ' "' + (e.textContent || '').slice(0, 30) + '" ' + Math.round(er.right - pr.right) + ',' + Math.round(er.bottom - pr.bottom));
           });
         });
+        const ld = s.querySelector('.s-lead.cmp'), kk = s.getBoundingClientRect().width / 960;
+        if (ld && (ld.getBoundingClientRect().bottom - s.getBoundingClientRect().top) / kk > 82) r.push('LEAD too long: ' + ld.textContent.slice(0, 40));
         const sr = s.getBoundingClientRect();
         s.querySelectorAll(':scope > *').forEach((e) => { const er = e.getBoundingClientRect(); if (er.right > sr.right + 2 || er.bottom > sr.bottom + 2) r.push('SLIDE > ' + e.className); });
         return [...new Set(r)].slice(0, 5);

@@ -11,6 +11,14 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 
 ## Principles (tutor, 19.11.2026)
 
+- **Do, don't watch; quizzes last** (22.11.2026, tutor redid all of 15а levels 2–3 for this): wherever the student can act, let them act - drag parts into place (`dnd`), fix numbers in code and run it (`fixCode`), move a slider and answer with its position (`sliderQuiz`), pick from a short track (`boundPick`), toggle a few bits or values. A multiple-choice question is the last resort. Never tedious: a handful of big targets, never dozens of small cells.
+- **Show the present state, never ask to remember** (22.11.2026): the expression, its substituted values in the case being discussed and how they are calculated are on the slide. No «возьмём выражение из прошлого урока» without showing it.
+- **Show an error where it happens** (22.11.2026): a crash (division by zero) is animated through the calculation up to the failing part.
+- **A new operator comes from a known one** (22.11.2026): `&` from `and` (try all four cases), then the student computes it column by column and converts to decimal.
+- **Text that appears during an animation stays** (22.11.2026): notes only add lines (`logNote`), never replace one the student is still reading.
+- **The first step shows the lesson's title** (22.11.2026), so the student knows what the lesson is about.
+- **Verify every Python claim by running it** (22.11.2026: a slide said `x & 5 != 0` is `x & (5 != 0)`; in Python `&` binds tighter than `!=`, the real trap is a comparison chain with `<=`).
+
 - **Continue the previous lesson's pictures and moves.** The lessons of a level are one sequence: reuse the representation the student already learned (lesson 1 of 15 → coloured number line, substitute x one at a time, slider for A). Never switch to a new kind of picture (e.g. a bar chart) when the known one can show the idea. (20.11.2026, lesson 2 of 15 rejected for this)
 - **Concrete examples before the general idea**: first substitute a specific value (A = 5) and solve it x by x, colouring each cell; repeat for several A on several rows so the pattern shows itself; only then give the slider to explore, and only then name the rule.
 - **The idea before the code.** A code lesson starts from what the previous lesson did by hand (reuse its slide), shows why that is tedious, shows what the computer does instead as an animation (every combination, slow at first, then sped up, a ✓/✗ per candidate), and only then writes the code. (20.11.2026, lesson 3 of 15 rejected for jumping straight to code)
@@ -86,6 +94,7 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 - Give a box the same `key(el, 'name')` on neighbouring slides and it slides into its new place (`morph`); everything else fades in. Rebuild the previous slide's end state as the next slide's start, so nothing jumps.
 - `overview(s, mark, tiles)` / `review(s, state, items)` make the first and last slides; `hd()` compact header; `subst()` the template → substituted → calculated → result box; `rowsView`/`aStrip` the cells for x and A.
 - Build a new lesson as a module next to `task15a1.js` (import what you need from `engine.js`, end with `export var lessons`), register its prefix in `lessons/index.js`, place it with `PUT /api/interactive-lessons`. Each lesson's `state` object is saved and restored; keep it plain JSON. Restoring replaces the nested objects, so a step's `done()` must read the state at call time (`S[k].done`), never a reference captured at load — otherwise a solved quiz never unlocks the next steps (21.11.2026, tutor stuck on 15a2 «Двигаем A»).
+- Student interactions in `kit15.js`: `dnd` (chips into slots or bins; `fits` explains a wrong drop; `free` keeps exploring), `fixCode` (⟦i⟧ toggles in code + run), `sliderQuiz` (answer = slider position), `boundPick` (track of values, each tried one stays as a row), `logNote` (append-only note). `play_all.js` solves these generically; give new kinds of interaction a solver there.
 - `kit15.js` (task 15 levels 2–3) holds the reusable parts: `ovw` overview with any exam text, `calc` substitution into any template (brackets, computed parts, x/y/z/A slots, fixed column widths), `rowsG` cell rows over any xs, `grid2` pair grid (x right, y up), `stripG` A strip, `sliderQuiz` (slider + answer buttons, a wrong answer is shown on the picture), `rowsPic` (row + one-x substitution), `progRun` (program run with row or grid, `all`/`any`, first or count). Start a new task's lessons from these.
 
 ## Эталоны

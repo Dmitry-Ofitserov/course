@@ -1,7 +1,7 @@
 // Общие части уроков задания 15 уровней 2–3: обзор, подстановка в любой шаблон, клетки x, сетка пар (x, y),
 // полоска A, ползунок с вопросом, запуск программы. Вид и движения - как в уроках уровня 1 (task15a1.js).
 /* eslint-disable */
-import { BTN, H, NOTE, S, T, TV, aSlider, at, boolTxt, codeP, conBox, ctx, drag, editorBtn, esc, fitTexts, glow, go, hd, key, panel, py, range, renderBar, sbtn, setRole, swallow, title, txt, wait } from './engine';
+import { BTN, H, L, NOTE, PLAY, STOP, onDrag, pos, tween, ease, S, T, TV, aSlider, at, boolTxt, codeP, conBox, ctx, drag, editorBtn, esc, fitTexts, glow, go, hd, key, panel, py, range, renderBar, sbtn, setRole, swallow, title, txt, wait } from './engine';
 
 /* ---------- урок: заголовок, ключ, условия; init() из начального состояния ---------- */
 export function lessonsOf(list) {
@@ -12,7 +12,7 @@ export function lessonsOf(list) {
 
 /* ---------- обзор: формулировка ЕГЭ с отмеченной частью и плитки того, что узнаем ---------- */
 export function ovw(s, exam, tiles) {
-  title(s, 'Обзор урока', true);
+  title(s, L().title, true);
   var t = txt(key(panel(s, 32, 104, 896, 116, '', 'Задание ЕГЭ'), 'dano'), exam, 20); t.style.fontSize = '16px';
   var n = tiles.length, w = n === 2 ? 436 : 282, gap = n === 2 ? 24 : 25;
   tiles.forEach(function (it, i) {
@@ -185,7 +185,7 @@ export function grid2(p, o) {
   xs.forEach(function (x) {
     g.xn[x] = T(svg, cx(x) + CW / 2, Y0 + ys.length * CW + 13, x, { 'text-anchor': 'middle', style: 'font-size:12px' });
     ys.forEach(function (y) {
-      var r = S('rect', { x: cx(x) + 1.5, y: cy(y) + 1.5, width: CW - 3, height: CW - 3, rx: 5, class: 'cl' }, svg);
+      var r = S('rect', { x: cx(x) + 1.5, y: cy(y) + 1.5, width: CW - 3, height: CW - 3, rx: 5, class: 'cl', 'data-xy': x + ',' + y }, svg);
       g.cells[x + ',' + y] = r;
       if (o.click) { r.style.cursor = 'pointer'; r.addEventListener('click', function () { o.click(x, y); }); }
     });
@@ -228,47 +228,188 @@ export function stripG(p, left, top, W, As, o) {
   return st;
 }
 
-/* ---------- ползунок A + картинка + вопрос «какое A?»: неверный ответ показывается на картинке ----------
-   o: st {A, seen, tried, done}, min, max, good(A), kind 'min'|'max', opts, ok, pic(s) → {set(A), bad(A) → текст или ''},
-   q, right, g (рамка вопроса), say(A) → текст «сейчас». */
+/* ---------- ползунок A + картинка: ученик ставит A ползунком и отвечает этим положением ----------
+   o: st {A, seen, tried, done}, min, max, good(A), kind 'min'|'max', ok, pic(s) → {set(A), bad(A) → текст или '', check(c, A)},
+   q (что найти), right (почему верно), qg (рамка вопроса), say(A) → текст «сейчас». */
 export function sliderQuiz(s, o) {
   var st = o.st, qg = o.qg || [548, 96, 380, 190];
-  var q = NOTE(s, 'warn', 'Вопрос', '', qg), body = q.t;
+  var q = NOTE(s, 'warn', 'Найдите', '', qg), body = q.t;
   var pic = o.pic(s);
   var holder = at(H('div', 'sl-holder', null, pic.host), pic.sx, pic.sy, pic.sw, 116);
   var sl = aSlider(holder, o.min, o.max, { get: function () { return st.A; }, set: function (a, u) { set(a, u); }, seen: st.seen, good: o.good });
   var live = H('div', 'dim slv', '', null);
-  function set(a, user) { st.A = a; if (user) st.seen[a] = true; pic.set(a); sl.draw(); if (o.say) { live.innerHTML = o.say(a); fitTexts(s); } }
   body.innerHTML = '<b>' + o.q + '</b><div class="qts"></div><div class="fb"></div>';
   body.appendChild(live);
   var qs = body.querySelector('.qts'), fb = body.querySelector('.fb'), busy = false;
-  o.opts.forEach(function (v) {
-    var b = H('button', 'qt' + (st.tried[v] ? (v === o.ok ? ' yes' : ' no') : ''), String(v), qs); b.type = 'button';
-    if (st.done) b.disabled = true;
-    b.onclick = async function () {
-      if (busy || st.done) return; busy = true; st.tried[v] = true;
-      var c = ctx(false);
-      try {
-        set(v, false); st.seen[v] = true; sl.draw();
-        qs.querySelectorAll('.qt').forEach(function (e) { e.disabled = true; });
-        fb.innerHTML = 'Проверим…'; fitTexts(s);
-        if (pic.check) await pic.check(c, v);
-        qs.querySelectorAll('.qt').forEach(function (e) { e.disabled = !!st.done; });
-        if (v === o.ok) {
-          qs.querySelectorAll('.qt').forEach(function (e) { e.disabled = true; }); b.className = 'qt yes';
-          fb.innerHTML = '<b>Верно!</b> ' + o.right; st.done = true; setRole(q.p, 'good', 'Верно'); live.innerHTML = ''; renderBar();
-        } else {
-          b.className = 'qt no';
-          var better = o.good(v);
-          fb.innerHTML = better ? 'A = ' + v + ' подходит, но есть ' + (o.kind === 'max' ? 'больше' : 'меньше') + '. Подвигайте ползунок.' : (pic.bad(v) || 'При A = ' + v + ' условие не выполняется.');
-        }
-      } catch (e) { swallow(e); }
-      busy = false; fitTexts(s);
-    };
-  });
-  if (st.done) { st.A = o.ok; fb.innerHTML = '<b>Верно!</b> ' + o.right; setRole(q.p, 'good', 'Верно'); }
+  var ans = H('button', 'qt wide ans', '', qs); ans.type = 'button';
+  function label() { ans.innerHTML = st.done ? 'Ответ: A = ' + o.ok + ' ✅' : 'Это ответ: A = ' + st.A; }
+  function set(a, user) { st.A = a; if (user) st.seen[a] = true; pic.set(a); sl.draw(); if (!busy) label(); if (o.say) { live.innerHTML = o.say(a); fitTexts(s); } }
+  ans.onclick = async function () {
+    if (busy || st.done) return; busy = true;
+    var v = st.A, c = ctx(false); st.tried[v] = true; st.seen[v] = true; sl.draw();
+    try {
+      ans.disabled = true; fb.innerHTML = 'Проверим A = ' + v + '…'; fitTexts(s);
+      if (pic.check) await pic.check(c, v);
+      if (v === o.ok) {
+        st.done = true; ans.className = 'qt wide ans yes'; label();
+        fb.innerHTML = '<b>Верно!</b> ' + o.right; setRole(q.p, 'good', 'Верно'); live.innerHTML = ''; renderBar();
+      } else {
+        ans.disabled = false; ans.className = 'qt wide ans'; void ans.offsetWidth; ans.className = 'qt wide ans no';
+        fb.innerHTML = o.good(v) ? 'A = ' + v + ' подходит, но есть ' + (o.kind === 'max' ? 'больше' : 'меньше') + '. Подвигайте ползунок.' : (pic.bad(v) || 'При A = ' + v + ' условие не выполняется.');
+      }
+    } catch (e) { swallow(e); }
+    busy = false; label(); fitTexts(s);
+  };
+  if (st.done) { st.A = o.ok; ans.disabled = true; ans.className = 'qt wide ans yes'; fb.innerHTML = '<b>Верно!</b> ' + o.right; setRole(q.p, 'good', 'Верно'); }
   set(st.A, false);
   return { set: set, pic: pic };
+}
+
+/* ---------- заметка, которая только дописывается: прочитанное не исчезает ---------- */
+export function logNote(s, role, tab, g) {
+  var n = NOTE(s, role, tab, '', g);
+  var last = null;
+  var api = { p: n.p, t: n.t,
+    // показать ровно эти строки; если они не изменились - ничего не трогаем (иначе текст мигает заново)
+    put: function (lines, r, tb) { var k = [].concat(lines).join('|') + '|' + r + '|' + tb; if (k === last) return; api.clear(r, tb); [].concat(lines).forEach(function (h) { api.add(h); }); last = k; },
+    clear: function (r, tb) { last = null; setRole(n.p, r || role, tb || tab); n.t.style.fontSize = ''; n.t.innerHTML = ''; },
+    add: function (html, r, tb) { last = null; if (r != null) setRole(n.p, r, tb); n.t.insertAdjacentHTML('beforeend', '<div class="rv slin">' + html + '</div>'); fitTexts(s); } };
+  return api;
+}
+
+/* ---------- перетаскивание: ученик сам переносит фишки в гнёзда ----------
+   o: st {at: {фишка: гнездо}, done}, chips [{id, html, x, y, cls}], slots [{id, el, many, size}],
+   fits(slot, chip) → true | 'почему нет' (не задано - подходит любая), change(at) → true, когда всё собрано,
+   say(html, role) - сказать ученику, free - можно двигать и после того, как всё собрано.
+   Фишка ложится в гнездо и становится его содержимым; в гнездо many помещается несколько фишек. */
+export function dnd(s, o) {
+  var st = o.st; if (!st.at) st.at = {};
+  var chips = {}, slots = {};
+  o.slots.forEach(function (sl) { slots[sl.id] = sl; sl.el.classList.add('dslot'); sl.el.dataset.slot = sl.id; if (sl.many) sl.el.classList.add('bin'); });
+  function k() { return s.getBoundingClientRect().width / 960 || 1; }
+  function lift(e) { if (e.parentNode !== s) { var r = pos(e, s); s.appendChild(e); e.classList.remove('in'); at(e, r.x, r.y); } }
+  function mark() { Object.keys(slots).forEach(function (sid) { slots[sid].el.classList.toggle('full', !slots[sid].many && Object.keys(st.at).some(function (c) { return st.at[c] === sid; })); }); }
+  function home(id, anim) {
+    var ch = chips[id], e = ch.el; lift(e); delete st.at[id]; mark();
+    if (!anim) { at(e, ch.c.x, ch.c.y); return Promise.resolve(); }
+    var x0 = e.offsetLeft, y0 = e.offsetTop;
+    return tween(ctx(false), 260, function (t) { var q = ease(t); at(e, x0 + (ch.c.x - x0) * q, y0 + (ch.c.y - y0) * q); }).catch(function () { at(e, ch.c.x, ch.c.y); });
+  }
+  function put(sid, id, anim) {
+    var sl = slots[sid], e = chips[id].el;
+    if (!sl.many) Object.keys(st.at).forEach(function (c) { if (c !== id && st.at[c] === sid) home(c, anim); });
+    st.at[id] = sid; mark();
+    function land() { if (!sl.many) sl.el.innerHTML = ''; sl.el.appendChild(e); e.classList.add('in'); e.style.left = ''; e.style.top = ''; }
+    if (!anim) { land(); return Promise.resolve(); }
+    var b = pos(sl.el, s), x0 = e.offsetLeft, y0 = e.offsetTop, bx = b.x + (b.w - e.offsetWidth) / 2, by = b.y + (b.h - e.offsetHeight) / 2;
+    if (sl.many) { bx = b.x + 10; by = b.y + 10; }
+    return tween(ctx(false), 200, function (t) { var q = ease(t); at(e, x0 + (bx - x0) * q, y0 + (by - y0) * q); }).then(land, land);
+  }
+  function slotAt(e) {
+    var r = pos(e, s), cx = r.x + r.w / 2, cy = r.y + r.h / 2, best = null, bd = 1e9;
+    Object.keys(slots).forEach(function (sid) {
+      var b = pos(slots[sid].el, s), pad = 18;
+      if (cx < b.x - pad || cx > b.x + b.w + pad || cy < b.y - pad || cy > b.y + b.h + pad) return;
+      var d = Math.abs(cx - b.x - b.w / 2) + Math.abs(cy - b.y - b.h / 2); if (d < bd) { bd = d; best = sid; }
+    });
+    return best;
+  }
+  o.chips.forEach(function (c) {
+    var e = at(H('div', 'dchip' + (c.cls ? ' ' + c.cls : ''), c.html, s), c.x, c.y); e.dataset.chip = c.id;
+    chips[c.id] = { el: e, c: c };
+    var sx, sy, ex, ey, hot = null;
+    onDrag(e, function (ev) {
+      if (st.done && !o.free) return false;
+      lift(e);
+      sx = ev.clientX; sy = ev.clientY; ex = e.offsetLeft; ey = e.offsetTop; e.classList.add('drag');
+      var up = function () {
+        e.removeEventListener('pointerup', up); e.removeEventListener('pointercancel', up); e.classList.remove('drag');
+        if (hot) { slots[hot].el.classList.remove('hot'); hot = null; }
+        var sid = slotAt(e);
+        if (!sid) { home(c.id, true); changed(); return; }
+        var ok = o.fits ? o.fits(sid, c.id) : true;
+        if (ok !== true) { home(c.id, true); if (o.say && ok) o.say(ok, 'bad'); changed(); return; }
+        put(sid, c.id, true).then(changed);
+      };
+      e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up);
+    }, function (ev) {
+      var kk = k(); at(e, ex + (ev.clientX - sx) / kk, ey + (ev.clientY - sy) / kk);
+      var sid = slotAt(e);
+      if (sid !== hot) { if (hot) slots[hot].el.classList.remove('hot'); hot = sid; if (hot) slots[hot].el.classList.add('hot'); }
+    });
+  });
+  // пустое гнездо - по размеру своей фишки, чтобы строка не прыгала
+  o.slots.forEach(function (sl) {
+    if (sl.many) return;
+    var w = 0, h = 0;
+    (sl.size ? [].concat(sl.size) : Object.keys(chips)).forEach(function (id) { var e = chips[id].el; w = Math.max(w, e.offsetWidth); h = Math.max(h, e.offsetHeight); });
+    sl.el.style.minWidth = w + 'px'; sl.el.style.minHeight = h + 'px';
+  });
+  function changed() { var all = o.change ? o.change(st.at) : false; if (all && !st.done) { st.done = true; renderBar(); } }
+  Object.keys(st.at).forEach(function (id) { if (chips[id] && slots[st.at[id]]) put(st.at[id], id, false); else delete st.at[id]; });
+  if (o.change) o.change(st.at);
+  return { chips: chips, slots: slots };
+}
+
+/* ---------- код с переключателями: ученик нажимает на число в коде, меняет его и запускает ----------
+   o: st {vals, done}, lines (строки; ⟦i⟧ - место i-го переключателя), opts [[варианты i-го]], g [x, y, w],
+   run(c, vals) → Promise<true, если программа теперь верная>. Возвращает {btn, play} для движка. */
+export function fixCode(s, o) {
+  var st = o.st, g = o.g || [32, 96, 440];
+  if (!st.vals) st.vals = o.opts.map(function (v) { return v[0]; });
+  var h = o.lines.length * 26 + 64, p = key(panel(s, g[0], g[1], g[2], h, '', 'Программа'), 'code');
+  var html = o.lines.map(function (l, i) {
+    var parts = l.split(/⟦(\d+)⟧/), out = '';
+    parts.forEach(function (part, j) { out += j % 2 ? '<button type="button" class="tog" data-t="' + part + '"></button>' : py(part); });
+    return '<div class="ln"><span class="no">' + (i + 1) + '</span>' + out + '</div>';
+  }).join('');
+  var cb = at(H('div', 'code fit tall', html, p), 16, 24, g[2] - 44);
+  var togs = Array.prototype.slice.call(cb.querySelectorAll('.tog'));
+  function draw() { togs.forEach(function (t) { var i = +t.dataset.t; t.textContent = st.vals[i]; t.classList.toggle('chg', st.vals[i] !== o.opts[i][0]); }); }
+  togs.forEach(function (t) {
+    t.title = 'Нажмите, чтобы поменять';
+    t.onclick = function () { var i = +t.dataset.t, list = o.opts[i]; st.vals[i] = list[(list.indexOf(st.vals[i]) + 1) % list.length]; draw(); if (o.onToggle) o.onToggle(st.vals); };
+  });
+  draw();
+  var btn = key(sbtn(s, g[0], g[1] + h + 14, Math.min(220, g[2]), 'Запустить'), 'btn');
+  // вернулись к решённому слайду: показываем последний запуск сразу
+  if (st.done) setTimeout(function () { if (p.isConnected) o.run(ctx(true), st.vals.slice()).catch(swallow); }, 0);
+  return { p: p, cb: cb, bottom: g[1] + h, btn: btn, mark: function (n) { cb.querySelectorAll('.ln').forEach(function (l, i) { l.classList.toggle('on', i + 1 === n); }); },
+    play: async function (c) { var ok = await o.run(c, st.vals.slice()); if (ok && !st.done) { st.done = true; renderBar(); } } };
+}
+
+/* ---------- выбор границы перебора: ползунок по готовым значениям, каждое испробованное остаётся строкой ----------
+   o: st {i, tried, done}, values, count(n) → проверок, limit, ok (верное значение), unit (подпись), g */
+export function boundPick(s, o) {
+  var st = o.st; if (st.i == null) st.i = 0; if (!st.tried) st.tried = {};
+  var g = o.g || [32, 96, 896, 424];
+  var p = key(panel(s, g[0], g[1], g[2], g[3], '', o.tab || 'Подберите границу'), 'calc');
+  var top = at(H('div', 'bp-top', '', p), 20, 30); top.style.right = '20px';
+  var track = at(H('div', 'bp-track', o.values.map(function (v, i) { return '<button type="button" data-i="' + i + '">' + v.toLocaleString('ru-RU') + '</button>'; }).join(''), p), 20, 92); track.style.right = '20px';
+  var log = at(H('div', 'bp-log', '', p), 20, 150); log.style.right = '20px';
+  var btn = H('button', 'qt wide ans', '', p); btn.type = 'button'; at(btn, 20, g[3] - 58, 300);
+  var fb = at(H('div', 'txt2 bp-fb', '', p), 340, g[3] - 62); fb.style.right = '20px';
+  function fmt(n) { return n.toLocaleString('ru-RU'); }
+  function row(v) { var n = o.count(v), ok = n <= o.limit; return '<div class="bp-row ' + (ok ? 't' : 'f') + '" data-v="' + v + '"><span class="code1">' + py(o.code(v)) + '</span><span>' + o.formula(v) + ' = <b>' + fmt(n) + '</b> проверок</span><span>' + (ok ? 'успеет ✅' : 'слишком долго 😩') + '</span></div>'; }
+  function draw() {
+    var v = o.values[st.i], n = o.count(v);
+    track.querySelectorAll('button').forEach(function (b, i) { b.className = (i === st.i ? 'on ' : '') + (st.tried[o.values[i]] ? (o.count(o.values[i]) <= o.limit ? 't' : 'f') : ''); });
+    top.innerHTML = '<span class="code1">' + py(o.code(v)) + '</span> <span class="bp-n">' + o.formula(v) + ' = <b class="' + (n <= o.limit ? 'ok' : 'no') + '">' + fmt(n) + '</b></span>';
+    o.values.forEach(function (x) { if (st.tried[x] && !log.querySelector('[data-v="' + x + '"]')) log.insertAdjacentHTML('beforeend', row(x)); });
+    btn.innerHTML = st.done ? 'Граница: ' + fmt(o.ok) + ' ✅' : 'Беру границу ' + fmt(v); btn.disabled = !!st.done;
+    btn.className = 'qt wide ans' + (st.done ? ' yes' : '');
+    fitTexts(s);
+  }
+  track.querySelectorAll('button').forEach(function (b) { b.onclick = function () { st.i = +b.dataset.i; st.tried[o.values[st.i]] = true; fb.innerHTML = ''; draw(); }; });
+  btn.onclick = function () {
+    var v = o.values[st.i]; st.tried[v] = true;
+    if (v === o.ok) { st.done = true; fb.innerHTML = '<b>Верно!</b> ' + o.right; renderBar(); }
+    else { btn.classList.remove('no'); void btn.offsetWidth; btn.classList.add('no'); fb.innerHTML = o.count(v) > o.limit ? 'Это ' + fmt(o.count(v)) + ' проверок на каждое A: слишком долго.' : 'Успеет, но граница маловата: можно взять больше и всё ещё успеть.'; }
+    draw();
+  };
+  if (st.done) fb.innerHTML = '<b>Верно!</b> ' + o.right;
+  draw();
+  return {};
 }
 
 /* ---------- программа целиком: перебор A, для каждого A - клетки; печать или счётчик ----------

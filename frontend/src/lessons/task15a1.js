@@ -24,7 +24,7 @@ var IG = {
   param: ig('<rect class="g" x="12" y="86" width="158" height="12" rx="2"/>' + AXES + '<path class="d" d="' + para(0) + '"/><path class="c" d="' + para(5) + '"/><path d="M92 116V88M85 96l7-8 7 8" stroke="#2f5bd3" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="92" y="70" text-anchor="middle" style="fill:#2f5bd3">+A</text>')
 };
 function s1(s) {
-  title(s, 'Обзор урока', true);
+  title(s, L().title, true);
   lead(s, 'На уроках математики вы уже познакомились с уравнениями и неравенствами. Теперь нам нужно научиться решать неравенства с логическими операторами <b>И</b>, <b>ИЛИ</b>, <b>НЕ</b>.', true);
   [[1, 'Решение уравнений', 'Ищем точки на графике, где левая часть равна правой.', IG.eq],
    [2, 'Решение неравенств', 'Ищем диапазон на графике, где неравенство истинно.', IG.ineq],
@@ -282,7 +282,7 @@ function examText(mark) {
   return 'Для какого ' + (mark === 'min' ? '<mark>' + m + '</mark>' : m) + ' выражение <span class="m">(x ≥ 10) ∨ (A &gt; 2x − 2)</span> ' + (mark === 'all' ? '<mark>' + a + '</mark>' : a) + '?';
 }
 function overview(s, mark, tiles) {
-  title(s, 'Обзор урока', true);
+  title(s, L().title, true);
   txt(key(panel(s, 32, 104, 896, 104, '', 'Задание ЕГЭ'), 'dano'), examText(mark), 22).style.fontSize = '16.5px';
   tiles.forEach(function (t, i) {
     var b = key(at(H('button', 'tile w3', '<span class="tab">' + (i + 1) + '</span>' + t.ig + '<div class="tt">' + t.title + '</div><div class="td">' + t.text + '</div>', s), 32 + i * 307, 244, 282, 268), 'tile' + i);

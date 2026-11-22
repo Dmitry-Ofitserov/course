@@ -2,8 +2,8 @@
 // Примеры проверены перебором: (x + y ≥ 5) ∨ (x < A) → 5 (с 1 → 4); (ДЕЛ(x, 2) ∧ ДЕЛ(x, 3)) → ДЕЛ(x, A) → 6;
 // (x ∈ [5; 9]) → (x + A > 12) → 8; (x & 5 ≠ 0) → (x & A ≠ 0) → 5.
 /* eslint-disable */
-import { BTN, H, NOTE, S, T, at, boolTxt, cellsIg, codeP, conBox, ctx, defSlide, drag, ease, glow, guessSlide, hd, ig, key, panel, py, range, renderBar, review, sbtn, setRole, stepper, swallow, tween, txt, wait } from './engine';
-import { calc, codeIg, grid2, gridIg, lessonsOf, ovw, progRun, rowsG, rowsPic, sliderQuiz, stripG } from './kit15';
+import { BTN, H, NOTE, S, T, at, boolTxt, cellsIg, codeP, conBox, ctx, defSlide, drag, ease, fitTexts, glow, guessSlide, hd, ig, key, panel, py, range, renderBar, review, sbtn, setRole, stepper, swallow, tween, txt, wait } from './engine';
+import { boundPick, calc, codeIg, dnd, fixCode, grid2, gridIg, lessonsOf, logNote, ovw, progRun, rowsG, rowsPic, sliderQuiz, stripG } from './kit15';
 
 var LESSONS = [
   { key: '15a2-xy', title: 'Две переменные: x и y', tags: ['Две переменные: x и y'] },
@@ -24,7 +24,7 @@ var XY_SPEC = { names: ['Левая скобка', 'Правая скобка'],
   { b: [{ v: 'x' }, ' &lt; ', { v: 'A' }], f: function (e) { return e.x < e.A; } }], total: function (v) { return v[0] || v[1]; },
   why: function (v, r) { return r ? 'Хотя бы одна скобка истинна, значит, всё выражение истинно.' : 'Обе скобки ложны, значит, всё выражение ложно.'; } };
 var XY_PY = 'x + y >= 5 or x < A';
-var S1 = { pick: { A: 3, seen: {}, tried: {}, done: false }, g1: { tried: {} }, rev: 0 };
+var S1 = { pick: { A: 3, seen: {}, tried: {}, done: false }, ord: { done: false }, gen: { at: {}, done: false }, lim: { i: 0, tried: {}, done: false }, rev: 0 };
 var IG1 = {
   pair: ig('<text x="89" y="18" text-anchor="middle" style="font-size:12px;fill:#2f5bd3">(x + y ≥ 5) ∨ (x &lt; A)</text><text x="89" y="40" text-anchor="middle" style="font-size:12px">(1 + 2 ≥ 5) ∨ (1 &lt; 3)</text>' + ARROW + '<rect class="g" x="56" y="76" width="66" height="26" rx="5"/><text x="89" y="89" text-anchor="middle" style="font-size:12px">истина</text>'),
   grid: ig(gridIg(6, 6, function (x, y) { return XY(x, y, 3); })),
@@ -33,7 +33,7 @@ var IG1 = {
 var TILES1 = [
   { title: 'Подставляем пару', text: 'В шаблон встают сразу два числа: x и y.', ig: IG1.pair, go: 1 },
   { title: 'Сетка пар', text: 'Каждая пара - клетка: x вправо, y вверх.', ig: IG1.grid, go: 2 },
-  { title: 'Два for', text: 'В генераторе два for: сначала по x, потом по y.', ig: IG1.gen, go: 6 }
+  { title: 'Два for', text: 'В генераторе два for: сначала по x, потом по y.', ig: IG1.gen, go: 5 }
 ];
 function examXY(m) {
   var a = 'тождественно истинно, т. е. принимает значение 1 при любых целых неотрицательных x и y';
@@ -106,75 +106,80 @@ function a3(s) {
 function a4(s) {
   hd(s, 'Двигаем A', 'Двигайте A ползунком: сетка перекрашивается сразу. Нажмите на клетку, чтобы проверить её пару.');
   sliderQuiz(s, { st: S1.pick, min: 0, max: 8, kind: 'min', opts: [4, 5, 6], ok: 5, qg: [386, 308, 542, 212],
-    q: 'Наименьшее A, при котором красных клеток нет?', right: 'При A = 5 последняя красная клетка (4, 0) стала зелёной: 4 &lt; 5 ✅',
+    q: 'Поставьте ползунком наименьшее A, при котором красных клеток нет, и нажмите «Это ответ».', right: 'При A = 5 последняя красная клетка (4, 0) стала зелёной: 4 &lt; 5 ✅',
     good: function (A) { return XS.every(function (x) { return XS.every(function (y) { return XY(x, y, A); }); }); },
     say: function (A) { var b = this.picApi.bads(A); return b.length ? 'Красных клеток: ' + b.length + '.' : 'Красных клеток нет ✅'; },
     pic: function (s) { var p = gridPic(s, { click: true }); this.picApi = p; return p; } });
   return {};
 }
+var LOOP2 = ['for x in range(0, 7):', '    for y in range(0, 7):', '        print(x, y)'];
 function a5(s) {
-  hd(s, 'Как перебрать все пары в коде?', 'Вложим один цикл в другой: для каждого x перебираем все y.');
-  var lines = ['for x in range(0, 7):', '    for y in range(0, 7):', '        print(x, y)'];
-  var code = codeP(s, lines, [0, 1, 2], [386, 96, 542]);
+  hd(s, 'В каком порядке перебираются пары?', 'Чтобы перебрать все пары, вложим один цикл в другой. Запустите программу: в какой-то момент она спросит вас, какая пара следующая.');
+  var st = S1.ord;
+  var code = codeP(s, LOOP2, [0, 1, 2], [386, 96, 542]);
   var btn = key(sbtn(s, 386, code.bottom + 16, 200, 'Запустить'), 'btn');
-  var con = conBox(s, [386, code.bottom + 80, 542, 112], 3);
-  var nt = NOTE(s, 'appear', 'Порядок', '', [386, code.bottom + 216, 542, 520 - code.bottom - 216]);
+  var con = conBox(s, [610, code.bottom + 16, 318, 96], 2);
+  var log = logNote(s, '', 'Что видно', [386, code.bottom + 134, 542, 520 - code.bottom - 134]);
   var gp = key(panel(s, 32, 96, 330, 424, '', 'Пары (x, y)'), 'line');
-  var g = grid2(gp, { xs: XS, ys: XS, cw: 30, ex: XY, left: 10, top: 22 }); g.lab.textContent = '';
+  var waiting = null;
+  var g = grid2(gp, { xs: XS, ys: XS, cw: 30, ex: XY, left: 10, top: 22, click: function (x, y) {
+    if (!waiting) return;
+    if (x === 1 && y === 0) { var w = waiting; waiting = null; w(); return; }
+    log.clear('bad', 'Попробуйте ещё'); log.add('При x = 0 программа прошла все y от 0 до 6. <b>Какую пару она напечатает следующей?</b> Нажмите на её клетку.');
+    log.add(x === 0 ? 'Нет: при x = 0 все y от 0 до 6 уже напечатаны, внутренний цикл закончился.'
+      : x === 1 ? 'Почти: x стал равен 1, но внутренний цикл по y начинается заново, с 0.'
+      : 'Нет: внешний цикл берёт следующее x, то есть 1. А y снова начинается с 0.');
+  } });
+  g.lab.textContent = '';
+  var cnt = at(H('div', 'cnt', '', gp), 24, 330);
   return { btn: btn, play: async function (c) {
-    g.clear(); con.clear(); nt.p.classList.remove('in');
+    g.clear(); con.clear(); log.clear('', 'Что видно'); waiting = null; cnt.innerHTML = '';
     for (var i = 0; i < g.order.length; i++) {
-      var q = g.order[i], slow = i < 3;
+      var q = g.order[i], slow = i < 3 || i === 7;
+      if (i === 7 && !st.done && !c.instant) {
+        code.cb.mark(null); g.focus(null);
+        log.add('При x = 0 программа прошла все y от 0 до 6. <b>Какую пару она напечатает следующей?</b> Нажмите на её клетку.', 'warn', 'Ваш ход');
+        await new Promise(function (res) { waiting = res; });
+        if (!c.alive()) return;
+        log.clear('good', 'Верно'); log.add('Верно! Внешний цикл взял x = 1, а внутренний начал y снова с 0.');
+        st.done = true; renderBar();
+      }
       if (q[1] === 0) { code.cb.mark(1); await wait(c, slow ? 450 : 30); }
       code.cb.mark(2); g.focus(q[0], q[1]); await wait(c, slow ? 350 : 20);
       code.cb.mark(3);
-      if (slow) await drag(c, s, g.at(q[0], q[1]), con.box, q[0] + ' ' + q[1], 'flyv', 450);
-      con.print(q[0] + ' ' + q[1]); g.cell(q[0], q[1], 'seen');
+      if (i < 2) await drag(c, s, g.at(q[0], q[1]), con.box, q[0] + ' ' + q[1], 'flyv', 450);
+      con.print(q[0] + ' ' + q[1]); g.cell(q[0], q[1], 'seen'); cnt.innerHTML = 'строк: ' + (i + 1);
       await wait(c, slow ? 300 : i < 14 ? 90 : 25);
     }
     code.cb.mark(null); g.focus(null);
-    nt.set('good', 'Порядок', 'Внешний цикл берёт x = 0, и внутренний проходит все y от 0 до 6. Потом x = 1, и снова все y. Так программа проходит сетку столбик за столбиком и не пропускает ни одной пары.');
+    log.add('Так программа проходит сетку столбик за столбиком и не пропускает ни одной пары: 7 значений x, у каждого 7 значений y, всего 7 · 7 = 49 строк.', 'good', 'Вывод');
   } };
-}
-function a5g(s) {
-  return guessSlide(s, { st: S1.g1, title: 'Угадайте: сколько пар?', lines: ['for x in range(0, 7):', '    for y in range(0, 7):', '        print(x, y)'],
-    q: 'Сколько строк напечатает эта программа?', opts: ['14', '49', '7'], ok: 1,
-    why: { 0: 'Не так: 7 + 7 было бы, если бы циклы шли друг за другом. А здесь для каждого x перебираются все 7 значений y.', 2: 'Не так: 7 значений у одного x, а x тоже 7.' },
-    right: 'Для каждого из 7 значений x печатается 7 значений y: 7 · 7 = 49.',
-    build: function (s) {
-      var gp = key(panel(s, 496, 96, 432, 424, '', 'Проверим'), 'line');
-      var g = grid2(gp, { xs: XS, ys: XS, cw: 30, ex: XY, left: 50, top: 22 }); g.lab.textContent = '';
-      var cnt = at(H('div', 'cnt', '', gp), 60, 340);
-      return { reset: function () { g.clear(); cnt.innerHTML = ''; },
-        show: async function (c) {
-          for (var i = 0; i < g.order.length; i++) { g.cell(g.order[i][0], g.order[i][1], 'seen'); cnt.innerHTML = 'строк: <span class="big">' + (i + 1) + '</span>'; await wait(c, 45); }
-        } };
-    } });
 }
 function a6(s) {
-  hd(s, 'Два for внутри all()', 'Перенесём вложенные циклы в генератор: сначала что проверяем, потом for по x, потом for по y.');
-  var cp = key(panel(s, 32, 96, 440, 154, '', 'Вложенные циклы'), 'code');
-  var src = at(H('div', 'code sm fit', '<div class="ln"><span data-g="fx">' + py('for x in range(0, 7)') + '</span>' + py(':') + '</div><div class="ln">' + py('    ') + '<span data-g="fy">' + py('for y in range(0, 7)') + '</span>' + py(':') + '</div><div class="ln">' + py('        ') + '<span data-g="what">' + py(XY_PY) + '</span></div>', cp), 16, 24, 396);
-  var gp = key(panel(s, 496, 96, 432, 154, '', 'Генератор'), 'calc');
-  var tgt = at(H('div', 'code1 mid abs', py('all(') + '<span data-g="what">' + py(XY_PY) + '</span>' + '<br>' + py('    ') + '<span data-g="fx">' + py('for x in range(0, 7)') + '</span><br>' + py('    ') + '<span data-g="fy">' + py('for y in range(0, 7)') + '</span>' + py(')'), gp), 14, 26);
-  tgt.style.whiteSpace = 'pre';
-  var btn = key(sbtn(s, 32, 272, 200, 'Собрать'), 'btn');
-  var nt = NOTE(s, '', 'Читаем', 'Части идут в том же порядке, что и в циклах.', [256, 272, 672, 248]);
-  var q = function (root, k) { return root.querySelector('[data-g="' + k + '"]'); };
-  function start() { ['what', 'fx', 'fy'].forEach(function (k) { q(src, k).className = ''; q(tgt, k).className = 'ghost'; }); nt.set('', 'Читаем', 'Части идут в том же порядке, что и в циклах.'); }
-  start();
-  var COLS = { what: 'hlY', fx: 'hlB', fy: 'hlB' };
-  return { btn: btn, play: async function (c) {
-    start(); await wait(c, 300);
-    var order = ['what', 'fx', 'fy'];
-    for (var i = 0; i < order.length; i++) {
-      var k = order[i];
-      q(src, k).className = COLS[k]; await wait(c, 500);
-      await drag(c, s, q(src, k), q(tgt, k), py(q(src, k).textContent), 'code1', 800);
-      q(tgt, k).className = COLS[k]; await wait(c, 300);
-    }
-    nt.set('good', 'Читаем', 'Читаем так: «проверить <b>x + y &gt;= 5 or x &lt; A</b> для каждого x из range(0, 7) и для каждого y из range(0, 7)».<br>Первый for внешний, второй внутренний, как во вложенных циклах. all() получит все 49 значений по одному.');
-  } };
+  hd(s, 'Два for внутри all()', 'Соберите генератор из частей вложенных циклов: перетащите каждую часть в своё гнездо.');
+  var st = S1.gen;
+  var cp = key(panel(s, 32, 96, 440, 150, '', 'Вложенные циклы'), 'code');
+  at(H('div', 'code sm fit', '<div class="ln">' + py('for x in range(0, 7):') + '</div><div class="ln">' + py('    for y in range(0, 7):') + '</div><div class="ln">' + py('        ' + XY_PY) + '</div>', cp), 16, 26, 396);
+  key(panel(s, 496, 96, 432, 150, '', 'Части'), 'parts');
+  var gp = key(panel(s, 32, 270, 896, 170, '', 'Генератор'), 'calc');
+  var gen = at(H('div', 'code fit gen', '<div class="ln">' + py('all(') + '<span data-s="what"></span></div><div class="ln">' + py('    ') + '<span data-s="fx"></span></div><div class="ln">' + py('    ') + '<span data-s="fy"></span>' + py(')') + '</div>', gp), 16, 24, 860);
+  var log = logNote(s, '', 'Читаем', [32, 462, 896, 58]);
+  var NEED = { what: 'what', fx: 'fx', fy: 'fy' };
+  var WHY = { what: 'Сначала в генераторе пишем, что проверяем: само выражение.', fx: 'Первым идёт внешний цикл, как в программе слева: for x.', fy: 'Последним идёт внутренний цикл: for y.' };
+  dnd(s, { st: st, chips: [
+      { id: 'fy', html: py('for y in range(0, 7)'), x: 516, y: 126 },
+      { id: 'what', html: py(XY_PY), x: 516, y: 166 },
+      { id: 'fx', html: py('for x in range(0, 7)'), x: 516, y: 206 }],
+    slots: ['what', 'fx', 'fy'].map(function (k) { return { id: k, el: gen.querySelector('[data-s="' + k + '"]'), size: k }; }),
+    fits: function (slot, chip) { return NEED[slot] === chip ? true : WHY[slot]; },
+    say: function (h) { log.clear('bad', 'Не туда'); log.add(h); },
+    change: function (at2) {
+      var n = Object.keys(at2).length;
+      if (n === 3) { log.clear('good', 'Читаем'); log.add('Читаем так: «проверить <b>x + y &gt;= 5 or x &lt; A</b> для каждого x из range(0, 7) и для каждого y из range(0, 7)». all() получит все 49 значений по одному.'); return true; }
+      if (n === 0) { log.clear('', 'Читаем'); log.add('Части идут в том же порядке, что и в циклах: что проверяем, внешний for, внутренний for.'); }
+      return false;
+    } });
+  return {};
 }
 var PROG_XY = ['for A in range(0, 10):', '    if all(' + XY_PY + ' for x in range(0, 7) for y in range(0, 7)):', '        print(A)', '        break'];
 function a7(s) {
@@ -185,32 +190,10 @@ function a7(s) {
     notes: ['all() идёт по парам, как вложенные циклы, и останавливается на первом False.', 'При A = 5 все пары True: печатаем 5 ✅'] });
 }
 function a8(s) {
-  hd(s, 'Почему x и y до 300, а не до 10000?', 'Посчитаем, сколько проверок делает all() для одного A.');
-  var p = key(panel(s, 32, 96, 896, 268, '', 'Сколько проверок на одно A'), 'calc');
-  var rowsD = [
-    ['Одна переменная', 'range(1, 10000)', 10000, '10 000', 'g'],
-    ['Две переменные', 'range(10000) × range(10000)', 100000000, '100 000 000', 'r'],
-    ['Две переменные', 'range(300) × range(300)', 90000, '90 000', 'g']];
-  var tab = at(H('div', 'wtab', '<div class="wh">Что перебираем</div><div class="wh">Как</div><div class="wh">Проверок</div>' + rowsD.map(function (r, i) {
-    return '<div class="wr" data-r="' + i + '">' + r[0] + '</div><div class="wr" data-r="' + i + '"><span class="code1">' + py(r[1]) + '</span></div><div class="wr" data-r="' + i + '"><b class="m" data-n="' + i + '">0</b></div>'; }).join(''), p), 20, 34);
-  tab.style.gridTemplateColumns = '170px 330px 1fr';
-  var btn = key(sbtn(s, 32, 388, 220, 'Посчитать'), 'btn');
-  var nt = NOTE(s, '', 'Вывод', 'Сто миллионов проверок на каждое A - это минуты ожидания, а A ещё и много.', [276, 388, 652, 132]);
-  function rowsOf(i) { return tab.querySelectorAll('[data-r="' + i + '"]'); }
-  function start() { for (var i = 0; i < 3; i++) { rowsOf(i).forEach(function (e) { e.classList.remove('in'); }); tab.querySelector('[data-n="' + i + '"]').textContent = '0'; tab.querySelector('[data-n="' + i + '"]').style.color = ''; } nt.set('', 'Вывод', 'Сравним три способа.'); }
-  start();
-  return { btn: btn, play: async function (c) {
-    start();
-    for (var i = 0; i < 3; i++) {
-      rowsOf(i).forEach(function (e) { e.classList.add('in'); }); await wait(c, 500);
-      var n = tab.querySelector('[data-n="' + i + '"]'), total = rowsD[i][2];
-      await tween(c, 1200, function (t) { n.textContent = Math.round(total * ease(t)).toLocaleString('ru-RU'); });
-      n.textContent = rowsD[i][3]; n.style.color = rowsD[i][4] === 'g' ? '#147b40' : '#e11d48';
-      if (i === 1) nt.set('bad', 'Слишком долго', 'Сто миллионов проверок на каждое A. Программа будет думать несколько минут 😩');
-      await wait(c, 900);
-    }
-    nt.set('good', 'Вывод', 'С двумя переменными берём x и y до 300: это 90 000 проверок, как и с одной переменной до 10 000. Во всех задачах ЕГЭ такого диапазона хватает.');
-  } };
+  hd(s, 'До какого числа перебирать x и y?', 'Для каждого A программа проверяет все пары. Чтобы она ответила за пару секунд, на одно A должно быть не больше 250 000 проверок. Выберите самую большую границу, которая укладывается.');
+  return boundPick(s, { st: S1.lim, values: [10, 100, 300, 1000, 10000], limit: 250000, ok: 300, g: [32, 96, 896, 424],
+    count: function (n) { return n * n; }, code: function (n) { return 'range(0, ' + n + ')'; }, formula: function (n) { return n.toLocaleString('ru-RU') + ' · ' + n.toLocaleString('ru-RU'); },
+    right: '300 · 300 = 90 000 проверок - успевает. А 1 000 · 1 000 = 1 000 000, уже в десять раз больше. Во всех задачах ЕГЭ границы 300 хватает.' });
 }
 function a9(s) {
   return defSlide(s, { title: 'Определение: генератор с двумя for', cards: [
@@ -234,18 +217,17 @@ LESSONS[0].steps = [
   { name: 'Пара чисел', build: a2 },
   { name: 'Все пары', build: a3 },
   { name: 'Двигаем A', build: a4, done: pending(S1, 'pick') },
-  { name: 'Вложенные циклы', build: a5 },
-  { name: 'Угадайте', build: a5g, done: pending(S1, 'g1') },
-  { name: 'Два for', build: a6 },
+  { name: 'Порядок пар', build: a5, done: pending(S1, 'ord') },
+  { name: 'Два for', build: a6, done: pending(S1, 'gen') },
   { name: 'Программа', build: a7 },
-  { name: 'До 300', build: a8 },
+  { name: 'До 300', build: a8, done: pending(S1, 'lim') },
   { name: 'Определения', build: a9 },
   { name: 'Итоги', build: a10, done: function () { return LESSONS[0].fin; } }
 ];
 
 /* ================= Урок 2: с 0 или с 1 ================= */
 var XN1 = range(1, 6);
-var S2 = { g1: { tried: {} }, g2: { tried: {} }, rev: 0 };
+var S2 = { words: { at: {}, done: false }, zero: { found: false, done: false }, fix: { done: false }, fixA: { done: false }, rev: 0 };
 var IG2 = {
   words: ig('<text x="10" y="30" style="font-size:12px">неотрицательные</text><text x="140" y="30" style="font-size:13px;fill:#2f5bd3">0, 1, 2…</text><text x="10" y="70" style="font-size:12px">натуральные</text><text x="140" y="70" style="font-size:13px;fill:#2f5bd3">1, 2, 3…</text><text x="10" y="110" style="font-size:12px">положительные</text><text x="140" y="110" style="font-size:13px;fill:#2f5bd3">1, 2, 3…</text>'),
   zero: ig(gridIg(5, 5, function (x, y) { return x === 4 && y === 0 ? false : true; }) + '<text x="16" y="96" style="font-size:12px;fill:#e11d48">0</text>'),
@@ -260,85 +242,112 @@ function b1(s) {
   return ovw(s, 'Для какого наименьшего ' + mark('натурального') + ' числа A выражение <span class="m">(x + y ≥ 5) ∨ (x &lt; A)</span> тождественно истинно, т. е. принимает значение 1 при любых ' + mark('натуральных') + ' x и y?', TILES2);
 }
 function b2(s) {
-  hd(s, 'С какого числа начинать?', 'В условии всегда сказано, какие числа берём. От этого зависит, с чего начинается range().');
-  var p = key(panel(s, 32, 96, 896, 250, '', 'Слова условия'), 'calc');
-  var rowsD = [['целые неотрицательные', '0, 1, 2, 3, …', 'range(0, 300)'], ['натуральные', '1, 2, 3, …', 'range(1, 300)'], ['целые положительные', '1, 2, 3, …', 'range(1, 300)']];
-  var tab = at(H('div', 'wtab', '<div class="wh">В условии</div><div class="wh">Какие числа</div><div class="wh">В коде</div>' + rowsD.map(function (r, i) {
-    return '<div class="wr" data-r="' + i + '"><b>' + r[0] + '</b></div><div class="wr m" data-r="' + i + '">' + r[1] + '</div><div class="wr" data-r="' + i + '"><span class="code1">' + py(r[2]) + '</span></div>'; }).join(''), p), 20, 34);
-  var btn = key(sbtn(s, 32, 370, 220, 'Показать'), 'btn');
-  var nt = NOTE(s, '', 'Запомним', 'Ноль - не натуральное число. Натуральные начинаются с 1.', [276, 370, 652, 150]);
-  function rowsOf(i) { return tab.querySelectorAll('[data-r="' + i + '"]'); }
-  function start() { for (var i = 0; i < 3; i++) rowsOf(i).forEach(function (e) { e.classList.remove('in'); }); }
-  start();
-  return { btn: btn, play: async function (c) {
-    start();
-    for (var i = 0; i < 3; i++) { rowsOf(i).forEach(function (e) { e.classList.add('in'); }); await wait(c, 1100); }
-    nt.set('key', 'Запомним', 'Ноль - не натуральное число. Натуральные и целые положительные начинаются с 1, поэтому range(1, …). Неотрицательные включают ноль, поэтому range(0, …).');
-  } };
+  hd(s, 'С какого числа начинать перебор?', 'В условии всегда сказано, какие числа можно брать. Перетащите слова из условия туда, где начинаются такие числа.');
+  var st = S2.words;
+  var p0 = key(panel(s, 32, 200, 436, 200, '', 'Начинаются с 0'), 'b0'), p1 = key(panel(s, 492, 200, 436, 200, '', 'Начинаются с 1'), 'b1');
+  at(H('div', 'txt2 binh', '<span class="m">0, 1, 2, 3, …</span>  в коде <span class="code1">' + py('range(0, …)') + '</span>', p0), 18, 24);
+  at(H('div', 'txt2 binh', '<span class="m">1, 2, 3, …</span>  в коде <span class="code1">' + py('range(1, …)') + '</span>', p1), 18, 24);
+  var b0 = at(H('div', '', '', p0), 16, 74, 400, 108), b1 = at(H('div', '', '', p1), 16, 74, 400, 108);
+  key(panel(s, 32, 96, 896, 80, '', 'Слова из условия'), 'words');
+  var log = logNote(s, '', 'Запомним', [32, 424, 896, 96]);
+  var HOME = { nn: 0, nat: 1, pos: 1 };
+  var WHY = { nn: '«Неотрицательные» - это все числа, которые не меньше нуля. Ноль тоже входит, значит, начинаем с 0.',
+    nat: 'Ноль не натуральное число: натуральными числами считают предметы - 1, 2, 3, …', pos: 'Ноль не положительный: он не больше нуля. Положительные числа начинаются с 1.' };
+  dnd(s, { st: st, chips: [
+      { id: 'nat', html: 'натуральные', x: 60, y: 126, cls: 'word' },
+      { id: 'nn', html: 'целые неотрицательные', x: 300, y: 126, cls: 'word' },
+      { id: 'pos', html: 'целые положительные', x: 620, y: 126, cls: 'word' }],
+    slots: [{ id: 'b0', el: b0, many: true }, { id: 'b1', el: b1, many: true }],
+    fits: function (slot, chip) { return slot === 'b' + HOME[chip] ? true : WHY[chip]; },
+    say: function (h) { log.clear('bad', 'Не туда'); log.add(h); },
+    change: function (a) {
+      if (Object.keys(a).length < 3) return false;
+      log.clear('key', 'Запомним'); log.add('Ноль не натуральный и не положительный. Если в условии x натуральные или положительные, пишем range(1, …). Если неотрицательные - range(0, …).');
+      return true;
+    } });
+  return {};
 }
 function b3(s) {
-  hd(s, 'Влияет ли это на ответ?', 'Возьмём выражение из прошлого урока и A = 4. Сравним сетку с нулём и без нуля.');
-  var p1 = key(panel(s, 32, 96, 330, 330, '', 'x, y = 0, 1, 2, …'), 'line'), p2 = key(panel(s, 386, 96, 330, 330, '', 'x, y = 1, 2, 3, …'), 'calc');
-  var g1 = grid2(p1, { xs: XS, ys: XS, cw: 30, ex: XY, left: 10, top: 22 }), g2 = grid2(p2, { xs: XN1, ys: XN1, cw: 30, ex: XY, left: 40, top: 52 });
-  var btn = key(sbtn(s, 740, 96, 188, 'Сравнить'), 'btn');
-  var nt = NOTE(s, '', 'Что видно', '', [740, 168, 188, 258]);
-  var res = NOTE(s, 'appear', 'Вывод', '', [32, 450, 896, 70]);
-  function start() { g1.setA(4); g2.setA(4); nt.set('', 'Что видно', 'Слева x и y с нуля, справа с единицы.'); res.p.classList.remove('in'); }
-  start();
-  return { btn: btn, play: async function (c) {
-    start();
-    for (var i = 0; i < g1.order.length; i++) { var q = g1.order[i]; g1.cell(q[0], q[1], XY(q[0], q[1], 4)); if (g2.cells[q[0] + ',' + q[1]]) g2.cell(q[0], q[1], XY(q[0], q[1], 4)); await wait(c, 35); }
-    g1.done(false); g2.done(true);
-    await wait(c, 500);
-    g1.focus(4, 0); await glow(c, [g1.at(4, 0)], 1200);
-    nt.set('bad', 'Что видно', 'Слева красная клетка (4, 0): 4 + 0 &lt; 5 и 4 &lt; 4 неверно. Справа пары с нулём нет, и все клетки зелёные.');
-    res.set('good', 'Вывод', 'С нулём ответ 5, без нуля ответ 4. Одно слово в условии меняет ответ, поэтому начало range() всегда берём из условия.');
-  } };
+  hd(s, 'Влияет ли ноль на ответ?', 'Выражение (x + y ≥ 5) ∨ (x &lt; A), A = 4. Слева все пары x и y от 0 до 6: зелёная клетка - выражение истинно, красная - ложно.');
+  var st = S2.zero;
+  var gp = key(panel(s, 32, 96, 330, 424, '', 'x, y = 0, 1, 2, …'), 'line');
+  var cp = key(panel(s, 386, 96, 542, 190, '', 'Подставляем пару'), 'calc'), sub = calc(cp, 12, 30, XY_SPEC);
+  var log = logNote(s, 'warn', 'Найдите', [386, 308, 542, 140]);
+  var cut = H('button', 'sbtn', '<span>Оставить только натуральные x и y</span>', s); cut.type = 'button'; at(cut, 386, 470, 542);
+  var g = grid2(gp, { xs: XS, ys: XS, cw: 30, ex: XY, left: 10, top: 22, click: function (x, y) { look(x, y, true); } });
+  function cutDraw() {
+    g.paint(4);
+    if (st.done) { g.order.forEach(function (q) { if (q[0] === 0 || q[1] === 0) g.cell(q[0], q[1], 'sk'); }); g.done(true); }
+    else g.done(false);
+  }
+  function look(x, y, user) {
+    g.focus(x, y); sub.setA(4); sub.run(ctx(true), s, { env: { A: 4, x: x, y: y } }).catch(swallow);
+    if (!user) return;
+    if (st.done && (x === 0 || y === 0)) { log.add('Пары (' + x + ', ' + y + ') больше нет: в ней ноль, а он не натуральный.'); return; }
+    if (x === 4 && y === 0 && !st.found) {
+      st.found = true; cut.disabled = false;
+      log.clear('', 'Красная клетка');
+      log.add('Пара (4, 0): 4 + 0 ≥ 5 - ложь, и 4 &lt; 4 - тоже ложь. Обе скобки ложны, поэтому при A = 4 выражение ложно, и A = 4 не подходит.');
+      log.add('А если в условии x и y натуральные? <b>Нажмите кнопку ниже.</b>');
+    }
+  }
+  cut.onclick = function () {
+    if (!st.found || st.done) return;
+    st.done = true; cut.disabled = true; cutDraw(); renderBar();
+    log.clear('good', 'Вывод');
+    log.add('Ноль ушёл, а вместе с ним и пара (4, 0). Все остальные клетки зелёные, поэтому при натуральных x и y A = 4 подходит. А с нулём нужно A = 5: одно слово в условии меняет ответ.');
+  };
+  g.setA(4); cutDraw();
+  if (st.done) { cut.disabled = true; look(4, 0, false); log.clear('good', 'Вывод'); log.add('Без нуля пары (4, 0) нет, все клетки зелёные: при натуральных x и y A = 4 подходит. С нулём нужно A = 5: одно слово в условии меняет ответ.'); }
+  else if (st.found) { look(4, 0, false); log.clear('', 'Красная клетка'); log.add('Пара (4, 0) дала ложь, поэтому A = 4 не подходит. А если x и y натуральные? <b>Нажмите кнопку ниже.</b>'); }
+  else { cut.disabled = true; look(1, 2, false); log.add('Найдите на сетке красную клетку и нажмите на неё: посмотрим, что в ней получается.'); }
+  return {};
+}
+// наименьшее A от a0, при котором f(x, y, A) истинно для всех x, y из [x0; 12] × [y0; 12]
+function firstA(f, a0, x0, y0) {
+  for (var A = a0; A < 100; A++) { var ok = true; for (var x = x0; x <= 12 && ok; x++) for (var y = y0; y <= 12 && ok; y++) if (!f(x, y, A)) ok = false; if (ok) return A; }
+  return null;
 }
 function b4(s) {
-  return guessSlide(s, { st: S2.g1, title: 'Угадайте: верный ли ответ?', lines: ['for A in range(1, 100):', '    if all(x + y >= 5 or x < A', '           for x in range(0, 300)', '           for y in range(0, 300)):', '        print(A)', '        break'], qg: [496, 96, 432, 424],
-    q: 'В условии сказано «при любых натуральных x и y». Программа напечатала 5. Это ответ?', opts: ['Да, 5', 'Нет: x и y надо брать с 1, ответ 4', 'Нет, ответ 6'], ok: 1,
-    why: { 0: 'Программа перебирала x и y с нуля, а натуральные числа начинаются с 1. Пара (4, 0) тут лишняя.', 2: 'Если убрать лишний ноль, красных клеток станет меньше, а не больше.' },
-    right: 'Натуральные x и y начинаются с 1. Пишем range(1, 300), и ответ 4.',
-    build: function (s) {
-      var gp = key(panel(s, 32, 320, 440, 200, '', 'Проверим: x, y с 1'), 'line');
-      var g = grid2(gp, { xs: XN1, ys: XN1, cw: 19, ex: XY, left: 6, top: 14 });
-      var strip = stripG(gp, 200, 60, 230, range(1, 5), { x0: 30, cw: 36 });
-      return { reset: function () { g.setA(1); strip.reset(); },
-        show: async function (c) {
-          for (var A = 1; A <= 4; A++) {
-            g.setA(A); strip.cur(A);
-            for (var i = 0; i < g.order.length; i++) { var q = g.order[i]; g.cell(q[0], q[1], XY(q[0], q[1], A)); await wait(c, 12); }
-            var ok = g.order.every(function (q) { return XY(q[0], q[1], A); }); g.done(ok); strip.mark(A, ok);
-            await wait(c, 450); if (ok) break;
-          }
-          strip.cur(null);
-        } };
+  hd(s, 'Исправьте программу', 'Эта программа перебирает всё с нуля. Нажимайте на числа в коде, чтобы поменять 0 на 1, и запускайте, пока программа не будет решать задачу из условия.');
+  var cond = key(panel(s, 32, 96, 896, 74, '', 'Условие'), 'dano');
+  txt(cond, 'Для какого наименьшего ' + mark('натурального') + ' числа A выражение <span class="m">(x + y ≥ 5) ∨ (x &lt; A)</span> тождественно истинно при любых ' + mark('натуральных') + ' x и y?', 20).style.fontSize = '15px';
+  var con = conBox(s, [616, 190, 312, 96], 2);
+  var log = logNote(s, '', 'Что вышло', [616, 306, 312, 214]);
+  var fc = fixCode(s, { st: S2.fix, g: [32, 190, 560], opts: [['0', '1'], ['0', '1'], ['0', '1']],
+    lines: ['for A in range(⟦0⟧, 100):', '    if all(x + y >= 5 or x < A', '           for x in range(⟦1⟧, 300)', '           for y in range(⟦2⟧, 300)):', '        print(A)', '        break'],
+    onToggle: function () { con.clear(); },
+    run: async function (c, v) {
+      con.clear(); log.clear('', 'Что вышло');
+      var A = firstA(XY, +v[0], +v[1], +v[2]);
+      fc.mark(1); await wait(c, 400); fc.mark(2); await wait(c, 500); fc.mark(5); con.print(String(A)); await wait(c, 400); fc.mark(null);
+      if (v[1] === '0' || v[2] === '0') { log.add('Программа напечатала ' + A + '. Но x и y в условии натуральные, а натуральные числа начинаются с 1. Найдите, где перебор x или y начинается с нуля.', 'bad', 'Пока не то'); return false; }
+      if (v[0] === '0') { log.add('Напечатано 4, и это верный ответ. Но A в условии тоже натуральное: перебор A начинаем с 1. В другой задаче с нулём можно получить ответ 0.', 'warn', 'Почти'); return false; }
+      log.add('Верно: всё начинается с 1, как сказано в условии. Ответ <b>4</b> ✅', 'good', 'Верно');
+      return true;
     } });
+  return { btn: fc.btn, play: fc.play };
 }
 var XY2 = function (x, y, A) { return x + y >= 2 || x < A; };
 function b5(s) {
-  return guessSlide(s, { st: S2.g2, title: 'Угадайте: а с какого числа A?', lines: ['for A in range(0, 100):', '    if all(x + y >= 2 or x < A', '           for x in range(1, 300)', '           for y in range(1, 300)):', '        print(A)', '        break'], qg: [496, 96, 432, 424],
-    lead: 'Выражение (x + y ≥ 2) ∨ (x &lt; A), x и y натуральные. Спрашивают <b>наименьшее натуральное A</b>. Программа напечатала 0.',
-    q: 'Какой ответ записать?', opts: ['0', '1', 'Ответа нет'], ok: 1,
-    why: { 0: 'Ноль не натуральное число, а спрашивают натуральное A.', 2: 'Ответ есть: при любом A выражение истинно, ведь x + y ≥ 2 у натуральных x и y всегда.' },
-    right: 'x + y ≥ 2 у натуральных чисел всегда верно, поэтому подходит любое A. Наименьшее натуральное - 1. Перебор A тоже начинаем по условию: range(1, 100).',
-    build: function (s) {
-      var gp = key(panel(s, 32, 320, 440, 200, '', 'Проверим'), 'line');
-      var g = grid2(gp, { xs: XN1, ys: XN1, cw: 19, ex: XY2, left: 6, top: 14 });
-      var strip = stripG(gp, 200, 40, 230, range(0, 2), { x0: 30, cw: 40 });
-      var note = at(H('div', 'txt2', '', gp), 210, 100); note.style.width = '210px';
-      return { reset: function () { g.setA(0); strip.reset(); note.innerHTML = ''; },
-        show: async function (c) {
-          for (var A = 0; A <= 1; A++) {
-            g.setA(A); strip.cur(A); g.paint(A); g.done(true);
-            strip.mark(A, A === 0 ? 'sk' : true);
-            note.innerHTML = A === 0 ? 'A = 0 подходит, но 0 не натуральное.' : 'A = 1 - первое натуральное ✅';
-            await wait(c, 1200);
-          }
-          strip.cur(null);
-        } };
+  hd(s, 'Когда важно, с чего начинать A', 'Новое выражение: (x + y ≥ 2) ∨ (x &lt; A), x и y натуральные. Найдём наименьшее натуральное A.');
+  var gp = key(panel(s, 616, 96, 312, 228, '', 'x, y = 1, 2, 3, …'), 'line');
+  var g = grid2(gp, { xs: XN1, ys: XN1, cw: 24, ex: XY2, left: 70, top: 14 }); g.paint(0); g.done(true); g.lab.textContent = 'A = 0';
+  var log = logNote(s, '', 'Почему так', [616, 346, 312, 174]);
+  log.add('Самая маленькая пара - (1, 1): 1 + 1 = 2 ≥ 2. Левая скобка истинна при любых натуральных x и y, поэтому подходит любое A, даже 0.');
+  var con = conBox(s, [32, 400, 560, 120], 2);
+  var fc = fixCode(s, { st: S2.fixA, g: [32, 96, 560], opts: [['0', '1']],
+    lines: ['for A in range(⟦0⟧, 100):', '    if all(x + y >= 2 or x < A', '           for x in range(1, 300)', '           for y in range(1, 300)):', '        print(A)', '        break'],
+    onToggle: function () { con.clear(); },
+    run: async function (c, v) {
+      con.clear();
+      fc.mark(1); await wait(c, 400); fc.mark(2); await wait(c, 500); fc.mark(5); con.print(v[0]); await wait(c, 400); fc.mark(null);
+      log.clear('', 'Почему так');
+      if (v[0] === '0') { log.add('Программа напечатала 0. Но 0 не натуральное число, а спрашивают натуральное A. Нажмите на начало перебора A в коде и поменяйте его.', 'bad', 'Пока не то'); return false; }
+      log.add('Верно: наименьшее натуральное A - это 1. Начало перебора A тоже берём из условия ✅', 'good', 'Верно');
+      return true;
     } });
+  return { btn: fc.btn, play: fc.play };
 }
 function b6(s) {
   return review(s, S2, [
@@ -353,10 +362,10 @@ function b6(s) {
 LESSONS[1].state = S2;
 LESSONS[1].steps = [
   { name: 'Обзор', build: b1 },
-  { name: 'Слова условия', build: b2 },
-  { name: 'Ноль меняет ответ', build: b3 },
-  { name: 'Угадайте', build: b4, done: pending(S2, 'g1') },
-  { name: 'Угадайте', build: b5, done: pending(S2, 'g2') },
+  { name: 'Слова условия', build: b2, done: pending(S2, 'words') },
+  { name: 'Ноль меняет ответ', build: b3, done: pending(S2, 'zero') },
+  { name: 'Исправьте программу', build: b4, done: pending(S2, 'fix') },
+  { name: 'Начало A', build: b5, done: pending(S2, 'fixA') },
   { name: 'Итоги', build: b6, done: function () { return LESSONS[1].fin; } }
 ];
 
@@ -368,7 +377,7 @@ var DEL_SPEC = { size: 12, names: ['Левая часть', 'Правая час
   { paren: false, b: ['ДЕЛ(', { v: 'x' }, ', ', { v: 'A' }, ')'], f: function (e) { return e.x % e.A === 0; } }], total: function (v) { return !v[0] || v[1]; },
   why: function (v, r) { return v[0] ? (r ? 'Левая часть истинна и правая тоже, поэтому импликация истинна.' : 'Левая часть истинна, а правая ложна. Это единственный случай, когда импликация ложна.') : 'Левая часть ложна, поэтому импликация истинна при любой правой части.'; } };
 var DEL_PY = '(x % 2 == 0 and x % 3 == 0) <= (x % A == 0)';
-var S3 = { pick: { A: 4, seen: {}, tried: {}, done: false }, g1: { tried: {} }, g2: { tried: {} }, rev: 0 };
+var S3 = { pick: { A: 4, seen: {}, tried: {}, done: false }, dots: { m: 4, tried: {}, done: false }, zero: { done: false }, rev: 0 };
 function dotsIg(n, k) { var r = ''; for (var i = 0; i < n; i++) { var g = Math.floor(i / k), left = i >= Math.floor(n / k) * k; r += '<circle cx="' + (16 + i * 11 + g * 4) + '" cy="40" r="4.5" fill="' + (left ? '#ffb3c1' : '#7fdca4') + '" stroke="#141a2a" stroke-width="1.5"/>'; } return r; }
 var IG3 = {
   rem: ig(dotsIg(14, 3) + '<text x="89" y="80" text-anchor="middle" style="font-size:13px">14 = 3 · 4 + 2</text><text x="89" y="104" text-anchor="middle" style="font-size:12px;fill:#e11d48">ДЕЛ(14, 3) - ложь</text>'),
@@ -412,14 +421,16 @@ function c2(s) {
   T(svg, 20, 18, '14 предметов', { style: 'font-size:13px;fill:#566076' }); T(svg, 20, 140, '12 предметов', { style: 'font-size:13px;fill:#566076' });
   var r1 = dotRow(svg, 56, 14, 3), r2 = dotRow(svg, 178, 12, 3);
   var btn = key(sbtn(s, 32, 410, 220, 'Разложить'), 'btn');
-  var nt = NOTE(s, '', 'Остаток', 'Остаток - это то, что не поместилось в целые группы.', [276, 410, 652, 110]);
+  var log = logNote(s, '', 'Остаток', [276, 400, 652, 120]);
+  function start() { r1.reset(); r2.reset(); log.clear('', 'Остаток'); log.add('Остаток - это то, что не поместилось в целые группы.'); }
+  start();
   return { btn: btn, play: async function (c) {
-    r1.reset(); r2.reset(); nt.set('', 'Остаток', 'Остаток - это то, что не поместилось в целые группы.');
+    start();
     await r1.play(c, 550);
-    nt.set('bad', 'ДЕЛ(14, 3) - ложь', 'Осталось 2 предмета. Остаток 2, а не 0, поэтому 14 не делится на 3 без остатка.');
-    await wait(c, 1600);
+    log.add('14 по 3: осталось 2 предмета, поэтому ДЕЛ(14, 3) - ложь.');
+    await wait(c, 900);
     await r2.play(c, 350);
-    nt.set('good', 'ДЕЛ(12, 3) - истина', 'Не осталось ничего: остаток 0. Значит, 12 делится на 3 без остатка. <b>ДЕЛ(n, m)</b> истинно, когда остаток от деления n на m равен нулю.');
+    log.add('12 по 3: не осталось ничего, поэтому ДЕЛ(12, 3) - истина. <b>ДЕЛ(n, m)</b> истинно, когда остаток от деления n на m равен нулю.', 'good', 'ДЕЛ(n, m)');
   } };
 }
 function c3(s) {
@@ -432,7 +443,7 @@ function c3(s) {
   var btn = key(sbtn(s, 32, 360, 220, 'Перевести'), 'btn');
   var cp = key(panel(s, 276, 360, 652, 160, 'appear', 'Можно короче'), 'code');
   var cb = at(H('div', 'code1 abs', py('def d(n, m):') + '<br>' + py('    return n % m == 0'), cp), 16, 28); cb.style.whiteSpace = 'pre';
-  var ct = at(H('div', 'txt2', 'Если ДЕЛ встречается много раз, напишем функцию один раз. Тогда <span class="m">d(x, 2)</span> - то же, что <span class="m">x % 2 == 0</span>.', cp), 300, 26); ct.style.width = '330px';
+  var ct = at(H('div', 'txt2', 'Если ДЕЛ встречается много раз, то можно создать функцию для проверки делимости. Тогда <span class="m">d(x, 2)</span> - то же самое, что <span class="m">x % 2 == 0</span>.', cp), 300, 22); ct.style.width = '336px';
   function rowsOf(i) { return tab.querySelectorAll('[data-r="' + i + '"]'); }
   function start() { for (var i = 0; i < 3; i++) rowsOf(i).forEach(function (e) { e.classList.remove('in'); }); cp.classList.remove('in'); }
   start();
@@ -440,23 +451,58 @@ function c3(s) {
     start();
     for (var i = 0; i < 3; i++) {
       rowsOf(i)[0].classList.add('in'); await wait(c, 500);
-      await drag(c, s, rowsOf(i)[0], rowsOf(i)[1], py(rowsD[i][1]), 'code1', 650);
+      rowsOf(i)[1].style.transform = 'none';
+      await drag(c, s, rowsOf(i)[0], rowsOf(i)[1].querySelector('.code1'), py(rowsD[i][1]), 'code1', 650);
       rowsOf(i)[1].classList.add('in'); rowsOf(i)[2].classList.add('in'); await wait(c, 700);
     }
     cp.classList.add('in');
   } };
 }
+// предметы n штук, разложенные по группам из m: группы раздвинуты, остаток красный
+function groupRow(svg, y, n) {
+  var g = S('g', {}, svg), dots = [];
+  for (var i = 0; i < n; i++) dots.push(S('circle', { cx: 0, cy: y, r: 10, stroke: '#141a2a', 'stroke-width': 2 }, g));
+  var cap = T(svg, 20, y + 34, '', { style: 'font-size:15px;fill:#141a2a' });
+  return { set: function (m) {
+    var full = Math.floor(n / m) * m;
+    dots.forEach(function (d, i) {
+      d.setAttribute('cx', 30 + i * 27 + Math.floor(i / m) * 16);
+      d.setAttribute('fill', i < full ? (Math.floor(i / m) % 2 ? '#a8e6bf' : '#7fdca4') : '#ffb3c1');
+    });
+    cap.innerHTML = '';
+    var r = n % m;
+    cap.textContent = n + ' = ' + m + ' · ' + Math.floor(n / m) + ' + ' + r + '   →   ' + n + ' % ' + m + ' = ' + r + '   →   ДЕЛ(' + n + ', ' + m + ') - ' + (r ? 'ложь' : 'истина');
+    cap.style.fill = r ? '#e11d48' : '#147b40';
+  } };
+}
 function c4(s) {
-  return guessSlide(s, { st: S3.g1, title: 'Угадайте: делится ли?', line: py('18 % 4 == 0'),
-    q: 'Что получится?', opts: ['True', 'False'], ok: 1,
-    why: { 0: 'Не так: 18 = 4 · 4 + 2. Остаток 2, а не 0.' },
-    right: '18 = 4 · 4 + 2, остаток 2, поэтому 18 не делится на 4 без остатка.',
-    build: function (s) {
-      var gp = key(panel(s, 496, 196, 432, 324, '', 'Проверим'), 'line');
-      var svg = S('svg', { width: 420, height: 160, viewBox: '0 0 420 160', class: 'gr' }, gp); svg.style.left = '6px'; svg.style.top = '40px';
-      var r = dotRow(svg, 50, 18, 4, 30);
-      return { reset: function () { r.reset(); }, show: function (c) { return r.play(c, 450); } };
-    } });
+  hd(s, 'Разложите сами', 'Выберите размер группы m: предметы сразу разложатся по группам. Найдите наибольшее m, на которое без остатка делятся и 12, и 18.');
+  var st = S3.dots;
+  var p = key(panel(s, 32, 96, 896, 236, '', 'Предметы'), 'calc');
+  var svg = S('svg', { width: 880, height: 206, viewBox: '0 0 880 206', class: 'gr' }, p); svg.style.left = '8px'; svg.style.top = '22px';
+  T(svg, 20, 12, '12 предметов', { style: 'font-size:13px;fill:#566076' }); T(svg, 20, 112, '18 предметов', { style: 'font-size:13px;fill:#566076' });
+  var r12 = groupRow(svg, 42, 12), r18 = groupRow(svg, 142, 18);
+  var mp = key(panel(s, 32, 352, 896, 70, '', 'Размер группы m'), 'm');
+  var track = at(H('div', 'bp-track', range(1, 9).map(function (m) { return '<button type="button" data-m="' + m + '">' + m + '</button>'; }).join(''), mp), 18, 20); track.style.right = '18px';
+  var q = NOTE(s, 'warn', 'Найдите', '', [32, 442, 896, 78]);
+  q.t.innerHTML = '<div class="qrow"><button type="button" class="qt wide ans"></button><div class="fb"></div></div>';
+  var ans = q.t.querySelector('.ans'), fb = q.t.querySelector('.fb');
+  function both(m) { return 12 % m === 0 && 18 % m === 0; }
+  function draw() {
+    r12.set(st.m); r18.set(st.m);
+    track.querySelectorAll('button').forEach(function (b) { var m = +b.dataset.m; b.className = (m === st.m ? 'on ' : '') + (st.tried[m] ? (both(m) ? 't' : 'f') : ''); });
+    ans.innerHTML = st.done ? 'Ответ: m = 6 ✅' : 'Это ответ: m = ' + st.m; ans.disabled = !!st.done; ans.className = 'qt wide ans' + (st.done ? ' yes' : '');
+  }
+  track.querySelectorAll('button').forEach(function (b) { b.onclick = function () { st.m = +b.dataset.m; st.tried[st.m] = true; fb.innerHTML = ''; draw(); }; });
+  ans.onclick = function () {
+    var m = st.m; st.tried[m] = true;
+    if (m === 6) { st.done = true; setRole(q.p, 'good', 'Верно'); fb.innerHTML = '<b>Верно!</b> 12 = 6 · 2 и 18 = 6 · 3, остатка нет. А 7, 8 и 9 уже не делят 12 без остатка.'; renderBar(); }
+    else { ans.classList.remove('no'); void ans.offsetWidth; ans.classList.add('no'); fb.innerHTML = both(m) ? 'При m = ' + m + ' остатка нет, но есть m побольше.' : 'При m = ' + m + ' остаток есть: посмотрите на красные предметы.'; }
+    draw(); fitTexts(s);
+  };
+  if (st.done) { setRole(q.p, 'good', 'Верно'); fb.innerHTML = '<b>Верно!</b> 12 = 6 · 2 и 18 = 6 · 3, остатка нет. А 7, 8 и 9 уже не делят 12 без остатка.'; }
+  draw();
+  return {};
 }
 function c5(s) {
   hd(s, 'Подставим A = 4', 'Как в уровне 1: подставляем A и каждое x, считаем, красим клетку. Первое x разберём по шагам.');
@@ -487,25 +533,42 @@ function c5(s) {
 function c6(s) {
   hd(s, 'Наибольшее A', 'Двигайте A ползунком. Нажмите на клетку, чтобы проверить её x.');
   sliderQuiz(s, { st: S3.pick, min: 1, max: 12, kind: 'max', opts: [3, 6, 12], ok: 6, qg: [656, 96, 272, 190],
-    q: 'Наибольшее A без красных клеток?', right: 'x, которые делятся на 2 и на 3, - это 6, 12, 18, … Все они делятся на 6, а на большее число 6 уже не делится.',
+    q: 'Поставьте ползунком наибольшее A, при котором красных клеток нет, и нажмите «Это ответ».', right: 'x, которые делятся на 2 и на 3, - это 6, 12, 18, … Все они делятся на 6, а на большее число 6 уже не делится.',
     good: function (A) { return X12.every(function (x) { return DEL(x, A); }); },
     pic: function (s) { return rowsPic(s, { xs: X12, ex: DEL, spec: DEL_SPEC, A: S3.pick.A, cpw: 600, probe: function () { return 6; } }); } });
   return {};
 }
 function c7(s) {
-  return guessSlide(s, { st: S3.g2, title: 'Угадайте: а если A с нуля?', lines: ['for A in range(0, 13):', '    if all((x % 2 == 0 and x % 3 == 0)', '           <= (x % A == 0)', '           for x in range(1, 13)):', '        print(A)'],
-    q: 'Что случится, если перебирать A с нуля?', opts: ['Напечатает 0', 'Ошибка', 'Ничего не изменится'], ok: 1,
-    why: { 0: 'При A = 0 нужно посчитать x % 0, а делить на ноль нельзя.', 2: 'При A = 0 программа даже не дойдёт до остальных A.' },
-    right: 'x % 0 - деление на ноль. Python останавливается с ошибкой ZeroDivisionError. Всё, на что делим, перебираем с 1.',
-    build: function (s) {
-      var con = conBox(s, [496, 96, 432, 150], 4);
-      return { reset: function () { con.clear(); },
-        show: async function (c) {
-          await wait(c, 400);
-          ['Traceback (most recent call last):', '  ...', 'ZeroDivisionError:', '  integer modulo by zero'].forEach(function (l) { con.print(l); });
-          con.box.querySelectorAll('div').forEach(function (d, i) { if (i >= 2) d.className = 'errl'; });
-        } };
+  hd(s, 'Что будет, если перебирать A с нуля?', 'Эта программа печатает все подходящие A, начиная с нуля. Запустите её и посмотрите, что произойдёт.');
+  var con = conBox(s, [696, 96, 232, 168], 4);
+  var cp = key(panel(s, 32, 346, 640, 174, '', 'Считаем при A = 0, x = 1'), 'calc');
+  var ls = [0, 1, 2].map(function (i) { return at(H('div', 'code1 abs', '', cp), 16, 28 + i * 46); });
+  var log = logNote(s, '', 'Что случилось', [696, 284, 232, 236]);
+  function clearCalc() { ls.forEach(function (l) { l.style.visibility = 'hidden'; }); }
+  clearCalc();
+  var fc = fixCode(s, { st: S3.zero, g: [32, 96, 640], opts: [['0', '1']],
+    lines: ['for A in range(⟦0⟧, 13):', '    if all((x % 2 == 0 and x % 3 == 0) <= (x % A == 0)', '           for x in range(1, 13)):', '        print(A)'],
+    onToggle: function () { con.clear(); clearCalc(); },
+    run: async function (c, v) {
+      con.clear(); clearCalc(); log.clear('', 'Что случилось');
+      fc.mark(1); await wait(c, 500); fc.mark(2);
+      if (v[0] === '0') {
+        ls[0].innerHTML = py('(x % 2 == 0 and x % 3 == 0) <= (x % A == 0)'); ls[0].style.visibility = ''; await wait(c, 900);
+        ls[1].innerHTML = py('(1 % 2 == 0 and 1 % 3 == 0) <= (') + '<span class="zerr">' + py('1 % 0') + '</span>' + py(' == 0)'); ls[1].style.visibility = ''; await wait(c, 1100);
+        ls[2].innerHTML = py('(False and False) <= (') + '<span class="zerr">' + py('1 % 0') + '</span>' + py(' == 0)') + '   💥'; ls[2].style.visibility = ''; await wait(c, 900);
+        ['Traceback (most recent call last):', '  ...', 'ZeroDivisionError:', 'integer modulo by zero'].forEach(function (l) { con.print(l); });
+        con.box.querySelectorAll('div').forEach(function (d, i) { if (i >= 2) d.className = 'errl'; });
+        fc.mark(null);
+        log.add('При A = 0 нужно посчитать 1 % 0: разложить предмет на группы по 0 штук. Так нельзя, остатка не существует. Python останавливается с ошибкой. Поменяйте начало перебора A.', 'bad', 'Ошибка');
+        return false;
+      }
+      var found = [];
+      for (var A = 1; A <= 12; A++) { fc.mark(2); await wait(c, 120); if (X12.every(function (x) { return DEL(x, A); })) { found.push(A); fc.mark(4); con.print(String(A)); await wait(c, 300); } }
+      fc.mark(null);
+      log.add('Подходят A = ' + found.join(', ') + '. Наибольшее из них - 6. Всё, на что делим, перебираем с 1 ✅', 'good', 'Работает');
+      return true;
     } });
+  return { btn: fc.btn, play: fc.play };
 }
 var PROG_DEL = ['for A in range(12, 0, -1):', '    if all(' + DEL_PY + ' for x in range(1, 13)):', '        print(A)', '        break'];
 function c8(s) {
@@ -536,10 +599,10 @@ LESSONS[2].steps = [
   { name: 'Обзор', build: c1 },
   { name: 'Остаток', build: c2 },
   { name: 'ДЕЛ в Python', build: c3 },
-  { name: 'Угадайте', build: c4, done: pending(S3, 'g1') },
+  { name: 'Разложите сами', build: c4, done: pending(S3, 'dots') },
   { name: 'A = 4', build: c5 },
   { name: 'Наибольшее A', build: c6, done: pending(S3, 'pick') },
-  { name: 'Угадайте', build: c7, done: pending(S3, 'g2') },
+  { name: 'A с нуля', build: c7, done: pending(S3, 'zero') },
   { name: 'Программа', build: c8 },
   { name: 'Определения', build: c9 },
   { name: 'Итоги', build: c10, done: function () { return LESSONS[2].fin; } }
@@ -555,7 +618,7 @@ var SEG_SPEC = { size: 15, names: ['Левая часть', 'Правая час
 var CHAIN_SPEC = { py: true, names: ['5 <= x', 'x <= 9'], parts: [
   { b: ['5 &lt;= ', { v: 'x' }], f: function (e) { return 5 <= e.x; } }, 'and', { b: [{ v: 'x' }, ' &lt;= 9'], f: function (e) { return e.x <= 9; } }], total: function (v) { return v[0] && v[1]; },
   why: function (v, r) { return r ? 'Оба сравнения верны: x лежит в B.' : 'Одно из сравнений неверно: x не лежит в B.'; } };
-var S4 = { pick: { A: 5, seen: {}, tried: {}, done: false }, g1: { tried: {} }, rev: 0 };
+var S4 = { pick: { A: 5, seen: {}, tried: {}, done: false }, build: { at: {}, done: false }, rev: 0 };
 var IG4 = {
   seg: ig(cellsIg(50, 'nnnnggggnnn', 12, 13, 2, 22) + '<path d="M72 40v-8h73v8" fill="none" stroke="#2f5bd3" stroke-width="2.5"/><text x="108" y="22" text-anchor="middle" style="font-size:12px;fill:#2f5bd3">B = [5; 9]</text>'),
   py: ig('<text x="89" y="34" text-anchor="middle" style="font-size:13px">x ∈ [5; 9]</text>' + ARROW.replace(/46/g, '50') + '<text x="89" y="88" text-anchor="middle" style="font-size:13px;fill:#2f5bd3">5 &lt;= x &lt;= 9</text>'),
@@ -576,15 +639,20 @@ function d2(s) {
   var br = S('path', { d: 'M' + (150 + 4 * 56 + 4) + ' 30v-12h' + (5 * 56 - 8) + 'v12', fill: 'none', stroke: '#2f5bd3', 'stroke-width': 3, opacity: 0 }, row.g);
   var bt = T(row.g, 150 + 4 * 56 + 5 * 28, 8, 'B = [5; 9]', { 'text-anchor': 'middle', style: 'font-size:14px;fill:#2f5bd3', opacity: 0 });
   var btn = key(sbtn(s, 32, 310, 220, 'Проверить x'), 'btn');
-  var nt = NOTE(s, '', 'Читаем', 'Проверим каждое x: лежит ли оно на отрезке.', [276, 310, 652, 210]);
-  function start() { row.setA(0); br.setAttribute('opacity', 0); bt.setAttribute('opacity', 0); nt.set('', 'Читаем', 'Проверим каждое x: лежит ли оно на отрезке.'); }
+  var log = logNote(s, '', 'Читаем', [276, 310, 652, 210]);
+  function start() { row.setA(0); br.setAttribute('opacity', 0); bt.setAttribute('opacity', 0); log.clear('', 'Читаем'); log.add('Проверим каждое x: лежит ли оно на отрезке.'); }
   start();
   return { btn: btn, play: async function (c) {
     start();
     br.setAttribute('opacity', 1); bt.setAttribute('opacity', 1); await wait(c, 700);
-    for (var i = 0; i < X12.length; i++) { var x = X12[i]; row.focusX(x); row.cell(x, INB(x)); await wait(c, x === 5 || x === 9 ? 1100 : 320); if (x === 5) nt.set('key', 'Концы', 'x = 5 - левый конец отрезка. Скобка квадратная, поэтому 5 входит в B.'); }
+    for (var i = 0; i < X12.length; i++) {
+      var x = X12[i]; row.focusX(x); row.cell(x, INB(x));
+      if (x === 5) log.add('x = 5 - левый конец отрезка. Скобка квадратная, поэтому 5 входит в B.');
+      if (x === 9) log.add('x = 9 - правый конец, он тоже входит.');
+      await wait(c, x === 5 || x === 9 ? 1800 : 320);
+    }
     row.focusX(null);
-    nt.set('good', 'Вывод', 'x ∈ B истинно при x = 5, 6, 7, 8, 9 - вместе с концами. При остальных x ложно.');
+    log.add('x ∈ B истинно при x = 5, 6, 7, 8, 9 - вместе с концами. При остальных x ложно.', 'good', 'Вывод');
   } };
 }
 function d3(s) {
@@ -594,29 +662,53 @@ function d3(s) {
   at(H('div', 'txt2', '¬(x ∈ B) пишем так: <span class="m">not (5 &lt;= x &lt;= 9)</span>', p), 18, 92);
   var cp = key(panel(s, 32, 250, 600, 190, '', 'Проверим x = 7 и x = 10'), 'calc'), sub = calc(cp, 12, 30, CHAIN_SPEC);
   var btn = key(sbtn(s, 656, 250, 272, 'Проверить'), 'btn');
-  var nt = NOTE(s, '', 'Что получится', 'x лежит в B, только если верны оба сравнения.', [656, 320, 272, 200]);
+  var log = logNote(s, '', 'Что получится', [656, 320, 272, 200]);
+  function start() { sub.clear(); log.clear('', 'Что получится'); log.add('x лежит в B, только если верны оба сравнения.'); }
+  start();
   return { btn: btn, play: async function (c) {
-    sub.clear(); nt.set('', 'Что получится', 'x лежит в B, только если верны оба сравнения.');
+    start();
     await sub.run(c, s, { env: { x: 7 }, src: { x: p }, slow: true });
-    nt.set('good', 'x = 7', '5 &lt;= 7 и 7 &lt;= 9 - оба верны, 7 лежит в B.'); await wait(c, 2000);
+    log.add('x = 7: 5 &lt;= 7 и 7 &lt;= 9 - оба верны, 7 лежит в B.'); await wait(c, 1500);
     await sub.run(c, s, { env: { x: 10 }, src: { x: p }, slow: true, known: true });
-    nt.set('bad', 'x = 10', '5 &lt;= 10 верно, но 10 &lt;= 9 неверно. 10 не лежит в B.');
+    log.add('x = 10: 5 &lt;= 10 верно, но 10 &lt;= 9 неверно. 10 не лежит в B.');
   } };
 }
 function d4(s) {
-  return guessSlide(s, { st: S4.g1, title: 'Угадайте: двойное сравнение', line: py('5 <= 10 <= 9'),
-    q: 'Что получится?', opts: ['True', 'False', 'Ошибка'], ok: 1,
-    why: { 0: 'Не так: нужны оба сравнения, а 10 &lt;= 9 неверно.', 2: 'Ошибки нет: Python понимает двойное сравнение.' },
-    right: '5 &lt;= 10 верно, но 10 &lt;= 9 неверно. Двойное сравнение истинно, только если верны оба.',
-    build: function (s) {
-      var gp = key(panel(s, 496, 196, 432, 324, '', 'Проверим'), 'line'), sub = calc(gp, 10, 30, Object.assign({}, CHAIN_SPEC, { size: 14 }));
-      return { reset: function () { sub.clear(); }, show: function (c) { return sub.run(c, s, { env: { x: 10 }, slow: true }); } };
+  hd(s, 'Запишите отрезок сами', 'Соберите из фишек запись «x лежит на отрезке B = [5; 9]». Нижняя строка сразу покажет, какие x подходят под вашу запись.');
+  var st = S4.build;
+  var wp = key(panel(s, 32, 96, 560, 96, '', 'Ваша запись'), 'code');
+  var line = at(H('div', 'code1 big wline', '<span data-s="a"></span> <span data-s="o1"></span> ' + py('x') + ' <span data-s="o2"></span> <span data-s="b"></span>', wp), 18, 26);
+  key(panel(s, 616, 96, 312, 96, '', 'Фишки'), 'parts');
+  var lp = key(panel(s, 32, 216, 896, 170, '', 'Какие x подходят'), 'line');
+  var rows = rowsG(lp, { xs: X12, ex: function (x) { return INB(x); }, cw: 56, rows: 2, rh: 70, y0: 10, h: 140, label: function (A) { return A ? 'запись' : 'x ∈ B'; } });
+  var rb = rows.add(0, 0), rw = rows.add(1, 1); rb.full();
+  var log = logNote(s, '', 'Проверка', [32, 410, 896, 110]);
+  var OPS = { lt: '<', le: '<=' };
+  function val(id) { return id === 'n5' ? 5 : id === 'n9' ? 9 : OPS[id.slice(0, 2)]; }
+  dnd(s, { st: st, free: true, chips: [
+      { id: 'n9', html: py('9'), x: 636, y: 136 }, { id: 'lt1', html: py('<'), x: 680, y: 136 }, { id: 'le1', html: py('<='), x: 724, y: 136 },
+      { id: 'n5', html: py('5'), x: 782, y: 136 }, { id: 'le2', html: py('<='), x: 826, y: 136 }, { id: 'lt2', html: py('<'), x: 884, y: 136 }],
+    slots: ['a', 'o1', 'o2', 'b'].map(function (k) { return { id: k, el: line.querySelector('[data-s="' + k + '"]') }; }),
+    fits: function (slot, chip) { var num = chip[0] === 'n'; return (slot === 'a' || slot === 'b') === num ? true : num ? 'Сюда ставим знак сравнения.' : 'Сюда ставим число - конец отрезка.'; },
+    say: function (h) { log.clear('bad', 'Не туда'); log.add(h); },
+    change: function (a) {
+      var by = {}; Object.keys(a).forEach(function (c) { by[a[c]] = val(c); });
+      if (!(by.a && by.o1 && by.o2 && by.b)) { rw.setA(1); rw.done(null); log.put('Заполните все четыре гнезда: число, знак, x, знак, число.', '', 'Проверка'); return false; }
+      var f = function (x) { var l = by.o1 === '<' ? by.a < x : by.a <= x, r = by.o2 === '<' ? x < by.b : x <= by.b; return l && r; };
+      var same = X12.every(function (x) { return f(x) === INB(x); });
+      X12.forEach(function (x) { rw.cell(x, f(x)); }); rw.done(same);
+      log.clear(same ? 'good' : 'bad', same ? 'Верно' : 'Пока не то');
+      if (same) { log.add('Верно: 5 &lt;= x &lt;= 9. Строки совпали: x от 5 до 9 вместе с концами ✅'); return true; }
+      if (by.a > by.b) log.add('Сейчас записано ' + by.a + ' ' + by.o1 + ' x ' + by.o2 + ' ' + by.b + ': таких x нет совсем. Меньший конец пишем слева.');
+      else log.add('Со знаком &lt; конец не входит: ' + (by.o1 === '<' ? 'x = 5' : 'x = 9') + ' не подходит под запись, а в B он есть. Нужен знак, при котором конец входит.');
+      return false;
     } });
+  return {};
 }
 function d5(s) {
   hd(s, 'Наименьшее A', 'Двигайте A ползунком. Важны только x из B: для остальных левая часть ложна, и импликация истинна.');
   sliderQuiz(s, { st: S4.pick, min: 1, max: 12, kind: 'min', opts: [7, 8, 9], ok: 8,
-    q: 'Наименьшее A без красных клеток?', right: 'Самое трудное x в B - это 5: нужно 5 + A &gt; 12, то есть A &gt; 7. Наименьшее A = 8.',
+    q: 'Поставьте ползунком наименьшее A, при котором красных клеток нет, и нажмите «Это ответ».', right: 'Самое трудное x в B - это 5: нужно 5 + A &gt; 12, то есть A &gt; 7. Наименьшее A = 8.',
     good: function (A) { return X12.every(function (x) { return SEG(x, A); }); },
     pic: function (s) { return rowsPic(s, { xs: X12, ex: SEG, spec: SEG_SPEC, A: S4.pick.A, probe: function () { return 5; } }); } });
   return {};
@@ -644,7 +736,7 @@ LESSONS[3].steps = [
   { name: 'Обзор', build: d1 },
   { name: 'x ∈ B', build: d2 },
   { name: 'В Python', build: d3 },
-  { name: 'Угадайте', build: d4, done: pending(S4, 'g1') },
+  { name: 'Запишите сами', build: d4, done: pending(S4, 'build') },
   { name: 'Наименьшее A', build: d5, done: pending(S4, 'pick') },
   { name: 'Программа', build: d6 },
   { name: 'Итоги', build: d7, done: function () { return LESSONS[3].fin; } }
@@ -657,7 +749,7 @@ var BIT_SPEC = { size: 14, w: 2, names: ['Левая часть', 'Правая 
   { b: [{ c: [{ v: 'x' }, ' & 5'], f: function (e) { return e.x & 5; } }, ' ≠ 0'], f: function (e) { return (e.x & 5) !== 0; } }, '→',
   { b: [{ c: [{ v: 'x' }, ' & ', { v: 'A' }], f: function (e) { return e.x & e.A; } }, ' ≠ 0'], f: function (e) { return (e.x & e.A) !== 0; } }], total: function (v) { return !v[0] || v[1]; },
   why: function (v, r) { return v[0] ? (r ? 'Обе части истинны: импликация истинна.' : 'Левая часть истинна, а правая ложна: импликация ложна.') : 'Левая часть ложна, поэтому импликация истинна.'; } };
-var S5 = { pick: { A: 4, seen: {}, tried: {}, done: false }, g1: { tried: {} }, g2: { tried: {} }, rev: 0 };
+var S5 = { pick: { A: 4, seen: {}, tried: {}, done: false }, and: { a: 1, b: 0, seen: {}, done: false }, pad: { col: 0, picked: {}, done: false }, zero: { x: 0, seen: { 0: true }, done: false }, rev: 0 };
 function bin(n) { return ('0000' + n.toString(2)).slice(-4); }
 // столбики разрядов: a, b и результат a & b
 function bitsTable(p, left, top, a, b) {
@@ -691,90 +783,167 @@ function bitsTable(p, left, top, a, b) {
 var IG5 = {
   bits: ig('<text x="40" y="24" style="font-size:14px">1101</text><text x="40" y="48" style="font-size:14px">0101</text><path d="M36 60h60" stroke="#141a2a" stroke-width="2"/><text x="40" y="78" style="font-size:14px;fill:#147b40">0101</text><text x="110" y="78" style="font-size:12px">= 5</text><text x="10" y="36" style="font-size:16px">&amp;</text>'),
   nz: ig(cellsIg(30, 'nggggggnggggggg', 8, 10, 1.5, 22).replace(/class="g"/g, 'class="g"') + '<text x="89" y="90" text-anchor="middle" style="font-size:12px">x &amp; 5 ≠ 0</text>'),
-  br: ig('<text x="89" y="34" text-anchor="middle" style="font-size:13px;fill:#e11d48">x &amp; 5 != 0</text><text x="89" y="62" text-anchor="middle" style="font-size:12px">↓</text><text x="89" y="92" text-anchor="middle" style="font-size:13px;fill:#147b40">(x &amp; 5) != 0</text>')
+  br: ig('<text x="89" y="34" text-anchor="middle" style="font-size:11px;fill:#e11d48">x&amp;5 != 0 &lt;= x&amp;A != 0</text><text x="89" y="62" text-anchor="middle" style="font-size:12px">↓</text><text x="89" y="92" text-anchor="middle" style="font-size:10.5px;fill:#147b40">((x&amp;5) != 0) &lt;= ((x&amp;A) != 0)</text>')
 };
 var TILES5 = [
-  { title: 'Разряд за разрядом', text: 'В ответе 1 только там, где 1 у обоих чисел.', ig: IG5.bits, go: 1 },
+  { title: 'Разряд за разрядом', text: 'and для каждой пары двоичных цифр.', ig: IG5.bits, go: 2 },
   { title: 'x & 5 ≠ 0', text: 'У x есть единица там, где она есть у 5.', ig: IG5.nz, go: 3 },
-  { title: 'Скобки в Python', text: '(x & 5) != 0 - иначе Python поймёт иначе.', ig: IG5.br, go: 4 }
+  { title: 'Скобки в Python', text: 'Каждую часть импликации - в скобки.', ig: IG5.br, go: 4 }
 ];
 function e1(s) {
   return ovw(s, mark('Обозначим через m &amp; n поразрядную конъюнкцию неотрицательных целых чисел m и n.') + ' Для какого наименьшего неотрицательного целого числа A формула <span class="m">(x &amp; 5 ≠ 0) → (x &amp; A ≠ 0)</span> тождественно истинна при любом неотрицательном целом x?', TILES5);
 }
 function e2(s) {
-  hd(s, 'Поразрядная конъюнкция', 'Запишем числа в двоичной системе и сравним разряды по одному. В ответе 1 только там, где 1 стоит у обоих чисел.');
-  var p = key(panel(s, 32, 96, 560, 330, '', '13 & 5'), 'calc'), bt = bitsTable(p, 60, 40, 13, 5);
-  var btn = key(sbtn(s, 32, 450, 220, 'Посчитать'), 'btn');
-  var nt = NOTE(s, '', 'Правило', '1 &amp; 1 = 1, а во всех остальных случаях 0. Это И для каждого разряда.', [616, 96, 312, 330]);
-  return { btn: btn, play: async function (c) {
-    bt.reset(); nt.set('', 'Правило', '1 &amp; 1 = 1, а во всех остальных случаях 0. Это И для каждого разряда.');
-    await bt.play(c, 700);
-    nt.set('good', 'Ответ', '13 = 1101, 5 = 0101. Единицы совпали в разрядах 4 и 1, поэтому 13 &amp; 5 = 0101 = <b>5</b>.');
-  } };
+  hd(s, 'Вспомним and', 'and истинно, только когда истинны обе части. Нажимайте на a и b, чтобы менять их, и попробуйте все четыре сочетания.');
+  var st = S5.and;
+  var p = key(panel(s, 32, 96, 560, 250, '', 'a and b'), 'calc');
+  var box = at(H('div', 'andbox', '<button type="button" class="abit" data-k="a"></button><span class="aop">and</span><button type="button" class="abit" data-k="b"></button><span class="aop">=</span><div class="abit res"></div>', p), 30, 50);
+  at(H('div', 'txt2 dim', 'В Python True - это 1, а False - это 0. Под каждым значением подписана цифра.', p), 30, 196).style.width = '500px';
+  var tp = key(panel(s, 616, 96, 312, 250, '', 'Что уже попробовали'), 'line');
+  var tab = at(H('div', 'atab', '', tp), 24, 34);
+  var log = logNote(s, '', 'Вывод', [32, 370, 896, 150]);
+  function cell(v) { return '<b>' + (v ? 'True' : 'False') + '</b><i>' + (v ? 1 : 0) + '</i>'; }
+  function draw() {
+    box.querySelector('[data-k="a"]').innerHTML = cell(st.a); box.querySelector('[data-k="a"]').className = 'abit ' + (st.a ? 't' : 'f');
+    box.querySelector('[data-k="b"]').innerHTML = cell(st.b); box.querySelector('[data-k="b"]').className = 'abit ' + (st.b ? 't' : 'f');
+    var r = st.a && st.b; box.querySelector('.res').innerHTML = cell(r); box.querySelector('.res').className = 'abit res ' + (r ? 't' : 'f');
+    tab.innerHTML = '<div class="ah">a</div><div class="ah">b</div><div class="ah">a and b</div>' + ['1,1', '1,0', '0,1', '0,0'].map(function (k) {
+      var v = k.split(',').map(Number), seen = st.seen[k];
+      return '<div class="' + (seen ? 'in' : '') + '">' + (seen ? v[0] : '?') + '</div><div class="' + (seen ? 'in' : '') + '">' + (seen ? v[1] : '?') + '</div><div class="' + (seen ? 'in ' + (v[0] && v[1] ? 't' : 'f') : '') + '">' + (seen ? (v[0] && v[1]) : '?') + '</div>';
+    }).join('');
+    if (Object.keys(st.seen).length === 4) {
+      log.put('and даёт 1 только в одном случае: 1 and 1 = 1. Во всех остальных - 0. Дальше True пишем как 1, а False как 0.', 'good', 'Вывод');
+      if (!st.done) { st.done = true; renderBar(); }
+    } else log.put('Попробовано сочетаний: ' + Object.keys(st.seen).length + ' из 4.', '', 'Вывод');
+  }
+  box.querySelectorAll('button.abit').forEach(function (b) { b.onclick = function () { st[b.dataset.k] = st[b.dataset.k] ? 0 : 1; st.seen[st.a + ',' + st.b] = true; draw(); }; });
+  st.seen[st.a + ',' + st.b] = true;
+  draw();
+  return {};
 }
+// 13 & 5 руками: столбик за столбиком ученик сам ставит цифру ответа, потом складывает веса единиц
 function e3(s) {
-  return guessSlide(s, { st: S5.g1, title: 'Угадайте: 12 & 5', line: py('12 & 5'),
-    q: 'Сколько получится?', opts: ['4', '0', '17'], ok: 0,
-    why: { 1: 'Не так: у 12 = 1100 и 5 = 0101 есть общий разряд 4.', 2: '17 - это 12 + 5. А & сравнивает разряды, а не складывает.' },
-    right: '12 = 1100, 5 = 0101. Общая единица только в разряде 4, поэтому 12 &amp; 5 = 0100 = 4.',
-    build: function (s) {
-      var gp = key(panel(s, 496, 196, 432, 324, '', 'Проверим'), 'line'), bt = bitsTable(gp, 60, 40, 12, 5);
-      return { reset: function () { bt.reset(); }, show: function (c) { return bt.play(c, 450); } };
-    } });
+  hd(s, '& - это and для каждого разряда', 'Запишем 13 и 5 в двоичной системе. Поразрядная конъюнкция & делает and в каждом столбике отдельно. Посчитайте сами, столбик за столбиком.');
+  var st = S5.pad, A = 13, B = 5, W = [8, 4, 2, 1], ab = bin(A), bb = bin(B);
+  var p = key(panel(s, 32, 96, 560, 330, '', '13 & 5'), 'calc');
+  var h = '<div class="bn"></div>' + W.map(function (w, i) { return '<button type="button" class="bh bw" data-w="' + i + '">' + w + '</button>'; }).join('');
+  h += '<div class="bn">13</div>' + ab.split('').map(function (d, i) { return '<div class="bc' + (d === '1' ? ' one' : '') + '" data-a="' + i + '">' + d + '</div>'; }).join('');
+  h += '<div class="bn">5</div>' + bb.split('').map(function (d, i) { return '<div class="bc' + (d === '1' ? ' one' : '') + '" data-b="' + i + '">' + d + '</div>'; }).join('');
+  h += '<div class="bline"></div><div class="bn">13 &amp; 5</div>' + W.map(function (w, i) { return '<div class="bc empty" data-r="' + i + '"></div>'; }).join('');
+  var grid = at(H('div', 'bitg big', h, p), 40, 36); grid.style.gridTemplateColumns = '120px repeat(4, 54px)';
+  var help = at(H('div', 'txt2 dim', '13 = 8 + 4 + 1, 5 = 4 + 1: над столбиками - вес разряда.', p), 40, 290); help.style.width = '500px';
+  var q = NOTE(s, 'warn', 'Ваш ход', '', [616, 96, 312, 330]);
+  q.t.innerHTML = '<div class="pq"></div><div class="pbtns"><button type="button" class="qt" data-v="0">0</button><button type="button" class="qt" data-v="1">1</button></div><div class="plog"></div>';
+  var pq = q.t.querySelector('.pq'), pb = q.t.querySelector('.pbtns'), plog = q.t.querySelector('.plog');
+  var ap = key(panel(s, 32, 446, 560, 74, '', 'Ответ в десятичной'), 'out'), sum = at(H('div', 'psum', '', ap), 20, 24);
+  var q2 = function (k, i) { return grid.querySelector('[data-' + k + '="' + i + '"]'); };
+  function rbit(i) { return ab[i] === '1' && bb[i] === '1' ? 1 : 0; }
+  function draw() {
+    for (var i = 0; i < 4; i++) {
+      var r = q2('r', i), done = i < st.col;
+      r.className = 'bc' + (done ? (rbit(i) ? ' t' : ' f') : ' empty') + (i === st.col && st.col < 4 ? ' cur' : ''); r.textContent = done ? rbit(i) : '';
+      q2('a', i).classList.toggle('on', i === st.col); q2('b', i).classList.toggle('on', i === st.col);
+      grid.querySelector('[data-w="' + i + '"]').className = 'bh bw' + (st.col >= 4 && !st.done ? ' pick' : '') + (st.picked[i] ? ' got' : '');
+    }
+    plog.innerHTML = range(0, Math.min(st.col, 4) - 1).map(function (i) { return '<div>разряд ' + W[i] + ': ' + ab[i] + ' and ' + bb[i] + ' = ' + rbit(i) + '</div>'; }).join('');
+    var ws = range(0, 3).filter(function (i) { return st.picked[i]; }).map(function (i) { return W[i]; });
+    sum.innerHTML = st.col < 4 ? '<span class="dim">Сначала заполните строку ответа.</span>' : '0101 = ' + (ws.length ? ws.join(' + ') : '…') + (st.done ? ' = <b>5</b>. Значит, 13 &amp; 5 = 5 ✅' : '');
+    if (st.col < 4) { pb.style.display = ''; pq.innerHTML = 'Столбик <b>' + W[st.col] + '</b>: у 13 там ' + ab[st.col] + ', у 5 там ' + bb[st.col] + '. Сколько получится в ответе?'; }
+    else if (!st.done) { pb.style.display = 'none'; pq.innerHTML = 'Ответ в двоичной: 0101. Переведём в десятичную: <b>нажмите на веса тех разрядов, где в ответе 1</b>.'; }
+    else { pb.style.display = 'none'; pq.innerHTML = '<b>Готово!</b> 13 &amp; 5 = 0101 = 4 + 1 = 5. В ответе остались только общие единицы двух чисел.'; setRole(q.p, 'good', 'Верно'); }
+    fitTexts(s);
+  }
+  pb.querySelectorAll('button').forEach(function (b) { b.onclick = function () {
+    if (st.col >= 4) return;
+    var v = +b.dataset.v, i = st.col;
+    if (v === rbit(i)) { st.col++; draw(); return; }
+    b.classList.remove('no'); void b.offsetWidth; b.classList.add('no');
+    plog.innerHTML += '<div class="bad">Не так: ' + ab[i] + ' and ' + bb[i] + ' = ' + rbit(i) + (rbit(i) ? '. Обе цифры - единицы.' : '. Единица получается, только если обе цифры - единицы.') + '</div>';
+  }; });
+  grid.querySelectorAll('.bw').forEach(function (b) { b.onclick = function () {
+    if (st.col < 4 || st.done) return;
+    var i = +b.dataset.w;
+    if (!rbit(i)) { sum.innerHTML = '<span class="bad">В разряде ' + W[i] + ' в ответе 0: он ничего не добавляет.</span>'; return; }
+    st.picked[i] = true;
+    if (st.picked[1] && st.picked[3]) { st.done = true; renderBar(); }
+    draw();
+  }; });
+  draw();
+  return {};
 }
+// x меняется нажатием на его разряды; строка 0…15 запоминает, какие x уже видели
 function e4(s) {
-  hd(s, 'Что значит x & 5 ≠ 0?', 'x &amp; 5 не равно нулю, если у x есть единица хотя бы в одном разряде, где она есть у 5 (разряды 4 и 1).');
-  var p = key(panel(s, 32, 96, 430, 300, '', 'x & 5'), 'calc'), bt = bitsTable(p, 40, 40, 0, 5);
-  var btn = key(sbtn(s, 486, 96, 220, 'Проверить x'), 'btn');
-  var nt = NOTE(s, '', 'Смотрим', 'Пройдём x от 0 до 15.', [486, 166, 442, 230]);
-  var lp = key(panel(s, 32, 420, 896, 100, '', 'x & 5 ≠ 0'), 'line');
+  hd(s, 'Когда x & 5 = 0?', 'Нажимайте на разряды x, чтобы ставить 0 или 1: x & 5 считается сразу. Найдите все x от 0 до 15, при которых x & 5 = 0. Их четыре.');
+  var st = S5.zero, W = [8, 4, 2, 1];
+  var p = key(panel(s, 32, 96, 500, 300, '', 'x & 5'), 'calc');
+  var h = '<div class="bn"></div>' + W.map(function (w) { return '<div class="bh">' + w + '</div>'; }).join('');
+  h += '<div class="bn" data-n="x"></div>' + W.map(function (w, i) { return '<button type="button" class="bc xb" data-x="' + i + '"></button>'; }).join('');
+  h += '<div class="bn">5</div>' + bin(5).split('').map(function (d) { return '<div class="bc' + (d === '1' ? ' one' : '') + '">' + d + '</div>'; }).join('');
+  h += '<div class="bline"></div><div class="bn" data-n="r"></div>' + W.map(function (w, i) { return '<div class="bc" data-r="' + i + '"></div>'; }).join('');
+  var grid = at(H('div', 'bitg big', h, p), 30, 36); grid.style.gridTemplateColumns = '150px repeat(4, 54px)';
+  var log = logNote(s, '', 'Нашли', [556, 96, 372, 300]);
+  var lp = key(panel(s, 32, 416, 896, 104, '', 'Какие x уже проверили: красная - x & 5 = 0'), 'line');
   var row = rowsG(lp, { xs: X16, ex: function (x) { return (x & 5) !== 0; }, cw: 44, h: 64, label: function () { return ''; } }).add(0, 0);
-  function start() { row.setA(0); bt.set(0, 5); nt.set('', 'Смотрим', 'Пройдём x от 0 до 15.'); }
+  var ZERO = [0, 2, 8, 10];
+  function draw(fresh) {
+    var x = st.x, xb = bin(x), r = x & 5, rb2 = bin(r);
+    grid.querySelector('[data-n="x"]').textContent = 'x = ' + x;
+    grid.querySelector('[data-n="r"]').textContent = 'x & 5 = ' + r;
+    grid.querySelectorAll('.xb').forEach(function (b, i) { b.textContent = xb[i]; b.className = 'bc xb' + (xb[i] === '1' ? ' one' : ''); });
+    W.forEach(function (w, i) { var c = grid.querySelector('[data-r="' + i + '"]'); c.textContent = rb2[i]; c.className = 'bc ' + (rb2[i] === '1' ? 't' : ''); });
+    X16.forEach(function (v) { row.cell(v, st.seen[v] ? (v & 5) !== 0 : null); }); row.focusX(x);
+    var found = ZERO.filter(function (v) { return st.seen[v]; });
+    if (fresh) {
+      if (r === 0) log.add('x = ' + x + ' = ' + xb + ': x &amp; 5 = 0' + (found.length < 4 ? '. Найдено ' + found.length + ' из 4.' : '.'));
+    }
+    if (found.length === 4 && !st.done) {
+      st.done = true; renderBar();
+      log.add('У всех четырёх нули в разрядах 4 и 1 - там, где у 5 единицы. Значит, x &amp; 5 ≠ 0, если у x есть единица хотя бы в одном из этих разрядов.', 'good', 'Вывод');
+    }
+  }
+  grid.querySelectorAll('.xb').forEach(function (b) { b.onclick = function () { st.x ^= W[+b.dataset.x]; var fresh = !st.seen[st.x]; st.seen[st.x] = true; draw(fresh); }; });
+  log.add('x = 0 = 0000: x &amp; 5 = 0. Найдено 1 из 4.');
+  ZERO.forEach(function (v) { if (v && st.seen[v]) log.add('x = ' + v + ' = ' + bin(v) + ': x &amp; 5 = 0.'); });
+  if (st.done) log.add('У всех четырёх нули в разрядах 4 и 1 - там, где у 5 единицы. Значит, x &amp; 5 ≠ 0, если у x есть единица хотя бы в одном из этих разрядов.', 'good', 'Вывод');
+  draw(false);
+  return {};
+}
+function e5(s) {
+  hd(s, 'Скобки вокруг частей импликации', 'Импликацию пишем через &lt;=. Но &lt;= в Python - тоже сравнение, и несколько сравнений подряд Python читает как цепочку. Сравним две записи при x = 0, A = 5.');
+  var p1 = key(panel(s, 32, 96, 440, 290, 'bad', 'Без скобок'), 'calc'), p2 = key(panel(s, 496, 96, 432, 290, '', 'Со скобками'), 'line');
+  var L1 = ['x & 5 != 0 <= x & A != 0', '0 != 0 <= 0 != 0', '(0 != 0) and (0 <= 0) and (0 != 0)', 'False and True and False', 'False'];
+  var L2 = ['((x & 5) != 0) <= ((x & A) != 0)', '(0 != 0) <= (0 != 0)', 'False <= False', 'True'];
+  var e1 = L1.map(function (t, i) { return at(H('div', 'code1 abs sm2', py(t), p1), 16, 30 + i * 50); }), e2 = L2.map(function (t, i) { return at(H('div', 'code1 abs sm2', py(t), p2), 16, 30 + i * 50); });
+  var btn = key(sbtn(s, 32, 406, 220, 'Посчитать'), 'btn');
+  var log = logNote(s, '', 'Почему так', [276, 406, 652, 114]);
+  function start() { e1.concat(e2).forEach(function (e, i) { e.style.visibility = i === 0 || i === L1.length ? '' : 'hidden'; }); log.clear('', 'Почему так'); log.add('При x = 0 левая часть ложна, значит, импликация должна быть истинной.'); }
   start();
   return { btn: btn, play: async function (c) {
     start();
-    for (var i = 0; i < X16.length; i++) {
-      var x = X16[i], slow = i < 3;
-      bt.set(x, 5); row.focusX(x);
-      await bt.play(c, slow ? 300 : 0);
-      row.cell(x, (x & 5) !== 0); await wait(c, slow ? 700 : 260);
-    }
-    row.focusX(null);
-    nt.set('key', 'Вывод', 'Красные x = 0, 2, 8, 10: у них нули в разрядах 4 и 1. У всех остальных хотя бы одна общая единица с 5.');
+    for (var i = 1; i < 5; i++) { await wait(c, 900); e1[i].style.visibility = ''; if (e2[i]) e2[i].style.visibility = ''; }
+    log.add('Без скобок Python понял запись как три сравнения через and и получил False. Тогда при x = 0 любое A не подходит, и программа ничего не найдёт. Поэтому каждую часть импликации берём в скобки.', 'key', 'Правило');
   } };
-}
-function e5(s) {
-  return guessSlide(s, { st: S5.g2, title: 'Угадайте: зачем скобки?', line: py('print(6 & 5 != 0)'),
-    q: 'Что напечатает Python?', opts: ['True', 'False', '0'], ok: 2,
-    why: { 0: 'Казалось бы, 6 &amp; 5 = 4, и 4 != 0. Но Python сначала сравнивает 5 != 0, а потом делает &amp;.', 1: 'Python напечатает вообще не True и не False: сначала он сравнивает 5 != 0.' },
-    right: 'В Python &amp; слабее, чем !=. Получилось 6 &amp; (5 != 0) = 6 &amp; True = 6 &amp; 1 = 0. Поэтому всегда пишем скобки: (x &amp; 5) != 0.',
-    build: function (s) {
-      var gp = key(panel(s, 496, 196, 432, 324, '', 'Как считает Python'), 'line');
-      var lines = ['6 & 5 != 0', '6 & (5 != 0)', '6 & True', '6 & 1', '0'].map(function (t, i) { return at(H('div', 'code1 abs', py(t), gp), 20, 30 + i * 52); });
-      return { reset: function () { lines.forEach(function (l, i) { l.style.visibility = i ? 'hidden' : ''; }); },
-        show: async function (c) { for (var i = 1; i < lines.length; i++) { await wait(c, 700); lines[i].style.visibility = ''; } } };
-    } });
 }
 function e6(s) {
   hd(s, 'Наименьшее A', 'Двигайте A ползунком. Нажмите на клетку, чтобы проверить её x.');
   sliderQuiz(s, { st: S5.pick, min: 0, max: 15, kind: 'min', opts: [4, 5, 7], ok: 5,
-    q: 'Наименьшее A без красных клеток?', right: 'A должно задевать и x = 1, и x = 4, значит, в A нужны разряды 1 и 4: A = 0101 = 5.',
+    q: 'Поставьте ползунком наименьшее A, при котором красных клеток нет, и нажмите «Это ответ».', right: 'A должно задевать и x = 1, и x = 4, значит, в A нужны разряды 1 и 4: A = 0101 = 5.',
     good: function (A) { return X16.every(function (x) { return BIT(x, A); }); },
     pic: function (s) { return rowsPic(s, { xs: X16, ex: BIT, spec: BIT_SPEC, A: S5.pick.A, cw: 44, probe: function () { return 1; } }); } });
   return {};
 }
 var PROG_BIT = ['for A in range(0, 16):', '    if all(((x & 5) != 0) <= ((x & A) != 0) for x in range(0, 16)):', '        print(A)', '        break'];
 function e7(s) {
-  return progRun(s, { title: 'Программа целиком', lead: 'Каждое x &amp; … берём в скобки, импликация - через &lt;=.', lines: PROG_BIT, fresh: [1],
+  return progRun(s, { title: 'Программа целиком', lead: 'Импликация - через &lt;=, каждая её часть в скобках.', lines: PROG_BIT, fresh: [1],
     As: range(0, 15), pic: 'row', xs: X16, ex: BIT, agg: 'all',
     cells: function (A) { return X16.map(function (x) { var v = BIT(x, A); return { k: x, v: v, ok: v }; }); },
     editor: PROG_BIT.join('\n').replace('range(0, 16):', 'range(0, 1000):').replace('range(0, 16))', 'range(0, 10000))') + '\n',
-    notes: ['Скобки: (x &amp; 5) != 0, иначе Python сначала сравнит 5 != 0.', 'При A = 5 все x дают True: печатаем 5 и выходим.', 'Ответ: <b>5</b> ✅'] });
+    notes: ['Каждая часть импликации в скобках, иначе Python склеит сравнения в цепочку.', 'При A = 5 все x дают True: печатаем 5 и выходим.', 'Ответ: <b>5</b> ✅'] });
 }
 function e8(s) {
   return defSlide(s, { title: 'Определение: поразрядная конъюнкция', cards: [
     { name: 'm & n', head: 'm & n', rows: [['Принимает', 'Два целых неотрицательных числа.'], ['Возвращает', 'Число.'], ['Что делает', 'Сравнивает двоичные записи разряд за разрядом. В разряде ответа 1, только если в обоих числах там 1.']], ex: ['13 & 5', '5'] },
-    { name: 'Скобки', head: '(x & 5) != 0', rows: [['Почему', 'В Python & выполняется после сравнений.'], ['Без скобок', 'x & 5 != 0 значит x & (5 != 0).'], ['Правило', 'Каждое x & … всегда берём в скобки.']], ex: ['6 & 5 != 0', '0'] }
+    { name: 'Скобки', head: '((x & 5) != 0) <= ((x & A) != 0)', rows: [['Почему', '<= в Python - тоже сравнение. Сравнения подряд Python читает как цепочку через and.'], ['Без скобок', 'a != 0 <= b значит (a != 0) and (0 <= b).'], ['Правило', 'Каждую часть импликации берём в скобки.']], ex: ['0 & 5 != 0 <= 0 & 5 != 0', 'False'] }
   ] });
 }
 function e9(s) {
@@ -783,17 +952,17 @@ function e9(s) {
       title: 'Разряд за разрядом', learned: 'В ответе 1 только там, где 1 у обоих чисел.', ig: IG5.bits },
     { q: 'Когда x & 5 ≠ 0?', opts: ['Когда x больше 5', 'Когда у x есть 1 в разряде 4 или 1', 'Когда x нечётное'], ok: 1, why: { 0: 'Важно не сравнение, а общие единицы.', 2: 'Нечётность - это только разряд 1, а у 5 есть ещё разряд 4.' },
       title: 'x & 5 ≠ 0', learned: 'Есть общая единица с 5 хотя бы в одном разряде.', ig: IG5.nz },
-    { q: 'Как записать x & 5 ≠ 0 в Python?', opts: ['x & 5 != 0', '(x & 5) != 0', 'x and 5 != 0'], ok: 1, why: { 0: 'Python сначала посчитает 5 != 0.', 2: 'and - это логическое И, а не поразрядное.' },
-      title: 'Скобки в Python', learned: '(x &amp; 5) != 0 - скобки обязательны.', ig: IG5.br }
+    { q: 'Как записать (x & 5 ≠ 0) → (x & A ≠ 0) в Python?', opts: ['((x & 5) != 0) <= ((x & A) != 0)', 'x & 5 != 0 <= x & A != 0', '(x & 5 != 0) and (x & A != 0)'], ok: 0, why: { 1: 'Без скобок Python прочитает это как цепочку сравнений через and.', 2: 'and - это не импликация: при ложной левой части импликация истинна.' },
+      title: 'Скобки в Python', learned: 'Каждую часть импликации - в скобки.', ig: IG5.br }
   ]);
 }
 LESSONS[4].state = S5;
 LESSONS[4].steps = [
   { name: 'Обзор', build: e1 },
-  { name: 'Разряды', build: e2 },
-  { name: 'Угадайте', build: e3, done: pending(S5, 'g1') },
-  { name: 'x & 5 ≠ 0', build: e4 },
-  { name: 'Угадайте', build: e5, done: pending(S5, 'g2') },
+  { name: 'Вспомним and', build: e2, done: pending(S5, 'and') },
+  { name: 'Разряды', build: e3, done: pending(S5, 'pad') },
+  { name: 'x & 5 = 0', build: e4, done: pending(S5, 'zero') },
+  { name: 'Скобки', build: e5 },
   { name: 'Наименьшее A', build: e6, done: pending(S5, 'pick') },
   { name: 'Программа', build: e7 },
   { name: 'Определения', build: e8 },
