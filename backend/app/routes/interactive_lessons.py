@@ -325,6 +325,35 @@ async def homework_lessons(conn, target: int) -> list[dict]:
     return result + [item(r, upcoming=True) for r in rows if r["lesson_id"] == next_id]
 
 
+async def journal_lessons(conn, target: int, lessons: list) -> dict[int, list]:
+    """Уроки-дз в журнале: у каждого урока заданные к нему и перенесённые. Пройден в этом уроке -
+    если закончен до начала следующего урока; иначе переносится дальше."""
+    order = [row["id"] for row in lessons]
+    if not order:
+        return {}
+    rows = [row for row in await conn.fetch(HOMEWORK_ROWS, order, target) if _visible(row)]
+    result: dict = {}
+    still_due: list = []
+    for index, lesson in enumerate(lessons):
+        lesson_id = lesson["id"]
+        until = lessons[index + 1]["started_at"] if index + 1 < len(lessons) else None
+        assigned = [r for r in rows if r["lesson_id"] == lesson_id]
+        own = {r["interactive_lesson_id"] for r in assigned}
+        carried = [r for r in still_due if r["carry_stop"] != lesson_id and r["interactive_lesson_id"] not in own]
+        items, still_due = [], []
+        for r, is_carried in [(r, False) for r in assigned] + [(r, True) for r in carried]:
+            done = r["finished_at"] is not None and (until is None or r["finished_at"] < until)
+            items.append({
+                "id": r["id"], "lessonId": r["interactive_lesson_id"], "key": r["key"], "title": r["title"],
+                "task": r["task"], "variation": r["variation"], "level": r["level"],
+                "solved": done, "carried": is_carried,
+            })
+            if not done:
+                still_due.append(r)
+        result[lesson_id] = items
+    return result
+
+
 @router.post("/homework")
 async def add_homework(
     payload: HomeworkIn,

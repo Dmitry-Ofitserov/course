@@ -41,3 +41,32 @@ test('the tutor gives a lesson as homework, hides it and moves it along the stri
         await api(page, 'DELETE', `/api/lessons/${studyId}`);
     }
 });
+
+// Урок, заданный на дом, виден в журнале среди задач: значок «играть», зелёный после прохождения.
+test('a lesson given as homework shows in the journal with a play mark that turns green', async ({ page }) => {
+    await signIn(page, TEACHER);
+    const { students } = await api(page, 'GET', '/users/students');
+    const boris = students.find((s: { login: string }) => s.login === BORIS.login);
+    const variation = (await api(page, 'GET', `/users/${boris.id}/progress`)).userProgress.tasks['1'].variations['1'];
+    const { id: lessonId } = await api(page, 'PUT', '/api/interactive-lessons', {
+        key: '15a1-logic', title: 'Логические неравенства', variation_id: variation.id, level: 1, before_id: null,
+    });
+    const { id: studyId } = await api(page, 'POST', '/api/lessons', { student_id: boris.id });
+    try {
+        await api(page, 'POST', '/api/interactive-lessons/homework', { student_id: boris.id, lesson_id: lessonId });
+        await page.context().clearCookies();
+        await signIn(page, BORIS);
+        await open(page, '/');
+        const box = page.locator('[data-e2e="journal-lesson"]').first();
+        await expect(box).toContainText('Логические неравенства');
+        await expect(box.locator('[data-e2e="journal-lesson-mark"]')).toHaveClass(/bg-gray-400/);
+        await api(page, 'PUT', `/api/interactive-lessons/${lessonId}/progress`, { state: { pos: 0, done: {}, fin: true, state: {} }, finished: true });
+        await open(page, '/');
+        await expect(page.locator('[data-e2e="journal-lesson-mark"]').first()).toHaveClass(/bg-green-600/);
+    } finally {
+        await page.context().clearCookies();
+        await signIn(page, TEACHER);
+        await api(page, 'DELETE', `/api/interactive-lessons/${lessonId}`);
+        await api(page, 'DELETE', `/api/lessons/${studyId}`);
+    }
+});

@@ -22,7 +22,7 @@ import HoverCard from '@/components/HoverCard';
 import MockResultsPanel from './MockResultsPanel';
 import { GoalBox, StatBox } from '@/components/lessons/LessonStats';
 import {
-    Lesson, LessonTest, MockResult, ActivityBox, ActivityItem, ActivityZone, CustomProblem,
+    Lesson, LessonTest, MockResult, ActivityBox, ActivityItem, ActivityZone, CustomProblem, JournalLesson, removeHomeworkLesson,
     moveLessonActivity, removeLessonActivity,
     moveCustomProblem, updateCustomProblem, deleteCustomProblem, customProblemHref,
     fetchLessons, fetchMockResults, fetchTestBoard,
@@ -497,9 +497,12 @@ export function activityCounts(lesson: Lesson): { homeworkSolved: number; homewo
     const given = splitHomework(lesson.homework);
     const own = splitHomework(lesson.homeworkExtra);
     const customHomework = customIn(lesson, 'homework');
+    const interactive = lesson.interactive ?? [];
     return {
-        homeworkSolved: given.solved.length + own.solved.length + customHomework.filter((c) => c.solved).length,
-        homeworkTotal: given.solved.length + given.unsolved.length + own.solved.length + own.unsolved.length + customHomework.length,
+        homeworkSolved: given.solved.length + own.solved.length + customHomework.filter((c) => c.solved).length
+            + interactive.filter((l) => l.solved).length,
+        homeworkTotal: given.solved.length + given.unsolved.length + own.solved.length + own.unsolved.length + customHomework.length
+            + interactive.length,
         lessonSolved: buildGroups(lesson.lesson).filter((g) => g.solved).length
             + customIn(lesson, 'lesson').filter((c) => c.solved).length,
     };
@@ -634,6 +637,49 @@ function CustomBox({ problem, showTime, compact, className, onToggle, onRemove, 
                 <Link href={customProblemHref(problem)} title={hint} className={rowClass}>{content}</Link>
             ) : (
                 <div title={problem.title} className={rowClass}>{content}</div>
+            )}
+            {onRemove && (
+                <button onClick={onRemove} className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-black/50 text-white items-center justify-center hidden group-hover:flex z-10">
+                    <X size={10} />
+                </button>
+            )}
+        </div>
+    );
+}
+
+function InteractiveBox({ item, showTime, compact, className, onRemove }: {
+    item: JournalLesson;
+    showTime?: boolean;
+    compact?: boolean;
+    className?: string;
+    onRemove?: () => void;
+}) {
+    const linked = useContext(LessonLinksContext);
+    const type = taskTypeOf(item.task);
+    const rowClass = `flex items-center justify-between gap-1 rounded-md interactable-element ${type ? `type-${type}` : ''} ${item.carried ? 'border border-red-400' : ''} ${compact ? 'px-1.5 py-0.5 text-[12px]' : 'px-2 py-1 text-[13px]'}`;
+    const href = `/tasks/${taskIdOf(item.task)}/variations/${item.variation}/levels/${item.level}?problem=1&lesson=${encodeURIComponent(item.key)}`;
+    const content = (
+        <>
+            <span className="min-w-0 flex flex-col">
+                <span className={`truncate ${compact ? 'max-w-[140px]' : ''}`}>{item.title}</span>
+                {showTime && <span className="text-[10px] text-gray-500 leading-tight">урок</span>}
+            </span>
+            <span
+                data-e2e="journal-lesson-mark"
+                title={item.solved ? 'Урок пройден' : 'Урок не пройден'}
+                className={`shrink-0 w-[17px] h-[17px] rounded-full flex items-center justify-center text-white ${item.solved ? 'bg-green-600' : 'bg-gray-400'}`}
+            >
+                <Play size={9} fill="currentColor" className="ml-[1px]" />
+            </span>
+        </>
+    );
+    const hint = `Интерактивный урок «${item.title}»`;
+    return (
+        <div className={`relative group ${className ?? ''}`} data-e2e="journal-lesson">
+            {linked ? (
+                <Link href={href} title={hint} className={rowClass} style={{ backgroundColor: type ? 'var(--type-color-light)' : '#f3f4f6' }}>{content}</Link>
+            ) : (
+                <div title={hint} className={rowClass} style={{ backgroundColor: type ? 'var(--type-color-light)' : '#f3f4f6' }}>{content}</div>
             )}
             {onRemove && (
                 <button onClick={onRemove} className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-black/50 text-white items-center justify-center hidden group-hover:flex z-10">
@@ -1007,7 +1053,7 @@ function groupItem(group: BoxGroup): ActivityItem {
     };
 }
 
-function ActivityColumn({ title, editable, lessonId, column, dragging, boxes, extra, custom, orderByTime, showCount, isLast, onDragging, onRemoveGroup, onDropGroup, onCustomChanged }: {
+function ActivityColumn({ title, editable, lessonId, column, dragging, boxes, extra, custom, interactive = [], orderByTime, showCount, isLast, onDragging, onRemoveGroup, onDropGroup, onCustomChanged }: {
     title: string;
     editable: boolean;
     lessonId: number;
@@ -1016,6 +1062,7 @@ function ActivityColumn({ title, editable, lessonId, column, dragging, boxes, ex
     boxes: ActivityBox[];
     extra?: ActivityBox[];
     custom: CustomProblem[];
+    interactive?: JournalLesson[];
     orderByTime?: boolean;
     showCount?: boolean;
     isLast?: boolean;
@@ -1028,8 +1075,10 @@ function ActivityColumn({ title, editable, lessonId, column, dragging, boxes, ex
     const main = orderByTime ? { solved: byTime(boxes), unsolved: [] as BoxGroup[] } : splitHomework(boxes);
     const customSolved = custom.filter((c) => c.solved);
     const customOpen = custom.filter((c) => !c.solved);
-    const solvedCount = main.solved.length + customSolved.length;
-    const totalCount = solvedCount + main.unsolved.length + customOpen.length;
+    const interactiveSolved = interactive.filter((l) => l.solved);
+    const interactiveOpen = interactive.filter((l) => !l.solved);
+    const solvedCount = main.solved.length + customSolved.length + interactiveSolved.length;
+    const totalCount = solvedCount + main.unsolved.length + customOpen.length + interactiveOpen.length;
     const extraSplit = extra && extra.length > 0 ? splitHomework(extra) : null;
     const extraGroups = extraSplit ? [...extraSplit.solved, ...extraSplit.unsolved] : [];
     const showExtra = column === 'homework' && (extraGroups.length > 0 || (editable && dragging));
@@ -1068,7 +1117,7 @@ function ActivityColumn({ title, editable, lessonId, column, dragging, boxes, ex
         measure();
         window.addEventListener('resize', measure);
         return () => window.removeEventListener('resize', measure);
-    }, [boxes, extra, custom, showExtra]);
+    }, [boxes, extra, custom, interactive, showExtra]);
 
     const heightOf = (key: string) => heights[key] ?? DEFAULT_ITEM_HEIGHT;
 
@@ -1144,6 +1193,19 @@ function ActivityColumn({ title, editable, lessonId, column, dragging, boxes, ex
             />
         </div>
     );
+    const interactiveCell = (item: JournalLesson, key: string, className?: string) => (
+        <div key={key} data-item={key}>
+            <InteractiveBox
+                item={item}
+                showTime
+                compact
+                className={className}
+                onRemove={editable && !item.carried && !item.solved
+                    ? async () => { if (await removeHomeworkLesson(item.id)) onCustomChanged(); }
+                    : undefined}
+            />
+        </div>
+    );
     type Cell = { key: string; node: React.ReactNode };
     type Pending = { key: string; render: (className?: string) => React.ReactNode };
     const cellHeight = (item: Cell) => heightOf(item.key);
@@ -1151,10 +1213,12 @@ function ActivityColumn({ title, editable, lessonId, column, dragging, boxes, ex
     const solvedCells: Pending[] = [
         ...main.solved.map((g) => ({ key: `s-${g.key}`, render: (c?: string) => box(g, mainZone, `s-${g.key}`, c) })),
         ...customSolved.map((p) => ({ key: `c-${p.id}`, render: (c?: string) => customCell(p, `c-${p.id}`, c) })),
+        ...interactiveSolved.map((l) => ({ key: `i-${l.id}`, render: (c?: string) => interactiveCell(l, `i-${l.id}`, c) })),
     ];
     const openCells: Pending[] = [
         ...main.unsolved.map((g) => ({ key: `u-${g.key}`, render: (c?: string) => box(g, mainZone, `u-${g.key}`, c) })),
         ...customOpen.map((p) => ({ key: `c-${p.id}`, render: (c?: string) => customCell(p, `c-${p.id}`, c) })),
+        ...interactiveOpen.map((l) => ({ key: `i-${l.id}`, render: (c?: string) => interactiveCell(l, `i-${l.id}`, c) })),
     ];
     const mainCells: Cell[] = [
         ...solvedCells.map((cell) => ({ key: cell.key, node: cell.render() })),
@@ -1377,6 +1441,7 @@ export function LessonColumn({ lesson, number, isTeacher, isLast, dragging, full
                     boxes={lesson.homework}
                     extra={lesson.homeworkExtra}
                     custom={customIn(lesson, 'homework')}
+                    interactive={lesson.interactive ?? []}
                     showCount
                     isLast={isLast}
                     dragging={dragging}
@@ -1520,12 +1585,14 @@ export default function HomeSidePanels() {
         ? splitHomework(collapseBoxes(current.homework))
         : { solved: [] as BoxGroup[], unsolved: [] as BoxGroup[] };
     const previewCustom = current ? customIn(current, 'homework') : [];
+    const previewInteractive = current?.interactive ?? [];
     const previewSections = [
-        { groups: preview.solved, custom: previewCustom.filter((c) => c.solved) },
-        { groups: preview.unsolved, custom: previewCustom.filter((c) => !c.solved) },
+        { groups: preview.solved, custom: previewCustom.filter((c) => c.solved), interactive: previewInteractive.filter((l) => l.solved) },
+        { groups: preview.unsolved, custom: previewCustom.filter((c) => !c.solved), interactive: previewInteractive.filter((l) => !l.solved) },
     ];
-    const previewSolved = previewSections[0].groups.length + previewSections[0].custom.length;
-    const previewTotal = previewSolved + previewSections[1].groups.length + previewSections[1].custom.length;
+    const sectionSize = (sec: typeof previewSections[number]) => sec.groups.length + sec.custom.length + sec.interactive.length;
+    const previewSolved = sectionSize(previewSections[0]);
+    const previewTotal = previewSolved + sectionSize(previewSections[1]);
     const currentTests = current ? sortTests(current.tests.filter((t) => !t.carried)) : [];
     const carriedTests = current ? sortTests(current.tests.filter((t) => t.carried)) : [];
     const showProbniki = !!current && (currentTests.length > 0 || carriedTests.length > 0 || isTeacher);
@@ -1607,8 +1674,8 @@ export default function HomeSidePanels() {
                                 <button onClick={() => setModal('task')} title="Добавить задание" className="text-green-600 hover:text-green-700"><Plus size={15} /></button>
                             )}
                         </div>
-                        {previewSections.map(({ groups, custom }, section) => (
-                            groups.length + custom.length > 0 && (
+                        {previewSections.map(({ groups, custom, interactive }, section) => (
+                            groups.length + custom.length + interactive.length > 0 && (
                                 <div key={section} className={`grid grid-cols-2 gap-2 ${section === 1 && previewSolved > 0 ? 'mt-3' : ''}`}>
                                     {groups.map((g) => {
                                         const lessonTaskId = g.boxes.find((b) => b.lessonTaskId)?.lessonTaskId;
@@ -1629,6 +1696,15 @@ export default function HomeSidePanels() {
                                             problem={problem}
                                             onToggle={isTeacher ? async () => { await toggleCustom(problem); reload(); } : undefined}
                                             onRemove={isTeacher ? async () => { if (await removeCustom(problem)) reload(); } : undefined}
+                                        />
+                                    ))}
+                                    {interactive.map((item) => (
+                                        <InteractiveBox
+                                            key={`i-${item.id}`}
+                                            item={item}
+                                            onRemove={isTeacher && !item.carried && !item.solved
+                                                ? async () => { if (await removeHomeworkLesson(item.id)) reload(); }
+                                                : undefined}
                                         />
                                     ))}
                                 </div>

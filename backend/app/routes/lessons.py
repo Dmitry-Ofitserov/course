@@ -585,6 +585,8 @@ async def lessons_payload(conn, target: int) -> dict:
             tests_by_lesson.setdefault(r["lesson_id"], []).append(dict(r))
 
     activity = await _lesson_activity(conn, target, list(lessons), tasks_by_lesson)
+    from .interactive_lessons import journal_lessons
+    interactive = await journal_lessons(conn, target, list(lessons))
     test_info = await _test_activity(
         conn, target, sorted({r["test_id"] for rows in tests_by_lesson.values() for r in rows})
     )
@@ -627,6 +629,7 @@ async def lessons_payload(conn, target: int) -> dict:
             "tasks": tasks_by_lesson.get(l["id"], []),
             "tests": own + carried_tests,
             "custom": custom_by_lesson.get(l["id"], []),
+            "interactive": interactive.get(l["id"], []),
             **activity.get(l["id"], {"homework": [], "homeworkExtra": [], "lesson": []}),
         })
     return {"lessons": result, "examDate": exam, "currentId": await current_lesson(conn, target)}

@@ -1088,9 +1088,22 @@ export interface Lesson {
     tasks: LessonTask[];
     tests: LessonTest[];
     custom: CustomProblem[];
+    interactive?: JournalLesson[];
     homework: ActivityBox[];
     homeworkExtra: ActivityBox[];
     lesson: ActivityBox[];
+}
+
+export interface JournalLesson {
+    id: number;
+    lessonId: number;
+    key: string;
+    title: string;
+    task: number;
+    variation: number;
+    level: number;
+    solved: boolean;
+    carried: boolean;
 }
 
 export interface NextHomeworkForecast {

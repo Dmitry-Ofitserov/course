@@ -134,3 +134,19 @@ class TestTutorButtons:
         await teacher.ok("POST", "/api/lessons", json={"student_id": me})
         [item] = (await student.ok("GET", "/api/lessons/homework"))["lessons"]
         assert item["carried"] is True
+
+    async def test_the_journal_shows_lesson_homework_and_turns_it_solved(self, content, teacher, student):
+        variation = await content.variation(task=15)
+        lesson_id = await place(teacher, variation)
+        me = student.user["id"]
+        first = (await teacher.ok("POST", "/api/lessons", json={"student_id": me}))["id"]
+        await teacher.ok("POST", "/api/interactive-lessons/homework", json={"student_id": me, "lesson_id": lesson_id})
+        await teacher.ok("PUT", f"/api/lessons/{first}", json={"lesson_date": "2026-01-10"})
+        second = (await teacher.ok("POST", "/api/lessons", json={"student_id": me}))["id"]
+
+        def journal(payload):
+            return {row["id"]: [(i["key"], i["solved"], i["carried"]) for i in row["interactive"]] for row in payload["lessons"]}
+
+        assert journal(await student.ok("GET", "/api/lessons")) == {first: [("15a1-x", False, False)], second: [("15a1-x", False, True)]}
+        await student.ok("PUT", f"/api/interactive-lessons/{lesson_id}/progress", json={"state": SNAPSHOT, "finished": True})
+        assert journal(await student.ok("GET", "/api/lessons")) == {first: [("15a1-x", True, False)], second: []}
