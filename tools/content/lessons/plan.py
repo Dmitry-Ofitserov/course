@@ -25,7 +25,7 @@ def lesson(n, x):
     return (f'<article><header><span class="num">{n}</span><h3>{e(x["title"])}</h3></header>'
             f'<dl><dt>Идея</dt><dd>{e(x["idea"])}</dd><dt>Перед задачей</dt><dd>{e(x["before"])}</dd>'
             f'<dt>Условия</dt><dd>{tags or "-"}</dd><dt>Пример</dt><dd>{e(x.get("example"))}</dd>'
-            f'<dt>Ключ</dt><dd><code>{e(x["key"])}</code></dd></dl>'
+            f'<dt>Ключ</dt><dd><code>{e(x["key"])}</code></dd></dl>{code(x.get("code"))}'
             f'<table><thead><tr><th>№</th><th>Что на слайде</th><th>Что делает ученик</th></tr></thead><tbody>{rows}</tbody></table></article>')
 
 
