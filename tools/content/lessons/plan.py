@@ -55,6 +55,8 @@ def lint_slide(s):
         out.append('нет эскиза рамок (rows)')
     if sum(len(r.get('cells', [])) for r in s.get('rows', [])) > 4:
         out.append('больше 4 рамок')
+    if k not in ('overview', 'review') and not s.get('learns'):
+        out.append('не сказано, что ученик узнаёт (learns)')
     if k == 'quiz' and not s.get('quiz'):
         out.append('нет вопроса и вариантов (quiz)')
     return out
@@ -129,15 +131,37 @@ def notes(s):
     return h, len(lint)
 
 
+def seconds(s):
+    k = s.get('kind', 'watch')
+    base = {'overview': 20, 'watch': 40, 'review': 25 * max(1, len(s.get('questions', [])))}.get(k, 30)
+    return base + 10 * (s.get('clicks') or 0)
+
+
+def fmt(sec):
+    return f'{sec // 60} мин {sec % 60:02d} с' if sec >= 60 else f'{sec} с'
+
+
 def lesson(n, x, tags):
     issues = lint_lesson(x, tags)
     slides, cnt = '', len(issues)
     if not x.get('slides'):
         slides = '<div class="later">Слайды распишу в своей партии.</div>'
+    summary, total = '', 0
     for i, s in enumerate(x.get('slides', []), 1):
         nh, c = notes(s)
         cnt += c
-        slides += f'<div class="srow"><div class="sno">{i}</div>{sketch(s)}<div class="snote">{nh}</div></div>'
+        sid = f'{x["key"]}-s{i}'
+        slides += f'<div class="srow" id="{e(sid)}"><div class="sno">{i}</div>{sketch(s)}<div class="snote">{nh}</div></div>'
+        k = s.get('kind', 'watch')
+        ic, label, _ = KINDS.get(k, ('•', k, False))
+        sec = seconds(s)
+        total += sec
+        act = f'<span class="kind k-{k}"><span>{ic}</span>{e(label)}</span>' + (f' <span class="mut">{s["clicks"]} действ.</span>' if s.get('clicks') else '')
+        summary += (f'<tr><td><a href="#{e(sid)}">{i}</a></td><td><b>{e(s.get("title"))}</b><div class="mut">{s.get("learns", "")}</div></td>'
+                    f'<td>{act}</td><td class="mut">{fmt(sec)}</td><td>{f"<span class=issues>{c}</span>" if c else ""}</td></tr>')
+    if summary:
+        summary = (f'<table class="sum"><thead><tr><th>№</th><th>Слайд и что ученик из него узнаёт</th><th>Что делает</th><th>Время</th><th>Замеч.</th></tr></thead>'
+                   f'<tbody>{summary}</tbody><tfoot><tr><td></td><td>Всего слайдов: {len(x["slides"])}</td><td></td><td>≈ {fmt(total)}</td><td></td></tr></tfoot></table>')
     chips = ''.join(f'<span class="chip">{e(t)}</span>' for t in x.get('tags', []))
     new = ''.join(f'<li><span class="m">{e(a["name"])}</span> - {a["says"]}</li>' for a in x.get('new', []))
     prog = f'<details><summary>Программа урока</summary>{pre(x["code"])}</details>' if x.get('code') else ''
@@ -149,7 +173,7 @@ def lesson(n, x, tags):
                  f'<dl><dt>Идея</dt><dd>{x["idea"]}</dd><dt>Перед задачей</dt><dd>{e(x["before"])}</dd>'
                  f'<dt>Условия</dt><dd>{chips or "-"}</dd><dt>Пример</dt><dd>{x.get("example", "")}</dd>{newh}'
                  f'<dt>Ключ</dt><dd><span class="m">{e(x["key"])}</span></dd></dl>{lint}{prog}'
-                 f'<div class="slides">{slides}</div></article>')
+                 f'{summary}<div class="slides">{slides}</div></article>')
 
 
 def matrix(p, num):
@@ -249,7 +273,7 @@ mark{{background:#ffe066;border-radius:3px;padding:0 2px;color:inherit}}
 .task{{background:#e4ebfd;border-radius:8px;padding:6px 10px}} .task b,.wrong b,.quiz b,.lbl{{display:block;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}}
 .wrong{{background:var(--warnl);border-radius:8px;padding:6px 10px}}
 .quiz{{background:hsl(0 0% 97%);border-radius:8px;padding:6px 10px}} .quiz li.ok{{color:var(--ok);font-weight:600}} .quiz li.ok::after{{content:" ✓"}} .why{{color:var(--mut);font-size:13.5px}}
-.later{{color:var(--mut);font-style:italic}} .lint{{margin:0;padding:6px 10px 6px 26px;background:var(--warnl);color:var(--warn);border-radius:8px;font-size:13.5px}}
+.sum{{border-collapse:collapse;width:100%;font-size:14.5px}} .sum th,.sum td{{border-top:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}} .sum th{{color:var(--mut);font-weight:500;font-size:12.5px}} .sum tfoot td{{font-weight:600}} .sum td:nth-child(3),.sum td:nth-child(4){{white-space:nowrap}} .sum a{{color:var(--blue);font-weight:700}} .mut{{color:var(--mut)}} .later{{color:var(--mut);font-style:italic}} .lint{{margin:0;padding:6px 10px 6px 26px;background:var(--warnl);color:var(--warn);border-radius:8px;font-size:13.5px}}
 @media (max-width:900px){{.srow{{grid-template-columns:24px minmax(0,1fr)}} .snote{{grid-column:2}}}}
 </style>
 <main><h1>Задание {e(p["task"])}, вариация {e(p["variation"])}: план уроков</h1>
