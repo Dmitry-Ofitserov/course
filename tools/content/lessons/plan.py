@@ -13,7 +13,7 @@ TYPES = {'code': ('hsl(223 100% 80%)', 'hsl(223 100% 88%)', 'hsl(223 100% 95%)')
          'spreadsheet': ('hsl(154 40% 65%)', 'hsl(154 40% 75%)', 'hsl(154 40% 85%)'),
          'analytical': ('#DDCDAE', '#F2EAD9', '#FCF9F2')}
 LVL = {1: '#CB7640', 2: '#6B8FBF', 3: '#F5BF03'}
-MEMORY = re.compile(r'прошл\w* урок|помнит|вспомн|как раньше', re.I)
+MEMORY = re.compile(r'прошл\w* урок|(?<!за)помните|вспомн|как раньше', re.I)
 
 
 def e(s):
