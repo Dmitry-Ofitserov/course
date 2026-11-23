@@ -1,0 +1,1238 @@
+{
+ "task": "8",
+ "variation": "а",
+ "type": "code",
+ "date": "24.11.2026",
+ "status": "переделано по замечаниям: уроки 1-2 по слайдам, остальные - обзор",
+ "topics": [
+  {
+   "title": "Базовая теория",
+   "basic": true,
+   "tags": [
+    {
+     "title": "Перебор букв",
+     "level": 1
+    },
+    {
+     "title": "Номер конкретного слова в списке",
+     "level": 1
+    }
+   ]
+  },
+  {
+   "title": "Что нужно в ответе",
+   "tags": [
+    {
+     "title": "Номер первого подходящего слова",
+     "level": 1
+    },
+    {
+     "title": "Номер последнего подходящего слова",
+     "level": 2
+    },
+    {
+     "title": "Чётный или нечётный номер слова",
+     "level": 2
+    },
+    {
+     "title": "Количество подходящих слов",
+     "level": 2
+    },
+    {
+     "title": "Разность номеров последнего и первого подходящих",
+     "level": 3
+    },
+    {
+     "title": "Сумма номеров подходящих",
+     "level": 3
+    }
+   ]
+  },
+  {
+   "title": "Проверка слова",
+   "tags": [
+    {
+     "title": "Буква по индексу",
+     "level": 1
+    },
+    {
+     "title": "Буква по индексу из набора",
+     "level": 2
+    },
+    {
+     "title": "Наличие или отсутствие буквы",
+     "level": 2
+    },
+    {
+     "title": "Количество букв",
+     "level": 2
+    },
+    {
+     "title": "Соседние буквы",
+     "level": 2
+    },
+    {
+     "title": "Сравнение количества букв",
+     "level": 3
+    },
+    {
+     "title": "Количество различных букв",
+     "level": 3
+    },
+    {
+     "title": "Количество букв как в слове",
+     "level": 3
+    },
+    {
+     "title": "Буквы в алфавитном порядке",
+     "level": 3
+    }
+   ]
+  }
+ ],
+ "example": {
+  "text": "Трёхбуквенные слова из букв Т, О, К: ККК, ККО, ККТ, …, ТТТ (27 слов). Порядок букв берём из начала списка в условии, sorted не нужен.",
+  "code": [
+   "letters = \"кот\"",
+   "for a in letters:",
+   "    for b in letters:",
+   "        for c in letters:",
+   "            s = a + b + c",
+   "            print(s)"
+  ]
+ },
+ "lessons": [
+  {
+   "key": "8a1-list",
+   "level": 1,
+   "before": "8.а.1.3 (сколько всего слов) - она станет первой задачей уровня",
+   "title": "Как получить нумерованный список слов?",
+   "idea": "Сначала понимаем, что просит задача и из каких шагов состоит решение. Потом первый шаг: сколько слов в списке и почему они стоят именно в таком порядке.",
+   "tags": [
+    "Перебор букв"
+   ],
+   "example": "трёхбуквенные слова из букв Т, О, К: 27 слов, от ККК до ТТТ",
+   "new": [
+    {
+     "name": "слово",
+     "says": "любая цепочка букв, даже бессмысленная (ТКК); буквы могут повторяться"
+    },
+    {
+     "name": "алфавитный порядок",
+     "says": "как в словаре: сравниваем первые буквы, если они одинаковые - вторые, и так далее"
+    },
+    {
+     "name": "порядок букв",
+     "says": "последние буквы первых строк списка из условия"
+    }
+   ],
+   "slides": [
+    {
+     "kind": "overview",
+     "title": "Как получить нумерованный список слов?",
+     "exam": "Все трёхбуквенные слова, составленные из букв Т, О, К, <mark>записаны в алфавитном порядке и пронумерованы</mark>. Вот начало списка:<br>1. ККК &nbsp; 2. ККО &nbsp; 3. ККТ &nbsp; 4. КОК &nbsp; 5. КОО &nbsp; …<br>Под каким номером идёт первое слово, которое начинается с О и заканчивается на Т?",
+     "rows": [
+      {
+       "h": 200,
+       "cells": [
+        {
+         "tab": "Условие ЕГЭ",
+         "show": "Все трёхбуквенные слова, составленные из букв Т, О, К, <mark>записаны в алфавитном порядке и пронумерованы</mark>. Вот начало списка:<br>1. ККК &nbsp; 2. ККО &nbsp; 3. ККТ &nbsp; 4. КОК &nbsp; 5. КОО &nbsp; …<br>Под каким номером идёт первое слово, которое начинается с О и заканчивается на Т?"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "1 · Сколько слов",
+         "show": "<span class=\"m\">3 · 3 · 3 = 27</span>"
+        },
+        {
+         "tab": "2 · Словарный порядок",
+         "show": "<span class=\"m\">К<b>О</b>Т</span><br><span class=\"m\">К<b>Т</b>К</span>"
+        },
+        {
+         "tab": "3 · Порядок букв",
+         "show": "<span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">К</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">О</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">Т</span>"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "dnd",
+     "title": "О чём эта задача",
+     "clicks": 4,
+     "lead": "«Слово» здесь - любая цепочка букв, даже бессмысленная: ТКК тоже слово. Буквы в слове могут повторяться. Разберём условие по частям.",
+     "rows": [
+      {
+       "h": 200,
+       "cells": [
+        {
+         "tab": "1 · Условие",
+         "show": "Все <mark>трёхбуквенные</mark> слова, составленные <mark>из букв Т, О, К</mark>, записаны <mark>в алфавитном порядке</mark> и пронумерованы. Вот начало списка: 1. ККК &nbsp; 2. ККО &nbsp; 3. ККТ &nbsp; 4. КОК &nbsp; 5. КОО … <mark>Под каким номером идёт первое слово, которое начинается с О и заканчивается на Т?</mark>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "2 · Что мы узнали из условия",
+         "show": "Какие буквы можно брать? <span style=\"display:inline-grid;min-width:150px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span> &nbsp; Сколько букв в слове? <span style=\"display:inline-grid;min-width:150px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span><br>В каком порядке слова? <span style=\"display:inline-grid;min-width:170px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span> &nbsp; Что нужно найти? <span style=\"display:inline-grid;min-width:170px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span>",
+         "act": true,
+         "role": "key"
+        }
+       ]
+      }
+     ],
+     "task": "Перетащите каждую выделенную часть условия к вопросу, на который она отвечает.",
+     "wrong": "Часть условия возвращается на место, под вопросом подсказка: «Здесь спрашивают про порядок слов в списке, а не про их длину».",
+     "flow": [
+      "После четвёртой части примечание: «Слово, которое мы ищем, есть в списке. Значит, сначала нужен сам список»"
+     ],
+     "learns": "Что дано в задаче и что просят найти."
+    },
+    {
+     "kind": "watch",
+     "title": "Как решается любая такая задача",
+     "lead": "Решение всегда состоит из трёх шагов. На первом уровне мы научимся делать каждый из них: сначала вручную, потом в Python.",
+     "rows": [
+      {
+       "h": 270,
+       "cells": [
+        {
+         "tab": "1 · Получить список",
+         "show": "1. ККК<br>2. ККО<br>…<br>11. ОКО<br>12. ОКТ<br>…",
+         "role": "key"
+        },
+        {
+         "tab": "2 · Проверить слова",
+         "show": "1. ККК <b style=\"color:var(--red)\">✗</b> не с О<br>2. ККО <b style=\"color:var(--red)\">✗</b> не с О<br>…<br>11. ОКО <b style=\"color:var(--red)\">✗</b> не на Т<br>12. ОКТ <b style=\"color:var(--green)\">✓</b>"
+        },
+        {
+         "tab": "3 · Записать ответ",
+         "show": "первое слово с ✓<br><br><span class=\"m\" style=\"font-size:40px\">12</span>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "План уровня",
+         "show": "<mark>Этот урок: шаг 1, список.</mark> Уроки 2-3: номер слова без списка, вручную.<br>Урок 4: список в Python. Урок 5: проверка слова. Уроки 6-7: номер и ответ."
+        }
+       ]
+      }
+     ],
+     "flow": [
+      "Слова выезжают по одному и получают номера (шаг 1)",
+      "Те же строки переезжают в рамку 2, у каждой загорается ✗ с причиной, у ОКТ - ✓",
+      "Номер 12 перелетает в рамку 3",
+      "Загорается рамка 1 и строка «Этот урок» в плане"
+     ],
+     "learns": "Три шага решения: список, проверка, ответ. Этот урок про первый шаг, остальное в следующих уроках."
+    },
+    {
+     "kind": "slider",
+     "title": "Сколько слов в списке",
+     "clicks": 4,
+     "lead": "Прежде чем выписывать слова, узнаем, сколько их вообще. Слов из одной буквы три: К, О, Т. А сколько слов из двух букв? А из трёх?",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Дерево",
+         "show": "<svg viewBox=\"0 0 510 246\" width=\"100%\" style=\"display:block\"><line x1=\"255\" y1=\"14\" x2=\"87\" y2=\"62\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"255\" y1=\"14\" x2=\"255\" y2=\"62\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"255\" y1=\"14\" x2=\"423\" y2=\"62\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"87\" y1=\"92\" x2=\"31\" y2=\"148\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"87\" y1=\"92\" x2=\"87\" y2=\"148\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"87\" y1=\"92\" x2=\"143\" y2=\"148\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"255\" y1=\"92\" x2=\"199\" y2=\"148\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"255\" y1=\"92\" x2=\"255\" y2=\"148\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"255\" y1=\"92\" x2=\"311\" y2=\"148\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"423\" y1=\"92\" x2=\"367\" y2=\"148\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"423\" y1=\"92\" x2=\"423\" y2=\"148\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"423\" y1=\"92\" x2=\"480\" y2=\"148\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"31\" y1=\"176\" x2=\"12\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"31\" y1=\"176\" x2=\"31\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"31\" y1=\"176\" x2=\"49\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"87\" y1=\"176\" x2=\"68\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"87\" y1=\"176\" x2=\"87\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"87\" y1=\"176\" x2=\"106\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"143\" y1=\"176\" x2=\"124\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"143\" y1=\"176\" x2=\"143\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"143\" y1=\"176\" x2=\"162\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"199\" y1=\"176\" x2=\"180\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"199\" y1=\"176\" x2=\"199\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"199\" y1=\"176\" x2=\"218\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"255\" y1=\"176\" x2=\"236\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"255\" y1=\"176\" x2=\"255\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"255\" y1=\"176\" x2=\"274\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"311\" y1=\"176\" x2=\"292\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"311\" y1=\"176\" x2=\"311\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"311\" y1=\"176\" x2=\"330\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"367\" y1=\"176\" x2=\"349\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"367\" y1=\"176\" x2=\"367\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"367\" y1=\"176\" x2=\"386\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"423\" y1=\"176\" x2=\"405\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"423\" y1=\"176\" x2=\"423\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"423\" y1=\"176\" x2=\"442\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"480\" y1=\"176\" x2=\"461\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"480\" y1=\"176\" x2=\"480\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><line x1=\"480\" y1=\"176\" x2=\"498\" y2=\"222\" stroke=\"#8a93a8\" stroke-width=\"1.5\"/><circle cx=\"87\" cy=\"77\" r=\"17\" fill=\"#ffe066\" stroke=\"#141a2a\" stroke-width=\"2\"/><text x=\"87\" y=\"83\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"700\">К</text><circle cx=\"255\" cy=\"77\" r=\"17\" fill=\"#ffe066\" stroke=\"#141a2a\" stroke-width=\"2\"/><text x=\"255\" y=\"83\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"700\">О</text><circle cx=\"423\" cy=\"77\" r=\"17\" fill=\"#ffe066\" stroke=\"#141a2a\" stroke-width=\"2\"/><text x=\"423\" y=\"83\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"700\">Т</text><circle cx=\"31\" cy=\"162\" r=\"14\" fill=\"#bcd4ff\" stroke=\"#141a2a\" stroke-width=\"2\"/><text x=\"31\" y=\"168\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\">К</text><circle cx=\"87\" cy=\"162\" r=\"14\" fill=\"#bcd4ff\" stroke=\"#141a2a\" stroke-width=\"2\"/><text x=\"87\" y=\"168\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\">О</text><circle cx=\"143\" cy=\"162\" r=\"14\" fill=\"#bcd4ff\" stroke=\"#141a2a\" stroke-width=\"2\"/><text x=\"143\" y=\"168\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\">Т</text><circle cx=\"199\" cy=\"162\" r=\"14\" fill=\"#bcd4ff\" stroke=\"#141a2a\" stroke-width=\"2\"/><text x=\"199\" y=\"168\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\">К</text><circle cx=\"255\" cy=\"162\" r=\"14\" fill=\"#bcd4ff\" stroke=\"#141a2a\" stroke-width=\"2\"/><text x=\"255\" y=\"168\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\">О</text><circle cx=\"311\" cy=\"162\" r=\"14\" fill=\"#bcd4ff\" stroke=\"#141a2a\" stroke-width=\"2\"/><text x=\"311\" y=\"168\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\">Т</text><circle cx=\"367\" cy=\"162\" r=\"14\" fill=\"#bcd4ff\" stroke=\"#141a2a\" stroke-width=\"2\"/><text x=\"367\" y=\"168\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\">К</text><circle cx=\"423\" cy=\"162\" r=\"14\" fill=\"#bcd4ff\" stroke=\"#141a2a\" stroke-width=\"2\"/><text x=\"423\" y=\"168\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\">О</text><circle cx=\"480\" cy=\"162\" r=\"14\" fill=\"#bcd4ff\" stroke=\"#141a2a\" stroke-width=\"2\"/><text x=\"480\" y=\"168\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\">Т</text><text x=\"12\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">К</text><text x=\"31\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">О</text><text x=\"49\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">Т</text><text x=\"68\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">К</text><text x=\"87\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">О</text><text x=\"106\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">Т</text><text x=\"124\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">К</text><text x=\"143\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">О</text><text x=\"162\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">Т</text><text x=\"180\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">К</text><text x=\"199\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">О</text><text x=\"218\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">Т</text><text x=\"236\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">К</text><text x=\"255\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">О</text><text x=\"274\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">Т</text><text x=\"292\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">К</text><text x=\"311\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">О</text><text x=\"330\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">Т</text><text x=\"349\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">К</text><text x=\"367\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">О</text><text x=\"386\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">Т</text><text x=\"405\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">К</text><text x=\"423\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">О</text><text x=\"442\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">Т</text><text x=\"461\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">К</text><text x=\"480\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">О</text><text x=\"498\" y=\"238\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#147b40\">Т</text></svg><div style=\"text-align:center\"><span class=\"m\">3 · 3 · 3 = 27</span></div>",
+         "w": 5
+        },
+        {
+         "tab": "2 · Ответ",
+         "show": "слов из двух букв:<br><br>ползунок 1…30<br><br><span style=\"display:inline-block;border:2px solid var(--ink);border-radius:10px;background:var(--blue);color:#fff;font-weight:700;padding:4px 14px;font-size:18px\">Это ответ: 9</span>",
+         "act": true,
+         "role": "key",
+         "w": 3
+        }
+       ]
+      }
+     ],
+     "task": "Поставьте ползунок на число слов из двух букв и нажмите «Это ответ». Потом так же для слов из трёх букв.",
+     "flow": [
+      "Сначала на дереве только первый ряд: 3 ветки",
+      "Ответ 9: каждая ветка разделилась на 3, под рядом 3 · 3 = 9",
+      "Вопрос про три буквы. Ответ 27: каждая из 9 веток разделилась на 3, под рядом 3 · 3 · 3 = 27"
+     ],
+     "wrong": "Например, ответ 6: на дереве по очереди загораются КК, КО, КТ, потом ОК, ОО, ОТ, потом ТК, ТО, ТТ. Подпись: «У каждой из трёх букв по три продолжения, это 3 · 3 = 9».",
+     "learns": "На каждое место подходит любая буква, поэтому числа вариантов перемножаются."
+    },
+    {
+     "kind": "slider",
+     "title": "Любые буквы и любая длина",
+     "clicks": 4,
+     "lead": "В другой задаче букв может быть больше, а слова длиннее. Правило то же: перемножаем число букв столько раз, сколько мест в слове.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Буквы и места",
+         "show": "букв: 5 &nbsp; ползунок 2…6<br><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">А</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">Б</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">В</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">Г</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">Д</span><br><br>мест в слове: 3 &nbsp; ползунок 1…6<br><span style=\"display:inline-grid;min-width:46px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span><span style=\"display:inline-grid;min-width:46px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span><span style=\"display:inline-grid;min-width:46px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span>",
+         "act": true,
+         "role": "key",
+         "w": 3
+        },
+        {
+         "tab": "2 · Сколько слов",
+         "show": "<span class=\"m\" style=\"font-size:30px\">5 · 5 · 5 = 125</span><br><br>на каждом месте 5 вариантов",
+         "w": 2,
+         "role": "good"
+        }
+       ]
+      }
+     ],
+     "task": "Подберите число букв и мест так, чтобы слов получилось ровно 125. Потом так, чтобы получилось ровно 32.",
+     "flow": [
+      "Над каждым местом написано, сколько букв на него подходит, и эти числа слетают в произведение",
+      "Для 32 получится 2 буквы и 5 мест: 2 · 2 · 2 · 2 · 2"
+     ],
+     "wrong": "Ошибиться нельзя: произведение всё время пересчитывается, рамка 2 зеленеет, когда слов стало сколько нужно.",
+     "learns": "Число слов = число букв, умноженное само на себя столько раз, сколько мест."
+    },
+    {
+     "kind": "dnd",
+     "title": "В каком порядке стоят слова",
+     "clicks": 4,
+     "lead": "В условии сказано: в алфавитном порядке, то есть как в словаре. Сравниваем первые буквы двух слов. Если они одинаковые, сравниваем вторые, потом третьи.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Сравнение",
+         "show": "<div class=\"m\" style=\"font-size:34px;line-height:1.5;letter-spacing:.3em\">К<span style=\"background:#e3f7ea\">О</span>Т<br>К<span style=\"background:#ffe6eb\">Т</span>К</div>К и К одинаковые,<br>О в алфавите раньше Т,<br>значит, <b>КОТ раньше КТК</b>",
+         "w": 2
+        },
+        {
+         "tab": "2 · Слова по алфавиту",
+         "show": "<span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">ОКТ</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">КТО</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">ТКК</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">КТК</span><br><br>1. <span style=\"display:inline-grid;min-width:90px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span><br>2. <span style=\"display:inline-grid;min-width:90px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span><br>3. <span style=\"display:inline-grid;min-width:90px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span><br>4. <span style=\"display:inline-grid;min-width:90px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span><br>",
+         "act": true,
+         "role": "key",
+         "w": 3
+        }
+       ]
+      }
+     ],
+     "task": "Перетащите слова на места так, чтобы они стояли как в словаре.",
+     "flow": [
+      "КОТ и КТК встают друг под друга, загорается пара К и К: «одинаковые, смотрим дальше»",
+      "Загорается пара О и Т: О раньше, вывод появляется под словами",
+      "После этого открывается рамка 2"
+     ],
+     "wrong": "Неверная пара соседних слов переезжает в рамку 1 и сравнивается там буква за буквой до первой разной.",
+     "learns": "Почему слова стоят именно так: этого требует условие, и сравнивают их как в словаре."
+    },
+    {
+     "kind": "watch",
+     "title": "Весь список по порядку",
+     "lead": "Составим все 27 слов. Раз порядок словарный, сначала идут все слова на К, потом на О, потом на Т. Поэтому первая буква меняется реже всех, а последняя - на каждом шаге.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Барабаны",
+         "show": "<div style=\"display:grid;place-items:center;height:330px\"><style>@keyframes dra0{0.00%,31.67%{transform:rotateX(0deg)}32.89%{transform:rotateX(33deg)}33.33%,65.00%{transform:rotateX(30deg)}66.22%{transform:rotateX(63deg)}66.67%,98.33%{transform:rotateX(60deg)}99.56%{transform:rotateX(93deg)}100%{transform:rotateX(90deg)}}@keyframes dra1{0.00%,9.44%{transform:rotateX(0deg)}10.67%{transform:rotateX(33deg)}11.11%,20.56%{transform:rotateX(30deg)}21.78%{transform:rotateX(63deg)}22.22%,31.67%{transform:rotateX(60deg)}32.89%{transform:rotateX(93deg)}33.33%,42.78%{transform:rotateX(90deg)}44.00%{transform:rotateX(123deg)}44.44%,53.89%{transform:rotateX(120deg)}55.11%{transform:rotateX(153deg)}55.56%,65.00%{transform:rotateX(150deg)}66.22%{transform:rotateX(183deg)}66.67%,76.11%{transform:rotateX(180deg)}77.33%{transform:rotateX(213deg)}77.78%,87.22%{transform:rotateX(210deg)}88.44%{transform:rotateX(243deg)}88.89%,98.33%{transform:rotateX(240deg)}99.56%{transform:rotateX(273deg)}100%{transform:rotateX(270deg)}}@keyframes dra2{0.00%,2.04%{transform:rotateX(0deg)}3.26%{transform:rotateX(33deg)}3.70%,5.74%{transform:rotateX(30deg)}6.96%{transform:rotateX(63deg)}7.41%,9.44%{transform:rotateX(60deg)}10.67%{transform:rotateX(93deg)}11.11%,13.15%{transform:rotateX(90deg)}14.37%{transform:rotateX(123deg)}14.81%,16.85%{transform:rotateX(120deg)}18.07%{transform:rotateX(153deg)}18.52%,20.56%{transform:rotateX(150deg)}21.78%{transform:rotateX(183deg)}22.22%,24.26%{transform:rotateX(180deg)}25.48%{transform:rotateX(213deg)}25.93%,27.96%{transform:rotateX(210deg)}29.19%{transform:rotateX(243deg)}29.63%,31.67%{transform:rotateX(240deg)}32.89%{transform:rotateX(273deg)}33.33%,35.37%{transform:rotateX(270deg)}36.59%{transform:rotateX(303deg)}37.04%,39.07%{transform:rotateX(300deg)}40.30%{transform:rotateX(333deg)}40.74%,42.78%{transform:rotateX(330deg)}44.00%{transform:rotateX(363deg)}44.44%,46.48%{transform:rotateX(360deg)}47.70%{transform:rotateX(393deg)}48.15%,50.19%{transform:rotateX(390deg)}51.41%{transform:rotateX(423deg)}51.85%,53.89%{transform:rotateX(420deg)}55.11%{transform:rotateX(453deg)}55.56%,57.59%{transform:rotateX(450deg)}58.81%{transform:rotateX(483deg)}59.26%,61.30%{transform:rotateX(480deg)}62.52%{transform:rotateX(513deg)}62.96%,65.00%{transform:rotateX(510deg)}66.22%{transform:rotateX(543deg)}66.67%,68.70%{transform:rotateX(540deg)}69.93%{transform:rotateX(573deg)}70.37%,72.41%{transform:rotateX(570deg)}73.63%{transform:rotateX(603deg)}74.07%,76.11%{transform:rotateX(600deg)}77.33%{transform:rotateX(633deg)}77.78%,79.81%{transform:rotateX(630deg)}81.04%{transform:rotateX(663deg)}81.48%,83.52%{transform:rotateX(660deg)}84.74%{transform:rotateX(693deg)}85.19%,87.22%{transform:rotateX(690deg)}88.44%{transform:rotateX(723deg)}88.89%,90.93%{transform:rotateX(720deg)}92.15%{transform:rotateX(753deg)}92.59%,94.63%{transform:rotateX(750deg)}95.85%{transform:rotateX(783deg)}96.30%,98.33%{transform:rotateX(780deg)}99.56%{transform:rotateX(813deg)}100%{transform:rotateX(810deg)}}.dra{display:inline-flex;gap:8px;padding:12px;border-radius:18px;border:2px solid var(--ink);background:linear-gradient(#3a4257,#141a2a 50%,#3a4257);box-shadow:5px 5px 0 var(--blue);position:relative}.dra .rl{width:82px;height:148px;overflow:hidden;border-radius:12px;background:#fff;position:relative;perspective:520px}.dra .rl::after{content:\"\";position:absolute;inset:0;background:linear-gradient(rgba(10,14,28,.78),transparent 36%,transparent 64%,rgba(10,14,28,.78));}.dra .cy{position:absolute;left:0;top:50%;width:100%;height:0;transform-style:preserve-3d}.dra i{position:absolute;left:0;width:100%;height:78px;top:-39px;display:grid;place-items:center;font:700 43px Unbounded,Arial,sans-serif;background:linear-gradient(#fff8dc,#ffe066);color:var(--ink);border-block:2px solid #e0a800;box-sizing:border-box;backface-visibility:hidden}.dra::before,.dra::after{content:\"\";position:absolute;top:50%;margin-top:-9px;border:9px solid transparent;z-index:2}.dra::before{left:-2px;border-left-color:#ee2b54}.dra::after{right:-2px;border-right-color:#ee2b54}@media (prefers-reduced-motion:reduce){.dra .cy{animation:none!important}}</style><div class=\"dra\"><div class=\"rl\"><div class=\"cy\" style=\"animation:dra0 18.9s infinite\"><i style=\"transform:rotateX(0deg) translateZ(146px)\">К</i><i style=\"transform:rotateX(-30deg) translateZ(146px)\">О</i><i style=\"transform:rotateX(-60deg) translateZ(146px)\">Т</i><i style=\"transform:rotateX(-90deg) translateZ(146px)\">К</i><i style=\"transform:rotateX(-120deg) translateZ(146px)\">О</i><i style=\"transform:rotateX(-150deg) translateZ(146px)\">Т</i><i style=\"transform:rotateX(-180deg) translateZ(146px)\">К</i><i style=\"transform:rotateX(-210deg) translateZ(146px)\">О</i><i style=\"transform:rotateX(-240deg) translateZ(146px)\">Т</i><i style=\"transform:rotateX(-270deg) translateZ(146px)\">К</i><i style=\"transform:rotateX(-300deg) translateZ(146px)\">О</i><i style=\"transform:rotateX(-330deg) translateZ(146px)\">Т</i></div></div><div class=\"rl\"><div class=\"cy\" style=\"animation:dra1 18.9s infinite\"><i style=\"transform:rotateX(0deg) translateZ(146px)\">К</i><i style=\"transform:rotateX(-30deg) translateZ(146px)\">О</i><i style=\"transform:rotateX(-60deg) translateZ(146px)\">Т</i><i style=\"transform:rotateX(-90deg) translateZ(146px)\">К</i><i style=\"transform:rotateX(-120deg) translateZ(146px)\">О</i><i style=\"transform:rotateX(-150deg) translateZ(146px)\">Т</i><i style=\"transform:rotateX(-180deg) translateZ(146px)\">К</i><i style=\"transform:rotateX(-210deg) translateZ(146px)\">О</i><i style=\"transform:rotateX(-240deg) translateZ(146px)\">Т</i><i style=\"transform:rotateX(-270deg) translateZ(146px)\">К</i><i style=\"transform:rotateX(-300deg) translateZ(146px)\">О</i><i style=\"transform:rotateX(-330deg) translateZ(146px)\">Т</i></div></div><div class=\"rl\"><div class=\"cy\" style=\"animation:dra2 18.9s infinite\"><i style=\"transform:rotateX(0deg) translateZ(146px)\">К</i><i style=\"transform:rotateX(-30deg) translateZ(146px)\">О</i><i style=\"transform:rotateX(-60deg) translateZ(146px)\">Т</i><i style=\"transform:rotateX(-90deg) translateZ(146px)\">К</i><i style=\"transform:rotateX(-120deg) translateZ(146px)\">О</i><i style=\"transform:rotateX(-150deg) translateZ(146px)\">Т</i><i style=\"transform:rotateX(-180deg) translateZ(146px)\">К</i><i style=\"transform:rotateX(-210deg) translateZ(146px)\">О</i><i style=\"transform:rotateX(-240deg) translateZ(146px)\">Т</i><i style=\"transform:rotateX(-270deg) translateZ(146px)\">К</i><i style=\"transform:rotateX(-300deg) translateZ(146px)\">О</i><i style=\"transform:rotateX(-330deg) translateZ(146px)\">Т</i></div></div></div></div>",
+         "px": 390
+        },
+        {
+         "tab": "2 · Список",
+         "show": "<style>@keyframes draw{0%,3.70%{background:#ffe066}4.10%,100%{background:transparent}}.draw{columns:3;font:600 18px/34px \"JetBrains Mono\",monospace}.draw span{display:block;border-radius:6px;padding:0 6px;animation:draw 18.9s infinite}</style><div class=\"draw\"><span style=\"animation-delay:0.00s\">1. ККК</span><span style=\"animation-delay:0.70s\">2. ККО</span><span style=\"animation-delay:1.40s\">3. ККТ</span><span style=\"animation-delay:2.10s\">4. КОК</span><span style=\"animation-delay:2.80s\">5. КОО</span><span style=\"animation-delay:3.50s\">6. КОТ</span><span style=\"animation-delay:4.20s\">7. КТК</span><span style=\"animation-delay:4.90s\">8. КТО</span><span style=\"animation-delay:5.60s\">9. КТТ</span><span style=\"animation-delay:6.30s\">10. ОКК</span><span style=\"animation-delay:7.00s\">11. ОКО</span><span style=\"animation-delay:7.70s\">12. ОКТ</span><span style=\"animation-delay:8.40s\">13. ООК</span><span style=\"animation-delay:9.10s\">14. ООО</span><span style=\"animation-delay:9.80s\">15. ООТ</span><span style=\"animation-delay:10.50s\">16. ОТК</span><span style=\"animation-delay:11.20s\">17. ОТО</span><span style=\"animation-delay:11.90s\">18. ОТТ</span><span style=\"animation-delay:12.60s\">19. ТКК</span><span style=\"animation-delay:13.30s\">20. ТКО</span><span style=\"animation-delay:14.00s\">21. ТКТ</span><span style=\"animation-delay:14.70s\">22. ТОК</span><span style=\"animation-delay:15.40s\">23. ТОО</span><span style=\"animation-delay:16.10s\">24. ТОТ</span><span style=\"animation-delay:16.80s\">25. ТТК</span><span style=\"animation-delay:17.50s\">26. ТТО</span><span style=\"animation-delay:18.20s\">27. ТТТ</span></div>"
+        }
+       ]
+      }
+     ],
+     "flow": [
+      "Барабаны объёмные, как в игровом автомате: грани уходят в тень, буква со щелчком встаёт в прорезь и чуть пружинит",
+      "Слово из прорези вылетает в список и получает номер",
+      "Первые 4 слова медленно, потом быстрее; при переходе на новую первую букву пауза и подсветка: «слова на К закончились»",
+      "В конце все 27 слов, три столбца: на К, на О, на Т"
+     ],
+     "learns": "Как выглядит весь список и почему последняя буква меняется чаще всех."
+    },
+    {
+     "kind": "watch",
+     "title": "Порядок букв уже есть в условии",
+     "lead": "Буквы в условии даны вперемешку: Т, О, К. Перебирать в уме алфавит не нужно: посмотрим на последнюю букву каждой строки в начале списка.",
+     "rows": [
+      {
+       "h": 190,
+       "cells": [
+        {
+         "tab": "1 · Условие",
+         "show": "Все трёхбуквенные слова, составленные из букв Т, О, К, записаны в алфавитном порядке и пронумерованы. Вот начало списка:<br><span class=\"m\">1. КК<mark>К</mark> &nbsp; 2. КК<mark>О</mark> &nbsp; 3. КК<mark>Т</mark> &nbsp; 4. КО<span style=\"background:#ffc9d4\">К</span> &nbsp; 5. КОО &nbsp; …</span>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "2 · Буквы по порядку",
+         "show": "<span style=\"display:inline-grid;place-items:center;min-width:60px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">К</span><span style=\"display:inline-grid;place-items:center;min-width:60px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">О</span><span style=\"display:inline-grid;place-items:center;min-width:60px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">Т</span><br><small>в строке 4 снова К: буквы закончились</small>",
+         "role": "key"
+        },
+        {
+         "tab": "3 · Список",
+         "show": "<div style=\"display:flex;gap:24px;align-items:center\"><style>@keyframes drb0{0.00%,31.67%{transform:rotateX(0deg)}32.89%{transform:rotateX(33deg)}33.33%,65.00%{transform:rotateX(30deg)}66.22%{transform:rotateX(63deg)}66.67%,98.33%{transform:rotateX(60deg)}99.56%{transform:rotateX(93deg)}100%{transform:rotateX(90deg)}}@keyframes drb1{0.00%,9.44%{transform:rotateX(0deg)}10.67%{transform:rotateX(33deg)}11.11%,20.56%{transform:rotateX(30deg)}21.78%{transform:rotateX(63deg)}22.22%,31.67%{transform:rotateX(60deg)}32.89%{transform:rotateX(93deg)}33.33%,42.78%{transform:rotateX(90deg)}44.00%{transform:rotateX(123deg)}44.44%,53.89%{transform:rotateX(120deg)}55.11%{transform:rotateX(153deg)}55.56%,65.00%{transform:rotateX(150deg)}66.22%{transform:rotateX(183deg)}66.67%,76.11%{transform:rotateX(180deg)}77.33%{transform:rotateX(213deg)}77.78%,87.22%{transform:rotateX(210deg)}88.44%{transform:rotateX(243deg)}88.89%,98.33%{transform:rotateX(240deg)}99.56%{transform:rotateX(273deg)}100%{transform:rotateX(270deg)}}@keyframes drb2{0.00%,2.04%{transform:rotateX(0deg)}3.26%{transform:rotateX(33deg)}3.70%,5.74%{transform:rotateX(30deg)}6.96%{transform:rotateX(63deg)}7.41%,9.44%{transform:rotateX(60deg)}10.67%{transform:rotateX(93deg)}11.11%,13.15%{transform:rotateX(90deg)}14.37%{transform:rotateX(123deg)}14.81%,16.85%{transform:rotateX(120deg)}18.07%{transform:rotateX(153deg)}18.52%,20.56%{transform:rotateX(150deg)}21.78%{transform:rotateX(183deg)}22.22%,24.26%{transform:rotateX(180deg)}25.48%{transform:rotateX(213deg)}25.93%,27.96%{transform:rotateX(210deg)}29.19%{transform:rotateX(243deg)}29.63%,31.67%{transform:rotateX(240deg)}32.89%{transform:rotateX(273deg)}33.33%,35.37%{transform:rotateX(270deg)}36.59%{transform:rotateX(303deg)}37.04%,39.07%{transform:rotateX(300deg)}40.30%{transform:rotateX(333deg)}40.74%,42.78%{transform:rotateX(330deg)}44.00%{transform:rotateX(363deg)}44.44%,46.48%{transform:rotateX(360deg)}47.70%{transform:rotateX(393deg)}48.15%,50.19%{transform:rotateX(390deg)}51.41%{transform:rotateX(423deg)}51.85%,53.89%{transform:rotateX(420deg)}55.11%{transform:rotateX(453deg)}55.56%,57.59%{transform:rotateX(450deg)}58.81%{transform:rotateX(483deg)}59.26%,61.30%{transform:rotateX(480deg)}62.52%{transform:rotateX(513deg)}62.96%,65.00%{transform:rotateX(510deg)}66.22%{transform:rotateX(543deg)}66.67%,68.70%{transform:rotateX(540deg)}69.93%{transform:rotateX(573deg)}70.37%,72.41%{transform:rotateX(570deg)}73.63%{transform:rotateX(603deg)}74.07%,76.11%{transform:rotateX(600deg)}77.33%{transform:rotateX(633deg)}77.78%,79.81%{transform:rotateX(630deg)}81.04%{transform:rotateX(663deg)}81.48%,83.52%{transform:rotateX(660deg)}84.74%{transform:rotateX(693deg)}85.19%,87.22%{transform:rotateX(690deg)}88.44%{transform:rotateX(723deg)}88.89%,90.93%{transform:rotateX(720deg)}92.15%{transform:rotateX(753deg)}92.59%,94.63%{transform:rotateX(750deg)}95.85%{transform:rotateX(783deg)}96.30%,98.33%{transform:rotateX(780deg)}99.56%{transform:rotateX(813deg)}100%{transform:rotateX(810deg)}}.drb{display:inline-flex;gap:8px;padding:12px;border-radius:18px;border:2px solid var(--ink);background:linear-gradient(#3a4257,#141a2a 50%,#3a4257);box-shadow:5px 5px 0 var(--blue);position:relative}.drb .rl{width:62px;height:110px;overflow:hidden;border-radius:12px;background:#fff;position:relative;perspective:520px}.drb .rl::after{content:\"\";position:absolute;inset:0;background:linear-gradient(rgba(10,14,28,.78),transparent 36%,transparent 64%,rgba(10,14,28,.78));}.drb .cy{position:absolute;left:0;top:50%;width:100%;height:0;transform-style:preserve-3d}.drb i{position:absolute;left:0;width:100%;height:58px;top:-29px;display:grid;place-items:center;font:700 32px Unbounded,Arial,sans-serif;background:linear-gradient(#fff8dc,#ffe066);color:var(--ink);border-block:2px solid #e0a800;box-sizing:border-box;backface-visibility:hidden}.drb::before,.drb::after{content:\"\";position:absolute;top:50%;margin-top:-9px;border:9px solid transparent;z-index:2}.drb::before{left:-2px;border-left-color:#ee2b54}.drb::after{right:-2px;border-right-color:#ee2b54}@media (prefers-reduced-motion:reduce){.drb .cy{animation:none!important}}</style><div class=\"drb\"><div class=\"rl\"><div class=\"cy\" style=\"animation:drb0 18.9s infinite\"><i style=\"transform:rotateX(0deg) translateZ(108px)\">К</i><i style=\"transform:rotateX(-30deg) translateZ(108px)\">О</i><i style=\"transform:rotateX(-60deg) translateZ(108px)\">Т</i><i style=\"transform:rotateX(-90deg) translateZ(108px)\">К</i><i style=\"transform:rotateX(-120deg) translateZ(108px)\">О</i><i style=\"transform:rotateX(-150deg) translateZ(108px)\">Т</i><i style=\"transform:rotateX(-180deg) translateZ(108px)\">К</i><i style=\"transform:rotateX(-210deg) translateZ(108px)\">О</i><i style=\"transform:rotateX(-240deg) translateZ(108px)\">Т</i><i style=\"transform:rotateX(-270deg) translateZ(108px)\">К</i><i style=\"transform:rotateX(-300deg) translateZ(108px)\">О</i><i style=\"transform:rotateX(-330deg) translateZ(108px)\">Т</i></div></div><div class=\"rl\"><div class=\"cy\" style=\"animation:drb1 18.9s infinite\"><i style=\"transform:rotateX(0deg) translateZ(108px)\">К</i><i style=\"transform:rotateX(-30deg) translateZ(108px)\">О</i><i style=\"transform:rotateX(-60deg) translateZ(108px)\">Т</i><i style=\"transform:rotateX(-90deg) translateZ(108px)\">К</i><i style=\"transform:rotateX(-120deg) translateZ(108px)\">О</i><i style=\"transform:rotateX(-150deg) translateZ(108px)\">Т</i><i style=\"transform:rotateX(-180deg) translateZ(108px)\">К</i><i style=\"transform:rotateX(-210deg) translateZ(108px)\">О</i><i style=\"transform:rotateX(-240deg) translateZ(108px)\">Т</i><i style=\"transform:rotateX(-270deg) translateZ(108px)\">К</i><i style=\"transform:rotateX(-300deg) translateZ(108px)\">О</i><i style=\"transform:rotateX(-330deg) translateZ(108px)\">Т</i></div></div><div class=\"rl\"><div class=\"cy\" style=\"animation:drb2 18.9s infinite\"><i style=\"transform:rotateX(0deg) translateZ(108px)\">К</i><i style=\"transform:rotateX(-30deg) translateZ(108px)\">О</i><i style=\"transform:rotateX(-60deg) translateZ(108px)\">Т</i><i style=\"transform:rotateX(-90deg) translateZ(108px)\">К</i><i style=\"transform:rotateX(-120deg) translateZ(108px)\">О</i><i style=\"transform:rotateX(-150deg) translateZ(108px)\">Т</i><i style=\"transform:rotateX(-180deg) translateZ(108px)\">К</i><i style=\"transform:rotateX(-210deg) translateZ(108px)\">О</i><i style=\"transform:rotateX(-240deg) translateZ(108px)\">Т</i><i style=\"transform:rotateX(-270deg) translateZ(108px)\">К</i><i style=\"transform:rotateX(-300deg) translateZ(108px)\">О</i><i style=\"transform:rotateX(-330deg) translateZ(108px)\">Т</i></div></div></div><span class=\"m\">1. ККК<br>2. ККО<br>3. ККТ<br>…</span></div>"
+        }
+       ]
+      }
+     ],
+     "flow": [
+      "В строке 1 загорается последняя буква К, загорается первое место в рамке 2, пауза, К перелетает туда",
+      "Так же О из строки 2 и Т из строки 3",
+      "В строке 4 последняя буква снова К: она вспыхивает красным, подпись «К уже была, значит, все буквы нашли»",
+      "Буквы из рамки 2 садятся на грани барабанов, барабаны выдают список в этом порядке"
+     ],
+     "learns": "Как быстро узнать порядок букв: последние буквы первых строк списка."
+    },
+    {
+     "kind": "dnd",
+     "title": "Ловушка: букв больше, чем строк",
+     "clicks": 7,
+     "lead": "В этом условии 6 букв, а в начале списка показано только 5 строк. Хватит ли последних букв этих строк?",
+     "rows": [
+      {
+       "h": 190,
+       "cells": [
+        {
+         "tab": "1 · Условие",
+         "show": "Все четырёхбуквенные слова, составленные из букв С, У, М, Г, А, Н, записаны в алфавитном порядке и пронумерованы. Вот начало списка:<br><span class=\"m\">1. ААА<mark>А</mark> &nbsp; 2. ААА<mark>Г</mark> &nbsp; 3. ААА<mark>М</mark> &nbsp; 4. ААА<mark>Н</mark> &nbsp; 5. ААА<mark>С</mark> &nbsp; …</span>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "2 · Буквы по порядку",
+         "show": "<span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">А</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">Г</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">М</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">Н</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">С</span><span style=\"display:inline-grid;min-width:46px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span><br><br><span style=\"display:inline-block;border:2px solid var(--ink);border-radius:10px;background:var(--blue);color:#fff;font-weight:700;padding:4px 14px;font-size:18px\">Это все буквы</span>",
+         "act": true,
+         "role": "key",
+         "w": 3
+        },
+        {
+         "tab": "3 · Проверка",
+         "show": "букв в условии: 6<br>букв в рамке: 5",
+         "role": "warn",
+         "w": 2
+        }
+       ]
+      }
+     ],
+     "task": "Перетащите буквы из условия в рамку 2 по порядку. Когда соберёте все, нажмите «Это все буквы».",
+     "wrong": "Если нажать при пяти буквах, буквы условия гаснут по одной, когда находят себя в рамке 2. Остаётся красная У: «Буквы У в начале списка не видно, строк не хватило. Без неё список будет неверным».",
+     "flow": [
+      "После верного ответа: «Строки идут по алфавиту, поэтому не хватает самых последних букв. Допишите их в конец и пересчитайте»"
+     ],
+     "learns": "Всегда сверять число букв с условием: строк в начале списка может не хватить."
+    },
+    {
+     "kind": "review",
+     "title": "Итоги",
+     "questions": [
+      {
+       "tile": "Сколько слов",
+       "q": "Буквы А, Б, В, Г, слова из двух букв. Как посчитать, сколько их?",
+       "opts": [
+        "4 + 4",
+        "2 · 2 · 2 · 2",
+        "4 · 4"
+       ],
+       "ok": 2,
+       "why": "мест два, на каждом 4 варианта"
+      },
+      {
+       "tile": "Словарный порядок",
+       "q": "Какое слово в списке раньше, ТКК или ОТТ?",
+       "opts": [
+        "ТКК, потому что К раньше Т",
+        "ОТТ, потому что О раньше Т"
+       ],
+       "ok": 1,
+       "why": "сначала сравниваем первые буквы"
+      },
+      {
+       "tile": "Порядок букв",
+       "q": "В условии 6 букв, а строк в начале списка 5. Как узнать порядок всех букв?",
+       "opts": [
+        "взять последние буквы пяти строк",
+        "взять последние буквы строк и дописать в конец ту, которой не хватает",
+        "взять буквы в том порядке, в каком они даны в условии"
+       ],
+       "ok": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "8a1-num",
+   "level": 1,
+   "before": "8.а.1.4 (номер слова вручную)",
+   "title": "Как найти номер слова, не выписывая весь список?",
+   "idea": "Слово - это число: вместо букв цифры, а основание системы счисления равно числу букв. Переводим в десятичную и прибавляем 1.",
+   "tags": [
+    "Номер конкретного слова в списке"
+   ],
+   "example": "слова из Т, О, К: ТОК -> 210 в троичной -> 21 -> номер 22",
+   "new": [
+    {
+     "name": "троичная система",
+     "says": "счёт, в котором только три цифры: 0, 1, 2"
+    },
+    {
+     "name": "основание",
+     "says": "сколько цифр есть для счёта; здесь оно равно числу букв"
+    },
+    {
+     "name": "номер",
+     "says": "число + 1, потому что список начинается с 1, а счёт с 0"
+    }
+   ],
+   "slides": [
+    {
+     "kind": "overview",
+     "title": "Как найти номер слова, не выписывая весь список?",
+     "exam": "Все трёхбуквенные слова, составленные из букв Т, О, К, записаны в алфавитном порядке и пронумерованы. Вот начало списка:<br>1. ККК &nbsp; 2. ККО &nbsp; 3. ККТ &nbsp; 4. КОК &nbsp; 5. КОО &nbsp; …<br><mark>Под каким номером идёт слово ТОК?</mark>",
+     "rows": [
+      {
+       "h": 200,
+       "cells": [
+        {
+         "tab": "Условие ЕГЭ",
+         "show": "Все трёхбуквенные слова, составленные из букв Т, О, К, записаны в алфавитном порядке и пронумерованы. Вот начало списка:<br>1. ККК &nbsp; 2. ККО &nbsp; 3. ККТ &nbsp; 4. КОК &nbsp; 5. КОО &nbsp; …<br><mark>Под каким номером идёт слово ТОК?</mark>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "1 · Слово - это число",
+         "show": "<pre style=\"all:unset;display:block;white-space:pre;font:600 24px/1.55 'JetBrains Mono',monospace;color:var(--ink)\">Т О К\n2 1 0</pre>"
+        },
+        {
+         "tab": "2 · Переводим",
+         "show": "<pre style=\"all:unset;display:block;white-space:pre;font:600 19px/1.55 'JetBrains Mono',monospace;color:var(--ink)\">2·9 + 1·3 + 0·1 = 21</pre>"
+        },
+        {
+         "tab": "3 · Номер",
+         "show": "<pre style=\"all:unset;display:block;white-space:pre;font:600 24px/1.55 'JetBrains Mono',monospace;color:var(--ink)\">21 + 1 = 22</pre>"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "watch",
+     "title": "Зачем считать номер",
+     "lead": "Чтобы дойти до слова ТОК, нужно выписать 22 строки. А если букв 5 и в слове 5 мест, слов уже 5 · 5 · 5 · 5 · 5 = 3125. Столько не выпишешь, нужен расчёт.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Слова из Т, О, К",
+         "show": "1. ККК<br>2. ККО<br>3. ККТ<br>…<br><b>22. ТОК</b>"
+        },
+        {
+         "tab": "2 · Слова из А, Б, В, Г, Д",
+         "show": "1. ААААА<br>2. ААААБ<br>…<br><b>1876. ГАААА</b><br>…<br>3125. ДДДДД",
+         "role": "bad"
+        }
+       ]
+      }
+     ],
+     "flow": [
+      "Левый список спокойно прокручивается до ТОК",
+      "Правый разгоняется и мелькает, счётчик строк бежит до 3125"
+     ],
+     "learns": "Зачем нужен способ найти номер без списка."
+    },
+    {
+     "kind": "dnd",
+     "title": "Заменим буквы цифрами",
+     "clicks": 3,
+     "lead": "Буквы идут по порядку: К, О, Т. Цифры тоже идут по порядку: 0, 1, 2. Заменим каждую букву цифрой и посмотрим, что станет со списком.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Замена",
+         "show": "<span style=\"display:inline-grid;place-items:center;min-width:60px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">К</span><span style=\"display:inline-grid;place-items:center;min-width:60px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">О</span><span style=\"display:inline-grid;place-items:center;min-width:60px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#ffe066;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">Т</span><br><span style=\"display:inline-grid;min-width:60px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span><span style=\"display:inline-grid;min-width:60px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span><span style=\"display:inline-grid;min-width:60px;height:46px;border:2px dashed var(--blue);border-radius:10px;background:#fff;margin:2px 6px 2px 0;vertical-align:middle\"></span><br><br>цифры: <span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">2</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">0</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">1</span>",
+         "act": true,
+         "role": "key"
+        },
+        {
+         "tab": "2 · Список",
+         "show": "<pre style=\"all:unset;display:block;white-space:pre;font:600 24px/1.55 'JetBrains Mono',monospace;color:var(--ink)\">1. ККК   000\n2. ККО   001\n3. ККТ   002\n4. КОК   010\n5. КОО   011\n6. КОТ   012\n7. КТК   020</pre>"
+        }
+       ]
+      }
+     ],
+     "task": "Перетащите цифры под буквы: самой первой букве самую маленькую цифру, и дальше по порядку.",
+     "flow": [
+      "После третьей цифры буквы в списке по столбцам переворачиваются и становятся цифрами"
+     ],
+     "wrong": "Цифра возвращается: «К идёт первой, ей достаётся самая маленькая цифра».",
+     "learns": "Любое слово можно записать цифрами."
+    },
+    {
+     "kind": "toggle",
+     "title": "Получился обычный счёт",
+     "clicks": 4,
+     "lead": "Мы привыкли к десяти цифрам: после 09 идёт 10, девятка сбрасывается в 0, а слева прибавляется 1. Здесь цифр только три, это <b>троичная система счисления</b>: сбрасывается уже двойка.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Цифры 0…9",
+         "show": "<div style=\"display:grid;place-items:center;gap:14px\"><style>@keyframes drd0{0.00%,9.55%{transform:rotateX(0deg)}9.88%{transform:rotateX(21deg)}10.00%,19.55%{transform:rotateX(18deg)}19.88%{transform:rotateX(39deg)}20.00%,29.55%{transform:rotateX(36deg)}29.88%{transform:rotateX(57deg)}30.00%,39.55%{transform:rotateX(54deg)}39.88%{transform:rotateX(75deg)}40.00%,49.55%{transform:rotateX(72deg)}49.88%{transform:rotateX(93deg)}50.00%,59.55%{transform:rotateX(90deg)}59.88%{transform:rotateX(111deg)}60.00%,69.55%{transform:rotateX(108deg)}69.88%{transform:rotateX(129deg)}70.00%,79.55%{transform:rotateX(126deg)}79.88%{transform:rotateX(147deg)}80.00%,89.55%{transform:rotateX(144deg)}89.88%{transform:rotateX(165deg)}90.00%,99.55%{transform:rotateX(162deg)}99.88%{transform:rotateX(183deg)}100%{transform:rotateX(180deg)}}@keyframes drd1{0.00%,0.55%{transform:rotateX(0deg)}0.88%{transform:rotateX(21deg)}1.00%,1.55%{transform:rotateX(18deg)}1.88%{transform:rotateX(39deg)}2.00%,2.55%{transform:rotateX(36deg)}2.88%{transform:rotateX(57deg)}3.00%,3.55%{transform:rotateX(54deg)}3.88%{transform:rotateX(75deg)}4.00%,4.55%{transform:rotateX(72deg)}4.88%{transform:rotateX(93deg)}5.00%,5.55%{transform:rotateX(90deg)}5.88%{transform:rotateX(111deg)}6.00%,6.55%{transform:rotateX(108deg)}6.88%{transform:rotateX(129deg)}7.00%,7.55%{transform:rotateX(126deg)}7.88%{transform:rotateX(147deg)}8.00%,8.55%{transform:rotateX(144deg)}8.88%{transform:rotateX(165deg)}9.00%,9.55%{transform:rotateX(162deg)}9.88%{transform:rotateX(183deg)}10.00%,10.55%{transform:rotateX(180deg)}10.88%{transform:rotateX(201deg)}11.00%,11.55%{transform:rotateX(198deg)}11.88%{transform:rotateX(219deg)}12.00%,12.55%{transform:rotateX(216deg)}12.88%{transform:rotateX(237deg)}13.00%,13.55%{transform:rotateX(234deg)}13.88%{transform:rotateX(255deg)}14.00%,14.55%{transform:rotateX(252deg)}14.88%{transform:rotateX(273deg)}15.00%,15.55%{transform:rotateX(270deg)}15.88%{transform:rotateX(291deg)}16.00%,16.55%{transform:rotateX(288deg)}16.88%{transform:rotateX(309deg)}17.00%,17.55%{transform:rotateX(306deg)}17.88%{transform:rotateX(327deg)}18.00%,18.55%{transform:rotateX(324deg)}18.88%{transform:rotateX(345deg)}19.00%,19.55%{transform:rotateX(342deg)}19.88%{transform:rotateX(363deg)}20.00%,20.55%{transform:rotateX(360deg)}20.88%{transform:rotateX(381deg)}21.00%,21.55%{transform:rotateX(378deg)}21.88%{transform:rotateX(399deg)}22.00%,22.55%{transform:rotateX(396deg)}22.88%{transform:rotateX(417deg)}23.00%,23.55%{transform:rotateX(414deg)}23.88%{transform:rotateX(435deg)}24.00%,24.55%{transform:rotateX(432deg)}24.88%{transform:rotateX(453deg)}25.00%,25.55%{transform:rotateX(450deg)}25.88%{transform:rotateX(471deg)}26.00%,26.55%{transform:rotateX(468deg)}26.88%{transform:rotateX(489deg)}27.00%,27.55%{transform:rotateX(486deg)}27.88%{transform:rotateX(507deg)}28.00%,28.55%{transform:rotateX(504deg)}28.88%{transform:rotateX(525deg)}29.00%,29.55%{transform:rotateX(522deg)}29.88%{transform:rotateX(543deg)}30.00%,30.55%{transform:rotateX(540deg)}30.88%{transform:rotateX(561deg)}31.00%,31.55%{transform:rotateX(558deg)}31.88%{transform:rotateX(579deg)}32.00%,32.55%{transform:rotateX(576deg)}32.88%{transform:rotateX(597deg)}33.00%,33.55%{transform:rotateX(594deg)}33.88%{transform:rotateX(615deg)}34.00%,34.55%{transform:rotateX(612deg)}34.88%{transform:rotateX(633deg)}35.00%,35.55%{transform:rotateX(630deg)}35.88%{transform:rotateX(651deg)}36.00%,36.55%{transform:rotateX(648deg)}36.88%{transform:rotateX(669deg)}37.00%,37.55%{transform:rotateX(666deg)}37.88%{transform:rotateX(687deg)}38.00%,38.55%{transform:rotateX(684deg)}38.88%{transform:rotateX(705deg)}39.00%,39.55%{transform:rotateX(702deg)}39.88%{transform:rotateX(723deg)}40.00%,40.55%{transform:rotateX(720deg)}40.88%{transform:rotateX(741deg)}41.00%,41.55%{transform:rotateX(738deg)}41.88%{transform:rotateX(759deg)}42.00%,42.55%{transform:rotateX(756deg)}42.88%{transform:rotateX(777deg)}43.00%,43.55%{transform:rotateX(774deg)}43.88%{transform:rotateX(795deg)}44.00%,44.55%{transform:rotateX(792deg)}44.88%{transform:rotateX(813deg)}45.00%,45.55%{transform:rotateX(810deg)}45.88%{transform:rotateX(831deg)}46.00%,46.55%{transform:rotateX(828deg)}46.88%{transform:rotateX(849deg)}47.00%,47.55%{transform:rotateX(846deg)}47.88%{transform:rotateX(867deg)}48.00%,48.55%{transform:rotateX(864deg)}48.88%{transform:rotateX(885deg)}49.00%,49.55%{transform:rotateX(882deg)}49.88%{transform:rotateX(903deg)}50.00%,50.55%{transform:rotateX(900deg)}50.88%{transform:rotateX(921deg)}51.00%,51.55%{transform:rotateX(918deg)}51.88%{transform:rotateX(939deg)}52.00%,52.55%{transform:rotateX(936deg)}52.88%{transform:rotateX(957deg)}53.00%,53.55%{transform:rotateX(954deg)}53.88%{transform:rotateX(975deg)}54.00%,54.55%{transform:rotateX(972deg)}54.88%{transform:rotateX(993deg)}55.00%,55.55%{transform:rotateX(990deg)}55.88%{transform:rotateX(1011deg)}56.00%,56.55%{transform:rotateX(1008deg)}56.88%{transform:rotateX(1029deg)}57.00%,57.55%{transform:rotateX(1026deg)}57.88%{transform:rotateX(1047deg)}58.00%,58.55%{transform:rotateX(1044deg)}58.88%{transform:rotateX(1065deg)}59.00%,59.55%{transform:rotateX(1062deg)}59.88%{transform:rotateX(1083deg)}60.00%,60.55%{transform:rotateX(1080deg)}60.88%{transform:rotateX(1101deg)}61.00%,61.55%{transform:rotateX(1098deg)}61.88%{transform:rotateX(1119deg)}62.00%,62.55%{transform:rotateX(1116deg)}62.88%{transform:rotateX(1137deg)}63.00%,63.55%{transform:rotateX(1134deg)}63.88%{transform:rotateX(1155deg)}64.00%,64.55%{transform:rotateX(1152deg)}64.88%{transform:rotateX(1173deg)}65.00%,65.55%{transform:rotateX(1170deg)}65.88%{transform:rotateX(1191deg)}66.00%,66.55%{transform:rotateX(1188deg)}66.88%{transform:rotateX(1209deg)}67.00%,67.55%{transform:rotateX(1206deg)}67.88%{transform:rotateX(1227deg)}68.00%,68.55%{transform:rotateX(1224deg)}68.88%{transform:rotateX(1245deg)}69.00%,69.55%{transform:rotateX(1242deg)}69.88%{transform:rotateX(1263deg)}70.00%,70.55%{transform:rotateX(1260deg)}70.88%{transform:rotateX(1281deg)}71.00%,71.55%{transform:rotateX(1278deg)}71.88%{transform:rotateX(1299deg)}72.00%,72.55%{transform:rotateX(1296deg)}72.88%{transform:rotateX(1317deg)}73.00%,73.55%{transform:rotateX(1314deg)}73.88%{transform:rotateX(1335deg)}74.00%,74.55%{transform:rotateX(1332deg)}74.88%{transform:rotateX(1353deg)}75.00%,75.55%{transform:rotateX(1350deg)}75.88%{transform:rotateX(1371deg)}76.00%,76.55%{transform:rotateX(1368deg)}76.88%{transform:rotateX(1389deg)}77.00%,77.55%{transform:rotateX(1386deg)}77.88%{transform:rotateX(1407deg)}78.00%,78.55%{transform:rotateX(1404deg)}78.88%{transform:rotateX(1425deg)}79.00%,79.55%{transform:rotateX(1422deg)}79.88%{transform:rotateX(1443deg)}80.00%,80.55%{transform:rotateX(1440deg)}80.88%{transform:rotateX(1461deg)}81.00%,81.55%{transform:rotateX(1458deg)}81.88%{transform:rotateX(1479deg)}82.00%,82.55%{transform:rotateX(1476deg)}82.88%{transform:rotateX(1497deg)}83.00%,83.55%{transform:rotateX(1494deg)}83.88%{transform:rotateX(1515deg)}84.00%,84.55%{transform:rotateX(1512deg)}84.88%{transform:rotateX(1533deg)}85.00%,85.55%{transform:rotateX(1530deg)}85.88%{transform:rotateX(1551deg)}86.00%,86.55%{transform:rotateX(1548deg)}86.88%{transform:rotateX(1569deg)}87.00%,87.55%{transform:rotateX(1566deg)}87.88%{transform:rotateX(1587deg)}88.00%,88.55%{transform:rotateX(1584deg)}88.88%{transform:rotateX(1605deg)}89.00%,89.55%{transform:rotateX(1602deg)}89.88%{transform:rotateX(1623deg)}90.00%,90.55%{transform:rotateX(1620deg)}90.88%{transform:rotateX(1641deg)}91.00%,91.55%{transform:rotateX(1638deg)}91.88%{transform:rotateX(1659deg)}92.00%,92.55%{transform:rotateX(1656deg)}92.88%{transform:rotateX(1677deg)}93.00%,93.55%{transform:rotateX(1674deg)}93.88%{transform:rotateX(1695deg)}94.00%,94.55%{transform:rotateX(1692deg)}94.88%{transform:rotateX(1713deg)}95.00%,95.55%{transform:rotateX(1710deg)}95.88%{transform:rotateX(1731deg)}96.00%,96.55%{transform:rotateX(1728deg)}96.88%{transform:rotateX(1749deg)}97.00%,97.55%{transform:rotateX(1746deg)}97.88%{transform:rotateX(1767deg)}98.00%,98.55%{transform:rotateX(1764deg)}98.88%{transform:rotateX(1785deg)}99.00%,99.55%{transform:rotateX(1782deg)}99.88%{transform:rotateX(1803deg)}100%{transform:rotateX(1800deg)}}.drd{display:inline-flex;gap:8px;padding:12px;border-radius:18px;border:2px solid var(--ink);background:linear-gradient(#3a4257,#141a2a 50%,#3a4257);box-shadow:5px 5px 0 var(--blue);position:relative}.drd .rl{width:64px;height:114px;overflow:hidden;border-radius:12px;background:#fff;position:relative;perspective:520px}.drd .rl::after{content:\"\";position:absolute;inset:0;background:linear-gradient(rgba(10,14,28,.78),transparent 36%,transparent 64%,rgba(10,14,28,.78));}.drd .cy{position:absolute;left:0;top:50%;width:100%;height:0;transform-style:preserve-3d}.drd i{position:absolute;left:0;width:100%;height:60px;top:-30px;display:grid;place-items:center;font:700 33px Unbounded,Arial,sans-serif;background:linear-gradient(#fff8dc,#ffe066);color:var(--ink);border-block:2px solid #e0a800;box-sizing:border-box;backface-visibility:hidden}.drd::before,.drd::after{content:\"\";position:absolute;top:50%;margin-top:-9px;border:9px solid transparent;z-index:2}.drd::before{left:-2px;border-left-color:#ee2b54}.drd::after{right:-2px;border-right-color:#ee2b54}@media (prefers-reduced-motion:reduce){.drd .cy{animation:none!important}}</style><div class=\"drd\"><div class=\"rl\"><div class=\"cy\" style=\"animation:drd0 50.0s infinite\"><i style=\"transform:rotateX(0deg) translateZ(189px)\">0</i><i style=\"transform:rotateX(-18deg) translateZ(189px)\">1</i><i style=\"transform:rotateX(-36deg) translateZ(189px)\">2</i><i style=\"transform:rotateX(-54deg) translateZ(189px)\">3</i><i style=\"transform:rotateX(-72deg) translateZ(189px)\">4</i><i style=\"transform:rotateX(-90deg) translateZ(189px)\">5</i><i style=\"transform:rotateX(-108deg) translateZ(189px)\">6</i><i style=\"transform:rotateX(-126deg) translateZ(189px)\">7</i><i style=\"transform:rotateX(-144deg) translateZ(189px)\">8</i><i style=\"transform:rotateX(-162deg) translateZ(189px)\">9</i><i style=\"transform:rotateX(-180deg) translateZ(189px)\">0</i><i style=\"transform:rotateX(-198deg) translateZ(189px)\">1</i><i style=\"transform:rotateX(-216deg) translateZ(189px)\">2</i><i style=\"transform:rotateX(-234deg) translateZ(189px)\">3</i><i style=\"transform:rotateX(-252deg) translateZ(189px)\">4</i><i style=\"transform:rotateX(-270deg) translateZ(189px)\">5</i><i style=\"transform:rotateX(-288deg) translateZ(189px)\">6</i><i style=\"transform:rotateX(-306deg) translateZ(189px)\">7</i><i style=\"transform:rotateX(-324deg) translateZ(189px)\">8</i><i style=\"transform:rotateX(-342deg) translateZ(189px)\">9</i></div></div><div class=\"rl\"><div class=\"cy\" style=\"animation:drd1 50.0s infinite\"><i style=\"transform:rotateX(0deg) translateZ(189px)\">0</i><i style=\"transform:rotateX(-18deg) translateZ(189px)\">1</i><i style=\"transform:rotateX(-36deg) translateZ(189px)\">2</i><i style=\"transform:rotateX(-54deg) translateZ(189px)\">3</i><i style=\"transform:rotateX(-72deg) translateZ(189px)\">4</i><i style=\"transform:rotateX(-90deg) translateZ(189px)\">5</i><i style=\"transform:rotateX(-108deg) translateZ(189px)\">6</i><i style=\"transform:rotateX(-126deg) translateZ(189px)\">7</i><i style=\"transform:rotateX(-144deg) translateZ(189px)\">8</i><i style=\"transform:rotateX(-162deg) translateZ(189px)\">9</i><i style=\"transform:rotateX(-180deg) translateZ(189px)\">0</i><i style=\"transform:rotateX(-198deg) translateZ(189px)\">1</i><i style=\"transform:rotateX(-216deg) translateZ(189px)\">2</i><i style=\"transform:rotateX(-234deg) translateZ(189px)\">3</i><i style=\"transform:rotateX(-252deg) translateZ(189px)\">4</i><i style=\"transform:rotateX(-270deg) translateZ(189px)\">5</i><i style=\"transform:rotateX(-288deg) translateZ(189px)\">6</i><i style=\"transform:rotateX(-306deg) translateZ(189px)\">7</i><i style=\"transform:rotateX(-324deg) translateZ(189px)\">8</i><i style=\"transform:rotateX(-342deg) translateZ(189px)\">9</i></div></div></div><span class=\"m\">09 → 10</span></div>",
+         "w": 2
+        },
+        {
+         "tab": "2 · Цифры 0, 1, 2",
+         "show": "<div style=\"display:grid;place-items:center;gap:14px\"><style>@keyframes drc0{0.00%,31.67%{transform:rotateX(0deg)}32.89%{transform:rotateX(33deg)}33.33%,65.00%{transform:rotateX(30deg)}66.22%{transform:rotateX(63deg)}66.67%,98.33%{transform:rotateX(60deg)}99.56%{transform:rotateX(93deg)}100%{transform:rotateX(90deg)}}@keyframes drc1{0.00%,9.44%{transform:rotateX(0deg)}10.67%{transform:rotateX(33deg)}11.11%,20.56%{transform:rotateX(30deg)}21.78%{transform:rotateX(63deg)}22.22%,31.67%{transform:rotateX(60deg)}32.89%{transform:rotateX(93deg)}33.33%,42.78%{transform:rotateX(90deg)}44.00%{transform:rotateX(123deg)}44.44%,53.89%{transform:rotateX(120deg)}55.11%{transform:rotateX(153deg)}55.56%,65.00%{transform:rotateX(150deg)}66.22%{transform:rotateX(183deg)}66.67%,76.11%{transform:rotateX(180deg)}77.33%{transform:rotateX(213deg)}77.78%,87.22%{transform:rotateX(210deg)}88.44%{transform:rotateX(243deg)}88.89%,98.33%{transform:rotateX(240deg)}99.56%{transform:rotateX(273deg)}100%{transform:rotateX(270deg)}}@keyframes drc2{0.00%,2.04%{transform:rotateX(0deg)}3.26%{transform:rotateX(33deg)}3.70%,5.74%{transform:rotateX(30deg)}6.96%{transform:rotateX(63deg)}7.41%,9.44%{transform:rotateX(60deg)}10.67%{transform:rotateX(93deg)}11.11%,13.15%{transform:rotateX(90deg)}14.37%{transform:rotateX(123deg)}14.81%,16.85%{transform:rotateX(120deg)}18.07%{transform:rotateX(153deg)}18.52%,20.56%{transform:rotateX(150deg)}21.78%{transform:rotateX(183deg)}22.22%,24.26%{transform:rotateX(180deg)}25.48%{transform:rotateX(213deg)}25.93%,27.96%{transform:rotateX(210deg)}29.19%{transform:rotateX(243deg)}29.63%,31.67%{transform:rotateX(240deg)}32.89%{transform:rotateX(273deg)}33.33%,35.37%{transform:rotateX(270deg)}36.59%{transform:rotateX(303deg)}37.04%,39.07%{transform:rotateX(300deg)}40.30%{transform:rotateX(333deg)}40.74%,42.78%{transform:rotateX(330deg)}44.00%{transform:rotateX(363deg)}44.44%,46.48%{transform:rotateX(360deg)}47.70%{transform:rotateX(393deg)}48.15%,50.19%{transform:rotateX(390deg)}51.41%{transform:rotateX(423deg)}51.85%,53.89%{transform:rotateX(420deg)}55.11%{transform:rotateX(453deg)}55.56%,57.59%{transform:rotateX(450deg)}58.81%{transform:rotateX(483deg)}59.26%,61.30%{transform:rotateX(480deg)}62.52%{transform:rotateX(513deg)}62.96%,65.00%{transform:rotateX(510deg)}66.22%{transform:rotateX(543deg)}66.67%,68.70%{transform:rotateX(540deg)}69.93%{transform:rotateX(573deg)}70.37%,72.41%{transform:rotateX(570deg)}73.63%{transform:rotateX(603deg)}74.07%,76.11%{transform:rotateX(600deg)}77.33%{transform:rotateX(633deg)}77.78%,79.81%{transform:rotateX(630deg)}81.04%{transform:rotateX(663deg)}81.48%,83.52%{transform:rotateX(660deg)}84.74%{transform:rotateX(693deg)}85.19%,87.22%{transform:rotateX(690deg)}88.44%{transform:rotateX(723deg)}88.89%,90.93%{transform:rotateX(720deg)}92.15%{transform:rotateX(753deg)}92.59%,94.63%{transform:rotateX(750deg)}95.85%{transform:rotateX(783deg)}96.30%,98.33%{transform:rotateX(780deg)}99.56%{transform:rotateX(813deg)}100%{transform:rotateX(810deg)}}.drc{display:inline-flex;gap:8px;padding:12px;border-radius:18px;border:2px solid var(--ink);background:linear-gradient(#3a4257,#141a2a 50%,#3a4257);box-shadow:5px 5px 0 var(--blue);position:relative}.drc .rl{width:64px;height:114px;overflow:hidden;border-radius:12px;background:#fff;position:relative;perspective:520px}.drc .rl::after{content:\"\";position:absolute;inset:0;background:linear-gradient(rgba(10,14,28,.78),transparent 36%,transparent 64%,rgba(10,14,28,.78));}.drc .cy{position:absolute;left:0;top:50%;width:100%;height:0;transform-style:preserve-3d}.drc i{position:absolute;left:0;width:100%;height:60px;top:-30px;display:grid;place-items:center;font:700 33px Unbounded,Arial,sans-serif;background:linear-gradient(#fff8dc,#ffe066);color:var(--ink);border-block:2px solid #e0a800;box-sizing:border-box;backface-visibility:hidden}.drc::before,.drc::after{content:\"\";position:absolute;top:50%;margin-top:-9px;border:9px solid transparent;z-index:2}.drc::before{left:-2px;border-left-color:#ee2b54}.drc::after{right:-2px;border-right-color:#ee2b54}@media (prefers-reduced-motion:reduce){.drc .cy{animation:none!important}}</style><div class=\"drc\"><div class=\"rl\"><div class=\"cy\" style=\"animation:drc0 18.9s infinite\"><i style=\"transform:rotateX(0deg) translateZ(112px)\">0</i><i style=\"transform:rotateX(-30deg) translateZ(112px)\">1</i><i style=\"transform:rotateX(-60deg) translateZ(112px)\">2</i><i style=\"transform:rotateX(-90deg) translateZ(112px)\">0</i><i style=\"transform:rotateX(-120deg) translateZ(112px)\">1</i><i style=\"transform:rotateX(-150deg) translateZ(112px)\">2</i><i style=\"transform:rotateX(-180deg) translateZ(112px)\">0</i><i style=\"transform:rotateX(-210deg) translateZ(112px)\">1</i><i style=\"transform:rotateX(-240deg) translateZ(112px)\">2</i><i style=\"transform:rotateX(-270deg) translateZ(112px)\">0</i><i style=\"transform:rotateX(-300deg) translateZ(112px)\">1</i><i style=\"transform:rotateX(-330deg) translateZ(112px)\">2</i></div></div><div class=\"rl\"><div class=\"cy\" style=\"animation:drc1 18.9s infinite\"><i style=\"transform:rotateX(0deg) translateZ(112px)\">0</i><i style=\"transform:rotateX(-30deg) translateZ(112px)\">1</i><i style=\"transform:rotateX(-60deg) translateZ(112px)\">2</i><i style=\"transform:rotateX(-90deg) translateZ(112px)\">0</i><i style=\"transform:rotateX(-120deg) translateZ(112px)\">1</i><i style=\"transform:rotateX(-150deg) translateZ(112px)\">2</i><i style=\"transform:rotateX(-180deg) translateZ(112px)\">0</i><i style=\"transform:rotateX(-210deg) translateZ(112px)\">1</i><i style=\"transform:rotateX(-240deg) translateZ(112px)\">2</i><i style=\"transform:rotateX(-270deg) translateZ(112px)\">0</i><i style=\"transform:rotateX(-300deg) translateZ(112px)\">1</i><i style=\"transform:rotateX(-330deg) translateZ(112px)\">2</i></div></div><div class=\"rl\"><div class=\"cy\" style=\"animation:drc2 18.9s infinite\"><i style=\"transform:rotateX(0deg) translateZ(112px)\">0</i><i style=\"transform:rotateX(-30deg) translateZ(112px)\">1</i><i style=\"transform:rotateX(-60deg) translateZ(112px)\">2</i><i style=\"transform:rotateX(-90deg) translateZ(112px)\">0</i><i style=\"transform:rotateX(-120deg) translateZ(112px)\">1</i><i style=\"transform:rotateX(-150deg) translateZ(112px)\">2</i><i style=\"transform:rotateX(-180deg) translateZ(112px)\">0</i><i style=\"transform:rotateX(-210deg) translateZ(112px)\">1</i><i style=\"transform:rotateX(-240deg) translateZ(112px)\">2</i><i style=\"transform:rotateX(-270deg) translateZ(112px)\">0</i><i style=\"transform:rotateX(-300deg) translateZ(112px)\">1</i><i style=\"transform:rotateX(-330deg) translateZ(112px)\">2</i></div></div></div><span class=\"m\">002 → 010</span><span style=\"display:inline-block;border:2px solid var(--ink);border-radius:10px;background:var(--blue);color:#fff;font-weight:700;padding:4px 14px;font-size:18px\">Проверить</span></div>",
+         "act": true,
+         "role": "key",
+         "w": 3
+        }
+       ]
+      }
+     ],
+     "task": "Сейчас на барабанах 022. Поверните их так, чтобы получилось следующее число, и нажмите «Проверить».",
+     "flow": [
+      "Сначала оба счётчика показывают сброс: 09 → 10 и 002 → 010",
+      "Потом троичные барабаны встают на 022, ученик крутит их сам"
+     ],
+     "wrong": "Барабаны возвращаются на 022 и медленно делают шаг: последняя 2 сбрасывается в 0, следующая 2 тоже, слева появляется 1. Получается 100.",
+     "learns": "Список слов - это счёт в системе, где цифр столько же, сколько букв."
+    },
+    {
+     "kind": "dnd",
+     "title": "Номер на единицу больше",
+     "clicks": 4,
+     "lead": "Переведём первые слова в обычные числа. Список слов начинается с номера 1, а счёт начинается с 0. Что это значит для номера?",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Список",
+         "show": "<pre style=\"all:unset;display:block;white-space:pre;font:600 21px/1.55 'JetBrains Mono',monospace;color:var(--ink)\">№   слово   троичное   обычное\n1   ККК     000        ▢\n2   ККО     001        ▢\n3   ККТ     002        ▢\n4   КОК     010        ▢</pre>",
+         "act": true,
+         "role": "key",
+         "w": 3
+        },
+        {
+         "tab": "2 · Обычные числа",
+         "show": "<span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">3</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">0</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">4</span><br><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">1</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">2</span><br><br><small>одно число лишнее</small>",
+         "px": 220
+        }
+       ]
+      }
+     ],
+     "task": "Перетащите обычные числа в последний столбец. Считайте строки с нуля.",
+     "flow": [
+      "Когда столбец заполнен, между обычным числом и номером в каждой строке появляется «+ 1»",
+      "Вывод: «номер = число + 1»"
+     ],
+     "wrong": "Число возвращается, рядом с троичным числом идёт счёт: 000 это ноль, 001 это один, 002 это два, 010 это три.",
+     "learns": "Номер слова = его число + 1."
+    },
+    {
+     "kind": "dnd",
+     "title": "Переводим число 210",
+     "clicks": 3,
+     "lead": "Слово ТОК - это 210 в троичной системе. Чтобы узнать обычное число, посчитаем, сколько слов стоит в списке перед ТОК.",
+     "rows": [
+      {
+       "h": 190,
+       "cells": [
+        {
+         "tab": "1 · Слова перед ТОК",
+         "show": "<div style=\"display:flex;gap:18px;font:600 18px/1.45 'JetBrains Mono',monospace\"><div style=\"border:2px solid var(--ink);border-radius:10px;padding:4px 10px;background:#ffe066\">ККК…ККТ<br>КОК…КОТ<br>КТК…КТТ<br><b>9 слов</b></div><div style=\"border:2px solid var(--ink);border-radius:10px;padding:4px 10px;background:#ffe066\">ОКК…ОКТ<br>ООК…ООТ<br>ОТК…ОТТ<br><b>9 слов</b></div><div style=\"border:2px solid var(--ink);border-radius:10px;padding:4px 10px;background:#bcd4ff\">ТКК…ТКТ<br><b>3 слова</b><br><b style=\"color:var(--green)\">ТОК</b></div></div>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "2 · Расчёт",
+         "show": "<pre style=\"all:unset;display:block;white-space:pre;font:600 22px/1.55 'JetBrains Mono',monospace;color:var(--ink)\"> Т       О       К\n 2       1       0\n 2·▢  +  1·▢  +  0·▢  =  21\nномер  21 + 1 = 22</pre>",
+         "act": true,
+         "role": "key",
+         "w": 3
+        },
+        {
+         "tab": "3 · Слов в блоке",
+         "show": "<span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">1</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">27</span><br><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">9</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">3</span>",
+         "px": 200
+        }
+       ]
+      }
+     ],
+     "task": "Перетащите под каждую цифру, по сколько слов в её блоке. Одно число лишнее.",
+     "flow": [
+      "Т = 2: загораются два блока по 9 слов, все слова на К и все слова на О",
+      "О = 1: загорается один блок из 3 слов: ТКК, ТКО, ТКТ",
+      "К = 0: ничего прибавлять не нужно",
+      "Сумма собирается в строке, потом появляется номер 22, и ТОК в списке получает этот номер"
+     ],
+     "wrong": "Загорается блок: «Слова с одной и той же первой буквой: 3 · 3 = 9. Перед словами на Т стоят два таких блока».",
+     "learns": "Что значит каждая цифра: сколько целых блоков слов уже прошло."
+    },
+    {
+     "kind": "slider",
+     "title": "Найдите номер сами",
+     "clicks": 5,
+     "lead": "Те же буквы Т, О, К, те же трёхбуквенные слова. Под каким номером в списке идёт слово ОТО?",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Расчёт",
+         "show": "<pre style=\"all:unset;display:block;white-space:pre;font:600 26px/1.55 'JetBrains Mono',monospace;color:var(--ink)\"> О       Т       О\n ▢       ▢       ▢\n ▢·9  +  ▢·3  +  ▢·1  =  ?</pre><br>К = 0 &nbsp; О = 1 &nbsp; Т = 2",
+         "act": true,
+         "role": "key",
+         "w": 3
+        },
+        {
+         "tab": "2 · Номер",
+         "show": "ползунок 1…27<br><br><span style=\"display:inline-block;border:2px solid var(--ink);border-radius:10px;background:var(--blue);color:#fff;font-weight:700;padding:4px 14px;font-size:18px\">Это ответ: 17</span>",
+         "act": true,
+         "w": 2
+        }
+       ]
+      }
+     ],
+     "task": "Поставьте цифры под буквами, потом передвиньте ползунок на номер слова и нажмите «Это ответ».",
+     "flow": [
+      "Цифры сразу опускаются в строку расчёта",
+      "Верно: 1 · 9 + 2 · 3 + 1 · 1 = 16, номер 17; список проматывается до строки 17, там ОТО"
+     ],
+     "wrong": "Ответ 16: список проматывается к строке 16, там ОТК: «16 - это число, а номер на 1 больше». Другой ответ: список показывает, какое слово стоит под этим номером.",
+     "learns": "Весь способ целиком: цифры, перевод, плюс один."
+    },
+    {
+     "kind": "dnd",
+     "title": "А если букв четыре",
+     "clicks": 6,
+     "lead": "Буквы Т, Р, О, К, слова трёхбуквенные. По порядку буквы идут так: К, О, Р, Т. Под каким номером идёт слово РОК?",
+     "rows": [
+      {
+       "h": 150,
+       "cells": [
+        {
+         "tab": "1 · Цифры",
+         "show": "<pre style=\"all:unset;display:block;white-space:pre;font:600 24px/1.55 'JetBrains Mono',monospace;color:var(--ink)\">К = 0   О = 1   Р = 2   Т = 3</pre>",
+         "w": 3
+        },
+        {
+         "tab": "2 · Слов в блоке",
+         "show": "<span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">9</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">16</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">3</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">4</span><span style=\"display:inline-grid;place-items:center;min-width:46px;height:46px;padding:0 8px;box-sizing:border-box;border:2px solid var(--ink);border-radius:10px;background:#fff;font:700 22px 'JetBrains Mono',monospace;margin:2px 6px 2px 0\">1</span>",
+         "w": 2
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "3 · Расчёт",
+         "show": "<pre style=\"all:unset;display:block;white-space:pre;font:600 24px/1.55 'JetBrains Mono',monospace;color:var(--ink)\"> Р       О       К\n 2       1       0\n 2·▢  +  1·▢  +  0·▢  =  36\nномер  36 + ▢ = 37</pre>",
+         "act": true,
+         "role": "key"
+        }
+       ]
+      }
+     ],
+     "task": "Перетащите под каждую цифру, по сколько слов в её блоке. Потом допишите, сколько нужно прибавить, чтобы получить номер.",
+     "flow": [
+      "Над расчётом подпись: «букв 4, значит, основание 4: 4 · 4 = 16, 4, 1»"
+     ],
+     "wrong": "Для девятки: «Девять было бы для трёх букв: 3 · 3. Теперь на каждом месте 4 варианта, поэтому в блоке 4 · 4 = 16 слов».",
+     "learns": "Основание системы равно числу букв."
+    },
+    {
+     "kind": "review",
+     "title": "Итоги",
+     "questions": [
+      {
+       "tile": "Слово - это число",
+       "q": "Слова составлены из 5 букв. Какой системой счисления пользуемся, чтобы найти номер?",
+       "opts": [
+        "десятичной",
+        "пятеричной",
+        "троичной"
+       ],
+       "ok": 1,
+       "why": "букв 5, значит, и цифр 5: от 0 до 4"
+      },
+      {
+       "tile": "Переводим",
+       "q": "Буквы К, О, Т. Как перевести в обычное число слово ОКТ, то есть 102?",
+       "opts": [
+        "1 + 0 + 2",
+        "1 · 9 + 0 · 3 + 2 · 1",
+        "1 · 100 + 0 · 10 + 2 · 1"
+       ],
+       "ok": 1
+      },
+      {
+       "tile": "Номер",
+       "q": "Слово перевели, получилось 40. Под каким номером оно в списке?",
+       "opts": [
+        "39",
+        "40",
+        "41"
+       ],
+       "ok": 2,
+       "why": "список начинается с 1, а счёт с 0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "8a1-hand",
+   "level": 1,
+   "before": "8.а.1.5 (первое слово на ВБ)",
+   "title": "Как вручную найти номер первого подходящего слова?",
+   "idea": "Ставим буквы из условия на их места, на остальные самую раннюю букву. Получилось слово, его номер находим через систему счисления.",
+   "tags": [
+    "Номер первого подходящего слова"
+   ],
+   "example": "первое слово, которое начинается с О и заканчивается на Т: О▢Т -> ОКТ -> 102 -> 11 -> номер 12"
+  },
+  {
+   "key": "8a1-for",
+   "level": 1,
+   "before": "8.а.1.1 (тест про for)",
+   "title": "Как получить список слов в Python?",
+   "idea": "Один for = одно место в слове. Буквы пишем в строку сразу по порядку, который видно в условии (без sorted); в порядке «ток» список получается не тот.",
+   "tags": [
+    "Перебор букв"
+   ],
+   "example": "программа печатает те же 27 слов, от ККК до ТТТ; если написать \"ток\", первым будет ТТТ",
+   "code": [
+    "letters = \"кот\"",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            s = a + b + c",
+    "            print(s)"
+   ],
+   "new": []
+  },
+  {
+   "key": "8a1-index",
+   "level": 1,
+   "before": "8.а.1.2 (тест print(w[0], w[-1]))",
+   "title": "Как в программе проверить одну букву слова?",
+   "idea": "s[0] - первая буква, s[-1] - последняя; проверка даёт True или False",
+   "tags": [
+    "Буква по индексу"
+   ],
+   "example": "Слова, которые начинаются с О и заканчиваются на Т -> 3 слова",
+   "code": [
+    "letters = \"кот\"",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            s = a + b + c",
+    "            if s[0] == \"о\" and s[-1] == \"т\":",
+    "                print(s)"
+   ]
+  },
+  {
+   "key": "8a1-cnt",
+   "level": 1,
+   "before": "сразу после 8.а.1.2",
+   "title": "Как в программе узнать номер слова?",
+   "idea": "Счётчик n: номер слова = сколько слов программа уже собрала, считая это. Тот же ответ 22, что и вручную.",
+   "tags": [
+    "Номер конкретного слова в списке"
+   ],
+   "example": "Под каким номером стоит слово ТОК? -> 22",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if s == \"ток\":",
+    "                print(n)"
+   ]
+  },
+  {
+   "key": "8a1-first",
+   "level": 1,
+   "before": "первой контрольной уровня",
+   "title": "Как в программе найти номер первого подходящего слова?",
+   "idea": "Нашли первое подходящее - напечатали номер и остановились",
+   "tags": [
+    "Номер первого подходящего слова"
+   ],
+   "example": "слово начинается с О и заканчивается на Т -> 12, тот же ответ, что и вручную",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if s[0] == \"о\" and s[-1] == \"т\":",
+    "                print(n)",
+    "                exit()"
+   ]
+  },
+  {
+   "key": "8a2-last",
+   "level": 2,
+   "before": "8.а.2.1 (последнее слово на Р)",
+   "title": "Как найти номер последнего подходящего слова?",
+   "idea": "Начало урока: типовая задача уровня, её условие по частям, те же три шага (список, проверка, ответ) и какая часть в каком уроке. Потом: новый подходящий номер заменяет старый, в конце остаётся последний",
+   "tags": [
+    "Номер последнего подходящего слова"
+   ],
+   "example": "Номер последнего слова, которое начинается с О -> 18",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "max_n = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if s[0] == \"о\":",
+    "                max_n = n",
+    "print(max_n)"
+   ]
+  },
+  {
+   "key": "8a2-set",
+   "level": 2,
+   "before": "8.а.2.2 (не начинается с А, В, И)",
+   "title": "Как проверить, что буква - одна из нескольких?",
+   "idea": "s[0] in \"кт\" - первая буква К или Т",
+   "tags": [
+    "Буква по индексу из набора"
+   ],
+   "example": "Номер первого слова, которое не начинается с согласной -> 10",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if s[0] not in \"кт\":",
+    "                print(n)",
+    "                exit()"
+   ]
+  },
+  {
+   "key": "8a2-in",
+   "level": 2,
+   "before": "8.а.2.3 (нет букв Л и О)",
+   "title": "Как проверить, что в слове есть буква или её нет?",
+   "idea": "\"т\" in s - буква где-то в слове; s[0] in \"т...\" - одна буква из набора",
+   "tags": [
+    "Наличие или отсутствие буквы"
+   ],
+   "example": "Номер последнего слова, в котором нет буквы Т -> 14",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "max_n = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if \"т\" not in s:",
+    "                max_n = n",
+    "print(max_n)"
+   ]
+  },
+  {
+   "key": "8a2-count",
+   "level": 2,
+   "before": "8.а.2.4 (ровно две А, не более одной Б)",
+   "title": "Как посчитать, сколько раз буква встретилась в слове?",
+   "idea": "s.count(\"к\") - сколько букв К в слове",
+   "tags": [
+    "Количество букв"
+   ],
+   "example": "Номер последнего слова, в котором ровно две буквы К -> 19",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "max_n = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if s.count(\"к\") == 2:",
+    "                max_n = n",
+    "print(max_n)"
+   ]
+  },
+  {
+   "key": "8a2-even",
+   "level": 2,
+   "before": "8.а.2.5 (первое слово с нечётным номером)",
+   "title": "Как учесть, что номер слова чётный или нечётный?",
+   "idea": "Номер слова - обычное число n, его проверяют через and",
+   "tags": [
+    "Чётный или нечётный номер слова"
+   ],
+   "example": "Первое слово с нечётным номером, которое начинается с О -> 11",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if n % 2 != 0 and s[0] == \"о\":",
+    "                print(n)",
+    "                exit()"
+   ]
+  },
+  {
+   "key": "8a2-k",
+   "level": 2,
+   "before": "8.а.2.6 (количество слов с чётными номерами)",
+   "title": "Как посчитать, сколько слов подходит?",
+   "idea": "n считает все слова, k - только подходящие",
+   "tags": [
+    "Количество подходящих слов"
+   ],
+   "example": "Сколько слов с чётными номерами, в которых ровно две буквы К? -> 3",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "k = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if n % 2 == 0 and s.count(\"к\") == 2:",
+    "                k += 1",
+    "print(k)"
+   ]
+  },
+  {
+   "key": "8a2-pair",
+   "level": 2,
+   "before": "8.а.2.7 (согласная не рядом с И)",
+   "title": "Как проверить, какие буквы стоят рядом?",
+   "idea": "Рядом - значит кусок из двух букв есть в слове, в любом из двух порядков",
+   "tags": [
+    "Соседние буквы"
+   ],
+   "example": "Последнее слово, где ровно одна К и буква Т не стоит рядом с К -> 22",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "max_n = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if s.count(\"к\") == 1 and \"кт\" not in s and \"тк\" not in s:",
+    "                max_n = n",
+    "print(max_n)"
+   ]
+  },
+  {
+   "key": "8a3-diff",
+   "level": 3,
+   "before": "8.а.3.1 (разность номеров)",
+   "title": "Как найти номера и первого, и последнего слова сразу?",
+   "idea": "Начало урока: типовая задача уровня, её условие по частям, те же три шага (список, проверка, ответ) и какая часть в каком уроке. Потом: min_n заполняется один раз, max_n - каждый раз",
+   "tags": [
+    "Разность номеров последнего и первого подходящих"
+   ],
+   "example": "Разность номеров последнего и первого слов с двумя буквами О -> 18",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "min_n = 0",
+    "max_n = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if s.count(\"о\") == 2:",
+    "                if min_n == 0:",
+    "                    min_n = n",
+    "                max_n = n",
+    "print(max_n - min_n)"
+   ]
+  },
+  {
+   "key": "8a3-sum",
+   "level": 3,
+   "before": "8.а.3.2 (сумма номеров)",
+   "title": "Как сложить номера всех подходящих слов?",
+   "idea": "sm += n складывает номера, k += 1 считает слова",
+   "tags": [
+    "Сумма номеров подходящих"
+   ],
+   "example": "Сумма чётных номеров слов, в которых ровно две буквы К -> 16",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "sm = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if n % 2 == 0 and s.count(\"к\") == 2:",
+    "                sm += n",
+    "print(sm)"
+   ]
+  },
+  {
+   "key": "8a3-cmp",
+   "level": 3,
+   "before": "8.а.3.3 (гласных столько же, сколько согласных)",
+   "title": "Как сравнить, каких букв в слове больше?",
+   "idea": "Сравнивать можно два count между собой",
+   "tags": [
+    "Сравнение количества букв"
+   ],
+   "example": "Последнее слово, в котором букв К столько же, сколько букв Т -> 22",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "max_n = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if s.count(\"к\") == s.count(\"т\"):",
+    "                max_n = n",
+    "print(max_n)"
+   ]
+  },
+  {
+   "key": "8a3-set",
+   "level": 3,
+   "before": "8.а.3.4 (каждая буква ровно один раз)",
+   "title": "Как узнать, сколько в слове разных букв?",
+   "idea": "len(set(s)) - сколько разных букв; все разные, если это длина слова",
+   "tags": [
+    "Количество различных букв"
+   ],
+   "example": "Последнее слово, в котором все буквы разные -> 22",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "max_n = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if len(set(s)) == 3:",
+    "                max_n = n",
+    "print(max_n)"
+   ]
+  },
+  {
+   "key": "8a3-perm",
+   "level": 3,
+   "before": "8.а.3.5 (перестановка букв ОБЛАКО)",
+   "title": "Как проверить, что слово составлено из букв другого слова?",
+   "idea": "Одинаковые буквы в одинаковом количестве, если sorted совпал",
+   "tags": [
+    "Количество букв как в слове"
+   ],
+   "example": "Последнее слово, которое получается перестановкой букв слова ТОТ -> 26",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "max_n = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if sorted(s) == sorted(\"тот\"):",
+    "                max_n = n",
+    "print(max_n)"
+   ]
+  },
+  {
+   "key": "8a3-abc",
+   "level": 3,
+   "before": "8.а.3.6 (неубывающий алфавитный порядок)",
+   "title": "Как проверить, что буквы в слове идут по алфавиту?",
+   "idea": "Каждая буква не дальше следующей: s[0] <= s[1] and s[1] <= s[2]",
+   "tags": [
+    "Буквы в алфавитном порядке"
+   ],
+   "example": "Последнее слово, где буквы в неубывающем алфавитном порядке и первая не Т -> 18",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "max_n = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            if s[0] <= s[1] and s[1] <= s[2] and s[0] != \"т\":",
+    "                max_n = n",
+    "print(max_n)"
+   ]
+  },
+  {
+   "key": "8a3-alt",
+   "level": 3,
+   "before": "8.а.3.7 (гласные и согласные чередуются)",
+   "title": "Как проверить, что гласные и согласные чередуются?",
+   "idea": "Сводим буквы к двум видам и требуем, чтобы соседи отличались",
+   "tags": [
+    "Соседние буквы"
+   ],
+   "example": "Последнее слово, в котором гласные и согласные чередуются -> 24",
+   "code": [
+    "letters = \"кот\"",
+    "n = 0",
+    "max_n = 0",
+    "for a in letters:",
+    "    for b in letters:",
+    "        for c in letters:",
+    "            n += 1",
+    "            s = a + b + c",
+    "            s1 = s.replace(\"т\", \"к\")",
+    "            if s1[0] != s1[1] and s1[1] != s1[2]:",
+    "                max_n = n",
+    "print(max_n)"
+   ]
+  }
+ ],
+ "questions": [
+  "Порядок задач уровня 1 меняем: сначала решение вручную (8.а.1.3 сколько слов, 8.а.1.4 номер слова, 8.а.1.5 первое слово на ВБ), потом тесты по Python (8.а.1.1, 8.а.1.2). Согласны?",
+  "Перед контрольными не останется задачи на Python: 8.а.1.5 уходит к ручному решению. Добавить одну новую (первое подходящее слово, в слове 6 букв)?",
+  "Во всех эталонных решениях на сайте стоит sorted. Заменить там тоже на буквы по порядку?"
+ ]
+}

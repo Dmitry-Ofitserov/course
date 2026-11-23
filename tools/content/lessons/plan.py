@@ -79,7 +79,7 @@ def sketch(s):
         rows = [{'cells': [{'tab': q.get('tile', ''), 'show': q['q']} for q in s['questions']]}]
     if not rows and s.get('kind') == 'overview' and s.get('exam'):
         rows = [{'cells': [{'tab': 'Условие ЕГЭ', 'show': s['exam']}]}]
-    top, bottom, gap = 96 + (24 if len(s.get('lead', '')) > 110 else 0), 520, 24
+    top, bottom, gap = 96 + (36 if len(s.get('lead', '')) > 100 else 0), 520, 24
     fixed = sum(r['h'] for r in rows if r.get('h'))
     free = [r for r in rows if not r.get('h')]
     rest = (bottom - top - gap * (len(rows) - 1) - fixed) / max(1, len(free))
