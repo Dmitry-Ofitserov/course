@@ -1,0 +1,824 @@
+{
+ "task": "2",
+ "variation": "а",
+ "type": "code",
+ "date": "23.11.2026",
+ "status": "партия 1: уроки 1-2 расписаны по слайдам, остальные - только обзор",
+ "questions": [
+  "Урок 1 повторяет тесты 241, 244, 245. Скрыть их, когда выйдет урок?",
+  "В задаче 257 у w и z единиц поровну. Вернуть ей условие «Одинаковое число единиц в столбцах»?"
+ ],
+ "topics": [
+  {
+   "title": "Основы логики",
+   "basic": true,
+   "tags": [
+    {
+     "title": "Условия и переменные",
+     "level": 1
+    },
+    {
+     "title": "Формулы со знаками",
+     "level": 1
+    }
+   ]
+  },
+  {
+   "title": "Подсчёт единиц в столбцах",
+   "tags": [
+    {
+     "title": "Разное число единиц в столбцах",
+     "level": 1
+    },
+    {
+     "title": "Одинаковое число единиц в столбцах",
+     "level": 2
+    },
+    {
+     "title": "Разбор случаев",
+     "level": 3
+    }
+   ]
+  },
+  {
+   "title": "Производные операторы",
+   "tags": [
+    {
+     "title": "Импликация",
+     "level": 2
+    },
+    {
+     "title": "Эквиваленция",
+     "level": 2
+    },
+    {
+     "title": "Неравенство",
+     "level": 2
+    }
+   ]
+  },
+  {
+   "title": "Добавление скобок",
+   "tags": [
+    {
+     "title": "Скобки для not",
+     "level": 2
+    },
+    {
+     "title": "Скобки не для not",
+     "level": 3
+    }
+   ]
+  },
+  {
+   "title": "Лишние строки",
+   "tags": [
+    {
+     "title": "Одна лишняя строка",
+     "level": 3
+    },
+    {
+     "title": "Несколько лишних строк",
+     "level": 3
+    }
+   ]
+  }
+ ],
+ "example": {
+  "text": "Урок 1: мороженое. Уроки 2-4 ведут одну формулу F = (x ∨ ¬y) ∧ z. Уроки 5, 6, 7, 9 меняют по одному знаку в (x ∨ y) → z. У каждого фрагмента таблицы ровно один ответ, проверено перебором."
+ },
+ "lessons": [
+  {
+   "key": "2a1-cond",
+   "level": 1,
+   "before": "2.а.1.1 (id 241)",
+   "title": "Как записать условие из жизни логической формулой?",
+   "idea": "Условие - это переменная, у которой только два значения: истина (1) или ложь (0). Формула из таких переменных тоже равна 1 или 0.",
+   "tags": [
+    "Условия и переменные"
+   ],
+   "example": "мороженое: A - ЦЕНА ≤ 30, B - ВКУС ≥ 4; Никита: A или B, Вова: A и B, Катя: не A и B",
+   "new": [
+    {
+     "name": "1 и 0",
+     "says": "истина и ложь"
+    },
+    {
+     "name": "логическая переменная",
+     "says": "буква вместо условия, значения только 1 и 0"
+    },
+    {
+     "name": "или, и, не",
+     "says": "на мороженом"
+    }
+   ],
+   "slides": [
+    {
+     "kind": "overview",
+     "title": "Как записать условие из жизни логической формулой?",
+     "exam": "Миша заполнял таблицу истинности <mark>логической функции F</mark> = (x ∨ ¬y) ∧ z, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из переменных x, y, z.",
+     "rows": [
+      {
+       "h": 170,
+       "cells": [
+        {
+         "tab": "Условие ЕГЭ",
+         "show": "Миша заполнял таблицу истинности <mark>логической функции F</mark> = (x ∨ ¬y) ∧ z, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из переменных x, y, z."
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "1 · Условие",
+         "show": "<span class=\"m\">ЦЕНА ≤ 30</span>"
+        },
+        {
+         "tab": "2 · Переменная",
+         "show": "<b style=\"background:#ffe066\">A</b> = 1 или 0"
+        },
+        {
+         "tab": "3 · Или, и, не",
+         "show": "<b style=\"background:#ffe066\">A</b> или <b style=\"background:#bcd4ff\">B</b><br><b style=\"background:#ffe066\">A</b> и <b style=\"background:#bcd4ff\">B</b><br>не <b style=\"background:#ffe066\">A</b>"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "dnd",
+     "title": "Кто купит мороженое",
+     "clicks": 4,
+     "lead": "Никита купит мороженое, если оно вкусное или дешёвое: ему хватит одного условия. Вова купит, только если оно и вкусное, и дешёвое: ему нужны оба. Кто какое мороженое купит?",
+     "rows": [
+      {
+       "h": 130,
+       "cells": [
+        {
+         "tab": "1 · Мороженое",
+         "show": "🍦 вкусное, дешёвое &nbsp;&nbsp; 🍦 вкусное, дорогое<br>🍦 невкусное, дешёвое &nbsp;&nbsp; 🍦 невкусное, дорогое"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "2 · Купят оба",
+         "show": "▢",
+         "act": true,
+         "role": "good"
+        },
+        {
+         "tab": "3 · Купит один",
+         "show": "▢ ▢",
+         "act": true,
+         "role": "key"
+        },
+        {
+         "tab": "4 · Не купит никто",
+         "show": "▢",
+         "act": true,
+         "role": "bad"
+        }
+       ]
+      }
+     ],
+     "task": "Перетащите каждое мороженое в нужную корзину.",
+     "wrong": "Мороженое возвращается, и на нём загораются условия. Например, вкусное и дорогое в корзине «Купят оба»: «вкусное ✓, дешёвое ✗. Никите хватит одного условия, а Вове нужны оба. Вова это мороженое не купит».",
+     "flow": [
+      "После четвёртого мороженого подпись: «В корзине \"Купит один\" этот один - всегда Никита»."
+     ]
+    },
+    {
+     "kind": "slider",
+     "title": "Записываем условия точно",
+     "clicks": 4,
+     "lead": "Слова «вкусное» и «дешёвое» каждый понимает по-своему. Друзья договорились: вкусное - это оценка не меньше 4 баллов из 5, а дешёвое - цена не больше 30 рублей.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Мороженое",
+         "show": "<span class=\"m\">ЦЕНА</span>: ползунок 10…60<br><span class=\"m\">ВКУС</span>: ползунок 1…5",
+         "act": true,
+         "role": "key",
+         "w": 3
+        },
+        {
+         "tab": "2 · Условия",
+         "show": "дешёвое: <span class=\"m\">ЦЕНА ≤ 30</span><br><b>истина, 1</b><br><br>вкусное: <span class=\"m\">ВКУС ≥ 4</span><br><b>ложь, 0</b>",
+         "w": 3
+        }
+       ]
+      }
+     ],
+     "task": "Сделайте условие ЦЕНА ≤ 30 истинным, а ВКУС ≥ 4 ложным. Потом наоборот: ЦЕНА ≤ 30 ложным, а ВКУС ≥ 4 истинным.",
+     "flow": [
+      "Условие меняет цвет сразу, пока ползунок едет: зелёное «истина, 1», красное «ложь, 0»",
+      "Граничные значения 30 и 4 подсвечены на ползунках: они подходят, ведь в условии ≤ и ≥"
+     ],
+     "wrong": "Задание не засчитывается, пока условия не станут нужными; рядом с ползунком видно почему: «45 больше 30, условие ЦЕНА ≤ 30 ложно»."
+    },
+    {
+     "kind": "dnd",
+     "title": "Даём условиям короткие имена",
+     "clicks": 6,
+     "lead": "Писать ЦЕНА ≤ 30 и ВКУС ≥ 4 каждый раз долго, поэтому обозначим их буквами <b style=\"background:#ffe066\">A</b> и <b style=\"background:#bcd4ff\">B</b>. Такая буква называется логической переменной. У неё всего два значения: 1 (истина) и 0 (ложь).",
+     "rows": [
+      {
+       "h": 110,
+       "cells": [
+        {
+         "tab": "1 · Обозначения",
+         "show": "<b style=\"background:#ffe066\">A</b>: <span class=\"m\">ЦЕНА ≤ 30</span> &nbsp;&nbsp;&nbsp; <b style=\"background:#bcd4ff\">B</b>: <span class=\"m\">ВКУС ≥ 4</span>"
+        },
+        {
+         "tab": "2 · Фишки",
+         "show": "<b style=\"background:#ffe066\">A</b> &nbsp; <b style=\"background:#ffe066\">A</b> &nbsp; <b style=\"background:#bcd4ff\">B</b> &nbsp; <b style=\"background:#bcd4ff\">B</b> &nbsp; или &nbsp; и",
+         "px": 330
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "3 · Никита",
+         "show": "<span class=\"m\">ВКУС ≥ 4 или ЦЕНА ≤ 30</span><br><br>▢ ▢ ▢",
+         "act": true,
+         "role": "key"
+        },
+        {
+         "tab": "4 · Вова",
+         "show": "<span class=\"m\">ЦЕНА ≤ 30 и ВКУС ≥ 4</span><br><br>▢ ▢ ▢",
+         "act": true,
+         "role": "key"
+        }
+       ]
+      }
+     ],
+     "task": "Соберите из фишек короткую запись для Никиты и для Вовы.",
+     "flow": [
+      "Порядок букв любой: A или B и B или A означают одно и то же, принимаются обе записи",
+      "Готовая запись подписана: «Это логическая формула»"
+     ],
+     "wrong": "Фишка возвращается. Если перепутаны «или» и «и»: «Вове нужны оба условия сразу, поэтому между ними стоит \"и\"»."
+    },
+    {
+     "kind": "watch",
+     "title": "Какие бывают случаи",
+     "lead": "У A два значения и у B два значения. Сколько разных случаев получится, если взять их вместе?",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Собираем случаи",
+         "show": "<b style=\"background:#ffe066\">A</b> = 0 → <b style=\"background:#bcd4ff\">B</b> = 0, <b style=\"background:#bcd4ff\">B</b> = 1<br><b style=\"background:#ffe066\">A</b> = 1 → <b style=\"background:#bcd4ff\">B</b> = 0, <b style=\"background:#bcd4ff\">B</b> = 1"
+        },
+        {
+         "tab": "2 · Все случаи",
+         "show": "<table class=\"m\" style=\"border-collapse:collapse;font-size:17px;line-height:1.4\"><tr><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">B</th></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td></tr></table><br>2 · 2 = 4 случая"
+        }
+       ]
+      }
+     ],
+     "flow": [
+      "A = 0: подсвечивается, к нему по очереди подходят B = 0 и B = 1, строки встают в таблицу",
+      "A = 1: то же самое, ещё две строки",
+      "Под таблицей появляется 2 · 2 = 4 случая",
+      "Рядом с каждой строкой картинка мороженого: 1 0 - дешёвое, но невкусное"
+     ]
+    },
+    {
+     "kind": "toggle",
+     "title": "Считаем формулы во всех случаях",
+     "clicks": 4,
+     "lead": "Формула тоже равна 1 или 0: 1 значит «купит», 0 значит «не купит». «A или B» равно 1, когда верно хотя бы одно условие. «A и B» равно 1, только когда верны оба.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Случаи",
+         "show": "<table class=\"m\" style=\"border-collapse:collapse;font-size:17px;line-height:1.4\"><tr><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">B</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A или B</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A и B</th></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr></table>",
+         "act": true,
+         "role": "key",
+         "w": 3
+        },
+        {
+         "tab": "2 · Задание",
+         "show": "Нажмите на клетки, где формула равна 1.<br><button>Проверить</button>",
+         "role": "warn",
+         "w": 2
+        }
+       ]
+      }
+     ],
+     "task": "Сейчас во всех клетках стоит 0. Нажмите на те, где формула равна 1, и проверьте.",
+     "wrong": "Неверная клетка краснеет, строка подсвечивается: «A = 0, B = 1: одно условие верно. Для \"или\" этого достаточно, поэтому A или B = 1»."
+    },
+    {
+     "kind": "slider",
+     "title": "Условие наоборот: не A",
+     "clicks": 4,
+     "lead": "Катя любит дорогое вкусное мороженое. «Дорогое» значит «не дешёвое», то есть условие A должно быть ложным. Это записывают так: не A. Если A = 1, то не A = 0. Если A = 0, то не A = 1.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Мороженое",
+         "show": "<span class=\"m\">ЦЕНА</span>: ползунок 10…60<br><span class=\"m\">ВКУС</span>: ползунок 1…5",
+         "act": true,
+         "role": "key",
+         "w": 3
+        },
+        {
+         "tab": "2 · Катя",
+         "show": "<b style=\"background:#ffe066\">A</b>: <span class=\"m\">ЦЕНА ≤ 30</span> → 1<br>не <b style=\"background:#ffe066\">A</b> → 0<br><b style=\"background:#bcd4ff\">B</b>: <span class=\"m\">ВКУС ≥ 4</span> → 1<br><br>не <b style=\"background:#ffe066\">A</b> и <b style=\"background:#bcd4ff\">B</b> → <b>0</b>",
+         "w": 3
+        }
+       ]
+      }
+     ],
+     "task": "Подберите мороженое, которое купит Катя: формула «не A и B» должна стать равна 1.",
+     "flow": [
+      "Когда A меняется, его значение на глазах переворачивается в «не A»",
+      "После ответа: «Сначала посчитали не A, потом и»"
+     ],
+     "wrong": "Подсвечивается часть, которая равна 0: «A = 1, значит не A = 0. Мороженое слишком дешёвое для Кати»."
+    },
+    {
+     "kind": "review",
+     "title": "Итоги",
+     "questions": [
+      {
+       "tile": "Условие",
+       "q": "ВКУС = 4. Чему равно условие ВКУС ≥ 4?",
+       "opts": [
+        "0",
+        "1",
+        "4"
+       ],
+       "ok": 1,
+       "why": "4 не меньше 4, условие истинно, а истина - это 1"
+      },
+      {
+       "tile": "Переменная",
+       "q": "Сколько разных случаев бывает у двух переменных A и B?",
+       "opts": [
+        "2",
+        "3",
+        "4"
+       ],
+       "ok": 2,
+       "why": "два значения A, к каждому два значения B: 2 · 2 = 4"
+      },
+      {
+       "tile": "Или, и, не",
+       "q": "A = 0, B = 1. Чему равны «A или B», «A и B», «не A»?",
+       "opts": [
+        "1, 0, 1",
+        "1, 1, 0",
+        "0, 0, 1"
+       ],
+       "ok": 0,
+       "why": "верно одно условие: для «или» хватает, для «и» нет; A = 0, значит, не A = 1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "2a1-signs",
+   "level": 1,
+   "before": "2.а.1.5 (id 246)",
+   "title": "Что значат знаки ∧, ∨ и ¬ и в каком порядке их считать?",
+   "idea": "Три знака вместо слов «и», «или», «не». Порядок: скобки, ¬, ∧, ∨.",
+   "tags": [
+    "Формулы со знаками"
+   ],
+   "example": "F = (x ∨ ¬y) ∧ z -> F = 1 в трёх строках: 001, 101, 111",
+   "new": [
+    {
+     "name": "∨ ∧ ¬",
+     "says": "или, и, не"
+    },
+    {
+     "name": "набор",
+     "says": "значения всех переменных вместе, одна строка таблицы"
+    },
+    {
+     "name": "таблица истинности",
+     "says": "все наборы и значение F для каждого"
+    }
+   ],
+   "slides": [
+    {
+     "kind": "overview",
+     "title": "Что значат знаки ∧, ∨ и ¬ и в каком порядке их считать?",
+     "exam": "Миша заполнял таблицу истинности логической функции F = <mark>(x ∨ ¬y) ∧ z</mark>, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из переменных x, y, z.",
+     "rows": [
+      {
+       "h": 170,
+       "cells": [
+        {
+         "tab": "Условие ЕГЭ",
+         "show": "Миша заполнял таблицу истинности логической функции F = <mark>(x ∨ ¬y) ∧ z</mark>, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из переменных x, y, z."
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "1 · Знаки",
+         "show": "∨ &nbsp; ∧ &nbsp; ¬"
+        },
+        {
+         "tab": "2 · Порядок",
+         "show": "( ) → ¬ → ∧ → ∨"
+        },
+        {
+         "tab": "3 · Таблица",
+         "show": "x y z F"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "dnd",
+     "title": "Три знака вместо слов",
+     "clicks": 3,
+     "lead": "На экзамене вместо слов «или», «и», «не» стоят знаки. Переменные теперь называются x, y, z, но значения у них те же: 1 и 0. Запишем знаками формулу, которая дана словами.",
+     "rows": [
+      {
+       "h": 110,
+       "cells": [
+        {
+         "tab": "1 · Знаки",
+         "show": "<b>∨</b> или &nbsp;&nbsp;&nbsp; <b>∧</b> и &nbsp;&nbsp;&nbsp; <b>¬</b> не"
+        },
+        {
+         "tab": "2 · Фишки",
+         "show": "∨ &nbsp; ∧ &nbsp; ¬",
+         "px": 260
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "3 · Формула",
+         "show": "<span class=\"m\" style=\"white-space:pre;display:block;font-size:22px;line-height:1.6\">F = (x или не y) и z\nF = (x  ▢   ▢ y) ▢ z</span>",
+         "act": true,
+         "role": "key"
+        }
+       ]
+      }
+     ],
+     "task": "Перетащите знаки в формулу на место слов.",
+     "wrong": "Знак возвращается, нужная пара в рамке 1 подсвечивается: «Здесь стоит слово \"или\", его знак ∨: он раскрыт вверх»."
+    },
+    {
+     "kind": "watch",
+     "title": "Считаем F для одного набора",
+     "lead": "Чему равна F = (x ∨ ¬y) ∧ z, если x = 1, y = 0, z = 1? Три значения вместе называют набором. Подставим их и посчитаем по одному действию.",
+     "rows": [
+      {
+       "h": 100,
+       "cells": [
+        {
+         "tab": "1 · Набор",
+         "show": "x = 1 &nbsp;&nbsp; y = 0 &nbsp;&nbsp; z = 1"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "2 · Считаем",
+         "show": "<span class=\"m\" style=\"white-space:pre;display:block;font-size:22px;line-height:1.6\">F = (x ∨ ¬y) ∧ z\n    (1 ∨ ¬0) ∧ 1\n    (1 ∨  1) ∧ 1\n     1       ∧ 1\n         1</span>"
+        },
+        {
+         "tab": "3 · Что делаем",
+         "show": "¬0: не 0, это 1<br>1 ∨ 1: хотя бы одна единица, это 1<br>1 ∧ 1: обе единицы, это 1",
+         "role": "good",
+         "px": 370
+        }
+       ]
+      }
+     ],
+     "flow": [
+      "Кнопка «Подставить»: значения из рамки 1 встают под свои буквы",
+      "Кнопки «¬0», «Скобка», «Последнее действие»: каждая строка вырастает из предыдущей, пояснения справа добавляются",
+      "Итог: F = 1"
+     ]
+    },
+    {
+     "kind": "click",
+     "title": "Какое действие следующее",
+     "clicks": 3,
+     "lead": "Действия выполняют по порядку: сначала всё в скобках, потом снаружи. И там, и там сначала ¬, потом ∧, потом ∨. Посчитаем ту же формулу для x = 0, y = 1, z = 1.",
+     "rows": [
+      {
+       "h": 100,
+       "cells": [
+        {
+         "tab": "1 · Порядок",
+         "show": "скобки → ¬ → ∧ → ∨"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "2 · Формула",
+         "show": "<span class=\"m\" style=\"white-space:pre;display:block;font-size:22px;line-height:1.6\">F = (x ∨ ¬y) ∧ z\n    (0 ∨ ¬1) ∧ 1</span>",
+         "act": true,
+         "role": "key",
+         "w": 3
+        },
+        {
+         "tab": "3 · Считаем",
+         "show": "<span class=\"m\" style=\"white-space:pre;display:block;font-size:22px;line-height:1.6\">…</span>",
+         "w": 2
+        }
+       ]
+      }
+     ],
+     "task": "Нажимайте на знаки ¬, ∨, ∧ в том порядке, в котором их нужно считать.",
+     "flow": [
+      "¬1 = 0 → (0 ∨ 0) ∧ 1",
+      "0 ∨ 0 = 0 → 0 ∧ 1",
+      "0 ∧ 1 = 0 → F = 0"
+     ],
+     "wrong": "Знак краснеет и остаётся: «∨ ещё рано: справа от него стоит ¬1, его значение пока не посчитано»."
+    },
+    {
+     "kind": "click",
+     "title": "А если скобки убрать",
+     "clicks": 3,
+     "lead": "Скобки меняют ответ. Без них x ∨ ¬y ∧ z считают так: ¬, потом ∧, потом ∨. Это как умножение раньше сложения: ∧ раньше ∨. Сравним при x = 1, y = 0, z = 0.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Со скобками",
+         "show": "<span class=\"m\" style=\"white-space:pre;display:block;font-size:22px;line-height:1.6\">(x ∨ ¬y) ∧ z\n(1 ∨ ¬0) ∧ 0\n(1 ∨  1) ∧ 0\n 1       ∧ 0\n     0</span>"
+        },
+        {
+         "tab": "2 · Без скобок",
+         "show": "<span class=\"m\" style=\"white-space:pre;display:block;font-size:22px;line-height:1.6\">x ∨ ¬y ∧ z\n1 ∨ ¬0 ∧ 0</span>",
+         "act": true,
+         "role": "key"
+        }
+       ]
+      }
+     ],
+     "task": "Посчитайте формулу без скобок: нажимайте на знаки в нужном порядке.",
+     "flow": [
+      "¬0 = 1 → 1 ∨ 1 ∧ 0",
+      "1 ∧ 0 = 0 → 1 ∨ 0",
+      "1 ∨ 0 = 1",
+      "Под рамками появляется: «Набор один и тот же, а ответы 0 и 1. Скобки терять нельзя»"
+     ],
+     "wrong": "Нажал ∨ раньше ∧: «Скобок нет, поэтому сначала 1 ∧ 0, как умножение в примере 1 + 1 · 0»."
+    },
+    {
+     "kind": "toggle",
+     "title": "Таблица истинности",
+     "clicks": 2,
+     "lead": "Посчитаем F = (x ∨ ¬y) ∧ z для всех наборов. У трёх переменных их 2 · 2 · 2 = 8. Такая таблица называется таблицей истинности.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Все наборы",
+         "show": "<table class=\"m\" style=\"border-collapse:collapse;font-size:17px;line-height:1.4\"><tr><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">x</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">y</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">z</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">F</th></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td></tr></table>",
+         "act": true,
+         "role": "key",
+         "w": 2
+        },
+        {
+         "tab": "2 · Считаем строку",
+         "show": "<span class=\"m\" style=\"white-space:pre;display:block;font-size:22px;line-height:1.6\">x = 0, y = 0, z = 1\n\n(x ∨ ¬y) ∧ z\n(0 ∨ ¬0) ∧ 1\n?</span>",
+         "w": 2
+        },
+        {
+         "tab": "3 · Задание",
+         "show": "Остались три жёлтые строки.<br><button>Проверить</button>",
+         "role": "warn",
+         "px": 230
+        }
+       ]
+      }
+     ],
+     "task": "В жёлтых строках пока стоит 0. Нажмите на F там, где должна быть 1, и проверьте.",
+     "flow": [
+      "Пять строк заполняются анимацией: строка подсвечена, подстановка видна в рамке 2",
+      "При наведении на жёлтую строку в рамке 2 её подстановка",
+      "После проверки строки с F = 1 зеленеют: 001, 101, 111"
+     ],
+     "wrong": "Строка краснеет, в рамке 2 её вычисление проигрывается по действиям."
+    },
+    {
+     "kind": "slider",
+     "title": "Сколько наборов",
+     "clicks": 2,
+     "lead": "В задачах спрашивают, сколько существует наборов, при которых F = 0. Набор - это одна строка таблицы истинности, значит, нужно посчитать строки.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · F = (x ∨ ¬y) ∧ z",
+         "show": "<table class=\"m\" style=\"border-collapse:collapse;font-size:17px;line-height:1.4\"><tr><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">x</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">y</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">z</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">F</th></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td></tr></table>",
+         "w": 2
+        },
+        {
+         "tab": "2 · Ответ",
+         "show": "Сколько наборов, при которых F = 0?<br>ползунок 0…8<br><button>Это ответ</button>",
+         "act": true,
+         "role": "key",
+         "w": 2
+        }
+       ]
+      }
+     ],
+     "task": "Поставьте ползунок на число наборов, при которых F = 0, и нажмите «Это ответ».",
+     "flow": [
+      "Верный ответ 5: строки с F = 0 нумеруются от 1 до 5"
+     ],
+     "wrong": "Выделяются и нумеруются столько строк, сколько выбрано, лишние или пропущенные строки краснеют."
+    },
+    {
+     "kind": "review",
+     "title": "Итоги",
+     "questions": [
+      {
+       "tile": "Знаки",
+       "q": "Как записать «x и не y»?",
+       "opts": [
+        "x ∨ ¬y",
+        "x ∧ ¬y",
+        "¬x ∧ y"
+       ],
+       "ok": 1,
+       "why": "∧ - это «и», ¬ стоит перед y"
+      },
+      {
+       "tile": "Порядок",
+       "q": "Какое действие первое в x ∨ y ∧ z?",
+       "opts": [
+        "x ∨ y",
+        "y ∧ z"
+       ],
+       "ok": 1,
+       "why": "скобок нет, ∧ считают раньше ∨"
+      },
+      {
+       "tile": "Таблица",
+       "q": "Сколько строк в таблице истинности для x, y, z и w?",
+       "opts": [
+        "4",
+        "8",
+        "16"
+       ],
+       "ok": 2,
+       "why": "2 · 2 · 2 · 2 = 16"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "2a1-loop",
+   "level": 1,
+   "before": "2.а.1.5 (id 246), сразу за уроком 2",
+   "title": "Как перебрать все наборы переменных программой?",
+   "idea": "На каждую переменную свой цикл for из двух значений; строки считает счётчик. Новое: range(2), вложенные циклы, not / and / or, if F == 1, count += 1.",
+   "tags": [
+    "Формулы со знаками"
+   ],
+   "example": "F = (x ∨ ¬y) ∧ z -> печатаются 001, 101, 111",
+   "code": [
+    "for x in range(2):",
+    "    for y in range(2):",
+    "        for z in range(2):",
+    "            F = (x or not y) and z",
+    "            if F == 1:",
+    "                print(x, y, z)"
+   ]
+  },
+  {
+   "key": "2a1-columns",
+   "level": 1,
+   "before": "2.а.1.7 (id 248)",
+   "title": "Как понять, в каком столбце таблицы какая переменная?",
+   "idea": "Программа печатает те же строки, что во фрагменте, только в другом порядке. Порядок строк не важен: число единиц в столбце не меняется.",
+   "tags": [
+    "Разное число единиц в столбцах"
+   ],
+   "example": "F = (x ∨ ¬y) ∧ z, F = 1 -> zyx"
+  },
+  {
+   "key": "2a2-impl",
+   "level": 2,
+   "before": "2.а.2.1 (id 242)",
+   "title": "Что такое импликация → и почему в Python она пишется <=?",
+   "idea": "A → B - обещание «если A, то B». Ложно, только когда A выполнено, а B нет: 1 → 0. Ровно там, где 1 &lt;= 0 даёт False.",
+   "tags": [
+    "Импликация"
+   ],
+   "example": "F = (x ∨ y) → z, F = 0 -> 010, 100, 110",
+   "code": [
+    "F = (x or y) <= z"
+   ]
+  },
+  {
+   "key": "2a2-eq",
+   "level": 2,
+   "before": "2.а.2.2 (id 252)",
+   "title": "Как записать в Python эквиваленцию ≡ и её отрицание?",
+   "idea": "A ≡ B значит «значения одинаковые», в Python ==. Отрицание ¬(A ≡ B) значит «разные», в Python !=.",
+   "tags": [
+    "Эквиваленция",
+    "Неравенство"
+   ],
+   "example": "F = (x ∨ y) ≡ z, F = 1 -> 000, 011, 101, 111",
+   "code": [
+    "F = (x or y) == z",
+    "F = (x or y) != z"
+   ]
+  },
+  {
+   "key": "2a2-not",
+   "level": 2,
+   "before": "2.а.2.4 (id 254)",
+   "title": "Почему x → ¬y нельзя записать в Python без скобок?",
+   "idea": "В Python сравнения &lt;= и == выполняются раньше, чем not. Поэтому not рядом с ними всегда берём в скобки.",
+   "tags": [
+    "Скобки для not"
+   ],
+   "example": "F = (x ∨ y) → ¬z, F = 0 -> 011, 101, 111",
+   "code": [
+    "F = (x or y) <= (not z)"
+   ]
+  },
+  {
+   "key": "2a2-same",
+   "level": 2,
+   "before": "2.а.2.6 (id 257)",
+   "title": "Что делать, если в двух столбцах единиц поровну?",
+   "idea": "Столбцы не различить, поэтому считаем единицы в строках и смотрим, в какой строке стоит единица.",
+   "tags": [
+    "Одинаковое число единиц в столбцах"
+   ],
+   "example": "F = ¬(x ≡ y) ∧ ¬(x ∧ z), F = 1 -> yzx"
+  },
+  {
+   "key": "2a3-brackets",
+   "level": 3,
+   "before": "2.а.3.1 (id 243)",
+   "title": "Когда в скобки нужно брать не только not, но и and, or?",
+   "idea": "В логике ∧ и ∨ выполняются раньше → и ≡, а в Python позже &lt;= и ==. Часть формулы рядом со знаком берём в скобки целиком.",
+   "tags": [
+    "Скобки не для not"
+   ],
+   "example": "F = x ∨ y → z, F = 0 -> 010, 100, 110 (без скобок печатается одна строка)",
+   "code": [
+    "F = (x or y) <= z"
+   ]
+  },
+  {
+   "key": "2a3-cases",
+   "level": 3,
+   "before": "2.а.3.2 (id 261)",
+   "title": "Как выбрать между двумя оставшимися вариантами?",
+   "idea": "Предположим один вариант, заполним клетки и сравним строки с выводом. Нашли строку, которой в выводе нет, - вариант не подходит.",
+   "tags": [
+    "Разбор случаев"
+   ],
+   "example": "F = w ∧ (x ∨ y) ∧ ¬(y ≡ z), F = 1 -> zwxy"
+  },
+  {
+   "key": "2a3-extra1",
+   "level": 3,
+   "before": "2.а.3.3 (id 262)",
+   "title": "Как понять, какая строка вывода лишняя?",
+   "idea": "Вычёркиваем строки по одной. Подходит та, без которой столбцы сопоставляются.",
+   "tags": [
+    "Одна лишняя строка"
+   ],
+   "example": "F = (x → y) ≡ z, F = 1 -> yxz"
+  },
+  {
+   "key": "2a3-extra",
+   "level": 3,
+   "before": "2.а.3.5 (id 264)",
+   "title": "С чего начать, если лишних строк несколько?",
+   "idea": "Не перебираем все варианты, а ищем опору: столбец или строку, которые узнаются однозначно.",
+   "tags": [
+    "Несколько лишних строк"
+   ],
+   "example": "F = x → (y ∧ ¬z), F = 1 -> zyx"
+  }
+ ]
+}
