@@ -13,6 +13,7 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 
 ## Keeping it cheap
 
+- **Sync check (several chats work in parallel)**: at the start of a chat run `tools/content/lessons/sync.sh <NN> --mark`; before every `check.sh`, commit and deploy run `tools/content/lessons/sync.sh <NN>`. It prints, for the shared files (`engine.js`, `kit15.js`, `lessons.css`, `index.js`, rules, `task-NN.md`, this skill, checker), only the changed lines (≤ 25 per file) and uncommitted lesson files, then sets a new mark. Nothing printed = nothing to reread. If it shows changes, judge them from that output alone: re-read a file only when a changed line touches what you use; a new kit piece or a rule means adjusting the current slides. Commit only your own files (`git add <paths>`), never `-A`.
 - Never read a whole lesson, `engine.js` or `kit15.js`: grep, then read the needed range. A lesson file is ~100–250 lines - read only the slide being fixed.
 - Panels only through `grid()` (rows and width shares, no coordinates): no overlap fixes later.
 - Edits with Edit, or a patch script written to the scratchpad and run (an inline heredoc with JS is often blocked by the safety check).
