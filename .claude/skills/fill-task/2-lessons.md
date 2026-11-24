@@ -49,6 +49,7 @@ Picture and text
 20. Code is built block by block and runs; a new Python tool gets its moving picture of what it does inside, then a strict definition before the review.
 21. Brackets around each part of an implication `(…) <= (…)`, always, with the reason (comparison chain).
 22. Tile pictures in the overview and review are big, centred and readable.
+22a. Fixed slides: overview = exam condition + one tile per conclusion, each with an infographic and one line, tab «Узнаете · N», `lead` saying this is what the lesson teaches; slide 2 of the first lesson of a level = the whole condition in a panel «Типичное условие задачи», the steps and which lesson covers which.
 23. The last slide is the review: one question per conclusion (about the idea, not a number from a slide), each right answer fills a tile; then the rating.
 
 Before showing

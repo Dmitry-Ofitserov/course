@@ -49,6 +49,8 @@ def lint_slide(s):
         out.append(f'действий {s["clicks"]}: слишком долго')
     if k == 'quiz':
         out.append('квиз: только если иначе нельзя')
+    if k == 'overview' and not s.get('lead'):
+        out.append('в обзоре не сказано, что плитки - то, чему научит урок (lead)')
     if k == 'overview' and '<mark>' not in s.get('exam', ''):
         out.append('в обзоре не отмечена часть условия (<mark>)')
     if k not in ('review', 'overview') and not s.get('rows'):

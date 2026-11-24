@@ -3,7 +3,7 @@
  "variation": "а",
  "type": "code",
  "date": "24.11.2026",
- "status": "у всех уроков сначала выводы; уроки 1-2 переделаны от выводов и расписаны по слайдам, остальные - обзор",
+ "status": "у всех уроков сначала выводы; уроки 1-2 расписаны по слайдам, остальные - обзор",
  "questions": [
   "Уроки 1 и 2 повторяют тесты 241, 244, 245. Скрыть их, когда уроки выйдут? Я бы скрыл.",
   "В задаче 257 у w и z единиц поровну. Вернуть ей условие «Одинаковое число единиц в столбцах»? Я бы вернул."
@@ -92,20 +92,20 @@
    "key": "2a1-logic",
    "level": 1,
    "before": "2.а.1.1 (id 241)",
-   "title": "Что такое математическая логика?",
-   "idea": "Логика + математика = вычислять истину и ложь. От яблок к числам, от мороженого к буквам; у переменной два значения, поэтому всё можно выписать.",
+   "title": "Что такое алгебра логики?",
+   "idea": "Логика + математика = алгебра логики. От яблок к числам, от мороженого к буквам: по шагам с одной и той же картинкой. В конце карта трёх элементов: переменные, операторы, функции.",
    "tags": [
     "Условия и переменные"
    ],
    "example": "яблоки и бубыки, потом мороженое: A - ЦЕНА ≤ 30, B - ВКУС ≥ 4",
    "conclusions": [
     {
-     "name": "Математическая логика",
-     "says": "По правилам, как с числами, вычисляет, что истинно, а что ложно."
+     "name": "Алгебра логики",
+     "says": "Раздел математики, где по правилам вычисляют, что верно (истина), а что нет (ложь). Держится на трёх вещах: переменные, операторы, функции."
     },
     {
      "name": "Абстракция",
-     "says": "Отбрасываем то, что неважно (мороженое, яблоки), и оставляем запись, которая подходит для чего угодно."
+     "says": "Убираем лишнее и оставляем главное. Так вместо яблок появились числа, а вместо мороженого - буквы."
     },
     {
      "name": "Логическая переменная",
@@ -119,11 +119,12 @@
    "slides": [
     {
      "kind": "overview",
-     "title": "Что такое математическая логика?",
+     "title": "Что такое алгебра логики?",
      "exam": "Миша заполнял <mark>таблицу истинности</mark> <mark>логической функции</mark> F = (x ∨ ¬y) ∧ z, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из <mark>переменных</mark> x, y, z.",
+     "lead": "Жёлтые слова в условии пока непонятны. С них и начнём. Внизу четыре вещи, которые вы узнаете в этом уроке.",
      "rows": [
       {
-       "h": 150,
+       "h": 128,
        "cells": [
         {
          "tab": "Условие ЕГЭ",
@@ -134,139 +135,188 @@
       {
        "cells": [
         {
-         "tab": "1",
-         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>Математическая логика</b><br><span style=\"font-size:30px\">0 &nbsp; 1</span></div>"
+         "tab": "Узнаете · 1",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><div style=\"height:104px;display:grid;place-items:center\"><svg width=\"150\" height=\"90\" viewBox=\"0 0 150 90\" style=\"display:inline-block\"><path d=\"M75 14 V76 M50 80 H100 M28 30 L122 18\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M10 52 Q28 74 46 52Z\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M28 30 L12 52 M28 30 L44 52 M122 18 L106 40 M122 18 L138 40\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M104 40 Q122 62 140 40Z\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"28\" y=\"48\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"16\" fill=\"#141a2a\">1</text><text x=\"122\" y=\"36\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"16\" fill=\"#141a2a\">0</text></svg></div><b>Алгебра логики</b><div style=\"font-size:16px;line-height:1.3\">что это за раздел математики</div></div>"
         },
         {
-         "tab": "2",
-         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>Абстракция</b><br><span style=\"font-size:30px\">🍎 → 1</span></div>"
+         "tab": "Узнаете · 2",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><div style=\"height:104px;display:grid;place-items:center\"><svg width=\"160\" height=\"70\" viewBox=\"0 0 160 70\" style=\"display:inline-block\"><text x=\"4\" y=\"46\" font-size=\"30\">🍎🍎</text><path d=\"M86 36 H112 M104 28 L112 36 L104 44\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"122\" y=\"14\" width=\"36\" height=\"44\" rx=\"9\" fill=\"#fff3c9\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"140.0\" y=\"44.64\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"24\" fill=\"#141a2a\">2</text></svg></div><b>Абстракция</b><div style=\"font-size:16px;line-height:1.3\">как убирать лишнее</div></div>"
         },
         {
-         "tab": "3",
-         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>Логическая переменная</b><br><span style=\"font-size:30px\"><b style=\"background:#ffe066;padding:0 4px\">A</b> = 1 или 0</span></div>"
+         "tab": "Узнаете · 3",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><div style=\"height:104px;display:grid;place-items:center\"><svg width=\"140\" height=\"84\" viewBox=\"0 0 140 84\" style=\"display:inline-block\"><rect x=\"8\" y=\"18\" width=\"48\" height=\"48\" rx=\"9\" fill=\"#ffe066\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"32.0\" y=\"51.36\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"26\" fill=\"#141a2a\">A</text><path d=\"M62 42 H80\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"88\" y=\"4\" width=\"40\" height=\"34\" rx=\"9\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"108.0\" y=\"28.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">1</text><rect x=\"88\" y=\"46\" width=\"40\" height=\"34\" rx=\"9\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"108.0\" y=\"70.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">0</text></svg></div><b>Логическая переменная</b><div style=\"font-size:16px;line-height:1.3\">что это и какие у неё значения</div></div>"
         },
         {
-         "tab": "4",
-         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>Число состояний</b><br><span style=\"font-size:30px\">2 · 2 · 2</span></div>"
+         "tab": "Узнаете · 4",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><div style=\"height:104px;display:grid;place-items:center\"><svg width=\"160\" height=\"92\" viewBox=\"0 0 160 92\" style=\"display:inline-block\"><path d=\"M80 10 L40 44 M80 10 L120 44 M40 44 L20 80 M40 44 L60 80 M120 44 L100 80 M120 44 L140 80\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><circle cx=\"40\" cy=\"44\" r=\"11\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"40\" y=\"49\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"14\" fill=\"#141a2a\">0</text><circle cx=\"120\" cy=\"44\" r=\"11\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"120\" y=\"49\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"14\" fill=\"#141a2a\">1</text><circle cx=\"20\" cy=\"80\" r=\"11\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"20\" y=\"85\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"14\" fill=\"#141a2a\">0</text><circle cx=\"60\" cy=\"80\" r=\"11\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"60\" y=\"85\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"14\" fill=\"#141a2a\">1</text><circle cx=\"100\" cy=\"80\" r=\"11\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"100\" y=\"85\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"14\" fill=\"#141a2a\">0</text><circle cx=\"140\" cy=\"80\" r=\"11\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"140\" y=\"85\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"14\" fill=\"#141a2a\">1</text></svg></div><b>Число состояний</b><div style=\"font-size:16px;line-height:1.3\">сколько их и почему так мало</div></div>"
         }
        ]
       }
      ]
     },
     {
-     "kind": "click",
+     "kind": "watch",
      "title": "О чём вообще задача",
-     "clicks": 3,
-     "learns": "Что дано в задаче, что спрашивают и какой шаг в каком уроке. Мы начинаем с нуля, с первого шага.",
-     "lead": "Слова из условия пока непонятны, и это нормально. Вся задача решается за три шага, а начинаем мы с самого первого: что вообще такое логика в математике.",
+     "learns": "Что дано в задаче, что спрашивают, какой шаг в каком уроке.",
+     "lead": "Перед вами задача, которую мы научимся решать. Не страшно, если сейчас в ней ничего не понятно. Решается она за три шага.",
      "rows": [
       {
-       "h": 150,
+       "h": 218,
        "cells": [
         {
-         "tab": "1 · Условие",
-         "show": "Дана <mark>логическая функция</mark> <span class=\"m\">F = (x ∨ ¬y) ∧ z</span> и кусок её <mark>таблицы истинности</mark>.<br>Нужно узнать, <mark>в каком столбце какая переменная</mark>.",
-         "act": true,
+         "tab": "Типичное условие задачи",
+         "show": "<div style=\"display:flex;gap:18px;align-items:center;font-size:16px;line-height:1.4;margin-top:-4px\"><div style=\"flex:1\">Миша заполнял <mark>таблицу истинности</mark> <mark>логической функции F</mark>, заданной выражением <span class=\"m\">(x ∨ ¬y) ∧ z</span>, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из переменных x, y, z.<br>Определите, <mark>какому столбцу таблицы соответствует каждая из переменных</mark> x, y, z.<br>В ответе напишите буквы x, y, z в том порядке, в котором идут соответствующие им столбцы.</div><table class=\"m\" style=\"border-collapse:collapse;font-size:15px;line-height:1.35\"><tr><th style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;background:#141a2a;color:#fff\"></th><th style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;background:#141a2a;color:#fff\"></th><th style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;background:#141a2a;color:#fff\"></th><th style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;background:#141a2a;color:#fff\">F</th></tr><tr><td style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;\"></td><td style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;\"></td><td style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;\">1</td><td style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;\">1</td></tr><tr><td style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;\"></td><td style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;\">0</td><td style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;\">0</td><td style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;\">1</td></tr><tr><td style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;\">1</td><td style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;\">0</td><td style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;\">1</td><td style=\"border:1px solid #141a2a;width:38px;height:24px;text-align:center;\">1</td></tr></table></div>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "1 · Понять запись",
+         "show": "Что значат буквы и знаки в <span class=\"m\">(x ∨ ¬y) ∧ z</span><br><b>Уроки 1-3. Мы здесь</b>",
          "role": "key"
-        }
-       ]
-      },
-      {
-       "cells": [
-        {
-         "tab": "2 · Понять запись",
-         "show": "Что значат буквы и знаки в F.<br><b>Уроки 1 и 2</b>"
         },
         {
-         "tab": "3 · Выписать таблицу",
-         "show": "Посчитать F во всех случаях.<br><b>Урок 3, программа в уроке 5</b>"
+         "tab": "2 · Выписать таблицу",
+         "show": "Посчитать F во всех случаях<br><b>Урок 3 вручную, урок 5 программой</b>"
         },
         {
-         "tab": "4 · Узнать столбцы",
-         "show": "Сравнить свою таблицу с куском из условия.<br><b>Урок 4</b>"
+         "tab": "3 · Узнать столбцы",
+         "show": "Сравнить свою таблицу с той, что в условии<br><b>Урок 4</b>"
         }
        ]
       }
      ],
-     "task": "Нажмите на каждый жёлтый кусок условия и посмотрите, какой шаг за него отвечает.",
      "flow": [
-      "Кусок подсвечивается и летит в рамку своего шага, в рамке появляется номер урока",
-      "В конце рамка 2 загорается: «Мы здесь»"
-     ],
-     "wrong": "Ошибиться нельзя: каждый кусок только показывает свой шаг."
-    },
-    {
-     "kind": "dnd",
-     "title": "Чем занимается логика",
-     "clicks": 4,
-     "learns": "Логика отвечает на вопрос, что верно, а что нет. Ученик и так ей пользуется.",
-     "lead": "Слово «логика» вам знакомо. Мы говорим «логично», когда что-то верно, и «нелогично», когда концы с концами не сходятся. Значит, логика отделяет верное от неверного.",
-     "rows": [
-      {
-       "h": 130,
-       "cells": [
-        {
-         "tab": "1 · Утверждения",
-         "show": "<div style=\"display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap\"><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">В неделе 7 дней</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">Кошки лают</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">10 больше 7</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">Лёд горячее огня</span></div>"
-        }
-       ]
-      },
-      {
-       "cells": [
-        {
-         "tab": "2 · Верно (истина)",
-         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"display:inline-block;min-width:70px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span> <span style=\"display:inline-block;min-width:70px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span></div>",
-         "act": true,
-         "role": "good"
-        },
-        {
-         "tab": "3 · Неверно (ложь)",
-         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"display:inline-block;min-width:70px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span> <span style=\"display:inline-block;min-width:70px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span></div>",
-         "act": true,
-         "role": "bad"
-        }
-       ]
-      }
-     ],
-     "task": "Разложите утверждения: какие верны, а какие нет.",
-     "wrong": "Карточка возвращается с короткой шуткой: кошка в углу слайда пробует залаять, а получается «мяу»."
+      "Подсвечивается запись (x ∨ ¬y) ∧ z и летит в рамку 1",
+      "Подсвечивается «таблицу истинности», летит в рамку 2",
+      "Подсвечивается вопрос, летит в рамку 3",
+      "Рамка 1 загорается: «Мы здесь»"
+     ]
     },
     {
      "kind": "watch",
-     "title": "Логика + математика",
-     "learns": "Математическая логика - это способ вычислять истину и ложь по правилам, как мы вычисляем числа.",
-     "lead": "Математика занимается другим: она вычисляет. А если соединить их и вычислять не числа, а то, верно утверждение или нет?",
+     "title": "Что мы будем изучать",
+     "learns": "Тема называется «алгебра логики». Разберём название по частям, потом сложим.",
+     "lead": "Всё, что есть в этой задаче, изучает раздел математики с названием «алгебра логики». Звучит сложно, поэтому разберём его по частям: отдельно логику, отдельно математику, а потом соединим.",
      "rows": [
       {
        "cells": [
         {
          "tab": "1 · Логика",
-         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"font-size:64px\">🕵️</span><br>Что верно, а что нет?<br><b>истина / ложь</b></div>"
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><div style=\"font-size:54px;line-height:1.2\">🕵️</div><b>Что это такое?</b><br>Разберём первой</div>"
         },
         {
          "tab": "2 · Математика",
-         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"font-size:64px\">🧮</span><br>Сколько получится?<br><span class=\"m\">2 + 3 = 5</span></div>"
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><div style=\"font-size:54px;line-height:1.2\">🧮</div><b>Зачем она нужна?</b><br>Разберём второй</div>"
         },
         {
-         "tab": "3 · Математическая логика",
-         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"font-size:64px\">🕵️🧮</span><br>По правилам <b>вычисляем</b>,<br>что верно, а что нет</div>",
+         "tab": "3 · Алгебра логики",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><div style=\"font-size:54px;line-height:1.2\">🕵️ + 🧮</div><b>Что получится вместе?</b></div>",
+         "role": "key"
+        }
+       ]
+      }
+     ],
+     "flow": [
+      "Название «Алгебра логики» пишется крупно и распадается на две половинки",
+      "Половинки опускаются в рамки 1 и 2, рамка 3 остаётся с вопросом",
+      "Эта же картинка из трёх рамок вернётся, когда обе части будут понятны"
+     ]
+    },
+    {
+     "kind": "dnd",
+     "title": "Логика",
+     "clicks": 4,
+     "learns": "Логика решает, что верно, а что нет. Ученик и так этим занимается каждый день.",
+     "lead": "Когда что-то похоже на правду, мы говорим «логично». А когда кто-то несёт ерунду, говорим «нелогично». Вот этим логика и занимается: отличает правду от ерунды. Попробуйте сами.",
+     "rows": [
+      {
+       "h": 106,
+       "cells": [
+        {
+         "tab": "1 · Что говорят",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap\"><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:3px 12px 3px 6px;background:#fff;font-weight:700;box-shadow:3px 3px 0 #141a2a\"><span style=\"color:#9aa3b5\">⠿</span> В неделе 7 дней</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:3px 12px 3px 6px;background:#fff;font-weight:700;box-shadow:3px 3px 0 #141a2a\"><span style=\"color:#9aa3b5\">⠿</span> Кошки лают</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:3px 12px 3px 6px;background:#fff;font-weight:700;box-shadow:3px 3px 0 #141a2a\"><span style=\"color:#9aa3b5\">⠿</span> 10 больше 7</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:3px 12px 3px 6px;background:#fff;font-weight:700;box-shadow:3px 3px 0 #141a2a\"><span style=\"color:#9aa3b5\">⠿</span> Лёд горячее огня</span></div>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "2 · Правда",
+         "show": "<span style=\"display:block;margin:0 auto 8px;width:200px;max-width:100%;height:36px;border:2px dashed #2f5bd3;border-radius:10px;color:#6b7280;font-size:15px;line-height:32px;text-align:center\">перетащите сюда</span><span style=\"display:block;margin:0 auto 8px;width:200px;max-width:100%;height:36px;border:2px dashed #2f5bd3;border-radius:10px;color:#6b7280;font-size:15px;line-height:32px;text-align:center\">перетащите сюда</span>",
+         "act": true,
+         "role": "good"
+        },
+        {
+         "tab": "3 · Ерунда",
+         "show": "<span style=\"display:block;margin:0 auto 8px;width:200px;max-width:100%;height:36px;border:2px dashed #2f5bd3;border-radius:10px;color:#6b7280;font-size:15px;line-height:32px;text-align:center\">перетащите сюда</span><span style=\"display:block;margin:0 auto 8px;width:200px;max-width:100%;height:36px;border:2px dashed #2f5bd3;border-radius:10px;color:#6b7280;font-size:15px;line-height:32px;text-align:center\">перетащите сюда</span>",
+         "act": true,
+         "role": "bad"
+        },
+        {
+         "tab": "4 · Кот Барсик",
+         "show": "<div style=\"font-size:54px;line-height:1.2;text-align:center\">🐱</div><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:14px;background:#fff;padding:6px 12px;font-size:17px;line-height:1.3\">Почему это кошки лают? Глупость какая-то нелогичная!</span>"
+        }
+       ]
+      }
+     ],
+     "task": "Перетащите каждую фразу: где правда, а где ерунда?",
+     "flow": [
+      "После каждой фразы Барсик что-то говорит:",
+      "«В неделе 7 дней»: «Ну да, семь. Хотя понедельников почему-то больше»",
+      "«Кошки лают»: «Почему это кошки лают? Глупость какая-то нелогичная!»",
+      "«10 больше 7»: «Не поспоришь. Десять сосисок лучше семи»",
+      "«Лёд горячее огня»: «Ага, а чай мы греем в морозилке»",
+      "В конце: «Вы только что занимались логикой. Правду в ней называют истиной, а ерунду - ложью»"
+     ],
+     "wrong": "Фраза возвращается, Барсик удивляется: «Серьёзно? Ты хоть раз слышал, чтобы я лаял?»"
+    },
+    {
+     "kind": "watch",
+     "title": "Математика: как её объясняют детям",
+     "learns": "Новое объясняют на вещах, которые можно увидеть, потрогать и съесть.",
+     "lead": "Теперь математика. Представьте: нужно научить сложению малыша. Он не умеет ни читать, ни писать и говорит-то еле-еле. Написать ему 2 + 3 бесполезно. Что делать?",
+     "rows": [
+      {
+       "h": 150,
+       "cells": [
+        {
+         "tab": "1 · Малыш",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M22 130 Q24 104 60 104 Q96 104 98 130Z\" fill=\"#9fd8ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M40 104 Q60 130 80 104Z\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"60\" cy=\"62\" r=\"42\" fill=\"#ffe2c4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M58 20 Q50 6 62 6 Q74 8 66 18\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><circle cx=\"44\" cy=\"60\" r=\"10\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"78\" cy=\"60\" r=\"10\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"56\" r=\"4.5\" fill=\"#141a2a\"/><circle cx=\"80\" cy=\"56\" r=\"4.5\" fill=\"#141a2a\"/><circle cx=\"61\" cy=\"86\" r=\"13\" fill=\"#ffd43b\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"61\" cy=\"86\" r=\"5\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Малыш</b><br>«2 + 3? Агу?»</div></div>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "2 · Увидеть",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\">👀<br><span style=\"font-size:34px\">🍎🍎 &nbsp; 🍎🍎🍎</span><br>Вот яблоки, их видно</div>"
+        },
+        {
+         "tab": "3 · Потрогать",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\">✋<br><span style=\"font-size:34px\">🍎🍎🍎🍎🍎</span><br>Сдвинул в кучку, получилось пять</div>"
+        },
+        {
+         "tab": "4 · Съесть",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\">😋<br><span style=\"font-size:34px\">🍏</span><br>Награда после скучного урока</div>",
          "role": "good"
         }
        ]
       }
      ],
      "flow": [
-      "Сначала рамка 1, потом рамка 2",
-      "Картинки из них летят в рамку 3 и складываются, появляется определение",
-      "Последняя строка: «Осталось понять, как записывать истину и ложь так, чтобы с ними можно было считать»"
+      "Сначала малыш смотрит на 2 + 3 и ничего не понимает",
+      "Рамки 2, 3, 4 по очереди: яблоки выкатываются, малыш сдвигает их в кучку, потом довольно жуёт",
+      "В конце: «Поэтому математику начинают с простых вещей: яблок, апельсинов, конфет»"
      ]
     },
     {
      "kind": "slider",
-     "title": "Как мы научились считать",
+     "title": "Складываем что угодно",
      "clicks": 2,
-     "learns": "Действие «сложить» одно и то же, что бы ни складывали: считать можно даже неизвестно что.",
-     "lead": "Подсказка есть в обычной математике. В детстве все начинали с яблок и апельсинов, и только потом появились числа. Попробуйте сложить то, чего вы никогда не видели.",
+     "learns": "Действие «сложить» одно и то же, что бы ни складывали.",
+     "lead": "Малыш сложил яблоки, потом апельсины. И однажды он замечает: неважно, что складывать, делать надо одно и то же. Проверьте сами на том, чего вы никогда не видели.",
      "rows": [
       {
        "cells": [
@@ -287,20 +337,21 @@
      ],
      "task": "Поставьте ползунок на число бубык и нажмите «Это ответ».",
      "flow": [
-      "Яблоки и апельсины сначала складываются сами, по одной строке",
-      "После ответа 5: «Вы не знаете, что такое бубыка, но сложили верно. Значит, для сложения неважно, что именно складывать»"
+      "Яблоки и апельсины складываются сами, по одной строке",
+      "После ответа 5: «Вы не знаете, кто такие бубыки, но сложили верно. Значит, что именно складывать, неважно»",
+      "Бубыки радостно подпрыгивают"
      ],
-     "wrong": "Бубыки (мохнатые шарики с глазами) выходят по одной: 2, потом ещё 3, и считаются вслух; ползунок остаётся."
+     "wrong": "Бубыки выходят по одной и считаются вслух: 2, потом ещё 3; ползунок остаётся."
     },
     {
      "kind": "dnd",
      "title": "Абстракция",
      "clicks": 4,
-     "learns": "Абстракция: отбросить неважное и оставить важное. Так появились числа и знак +.",
-     "lead": "Раз предметы неважны, их убрали из записи. Вместо яблок остались числа, вместо слова «сложить» остался знак +. Такой переход от конкретных вещей к общей записи называется абстракцией.",
+     "learns": "Абстракция - убрать лишнее и оставить главное.",
+     "lead": "Раз неважно, что складывать, предметы из записи убрали. Остались числа и знак +. Посмотрим, что ещё убрали, а что оставили.",
      "rows": [
       {
-       "h": 110,
+       "h": 96,
        "cells": [
         {
          "tab": "1 · Было и стало",
@@ -312,82 +363,151 @@
        "cells": [
         {
          "tab": "2 · Карточки",
-         "show": "<span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">сколько предметов</span><div style=\"height:6px\"></div><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">какого они цвета</span><div style=\"height:6px\"></div><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">что с ними делаем</span><div style=\"height:6px\"></div><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">вкусные ли они</span>"
+         "show": "<div style=\"display:grid;gap:8px;justify-items:start\"><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:3px 12px 3px 6px;background:#fff;font-weight:700;box-shadow:3px 3px 0 #141a2a\"><span style=\"color:#9aa3b5\">⠿</span> сколько предметов</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:3px 12px 3px 6px;background:#fff;font-weight:700;box-shadow:3px 3px 0 #141a2a\"><span style=\"color:#9aa3b5\">⠿</span> какого они цвета</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:3px 12px 3px 6px;background:#fff;font-weight:700;box-shadow:3px 3px 0 #141a2a\"><span style=\"color:#9aa3b5\">⠿</span> что с ними делаем</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:3px 12px 3px 6px;background:#fff;font-weight:700;box-shadow:3px 3px 0 #141a2a\"><span style=\"color:#9aa3b5\">⠿</span> вкусные ли они</span></div>"
         },
         {
          "tab": "3 · Осталось в записи",
-         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span><br><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span></div>",
+         "show": "<span style=\"display:block;margin:0 auto 8px;width:200px;max-width:100%;height:36px;border:2px dashed #2f5bd3;border-radius:10px;color:#6b7280;font-size:15px;line-height:32px;text-align:center\">перетащите сюда</span><span style=\"display:block;margin:0 auto 8px;width:200px;max-width:100%;height:36px;border:2px dashed #2f5bd3;border-radius:10px;color:#6b7280;font-size:15px;line-height:32px;text-align:center\">перетащите сюда</span>",
          "act": true,
          "role": "good"
         },
         {
-         "tab": "4 · Отбросили",
-         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span><br><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span></div>",
+         "tab": "4 · Убрали",
+         "show": "<span style=\"display:block;margin:0 auto 8px;width:200px;max-width:100%;height:36px;border:2px dashed #2f5bd3;border-radius:10px;color:#6b7280;font-size:15px;line-height:32px;text-align:center\">перетащите сюда</span><span style=\"display:block;margin:0 auto 8px;width:200px;max-width:100%;height:36px;border:2px dashed #2f5bd3;border-radius:10px;color:#6b7280;font-size:15px;line-height:32px;text-align:center\">перетащите сюда</span>",
          "act": true,
          "role": "bad"
         }
        ]
       }
      ],
-     "task": "Что осталось в записи 2 + 3 = 5, а что отбросили? Разложите карточки.",
-     "wrong": "Карточка возвращается, запись 2 + 3 = 5 подсвечивается: «Посмотрите на 2 + 3 = 5. Видно ли здесь цвет? Нет, значит, его отбросили»."
+     "task": "Что осталось в записи 2 + 3 = 5, а что убрали? Перетащите карточки.",
+     "flow": [
+      "Когда карточки разложены, под рамками появляется объяснение:",
+      "«Такой переход называется абстракцией. Абстракция - это убрать лишнее и оставить главное»",
+      "«Цвет и вкус лишние: поменяйте красные яблоки на зелёные, ответ будет тот же»",
+      "«Сколько предметов и что с ними делаем - это главное: поменяйте 2 на 4, и ответ станет другим»"
+     ],
+     "wrong": "Карточка возвращается, запись 2 + 3 = 5 подсвечивается: «Посмотрите на запись. Видно тут цвет? Нет, значит, его убрали»."
     },
     {
      "kind": "watch",
-     "title": "Теперь то же самое с логикой",
-     "learns": "Зачем дальше истории про мороженое: это наши «яблоки», от них мы придём к общей записи.",
-     "lead": "С математической логикой поступим точно так же. Начнём с простой истории из жизни, а потом шаг за шагом уберём из неё всё неважное. Мороженое для нас как яблоки в первом классе.",
+     "title": "Логика + математика = алгебра логики",
+     "learns": "Алгебра логики вычисляет истину и ложь по правилам, как обычная математика вычисляет числа.",
+     "lead": "Обе части понятны, пора их соединить. Логика отличает правду от ерунды, а математика умеет записать главное и вычислить ответ.",
      "rows": [
       {
-       "h": 170,
        "cells": [
         {
-         "tab": "1 · Обычная математика",
-         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\">🍎🍎 + 🍎🍎🍎 &nbsp; → &nbsp; числа и знаки &nbsp; → &nbsp; <span class=\"m\">2 + 3 = 5</span><br><small>складываем что угодно</small></div>"
+         "tab": "1 · Логика",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><div style=\"font-size:54px;line-height:1.2\">🕵️</div>Отличает правду от ерунды<br><br><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#8ce3ad;font-weight:700\">истина</span> <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#ffc2cc;font-weight:700\">ложь</span></div>"
+        },
+        {
+         "tab": "2 · Математика",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><div style=\"font-size:54px;line-height:1.2\">🧮</div>Убирает лишнее и вычисляет<br><br><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\"><span class=\"m\">2 + 3 = 5</span></span></div>"
+        },
+        {
+         "tab": "3 · Алгебра логики",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><div style=\"font-size:54px;line-height:1.2\">🕵️ + 🧮</div>По правилам вычисляет,<br>где истина, а где ложь</div>",
+         "role": "good"
+        }
+       ]
+      }
+     ],
+     "flow": [
+      "Те же три рамки, что на слайде «Что мы будем изучать», только в 1 и 2 вместо вопросов ответы",
+      "Картинки из рамок 1 и 2 летят в рамку 3, вопрос меняется на определение"
+     ]
+    },
+    {
+     "kind": "watch",
+     "title": "Наши «яблоки»",
+     "learns": "Зачем дальше история про мороженое: от неё шаг за шагом придём к записи из задачи.",
+     "lead": "С алгеброй логики мы сейчас как тот малыш: сразу писать формулы рано. Нам нужны свои «яблоки», простая история из жизни. Возьмём такую: двое друзей выбирают мороженое.",
+     "rows": [
+      {
+       "h": 176,
+       "cells": [
+        {
+         "tab": "1 · Малыш и обычная математика",
+         "show": "<div style=\"display:flex;gap:12px;align-items:center\"><div style=\"flex:1;border:2px solid #141a2a;border-radius:14px;background:#fff3c9;padding:6px 8px;text-align:center\"><div style=\"height:64px;display:grid;place-items:center\"><span style=\"font-size:30px\">🍎🍎 + 🍎🍎🍎</span></div><b style=\"font-size:16px\">яблоки</b></div><span style=\"font-size:30px\">➜</span><div style=\"flex:1;border:2px solid #141a2a;border-radius:14px;background:#fff;padding:6px 8px;text-align:center\"><div style=\"height:64px;display:grid;place-items:center\"><span style=\"font-size:30px\">2 &nbsp; 3 &nbsp; +</span></div><b style=\"font-size:16px\">числа и знак</b></div><span style=\"font-size:30px\">➜</span><div style=\"flex:1;border:2px solid #141a2a;border-radius:14px;background:#e3f7ea;padding:6px 8px;text-align:center\"><div style=\"height:64px;display:grid;place-items:center\"><span class=\"m\">2 + 3 = 5</span></div><b style=\"font-size:16px\">складываем что угодно</b></div></div>"
         }
        ]
       },
       {
        "cells": [
         {
-         "tab": "2 · Математическая логика",
-         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\">🍦 «куплю или не куплю?» &nbsp; → &nbsp; буквы и знаки &nbsp; → &nbsp; <span class=\"m\">F = (x ∨ ¬y) ∧ z</span><br><small>рассуждаем о чём угодно</small></div>",
+         "tab": "2 · Вы и алгебра логики",
+         "show": "<div style=\"display:flex;gap:12px;align-items:center\"><div style=\"flex:1;border:2px solid #141a2a;border-radius:14px;background:#fff3c9;padding:6px 8px;text-align:center\"><div style=\"height:64px;display:grid;place-items:center\"><div style=\"display:flex;gap:2px;justify-content:center\"><svg width=\"52\" height=\"56\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M18 130 Q20 98 60 98 Q100 98 102 130Z\" fill=\"#ff8a3d\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"60\" cy=\"60\" r=\"40\" fill=\"#ffd9b0\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M22 50 L14 26 L34 34 L38 10 L54 26 L68 6 L76 26 L98 14 L92 36 L106 40 L97 52 Q60 24 22 50Z\" fill=\"#e2572b\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"45\" cy=\"58\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"58\" r=\"11\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"48\" cy=\"60\" r=\"4\" fill=\"#141a2a\"/><circle cx=\"74\" cy=\"61\" r=\"4\" fill=\"#141a2a\"/><path d=\"M38 76 Q60 80 84 74 Q80 96 60 96 Q42 95 38 76Z\" fill=\"#8c1d2f\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M54 88 Q70 80 72 92 Q76 108 64 108 Q54 106 54 88Z\" fill=\"#ff6f91\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg><svg width=\"52\" height=\"56\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M22 130 Q24 100 60 100 Q96 100 98 130Z\" fill=\"#33415e\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60 106 L40 98 L40 118Z M60 106 L80 98 L80 118Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"26\" y=\"18\" width=\"68\" height=\"84\" rx=\"30\" fill=\"#ffe2c4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M26 44 Q24 12 60 12 Q98 12 94 44 Q84 26 56 28 Q36 30 26 44Z\" fill=\"#3b2a20\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"78\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M57 58 L65 58\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><circle cx=\"80\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><path d=\"M32 42 L56 46 M66 38 L92 32\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M48 88 Q60 80 74 88\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><svg width=\"58\" height=\"60\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M41 4 q-8 -6 -10 2 q1 6 10 10 q9 -4 10 -10 q-2 -8 -10 -2Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#ff9ec4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><circle cx=\"50\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><path d=\"M32 42 Q41 52 50 42\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">20 ₽</text></svg></div></div><b style=\"font-size:16px\">друзья и мороженое</b></div><span style=\"font-size:30px\">➜</span><div style=\"flex:1;border:2px solid #141a2a;border-radius:14px;background:#fff;padding:6px 8px;text-align:center\"><div style=\"height:64px;display:grid;place-items:center\"><span style=\"font-size:30px\">A &nbsp; B &nbsp; ∨</span></div><b style=\"font-size:16px\">буквы и знаки</b></div><span style=\"font-size:30px\">➜</span><div style=\"flex:1;border:2px solid #141a2a;border-radius:14px;background:#e3f7ea;padding:6px 8px;text-align:center\"><div style=\"height:64px;display:grid;place-items:center\"><span class=\"m\">(x ∨ ¬y) ∧ z</span></div><b style=\"font-size:16px\">рассуждаем о чём угодно</b></div></div>",
          "role": "key"
         }
        ]
       }
      ],
      "flow": [
-      "Верхняя дорога проходит целиком",
-      "Нижняя загорается по частям: мороженое подсвечено («мы здесь»), дальше пунктир",
-      "Конец дороги - запись из условия ЕГЭ, она подсвечена жёлтым"
+      "Верхняя дорога проходит целиком, малыш шагает по ней",
+      "На нижней загорается только первая остановка: «Мы здесь», дальше пунктир",
+      "Конец нижней дороги подсвечен жёлтым: это запись из условия задачи"
      ]
     },
     {
-     "kind": "dnd",
-     "title": "Кто купит мороженое",
-     "clicks": 4,
-     "learns": "Чтобы принять решение, хватило ответов «да» или «нет» на два вопроса. Остальное неважно.",
-     "lead": "Никита и Вова пришли за мороженым. Никита непривередлив, Вова очень привередлив. Кому какое мороженое подойдёт?",
+     "kind": "watch",
+     "title": "Знакомьтесь: Никита и Вова",
+     "learns": "Выдуманная ситуация, на которой всё объясняется: кто чего хочет и что есть в ларьке.",
+     "lead": "Ситуация выдуманная, она нужна нам только как пример. Жили-были два друга. Гуляли они, захотели мороженого и подошли к ларьку. Вот только вкусы у них разные.",
      "rows": [
       {
        "h": 150,
        "cells": [
         {
          "tab": "1 · Никита",
-         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M18 130 Q20 98 60 98 Q100 98 102 130Z\" fill=\"#ff8a3d\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"60\" cy=\"60\" r=\"40\" fill=\"#ffd9b0\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M22 50 L14 26 L34 34 L38 10 L54 26 L68 6 L76 26 L98 14 L92 36 L106 40 L97 52 Q60 24 22 50Z\" fill=\"#e2572b\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"45\" cy=\"58\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"58\" r=\"11\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"48\" cy=\"60\" r=\"4\" fill=\"#141a2a\"/><circle cx=\"74\" cy=\"61\" r=\"4\" fill=\"#141a2a\"/><path d=\"M38 76 Q60 80 84 74 Q80 96 60 96 Q42 95 38 76Z\" fill=\"#8c1d2f\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M54 88 Q70 80 72 92 Q76 108 64 108 Q54 106 54 88Z\" fill=\"#ff6f91\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Никита</b><br>«Вкусное <b>или</b> хотя бы дешёвое? Беру!»</div></div>"
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M18 130 Q20 98 60 98 Q100 98 102 130Z\" fill=\"#ff8a3d\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"60\" cy=\"60\" r=\"40\" fill=\"#ffd9b0\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M22 50 L14 26 L34 34 L38 10 L54 26 L68 6 L76 26 L98 14 L92 36 L106 40 L97 52 Q60 24 22 50Z\" fill=\"#e2572b\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"45\" cy=\"58\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"58\" r=\"11\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"48\" cy=\"60\" r=\"4\" fill=\"#141a2a\"/><circle cx=\"74\" cy=\"61\" r=\"4\" fill=\"#141a2a\"/><path d=\"M38 76 Q60 80 84 74 Q80 96 60 96 Q42 95 38 76Z\" fill=\"#8c1d2f\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M54 88 Q70 80 72 92 Q76 108 64 108 Q54 106 54 88Z\" fill=\"#ff6f91\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Никита</b><br>«Мне подойдёт вкусное <b>или</b> хотя бы дешёвое»</div></div>"
         },
         {
          "tab": "2 · Вова",
-         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M22 130 Q24 100 60 100 Q96 100 98 130Z\" fill=\"#33415e\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60 106 L40 98 L40 118Z M60 106 L80 98 L80 118Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"26\" y=\"18\" width=\"68\" height=\"84\" rx=\"30\" fill=\"#ffe2c4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M26 44 Q24 12 60 12 Q98 12 94 44 Q84 26 56 28 Q36 30 26 44Z\" fill=\"#3b2a20\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"78\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M57 58 L65 58\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><circle cx=\"80\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><path d=\"M32 42 L56 46 M66 38 L92 32\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M48 88 Q60 80 74 88\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Вова</b><br>«Только вкусное <b>и</b> дешёвое. Остальное унесите»</div></div>"
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M22 130 Q24 100 60 100 Q96 100 98 130Z\" fill=\"#33415e\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60 106 L40 98 L40 118Z M60 106 L80 98 L80 118Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"26\" y=\"18\" width=\"68\" height=\"84\" rx=\"30\" fill=\"#ffe2c4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M26 44 Q24 12 60 12 Q98 12 94 44 Q84 26 56 28 Q36 30 26 44Z\" fill=\"#3b2a20\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"78\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M57 58 L65 58\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><circle cx=\"80\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><path d=\"M32 42 L56 46 M66 38 L92 32\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M48 88 Q60 80 74 88\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Вова</b><br>«Я возьму только вкусное <b>и</b> дешёвое сразу»</div></div>"
         }
        ]
       },
       {
        "cells": [
         {
-         "tab": "3 · Мороженое",
-         "show": "<div style=\"display:flex;gap:0px;align-items:center;justify-content:center;flex-wrap:wrap\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M41 4 q-8 -6 -10 2 q1 6 10 10 q9 -4 10 -10 q-2 -8 -10 -2Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#ff9ec4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><circle cx=\"50\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><path d=\"M32 42 Q41 52 50 42\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">20 ₽</text></svg><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M41 4 q-8 -6 -10 2 q1 6 10 10 q9 -4 10 -10 q-2 -8 -10 -2Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#ff9ec4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><circle cx=\"50\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><path d=\"M32 42 Q41 52 50 42\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">90 ₽</text></svg><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M52 12 Q66 -2 78 8 L88 2 L86 18 Q70 24 52 12Z\" fill=\"#8fb5cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"10\" r=\"2.5\" fill=\"#141a2a\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#a8c66c\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M28 31 L36 36 M36 31 L28 36 M46 31 L54 36 M54 31 L46 36\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M30 48 Q36 42 41 48 Q46 54 52 48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">20 ₽</text></svg><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M52 12 Q66 -2 78 8 L88 2 L86 18 Q70 24 52 12Z\" fill=\"#8fb5cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"10\" r=\"2.5\" fill=\"#141a2a\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#a8c66c\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M28 31 L36 36 M36 31 L28 36 M46 31 L54 36 M54 31 L46 36\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M30 48 Q36 42 41 48 Q46 54 52 48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">90 ₽</text></svg></div><div style=\"text-align:center;font-size:17px\">зелёное - с селёдкой, невкусное</div>",
+         "tab": "3 · В ларьке",
+         "show": "<div style=\"display:flex;gap:2px;justify-content:center\"><div style=\"text-align:center;font-size:16px;line-height:1.35\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M41 4 q-8 -6 -10 2 q1 6 10 10 q9 -4 10 -10 q-2 -8 -10 -2Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#ff9ec4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><circle cx=\"50\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><path d=\"M32 42 Q41 52 50 42\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">20 ₽</text></svg>вкусное<br>дешёвое</div><div style=\"text-align:center;font-size:16px;line-height:1.35\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M41 4 q-8 -6 -10 2 q1 6 10 10 q9 -4 10 -10 q-2 -8 -10 -2Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#ff9ec4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><circle cx=\"50\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><path d=\"M32 42 Q41 52 50 42\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">90 ₽</text></svg>вкусное<br>дорогое</div><div style=\"text-align:center;font-size:16px;line-height:1.35\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M52 12 Q66 -2 78 8 L88 2 L86 18 Q70 24 52 12Z\" fill=\"#8fb5cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"10\" r=\"2.5\" fill=\"#141a2a\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#a8c66c\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M28 31 L36 36 M36 31 L28 36 M46 31 L54 36 M54 31 L46 36\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M30 48 Q36 42 41 48 Q46 54 52 48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">20 ₽</text></svg>с селёдкой<br>дешёвое</div><div style=\"text-align:center;font-size:16px;line-height:1.35\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M52 12 Q66 -2 78 8 L88 2 L86 18 Q70 24 52 12Z\" fill=\"#8fb5cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"10\" r=\"2.5\" fill=\"#141a2a\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#a8c66c\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M28 31 L36 36 M36 31 L28 36 M46 31 L54 36 M54 31 L46 36\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M30 48 Q36 42 41 48 Q46 54 52 48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">90 ₽</text></svg>с селёдкой<br>дорогое</div></div>"
+        }
+       ]
+      }
+     ],
+     "flow": [
+      "Никита входит слева, высовывает язык и говорит своё",
+      "Вова входит справа, поправляет очки и говорит своё",
+      "Ларёк открывается, мороженое выезжает по одному с подписью; от селёдки оба морщатся"
+     ]
+    },
+    {
+     "kind": "dnd",
+     "title": "Кто купит мороженое",
+     "clicks": 4,
+     "learns": "Чтобы решить, хватает двух ответов «да» или «нет»: вкусное ли и дешёвое ли.",
+     "lead": "Решите за друзей. Посмотрите на каждое мороженое: устроит ли оно Никиту? А Вову?",
+     "rows": [
+      {
+       "h": 150,
+       "cells": [
+        {
+         "tab": "1 · Никита",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M18 130 Q20 98 60 98 Q100 98 102 130Z\" fill=\"#ff8a3d\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"60\" cy=\"60\" r=\"40\" fill=\"#ffd9b0\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M22 50 L14 26 L34 34 L38 10 L54 26 L68 6 L76 26 L98 14 L92 36 L106 40 L97 52 Q60 24 22 50Z\" fill=\"#e2572b\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"45\" cy=\"58\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"58\" r=\"11\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"48\" cy=\"60\" r=\"4\" fill=\"#141a2a\"/><circle cx=\"74\" cy=\"61\" r=\"4\" fill=\"#141a2a\"/><path d=\"M38 76 Q60 80 84 74 Q80 96 60 96 Q42 95 38 76Z\" fill=\"#8c1d2f\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M54 88 Q70 80 72 92 Q76 108 64 108 Q54 106 54 88Z\" fill=\"#ff6f91\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Никита</b><br>«Мне подойдёт вкусное <b>или</b> хотя бы дешёвое»</div></div>"
+        },
+        {
+         "tab": "2 · Вова",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M22 130 Q24 100 60 100 Q96 100 98 130Z\" fill=\"#33415e\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60 106 L40 98 L40 118Z M60 106 L80 98 L80 118Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"26\" y=\"18\" width=\"68\" height=\"84\" rx=\"30\" fill=\"#ffe2c4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M26 44 Q24 12 60 12 Q98 12 94 44 Q84 26 56 28 Q36 30 26 44Z\" fill=\"#3b2a20\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"78\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M57 58 L65 58\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><circle cx=\"80\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><path d=\"M32 42 L56 46 M66 38 L92 32\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M48 88 Q60 80 74 88\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Вова</b><br>«Я возьму только вкусное <b>и</b> дешёвое сразу»</div></div>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "3 · В ларьке",
+         "show": "<div style=\"display:flex;gap:2px;justify-content:center\"><div style=\"text-align:center;font-size:16px;line-height:1.35\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M41 4 q-8 -6 -10 2 q1 6 10 10 q9 -4 10 -10 q-2 -8 -10 -2Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#ff9ec4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><circle cx=\"50\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><path d=\"M32 42 Q41 52 50 42\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">20 ₽</text></svg></div><div style=\"text-align:center;font-size:16px;line-height:1.35\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M41 4 q-8 -6 -10 2 q1 6 10 10 q9 -4 10 -10 q-2 -8 -10 -2Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#ff9ec4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><circle cx=\"50\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><path d=\"M32 42 Q41 52 50 42\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">90 ₽</text></svg></div><div style=\"text-align:center;font-size:16px;line-height:1.35\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M52 12 Q66 -2 78 8 L88 2 L86 18 Q70 24 52 12Z\" fill=\"#8fb5cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"10\" r=\"2.5\" fill=\"#141a2a\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#a8c66c\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M28 31 L36 36 M36 31 L28 36 M46 31 L54 36 M54 31 L46 36\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M30 48 Q36 42 41 48 Q46 54 52 48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">20 ₽</text></svg></div><div style=\"text-align:center;font-size:16px;line-height:1.35\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M52 12 Q66 -2 78 8 L88 2 L86 18 Q70 24 52 12Z\" fill=\"#8fb5cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"10\" r=\"2.5\" fill=\"#141a2a\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#a8c66c\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M28 31 L36 36 M36 31 L28 36 M46 31 L54 36 M54 31 L46 36\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M30 48 Q36 42 41 48 Q46 54 52 48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">90 ₽</text></svg></div></div>",
          "w": 1
         },
         {
@@ -402,187 +522,311 @@
      ],
      "task": "Перетащите каждое мороженое в нужную корзину.",
      "flow": [
+      "Рамки 1-3 остались на местах с прошлого шага, справа выехали корзины",
       "На каждое мороженое герои реагируют: Никита облизывается, Вова поправляет очки или морщится",
-      "В конце: «Вам понадобились ответы только на два вопроса: вкусное ли и дешёвое ли. Форма, цвет и название не пригодились»"
+      "В конце: «Вам хватило двух ответов: вкусное ли и дешёвое ли. Форма, цвет и название не пригодились, это лишнее»"
      ],
-     "wrong": "Мороженое возвращается, над ним два значка: «вкусное ✓, дешёвое ✗». Вова: «Мне нужны оба!»"
+     "wrong": "Мороженое возвращается, над ним два значка: «вкусное ✓, дешёвое ✗». Вова: «Мне нужно и то, и другое!»"
     },
     {
      "kind": "slider",
-     "title": "Утверждение: верно или нет",
+     "title": "Шаг 1: точные утверждения",
      "clicks": 4,
-     "learns": "Точное утверждение всегда либо истинно (1), либо ложно (0), третьего нет.",
-     "lead": "«Вкусное» и «дешёвое» каждый понимает по-своему. Чтобы вычислять, нужны точные утверждения: оценка вкуса не меньше 4 из 5, цена не больше 30 рублей.",
+     "learns": "Утверждение должно быть точным, тогда про него всегда понятно: истина или ложь.",
+     "lead": "«Вкусное» и «дешёвое» каждый понимает по-своему. Договоримся точно: вкусное - это оценка не меньше 4 из 5, дешёвое - не дороже 30 рублей. Друзья переписали свой выбор.",
      "rows": [
       {
+       "h": 150,
        "cells": [
         {
-         "tab": "1 · Мороженое",
-         "show": "<div style=\"display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M41 4 q-8 -6 -10 2 q1 6 10 10 q9 -4 10 -10 q-2 -8 -10 -2Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#ff9ec4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><circle cx=\"50\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><path d=\"M32 42 Q41 52 50 42\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">20 ₽</text></svg></div><br><span class=\"m\">ЦЕНА</span>: ползунок 10…60<br><span class=\"m\">ВКУС</span>: ползунок 1…5",
-         "act": true,
-         "role": "key"
+         "tab": "1 · Никита",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M18 130 Q20 98 60 98 Q100 98 102 130Z\" fill=\"#ff8a3d\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"60\" cy=\"60\" r=\"40\" fill=\"#ffd9b0\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M22 50 L14 26 L34 34 L38 10 L54 26 L68 6 L76 26 L98 14 L92 36 L106 40 L97 52 Q60 24 22 50Z\" fill=\"#e2572b\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"45\" cy=\"58\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"58\" r=\"11\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"48\" cy=\"60\" r=\"4\" fill=\"#141a2a\"/><circle cx=\"74\" cy=\"61\" r=\"4\" fill=\"#141a2a\"/><path d=\"M38 76 Q60 80 84 74 Q80 96 60 96 Q42 95 38 76Z\" fill=\"#8c1d2f\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M54 88 Q70 80 72 92 Q76 108 64 108 Q54 106 54 88Z\" fill=\"#ff6f91\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Никита</b><br><span class=\"m\">ВКУС ≥ 4</span> <b>или</b> <span class=\"m\">ЦЕНА ≤ 30</span></div></div>"
         },
         {
-         "tab": "2 · Утверждения",
-         "show": "<span class=\"m\">ЦЕНА ≤ 30</span> &nbsp; <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#8ce3ad;font-weight:700\">истина, 1</span><br><br><span class=\"m\">ВКУС ≥ 4</span> &nbsp; <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#ffc2cc;font-weight:700\">ложь, 0</span>"
-        },
-        {
-         "tab": "3 · Договорились",
-         "show": "Истину пишут как <b>1</b>,<br>ложь пишут как <b>0</b>.<br>Третьего значения нет.",
-         "role": "good",
-         "px": 250
-        }
-       ]
-      }
-     ],
-     "task": "Сделайте ЦЕНА ≤ 30 истинным, а ВКУС ≥ 4 ложным. Потом наоборот.",
-     "flow": [
-      "Пока ползунок едет, мороженое меняется: ценник, цвет и выражение лица",
-      "Граничные значения 30 и 4 подсвечены: они подходят, ведь в утверждениях стоят ≤ и ≥"
-     ],
-     "wrong": "Пока утверждения не те, рядом с ползунком видно почему: «45 больше 30, утверждение ЦЕНА ≤ 30 ложно»."
-    },
-    {
-     "kind": "dnd",
-     "title": "Логическая переменная",
-     "clicks": 4,
-     "learns": "Логическая переменная - буква вместо утверждения. Значений два: 1 и 0. У обычной переменной - сколько угодно.",
-     "lead": "Делаем шаг абстракции: вместо утверждения пишем букву. Теперь неважно, о чём оно. Такая буква называется логической переменной, у неё два значения: 1 и 0.",
-     "rows": [
-      {
-       "h": 110,
-       "cells": [
-        {
-         "tab": "1 · Обозначили",
-         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><b style=\"background:#ffe066;padding:0 4px\">A</b> вместо «<span class=\"m\">ЦЕНА ≤ 30</span>» &nbsp;&nbsp;&nbsp; <b style=\"background:#bcd4ff;padding:0 4px\">B</b> вместо «<span class=\"m\">ВКУС ≥ 4</span>»</div>"
+         "tab": "2 · Вова",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M22 130 Q24 100 60 100 Q96 100 98 130Z\" fill=\"#33415e\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60 106 L40 98 L40 118Z M60 106 L80 98 L80 118Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"26\" y=\"18\" width=\"68\" height=\"84\" rx=\"30\" fill=\"#ffe2c4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M26 44 Q24 12 60 12 Q98 12 94 44 Q84 26 56 28 Q36 30 26 44Z\" fill=\"#3b2a20\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"78\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M57 58 L65 58\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><circle cx=\"80\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><path d=\"M32 42 L56 46 M66 38 L92 32\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M48 88 Q60 80 74 88\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Вова</b><br><span class=\"m\">ВКУС ≥ 4</span> <b>и</b> <span class=\"m\">ЦЕНА ≤ 30</span></div></div>"
         }
        ]
       },
       {
        "cells": [
         {
-         "tab": "2 · Карточки",
-         "show": "<span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">рост Вовы</span><div style=\"height:6px\"></div><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">Вова выше Никиты</span><div style=\"height:6px\"></div><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">сколько времени</span><div style=\"height:6px\"></div><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">уже полдень</span>"
-        },
-        {
-         "tab": "3 · Логическая",
-         "show": "<b>Значения: 0 и 1</b><br><br><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span><br><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span>",
-         "act": true,
-         "role": "good"
-        },
-        {
-         "tab": "4 · Обычная",
-         "show": "<b>Значения: любые числа</b><br><br><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span><br><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span>",
+         "tab": "3 · Мороженое",
+         "show": "<div style=\"display:flex;gap:18px;align-items:center\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M41 4 q-8 -6 -10 2 q1 6 10 10 q9 -4 10 -10 q-2 -8 -10 -2Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#ff9ec4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><circle cx=\"50\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><path d=\"M32 42 Q41 52 50 42\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">90 ₽</text></svg><div><span class=\"m\">ВКУС</span>: ползунок 1…5<br><span class=\"m\">ЦЕНА</span>: ползунок 10…100</div></div>",
          "act": true,
          "role": "key"
+        },
+        {
+         "tab": "4 · Утверждения",
+         "show": "<span class=\"m\">ВКУС ≥ 4</span> &nbsp; <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#8ce3ad;font-weight:700\">истина</span><br><div style=\"height:8px\"></div><span class=\"m\">ЦЕНА ≤ 30</span> &nbsp; <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#ffc2cc;font-weight:700\">ложь</span>"
         }
        ]
       }
      ],
-     "task": "Что из этого можно обозначить логической переменной, а что только обычной? Разложите карточки.",
-     "wrong": "Карточка возвращается: «Рост Вовы может быть 170, 171, 171,5… Это не \"да\" или \"нет\", значит, переменная обычная»."
+     "task": "Сделайте мороженое, которое Никита возьмёт, а Вова нет. Потом такое, которое возьмут оба.",
+     "flow": [
+      "Слова в репликах героев на глазах меняются на ВКУС ≥ 4 и ЦЕНА ≤ 30, рамки на местах",
+      "Пока ползунок едет, мороженое меняется: ценник, цвет, выражение лица; герои сразу кивают или морщатся",
+      "Граничные значения 4 и 30 подсвечены: они подходят"
+     ],
+     "wrong": "Пока не получилось, герой объясняет сам: «45 рублей больше 30. Для меня это дорого!»"
+    },
+    {
+     "kind": "toggle",
+     "title": "Шаг 2: истина - это 1, ложь - это 0",
+     "clicks": 4,
+     "learns": "Истину записывают как 1, ложь как 0. Других значений не бывает.",
+     "lead": "С числами считать удобнее, чем со словами. Поэтому вместо слова «истина» пишут 1, а вместо слова «ложь» пишут 0. Теперь от мороженого остаются только две цифры.",
+     "rows": [
+      {
+       "h": 150,
+       "cells": [
+        {
+         "tab": "1 · Никита",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M18 130 Q20 98 60 98 Q100 98 102 130Z\" fill=\"#ff8a3d\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"60\" cy=\"60\" r=\"40\" fill=\"#ffd9b0\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M22 50 L14 26 L34 34 L38 10 L54 26 L68 6 L76 26 L98 14 L92 36 L106 40 L97 52 Q60 24 22 50Z\" fill=\"#e2572b\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"45\" cy=\"58\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"58\" r=\"11\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"48\" cy=\"60\" r=\"4\" fill=\"#141a2a\"/><circle cx=\"74\" cy=\"61\" r=\"4\" fill=\"#141a2a\"/><path d=\"M38 76 Q60 80 84 74 Q80 96 60 96 Q42 95 38 76Z\" fill=\"#8c1d2f\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M54 88 Q70 80 72 92 Q76 108 64 108 Q54 106 54 88Z\" fill=\"#ff6f91\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Никита</b><br>«Хотя бы одна единица? Беру!»</div></div>"
+        },
+        {
+         "tab": "2 · Вова",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M22 130 Q24 100 60 100 Q96 100 98 130Z\" fill=\"#33415e\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60 106 L40 98 L40 118Z M60 106 L80 98 L80 118Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"26\" y=\"18\" width=\"68\" height=\"84\" rx=\"30\" fill=\"#ffe2c4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M26 44 Q24 12 60 12 Q98 12 94 44 Q84 26 56 28 Q36 30 26 44Z\" fill=\"#3b2a20\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"78\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M57 58 L65 58\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><circle cx=\"80\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><path d=\"M32 42 L56 46 M66 38 L92 32\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M48 88 Q60 80 74 88\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Вова</b><br>«Только две единицы»</div></div>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "3 · В ларьке",
+         "show": "<div style=\"display:flex;gap:2px;justify-content:center\"><div style=\"text-align:center;font-size:16px;line-height:1.35\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M41 4 q-8 -6 -10 2 q1 6 10 10 q9 -4 10 -10 q-2 -8 -10 -2Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#ff9ec4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><circle cx=\"50\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><path d=\"M32 42 Q41 52 50 42\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">20 ₽</text></svg>вкус 5</div><div style=\"text-align:center;font-size:16px;line-height:1.35\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M41 4 q-8 -6 -10 2 q1 6 10 10 q9 -4 10 -10 q-2 -8 -10 -2Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#ff9ec4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><circle cx=\"50\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><path d=\"M32 42 Q41 52 50 42\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">90 ₽</text></svg>вкус 5</div><div style=\"text-align:center;font-size:16px;line-height:1.35\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M52 12 Q66 -2 78 8 L88 2 L86 18 Q70 24 52 12Z\" fill=\"#8fb5cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"10\" r=\"2.5\" fill=\"#141a2a\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#a8c66c\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M28 31 L36 36 M36 31 L28 36 M46 31 L54 36 M54 31 L46 36\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M30 48 Q36 42 41 48 Q46 54 52 48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">20 ₽</text></svg>вкус 1</div><div style=\"text-align:center;font-size:16px;line-height:1.35\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M52 12 Q66 -2 78 8 L88 2 L86 18 Q70 24 52 12Z\" fill=\"#8fb5cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"10\" r=\"2.5\" fill=\"#141a2a\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#a8c66c\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M28 31 L36 36 M36 31 L28 36 M46 31 L54 36 M54 31 L46 36\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M30 48 Q36 42 41 48 Q46 54 52 48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">90 ₽</text></svg>вкус 1</div></div>",
+         "w": 1
+        },
+        {
+         "tab": "4 · Две цифры",
+         "show": "<table class=\"m\" style=\"border-collapse:collapse;font-size:15px;line-height:1.4\"><tr><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\"></th><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">ВКУС ≥ 4</th><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">ЦЕНА ≤ 30</th></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">🍦 20 ₽</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">🍦 90 ₽</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">🐟 20 ₽</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">🐟 90 ₽</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr></table><button>Проверить</button>",
+         "act": true,
+         "role": "key",
+         "w": 1
+        }
+       ]
+      }
+     ],
+     "task": "Сейчас везде стоит 0. Нажмите на клетки, где утверждение истинно, чтобы там стала 1, и проверьте.",
+     "flow": [
+      "Реплики героев меняются на «единицы»",
+      "После проверки мороженое тускнеет, остаются только строки из цифр: «Вот что важно, остальное лишнее»"
+     ],
+     "wrong": "Клетка краснеет, нужное мороженое подпрыгивает: «Вкус 1, а нужно не меньше 4. Это ложь, значит, 0»."
+    },
+    {
+     "kind": "dnd",
+     "title": "Шаг 3: логические переменные",
+     "clicks": 4,
+     "learns": "Логическая переменная - буква вместо утверждения, её значение 1 или 0.",
+     "lead": "Последний шаг: о чём утверждение, тоже неважно. Важно только, 1 оно или 0. Поэтому вместо него пишут букву. Такую букву называют логической переменной.",
+     "rows": [
+      {
+       "h": 150,
+       "cells": [
+        {
+         "tab": "1 · Никита",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M18 130 Q20 98 60 98 Q100 98 102 130Z\" fill=\"#ff8a3d\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"60\" cy=\"60\" r=\"40\" fill=\"#ffd9b0\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M22 50 L14 26 L34 34 L38 10 L54 26 L68 6 L76 26 L98 14 L92 36 L106 40 L97 52 Q60 24 22 50Z\" fill=\"#e2572b\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"45\" cy=\"58\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"58\" r=\"11\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"48\" cy=\"60\" r=\"4\" fill=\"#141a2a\"/><circle cx=\"74\" cy=\"61\" r=\"4\" fill=\"#141a2a\"/><path d=\"M38 76 Q60 80 84 74 Q80 96 60 96 Q42 95 38 76Z\" fill=\"#8c1d2f\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M54 88 Q70 80 72 92 Q76 108 64 108 Q54 106 54 88Z\" fill=\"#ff6f91\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Никита</b><br><span class=\"m\">ВКУС ≥ 4</span> <b>или</b> <span class=\"m\">ЦЕНА ≤ 30</span><br><span style=\"display:inline-block;vertical-align:middle;width:60px;max-width:100%;height:28px;border:2px dashed #2f5bd3;border-radius:10px;color:#6b7280;font-size:15px;line-height:32px;text-align:center\"></span> <b>или</b> <span style=\"display:inline-block;vertical-align:middle;width:60px;max-width:100%;height:28px;border:2px dashed #2f5bd3;border-radius:10px;color:#6b7280;font-size:15px;line-height:32px;text-align:center\"></span></div></div>"
+        },
+        {
+         "tab": "2 · Вова",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M22 130 Q24 100 60 100 Q96 100 98 130Z\" fill=\"#33415e\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60 106 L40 98 L40 118Z M60 106 L80 98 L80 118Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"26\" y=\"18\" width=\"68\" height=\"84\" rx=\"30\" fill=\"#ffe2c4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M26 44 Q24 12 60 12 Q98 12 94 44 Q84 26 56 28 Q36 30 26 44Z\" fill=\"#3b2a20\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"78\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M57 58 L65 58\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><circle cx=\"80\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><path d=\"M32 42 L56 46 M66 38 L92 32\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M48 88 Q60 80 74 88\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Вова</b><br><span class=\"m\">ВКУС ≥ 4</span> <b>и</b> <span class=\"m\">ЦЕНА ≤ 30</span><br><span style=\"display:inline-block;vertical-align:middle;width:60px;max-width:100%;height:28px;border:2px dashed #2f5bd3;border-radius:10px;color:#6b7280;font-size:15px;line-height:32px;text-align:center\"></span> <b>и</b> <span style=\"display:inline-block;vertical-align:middle;width:60px;max-width:100%;height:28px;border:2px dashed #2f5bd3;border-radius:10px;color:#6b7280;font-size:15px;line-height:32px;text-align:center\"></span></div></div>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "3 · Обозначения",
+         "show": "<b style=\"background:#ffe066;padding:0 4px\">A</b> вместо <span class=\"m\">ЦЕНА ≤ 30</span><br><b style=\"background:#bcd4ff;padding:0 4px\">B</b> вместо <span class=\"m\">ВКУС ≥ 4</span><br><br><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:3px 12px 3px 6px;background:#fff;font-weight:700;box-shadow:3px 3px 0 #141a2a\"><span style=\"color:#9aa3b5\">⠿</span> A</span> <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:3px 12px 3px 6px;background:#fff;font-weight:700;box-shadow:3px 3px 0 #141a2a\"><span style=\"color:#9aa3b5\">⠿</span> A</span> <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:3px 12px 3px 6px;background:#fff;font-weight:700;box-shadow:3px 3px 0 #141a2a\"><span style=\"color:#9aa3b5\">⠿</span> B</span> <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:3px 12px 3px 6px;background:#fff;font-weight:700;box-shadow:3px 3px 0 #141a2a\"><span style=\"color:#9aa3b5\">⠿</span> B</span>",
+         "act": true,
+         "role": "key"
+        },
+        {
+         "tab": "4 · Логическая переменная",
+         "show": "Буква вместо утверждения.<br>Значений всего два:<br><br><div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#8ce3ad;font-weight:700\">1</span> &nbsp;или&nbsp; <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#ffc2cc;font-weight:700\">0</span></div>",
+         "role": "good"
+        }
+       ]
+      }
+     ],
+     "task": "Перетащите буквы в записи Никиты и Вовы вместо утверждений.",
+     "flow": [
+      "Когда все буквы на местах, длинные записи тают, остаётся «B или A» и «B и A»",
+      "«Мороженого в записи больше нет. Теперь A и B могут значить что угодно: \"сегодня выходной\", \"на улице тепло\"»",
+      "Определение в рамке 4 появляется в конце"
+     ],
+     "wrong": "Буква возвращается, её строка в рамке 3 подсвечивается: «A стоит вместо ЦЕНА ≤ 30»."
     },
     {
      "kind": "toggle",
      "title": "Все состояния можно выписать",
      "clicks": 6,
-     "learns": "Значений у логической переменной только два, поэтому все сочетания помещаются в таблицу. С обычными числами так нельзя.",
-     "lead": "Обычная переменная бывает какой угодно: 0, 1, 0,5, 0,51… Все пары x и y не выписать никогда. У логической всего два значения, поэтому сочетаний мало. Выпишем все для A и B.",
+     "learns": "Значений два, поэтому все сочетания помещаются в таблицу. С обычными числами так нельзя.",
+     "lead": "Обычная переменная бывает любой: 0, 1, 0,5, 0,51… Все пары чисел не выписать никогда. А у логической всего два значения, поэтому сочетаний мало. Выпишем все.",
      "rows": [
+      {
+       "h": 150,
+       "cells": [
+        {
+         "tab": "1 · Никита",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M18 130 Q20 98 60 98 Q100 98 102 130Z\" fill=\"#ff8a3d\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"60\" cy=\"60\" r=\"40\" fill=\"#ffd9b0\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M22 50 L14 26 L34 34 L38 10 L54 26 L68 6 L76 26 L98 14 L92 36 L106 40 L97 52 Q60 24 22 50Z\" fill=\"#e2572b\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"45\" cy=\"58\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"58\" r=\"11\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"48\" cy=\"60\" r=\"4\" fill=\"#141a2a\"/><circle cx=\"74\" cy=\"61\" r=\"4\" fill=\"#141a2a\"/><path d=\"M38 76 Q60 80 84 74 Q80 96 60 96 Q42 95 38 76Z\" fill=\"#8c1d2f\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M54 88 Q70 80 72 92 Q76 108 64 108 Q54 106 54 88Z\" fill=\"#ff6f91\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Никита</b><br><span class=\"m\">B или A</span><br>беру / не беру</div></div>"
+        },
+        {
+         "tab": "2 · Вова",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M22 130 Q24 100 60 100 Q96 100 98 130Z\" fill=\"#33415e\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60 106 L40 98 L40 118Z M60 106 L80 98 L80 118Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"26\" y=\"18\" width=\"68\" height=\"84\" rx=\"30\" fill=\"#ffe2c4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M26 44 Q24 12 60 12 Q98 12 94 44 Q84 26 56 28 Q36 30 26 44Z\" fill=\"#3b2a20\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"78\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M57 58 L65 58\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><circle cx=\"80\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><path d=\"M32 42 L56 46 M66 38 L92 32\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M48 88 Q60 80 74 88\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Вова</b><br><span class=\"m\">B и A</span><br>беру / не беру</div></div>"
+        }
+       ]
+      },
       {
        "cells": [
         {
-         "tab": "1 · Обычные x и y",
-         "show": "<span class=\"m\">0 и 0<br>0 и 0,1<br>0 и 0,01<br>0 и 0,001<br>…</span><br><b>конца нет</b>",
-         "role": "bad",
-         "px": 220
-        },
-        {
-         "tab": "2 · Переключатели",
-         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><b style=\"background:#ffe066;padding:0 4px\">A</b> = <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#ffe066;font-weight:700\">0</span> &nbsp; <b style=\"background:#bcd4ff;padding:0 4px\">B</b> = <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#bcd4ff;font-weight:700\">1</span></div><br><button>Записать состояние</button>",
+         "tab": "3 · Переключатели",
+         "show": "<div style=\"text-align:center;font-size:28px;line-height:1.5\"><b style=\"background:#ffe066;padding:0 4px\">A</b> = <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#ffe066;font-weight:700\">0</span> &nbsp;&nbsp; <b style=\"background:#bcd4ff;padding:0 4px\">B</b> = <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#bcd4ff;font-weight:700\">1</span></div><div style=\"text-align:center\"><button>Записать состояние</button></div>",
          "act": true,
          "role": "key"
         },
         {
-         "tab": "3 · Логические A и B",
+         "tab": "4 · Все состояния",
          "show": "<table class=\"m\" style=\"border-collapse:collapse;font-size:18px;line-height:1.4\"><tr><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A</th><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">B</th></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">?</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">?</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">?</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">?</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">?</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">?</td></tr></table>",
-         "role": "good",
-         "px": 250
+         "role": "good"
         }
        ]
       }
      ],
      "task": "Нажимайте на A и B, чтобы менять значения, и записывайте состояния, пока не найдёте все.",
      "flow": [
+      "Сначала обычные x и y: пары 0 и 0, 0 и 0,1, 0 и 0,01… бегут вниз и не кончаются, потом исчезают",
+      "Переключили A или B: герои сразу говорят «беру» или «не беру»",
       "Каждое новое состояние встаёт в таблицу на своё место",
-      "Когда нашлись все четыре: «Больше ничего не бывает. Сочетание значений всех переменных назовём состоянием, или набором»"
+      "Когда нашлись четыре: «Больше ничего не бывает. Сочетание значений всех переменных называют состоянием, или набором»"
      ],
-     "wrong": "Повтор: строка с таким состоянием подпрыгивает - «это уже записано»."
+     "wrong": "Повтор: строка с таким состоянием подпрыгивает, «это уже записано»."
     },
     {
      "kind": "slider",
      "title": "Сколько всего состояний",
-     "clicks": 3,
+     "clicks": 2,
      "learns": "Каждая новая переменная удваивает число состояний: у n переменных их 2ⁿ.",
-     "lead": "Добавим третью переменную C. Каждое из четырёх состояний раздвоится: с C = 0 и с C = 1. Так происходит с каждой новой переменной. Сколько состояний у четырёх переменных?",
+     "lead": "Пришёл Артём, у него своё условие C. Какое, он не говорит, но это и неважно: значений у C всё равно два. Каждое состояние A и B раздвоится: одно с C = 0, другое с C = 1.",
      "rows": [
+      {
+       "h": 150,
+       "cells": [
+        {
+         "tab": "1 · Никита",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M18 130 Q20 98 60 98 Q100 98 102 130Z\" fill=\"#ff8a3d\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"60\" cy=\"60\" r=\"40\" fill=\"#ffd9b0\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M22 50 L14 26 L34 34 L38 10 L54 26 L68 6 L76 26 L98 14 L92 36 L106 40 L97 52 Q60 24 22 50Z\" fill=\"#e2572b\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"45\" cy=\"58\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"58\" r=\"11\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"48\" cy=\"60\" r=\"4\" fill=\"#141a2a\"/><circle cx=\"74\" cy=\"61\" r=\"4\" fill=\"#141a2a\"/><path d=\"M38 76 Q60 80 84 74 Q80 96 60 96 Q42 95 38 76Z\" fill=\"#8c1d2f\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M54 88 Q70 80 72 92 Q76 108 64 108 Q54 106 54 88Z\" fill=\"#ff6f91\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><span class=\"m\">B или A</span></div></div>"
+        },
+        {
+         "tab": "2 · Вова",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M22 130 Q24 100 60 100 Q96 100 98 130Z\" fill=\"#33415e\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60 106 L40 98 L40 118Z M60 106 L80 98 L80 118Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"26\" y=\"18\" width=\"68\" height=\"84\" rx=\"30\" fill=\"#ffe2c4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M26 44 Q24 12 60 12 Q98 12 94 44 Q84 26 56 28 Q36 30 26 44Z\" fill=\"#3b2a20\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"78\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M57 58 L65 58\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><circle cx=\"80\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><path d=\"M32 42 L56 46 M66 38 L92 32\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M48 88 Q60 80 74 88\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><span class=\"m\">B и A</span></div></div>"
+        },
+        {
+         "tab": "3 · Артём",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M14 130 Q16 96 60 96 Q104 96 106 130Z\" fill=\"#1eb861\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M34 98 Q60 120 86 98\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><circle cx=\"60\" cy=\"62\" r=\"36\" fill=\"#f0c39a\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M24 54 Q16 18 60 16 Q104 18 96 54 Q88 34 74 40 Q60 28 46 40 Q32 34 24 54Z\" fill=\"#2b2b3d\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20 62 Q18 8 60 8 Q102 8 100 62\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"12\" y=\"54\" width=\"16\" height=\"28\" rx=\"7\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"92\" y=\"54\" width=\"16\" height=\"28\" rx=\"7\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M38 60 H54 M66 60 H82\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"64\" r=\"4\" fill=\"#141a2a\"/><circle cx=\"74\" cy=\"64\" r=\"4\" fill=\"#141a2a\"/><path d=\"M50 82 Q62 88 72 78\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><span class=\"m\">A или (B и C)</span></div></div>",
+         "w": 1.35
+        }
+       ]
+      },
       {
        "cells": [
         {
-         "tab": "1 · Дерево",
-         "show": "<div style=\"text-align:center;font-size:20px;line-height:1.7\"><b style=\"background:#ffe066;padding:0 4px\">A</b>: 0, 1 &nbsp; <b>2</b><br><b style=\"background:#bcd4ff;padding:0 4px\">B</b>: 00, 01, 10, 11 &nbsp; <b>2 · 2 = 4</b><br>C: 000, 001, 010, … 111 &nbsp; <b>2 · 2 · 2 = 8</b><br>D: &nbsp; <b>?</b></div>",
-         "w": 3
-        },
-        {
-         "tab": "2 · Ответ",
-         "show": "Состояний у четырёх переменных:<br><br>ползунок 1…40<br><button>Это ответ</button>",
+         "tab": "4 · Состояния",
+         "show": "<div style=\"display:flex;gap:24px;align-items:flex-start\"><div style=\"font-size:19px;line-height:1.6\"><b style=\"background:#ffe066;padding:0 4px\">A</b>: 0, 1 → <b>2</b><br><b style=\"background:#ffe066;padding:0 4px\">A</b><b style=\"background:#bcd4ff;padding:0 4px\">B</b>: 00, 01, 10, 11 → <b>2 · 2 = 4</b><br>A B C: 000, 001, … 111 → <b>2 · 2 · 2 = 8</b><br>ещё одна, D → <b>?</b></div><div style=\"font-size:19px\">Сколько состояний у A, B, C, D?<br>ползунок 1…40<br><button>Это ответ</button></div></div>",
          "act": true,
-         "role": "key",
-         "w": 2
+         "role": "key"
         }
        ]
       }
      ],
-     "task": "Поставьте ползунок на число состояний для четырёх переменных и нажмите «Это ответ». Потом ответьте для пяти.",
+     "task": "Поставьте ползунок на число состояний у четырёх переменных и нажмите «Это ответ».",
      "flow": [
-      "Дерево растёт по одному ряду: каждая ветка раздваивается",
-      "После 16 и 32 появляется правило: n переменных, 2 · 2 · … · 2 (n раз) = 2ⁿ состояний"
+      "Одна переменная: 2 состояния, без заданий",
+      "Две: каждая строка раздваивается на глазах, получается 4",
+      "Три (пришёл Артём): снова каждая раздваивается, получается 8",
+      "Вопрос про четыре. После 16 правило: n переменных, 2 · 2 · … · 2 (n раз) = 2ⁿ состояний"
      ],
-     "wrong": "Ответ 8 для четырёх: «Было 8 состояний, и каждое раздвоилось», восемь веток раздваиваются на глазах."
+     "wrong": "«Было 8 состояний, и каждое раздвоилось»: восемь веток раздваиваются, ползунок остаётся."
+    },
+    {
+     "kind": "click",
+     "title": "Из чего состоит алгебра логики",
+     "clicks": 3,
+     "learns": "Алгебра логики держится на трёх элементах: переменные, операторы, функции. Первый уже знаком.",
+     "lead": "Вся алгебра логики собрана из трёх элементов. С первым вы уже познакомились: это логические переменные. Остались два, им посвящены следующие два урока.",
+     "rows": [
+      {
+       "h": 110,
+       "cells": [
+        {
+         "tab": "Запись из условия задачи",
+         "show": "<div style=\"text-align:center;font-size:32px;line-height:1.5\">F = (<mark>x</mark> ∨ ¬<mark>y</mark>) ∧ <mark>z</mark></div>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "1 · Переменные",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><svg width=\"140\" height=\"84\" viewBox=\"0 0 140 84\" style=\"display:inline-block\"><rect x=\"8\" y=\"18\" width=\"48\" height=\"48\" rx=\"9\" fill=\"#ffe066\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"32.0\" y=\"51.36\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"26\" fill=\"#141a2a\">A</text><path d=\"M62 42 H80\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"88\" y=\"4\" width=\"40\" height=\"34\" rx=\"9\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"108.0\" y=\"28.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">1</text><rect x=\"88\" y=\"46\" width=\"40\" height=\"34\" rx=\"9\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"108.0\" y=\"70.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">0</text></svg><br><b>Хранят 0 или 1</b><br>✅ Вы уже знаете</div>",
+         "act": true,
+         "role": "good"
+        },
+        {
+         "tab": "2 · Операторы",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><svg width=\"170\" height=\"92\" viewBox=\"0 0 170 92\" style=\"display:inline-block\"><rect x=\"4\" y=\"6\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"21.0\" y=\"30.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">1</text><path d=\"M42 23 L62 46\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"4\" y=\"48\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"21.0\" y=\"72.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">0</text><path d=\"M42 65 L62 46\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"62\" y=\"22\" width=\"50\" height=\"50\" rx=\"9\" fill=\"#bcd4ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87.0\" y=\"57.08\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"28\" fill=\"#141a2a\">∨</text><path d=\"M114 47 H130\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"132\" y=\"30\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"149.0\" y=\"54.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">1</text></svg><br><b>Действия над значениями</b><br>Урок 2</div>",
+         "act": true
+        },
+        {
+         "tab": "3 · Функции",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><svg width=\"180\" height=\"92\" viewBox=\"0 0 180 92\" style=\"display:inline-block\"><rect x=\"50\" y=\"18\" width=\"80\" height=\"58\" rx=\"9\" fill=\"#e3f7ea\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"90.0\" y=\"59.24\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"34\" fill=\"#141a2a\">F</text><text x=\"16\" y=\"34\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"18\" fill=\"#141a2a\">x</text><path d=\"M28 28 H48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"16\" y=\"54\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"18\" fill=\"#141a2a\">y</text><path d=\"M28 48 H48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"16\" y=\"74\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"18\" fill=\"#141a2a\">z</text><path d=\"M28 68 H48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M132 47 H148\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"150\" y=\"30\" width=\"28\" height=\"34\" rx=\"9\" fill=\"#fff3c9\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"164.0\" y=\"54.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">1</text></svg><br><b>Берёт все значения и даёт ответ: 0 или 1</b><br>Урок 3</div>",
+         "act": true
+        }
+       ]
+      }
+     ],
+     "task": "Нажмите на каждый элемент и посмотрите, где он прячется в записи.",
+     "flow": [
+      "Переменные: в записи загораются x, y, z",
+      "Операторы: загораются ∨, ¬, ∧",
+      "Функции: загорается буква F, значения x, y, z входят в неё, выходит 0 или 1"
+     ],
+     "wrong": "Ошибиться нельзя: каждый элемент только показывает своё место."
     },
     {
      "kind": "review",
      "title": "Итоги",
      "questions": [
       {
-       "tile": "Математическая логика",
-       "q": "Чем занимается математическая логика?",
+       "tile": "Алгебра логики",
+       "q": "Чем занимается алгебра логики?",
        "opts": [
-        "Вычисляет, сколько получится предметов",
-        "По правилам вычисляет, что истинно, а что ложно",
+        "Считает, сколько получится предметов",
+        "По правилам вычисляет, где истина, а где ложь",
         "Помогает запоминать факты"
        ],
        "ok": 1,
-       "why": "логика отделяет истину от лжи, математика вычисляет; вместе - вычисляют истину и ложь"
+       "why": "логика отличает истину от лжи, математика вычисляет"
       },
       {
        "tile": "Абстракция",
-       "q": "Вместо «цена не больше 30» мы пишем A. Зачем?",
+       "q": "Вместо «ЦЕНА ≤ 30» мы пишем A. Зачем?",
        "opts": [
         "Чтобы A стало любым числом",
-        "Чтобы запись подходила для любых утверждений",
+        "Чтобы запись подходила для чего угодно",
         "Чтобы скрыть цену"
        ],
        "ok": 1,
-       "why": "неважное отброшено, осталось только: истинно утверждение или ложно"
+       "why": "лишнее убрали, осталось главное: 1 или 0"
       },
       {
        "tile": "Логическая переменная",
        "q": "Что можно обозначить логической переменной?",
        "opts": [
-        "Температура на улице",
-        "На улице выше 20 градусов",
-        "Сколько градусов было вчера"
+        "Температуру на улице",
+        "«На улице выше 20 градусов»",
+        "Число дней до лета"
        ],
        "ok": 1,
        "why": "это утверждение: оно либо истинно, либо ложно"
@@ -635,9 +879,10 @@
      "kind": "overview",
      "title": "Что такое логический оператор?",
      "exam": "Миша заполнял таблицу истинности логической функции F = (x <mark>∨</mark> <mark>¬</mark>y) <mark>∧</mark> z, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из переменных x, y, z.",
+     "lead": "Алгебра логики состоит из трёх элементов: переменные ✅, <b>операторы</b>, функции. Сегодня второй. Внизу четыре вещи, которые вы узнаете в этом уроке.",
      "rows": [
       {
-       "h": 150,
+       "h": 128,
        "cells": [
         {
          "tab": "Условие ЕГЭ",
@@ -648,20 +893,20 @@
       {
        "cells": [
         {
-         "tab": "1",
-         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>Оператор</b><br><span style=\"font-size:30px\">x ▢ y</span></div>"
+         "tab": "Узнаете · 1",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><div style=\"height:104px;display:grid;place-items:center\"><svg width=\"170\" height=\"92\" viewBox=\"0 0 170 92\" style=\"display:inline-block\"><rect x=\"4\" y=\"6\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"21.0\" y=\"30.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">1</text><path d=\"M42 23 L62 46\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"4\" y=\"48\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"21.0\" y=\"72.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">0</text><path d=\"M42 65 L62 46\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"62\" y=\"22\" width=\"50\" height=\"50\" rx=\"9\" fill=\"#fff3c9\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87.0\" y=\"57.08\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"28\" fill=\"#141a2a\">?</text><path d=\"M114 47 H130\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"132\" y=\"30\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"149.0\" y=\"54.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">1</text></svg></div><b>Оператор</b><div style=\"font-size:16px;line-height:1.3\">что это и как работает</div></div>"
         },
         {
-         "tab": "2",
-         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>ИЛИ</b><br><span style=\"font-size:30px\">∨</span></div>"
+         "tab": "Узнаете · 2",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><div style=\"height:104px;display:grid;place-items:center\"><svg width=\"170\" height=\"92\" viewBox=\"0 0 170 92\" style=\"display:inline-block\"><rect x=\"4\" y=\"6\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"21.0\" y=\"30.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">1</text><path d=\"M42 23 L62 46\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"4\" y=\"48\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"21.0\" y=\"72.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">0</text><path d=\"M42 65 L62 46\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"62\" y=\"22\" width=\"50\" height=\"50\" rx=\"9\" fill=\"#fff3c9\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87.0\" y=\"57.08\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"28\" fill=\"#141a2a\">∨</text><path d=\"M114 47 H130\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"132\" y=\"30\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"149.0\" y=\"54.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">1</text></svg></div><b>ИЛИ, знак ∨</b><div style=\"font-size:16px;line-height:1.3\">когда хватает одной единицы</div></div>"
         },
         {
-         "tab": "3",
-         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>И</b><br><span style=\"font-size:30px\">∧</span></div>"
+         "tab": "Узнаете · 3",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><div style=\"height:104px;display:grid;place-items:center\"><svg width=\"170\" height=\"92\" viewBox=\"0 0 170 92\" style=\"display:inline-block\"><rect x=\"4\" y=\"6\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"21.0\" y=\"30.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">1</text><path d=\"M42 23 L62 46\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"4\" y=\"48\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"21.0\" y=\"72.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">0</text><path d=\"M42 65 L62 46\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"62\" y=\"22\" width=\"50\" height=\"50\" rx=\"9\" fill=\"#ffe6eb\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87.0\" y=\"57.08\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"28\" fill=\"#141a2a\">∧</text><path d=\"M114 47 H130\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"132\" y=\"30\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"149.0\" y=\"54.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">0</text></svg></div><b>И, знак ∧</b><div style=\"font-size:16px;line-height:1.3\">когда нужны обе единицы</div></div>"
         },
         {
-         "tab": "4",
-         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>НЕ</b><br><span style=\"font-size:30px\">¬</span></div>"
+         "tab": "Узнаете · 4",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><div style=\"height:104px;display:grid;place-items:center\"><svg width=\"170\" height=\"92\" viewBox=\"0 0 170 92\" style=\"display:inline-block\"><rect x=\"4\" y=\"27\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"21.0\" y=\"51.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">0</text><path d=\"M42 44 L62 46\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"62\" y=\"22\" width=\"50\" height=\"50\" rx=\"9\" fill=\"#efe3ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87.0\" y=\"57.08\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"28\" fill=\"#141a2a\">¬</text><path d=\"M114 47 H130\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"132\" y=\"30\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"149.0\" y=\"54.2\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"20\" fill=\"#141a2a\">1</text></svg></div><b>НЕ, знак ¬</b><div style=\"font-size:16px;line-height:1.3\">как перевернуть значение</div></div>"
         }
        ]
       }
@@ -867,7 +1112,7 @@
      "title": "Найдите операторы",
      "clicks": 3,
      "learns": "В записи из ЕГЭ отличает операторы от переменных и видит, к чему относится каждый.",
-     "lead": "Запись из условия больше не загадочна: в ней буквы (логические переменные), скобки и операторы. Вся запись целиком называется иначе, о ней следующий урок.",
+     "lead": "Теперь эту запись можно прочитать: в ней буквы (логические переменные), скобки и операторы. Два элемента алгебры логики из трёх вы знаете. Остались функции, о них следующий урок.",
      "rows": [
       {
        "h": 200,
@@ -956,7 +1201,7 @@
    "level": 1,
    "before": "2.а.1.5 (id 246)",
    "title": "Что такое логическая функция и чем она отличается от формулы?",
-   "idea": "Формула - запись, функция - правило, которое каждому набору ставит 0 или 1. Считаем вручную по действиям и выписываем всю таблицу истинности.",
+   "idea": "Третий элемент алгебры логики. Формула - запись, функция - правило, которое каждому набору ставит 0 или 1. Считаем вручную по действиям и выписываем всю таблицу истинности.",
    "tags": [
     "Формулы со знаками"
    ],
