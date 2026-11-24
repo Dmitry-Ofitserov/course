@@ -3,10 +3,10 @@
  "variation": "а",
  "type": "code",
  "date": "24.11.2026",
- "status": "партия 1: уроки 1-2 расписаны по слайдам, остальные - только обзор",
+ "status": "у всех уроков сначала выводы; уроки 1-2 переделаны от выводов и расписаны по слайдам, остальные - обзор",
  "questions": [
-  "Урок 1 повторяет тесты 241, 244, 245. Скрыть их, когда выйдет урок?",
-  "В задаче 257 у w и z единиц поровну. Вернуть ей условие «Одинаковое число единиц в столбцах»?"
+  "Уроки 1 и 2 повторяют тесты 241, 244, 245. Скрыть их, когда уроки выйдут? Я бы скрыл.",
+  "В задаче 257 у w и z единиц поровну. Вернуть ей условие «Одинаковое число единиц в столбцах»? Я бы вернул."
  ],
  "topics": [
   {
@@ -85,632 +85,950 @@
   }
  ],
  "example": {
-  "text": "Урок 1: мороженое. Уроки 2-4 ведут одну формулу F = (x ∨ ¬y) ∧ z. Уроки 5, 6, 7, 9 меняют по одному знаку в (x ∨ y) → z. У каждого фрагмента таблицы ровно один ответ, проверено перебором."
+  "text": "Урок 1: яблоки и мороженое, урок 2: мороженое и операторы. Уроки 3-5 ведут одну функцию F = (x ∨ ¬y) ∧ z: сначала вручную, потом программой. У каждого фрагмента таблицы ровно один ответ, проверено перебором."
  },
  "lessons": [
   {
-   "key": "2a1-cond",
+   "key": "2a1-logic",
    "level": 1,
    "before": "2.а.1.1 (id 241)",
-   "title": "Как записать условие из жизни логической формулой?",
-   "idea": "Условие - это переменная, у которой только два значения: истина (1) или ложь (0). Формула из таких переменных тоже равна 1 или 0.",
+   "title": "Что такое математическая логика?",
+   "idea": "Логика + математика = вычислять истину и ложь. От яблок к числам, от мороженого к буквам; у переменной два значения, поэтому всё можно выписать.",
    "tags": [
     "Условия и переменные"
    ],
-   "example": "мороженое: A - ЦЕНА ≤ 30, B - ВКУС ≥ 4; Никита: A или B, Вова: A и B, Катя: не A и B",
-   "new": [
+   "example": "яблоки и бубыки, потом мороженое: A - ЦЕНА ≤ 30, B - ВКУС ≥ 4",
+   "conclusions": [
     {
-     "name": "1 и 0",
-     "says": "истина и ложь"
+     "name": "Математическая логика",
+     "says": "По правилам, как с числами, вычисляет, что истинно, а что ложно."
     },
     {
-     "name": "логическая переменная",
-     "says": "буква вместо условия, значения только 1 и 0"
+     "name": "Абстракция",
+     "says": "Отбрасываем то, что неважно (мороженое, яблоки), и оставляем запись, которая подходит для чего угодно."
     },
     {
-     "name": "или, и, не",
-     "says": "на мороженом"
+     "name": "Логическая переменная",
+     "says": "Буква вместо утверждения. У неё всего два значения: 1 (истина) или 0 (ложь)."
+    },
+    {
+     "name": "Число состояний",
+     "says": "У n логических переменных 2ⁿ состояний, поэтому все их можно выписать в таблицу."
     }
    ],
    "slides": [
     {
      "kind": "overview",
-     "title": "Как записать условие из жизни логической формулой?",
-     "exam": "Миша заполнял таблицу истинности <mark>логической функции F</mark> = (x ∨ ¬y) ∧ z, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из переменных x, y, z.",
+     "title": "Что такое математическая логика?",
+     "exam": "Миша заполнял <mark>таблицу истинности</mark> <mark>логической функции</mark> F = (x ∨ ¬y) ∧ z, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из <mark>переменных</mark> x, y, z.",
      "rows": [
       {
-       "h": 170,
+       "h": 150,
        "cells": [
         {
          "tab": "Условие ЕГЭ",
-         "show": "Миша заполнял таблицу истинности <mark>логической функции F</mark> = (x ∨ ¬y) ∧ z, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из переменных x, y, z."
+         "show": "Миша заполнял <mark>таблицу истинности</mark> <mark>логической функции</mark> F = (x ∨ ¬y) ∧ z, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из <mark>переменных</mark> x, y, z."
         }
        ]
       },
       {
        "cells": [
         {
-         "tab": "1 · Условие",
-         "show": "<span class=\"m\">ЦЕНА ≤ 30</span>"
+         "tab": "1",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>Математическая логика</b><br><span style=\"font-size:30px\">0 &nbsp; 1</span></div>"
         },
         {
-         "tab": "2 · Переменная",
-         "show": "<b style=\"background:#ffe066\">A</b> = 1 или 0"
+         "tab": "2",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>Абстракция</b><br><span style=\"font-size:30px\">🍎 → 1</span></div>"
         },
         {
-         "tab": "3 · Или, и, не",
-         "show": "<b style=\"background:#ffe066\">A</b> или <b style=\"background:#bcd4ff\">B</b><br><b style=\"background:#ffe066\">A</b> и <b style=\"background:#bcd4ff\">B</b><br>не <b style=\"background:#ffe066\">A</b>"
+         "tab": "3",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>Логическая переменная</b><br><span style=\"font-size:30px\"><b style=\"background:#ffe066;padding:0 4px\">A</b> = 1 или 0</span></div>"
+        },
+        {
+         "tab": "4",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>Число состояний</b><br><span style=\"font-size:30px\">2 · 2 · 2</span></div>"
         }
        ]
       }
      ]
     },
     {
-     "kind": "dnd",
-     "title": "Кто купит мороженое",
-     "clicks": 4,
-     "lead": "Никита купит мороженое, если оно вкусное или дешёвое: ему хватит одного условия. Вова купит, только если оно и вкусное, и дешёвое: ему нужны оба. Кто какое мороженое купит?",
+     "kind": "click",
+     "title": "О чём вообще задача",
+     "clicks": 3,
+     "learns": "Что дано в задаче, что спрашивают и какой шаг в каком уроке. Мы начинаем с нуля, с первого шага.",
+     "lead": "Слова из условия пока непонятны, и это нормально. Вся задача решается за три шага, а начинаем мы с самого первого: что вообще такое логика в математике.",
      "rows": [
       {
-       "h": 130,
+       "h": 150,
        "cells": [
         {
-         "tab": "1 · Мороженое",
-         "show": "🍦 вкусное, дешёвое &nbsp;&nbsp; 🍦 вкусное, дорогое<br>🍦 невкусное, дешёвое &nbsp;&nbsp; 🍦 невкусное, дорогое"
+         "tab": "1 · Условие",
+         "show": "Дана <mark>логическая функция</mark> <span class=\"m\">F = (x ∨ ¬y) ∧ z</span> и кусок её <mark>таблицы истинности</mark>.<br>Нужно узнать, <mark>в каком столбце какая переменная</mark>.",
+         "act": true,
+         "role": "key"
         }
        ]
       },
       {
        "cells": [
         {
-         "tab": "2 · Купят оба",
-         "show": "▢",
+         "tab": "2 · Понять запись",
+         "show": "Что значат буквы и знаки в F.<br><b>Уроки 1 и 2</b>"
+        },
+        {
+         "tab": "3 · Выписать таблицу",
+         "show": "Посчитать F во всех случаях.<br><b>Урок 3, программа в уроке 5</b>"
+        },
+        {
+         "tab": "4 · Узнать столбцы",
+         "show": "Сравнить свою таблицу с куском из условия.<br><b>Урок 4</b>"
+        }
+       ]
+      }
+     ],
+     "task": "Нажмите на каждый жёлтый кусок условия и посмотрите, какой шаг за него отвечает.",
+     "flow": [
+      "Кусок подсвечивается и летит в рамку своего шага, в рамке появляется номер урока",
+      "В конце рамка 2 загорается: «Мы здесь»"
+     ],
+     "wrong": "Ошибиться нельзя: каждый кусок только показывает свой шаг."
+    },
+    {
+     "kind": "dnd",
+     "title": "Чем занимается логика",
+     "clicks": 4,
+     "learns": "Логика отвечает на вопрос, что верно, а что нет. Ученик и так ей пользуется.",
+     "lead": "Слово «логика» вам знакомо. Мы говорим «логично», когда что-то верно, и «нелогично», когда концы с концами не сходятся. Значит, логика отделяет верное от неверного.",
+     "rows": [
+      {
+       "h": 130,
+       "cells": [
+        {
+         "tab": "1 · Утверждения",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap\"><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">В неделе 7 дней</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">Кошки лают</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">10 больше 7</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">Лёд горячее огня</span></div>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "2 · Верно (истина)",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"display:inline-block;min-width:70px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span> <span style=\"display:inline-block;min-width:70px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span></div>",
          "act": true,
          "role": "good"
         },
         {
-         "tab": "3 · Купит один",
-         "show": "▢ ▢",
-         "act": true,
-         "role": "key"
-        },
-        {
-         "tab": "4 · Не купит никто",
-         "show": "▢",
+         "tab": "3 · Неверно (ложь)",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"display:inline-block;min-width:70px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span> <span style=\"display:inline-block;min-width:70px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span></div>",
          "act": true,
          "role": "bad"
         }
        ]
       }
      ],
-     "task": "Перетащите каждое мороженое в нужную корзину.",
-     "wrong": "Мороженое возвращается, и на нём загораются условия. Например, вкусное и дорогое в корзине «Купят оба»: «вкусное ✓, дешёвое ✗. Никите хватит одного условия, а Вове нужны оба. Вова это мороженое не купит».",
-     "flow": [
-      "После четвёртого мороженого подпись: «В корзине \"Купит один\" этот один - всегда Никита»."
-     ],
-     "learns": "«Или» - хватит одного условия, «и» - нужны оба."
+     "task": "Разложите утверждения: какие верны, а какие нет.",
+     "wrong": "Карточка возвращается с короткой шуткой: кошка в углу слайда пробует залаять, а получается «мяу»."
     },
     {
-     "kind": "slider",
-     "title": "Записываем условия точно",
-     "clicks": 4,
-     "lead": "Слова «вкусное» и «дешёвое» каждый понимает по-своему. Друзья договорились: вкусное - это оценка не меньше 4 баллов из 5, а дешёвое - цена не больше 30 рублей.",
+     "kind": "watch",
+     "title": "Логика + математика",
+     "learns": "Математическая логика - это способ вычислять истину и ложь по правилам, как мы вычисляем числа.",
+     "lead": "Математика занимается другим: она вычисляет. А если соединить их и вычислять не числа, а то, верно утверждение или нет?",
      "rows": [
       {
        "cells": [
         {
-         "tab": "1 · Мороженое",
-         "show": "<span class=\"m\">ЦЕНА</span>: ползунок 10…60<br><span class=\"m\">ВКУС</span>: ползунок 1…5",
-         "act": true,
-         "role": "key",
-         "w": 3
+         "tab": "1 · Логика",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"font-size:64px\">🕵️</span><br>Что верно, а что нет?<br><b>истина / ложь</b></div>"
         },
         {
-         "tab": "2 · Условия",
-         "show": "дешёвое: <span class=\"m\">ЦЕНА ≤ 30</span><br><b>истина, 1</b><br><br>вкусное: <span class=\"m\">ВКУС ≥ 4</span><br><b>ложь, 0</b>",
-         "w": 3
+         "tab": "2 · Математика",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"font-size:64px\">🧮</span><br>Сколько получится?<br><span class=\"m\">2 + 3 = 5</span></div>"
+        },
+        {
+         "tab": "3 · Математическая логика",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"font-size:64px\">🕵️🧮</span><br>По правилам <b>вычисляем</b>,<br>что верно, а что нет</div>",
+         "role": "good"
         }
        ]
       }
      ],
-     "task": "Сделайте условие ЦЕНА ≤ 30 истинным, а ВКУС ≥ 4 ложным. Потом наоборот: ЦЕНА ≤ 30 ложным, а ВКУС ≥ 4 истинным.",
      "flow": [
-      "Условие меняет цвет сразу, пока ползунок едет: зелёное «истина, 1», красное «ложь, 0»",
-      "Граничные значения 30 и 4 подсвечены на ползунках: они подходят, ведь в условии ≤ и ≥"
+      "Сначала рамка 1, потом рамка 2",
+      "Картинки из них летят в рамку 3 и складываются, появляется определение",
+      "Последняя строка: «Осталось понять, как записывать истину и ложь так, чтобы с ними можно было считать»"
+     ]
+    },
+    {
+     "kind": "slider",
+     "title": "Как мы научились считать",
+     "clicks": 2,
+     "learns": "Действие «сложить» одно и то же, что бы ни складывали: считать можно даже неизвестно что.",
+     "lead": "Подсказка есть в обычной математике. В детстве все начинали с яблок и апельсинов, и только потом появились числа. Попробуйте сложить то, чего вы никогда не видели.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Считаем",
+         "show": "<div style=\"font-size:25px;line-height:1.75\">🍎🍎 + 🍎🍎🍎 = 🍎🍎🍎🍎🍎<br>🍊🍊 + 🍊🍊🍊 = 🍊🍊🍊🍊🍊<br></div><div style=\"display:flex;align-items:center;gap:2px;font-size:25px\"><svg width=\"44\" height=\"44\" viewBox=\"0 0 60 60\" style=\"flex:none;display:block\"><path d=\"M30 4 L36 14 L48 8 L48 20 L58 24 L50 32 L56 44 L44 44 L38 56 L30 48 L20 56 L16 44 L4 42 L10 32 L2 22 L14 18 L14 6 L24 12Z\" fill=\"#b07bea\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"23\" cy=\"27\" r=\"7\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"39\" cy=\"25\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"24\" cy=\"28\" r=\"2.5\" fill=\"#141a2a\"/><circle cx=\"38\" cy=\"26\" r=\"3\" fill=\"#141a2a\"/><path d=\"M24 41 Q31 46 38 40\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><svg width=\"44\" height=\"44\" viewBox=\"0 0 60 60\" style=\"flex:none;display:block\"><path d=\"M30 4 L36 14 L48 8 L48 20 L58 24 L50 32 L56 44 L44 44 L38 56 L30 48 L20 56 L16 44 L4 42 L10 32 L2 22 L14 18 L14 6 L24 12Z\" fill=\"#b07bea\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"23\" cy=\"27\" r=\"7\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"39\" cy=\"25\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"24\" cy=\"28\" r=\"2.5\" fill=\"#141a2a\"/><circle cx=\"38\" cy=\"26\" r=\"3\" fill=\"#141a2a\"/><path d=\"M24 41 Q31 46 38 40\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg>&nbsp;+&nbsp;<svg width=\"44\" height=\"44\" viewBox=\"0 0 60 60\" style=\"flex:none;display:block\"><path d=\"M30 4 L36 14 L48 8 L48 20 L58 24 L50 32 L56 44 L44 44 L38 56 L30 48 L20 56 L16 44 L4 42 L10 32 L2 22 L14 18 L14 6 L24 12Z\" fill=\"#b07bea\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"23\" cy=\"27\" r=\"7\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"39\" cy=\"25\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"24\" cy=\"28\" r=\"2.5\" fill=\"#141a2a\"/><circle cx=\"38\" cy=\"26\" r=\"3\" fill=\"#141a2a\"/><path d=\"M24 41 Q31 46 38 40\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><svg width=\"44\" height=\"44\" viewBox=\"0 0 60 60\" style=\"flex:none;display:block\"><path d=\"M30 4 L36 14 L48 8 L48 20 L58 24 L50 32 L56 44 L44 44 L38 56 L30 48 L20 56 L16 44 L4 42 L10 32 L2 22 L14 18 L14 6 L24 12Z\" fill=\"#b07bea\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"23\" cy=\"27\" r=\"7\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"39\" cy=\"25\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"24\" cy=\"28\" r=\"2.5\" fill=\"#141a2a\"/><circle cx=\"38\" cy=\"26\" r=\"3\" fill=\"#141a2a\"/><path d=\"M24 41 Q31 46 38 40\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><svg width=\"44\" height=\"44\" viewBox=\"0 0 60 60\" style=\"flex:none;display:block\"><path d=\"M30 4 L36 14 L48 8 L48 20 L58 24 L50 32 L56 44 L44 44 L38 56 L30 48 L20 56 L16 44 L4 42 L10 32 L2 22 L14 18 L14 6 L24 12Z\" fill=\"#b07bea\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"23\" cy=\"27\" r=\"7\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"39\" cy=\"25\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"24\" cy=\"28\" r=\"2.5\" fill=\"#141a2a\"/><circle cx=\"38\" cy=\"26\" r=\"3\" fill=\"#141a2a\"/><path d=\"M24 41 Q31 46 38 40\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg>&nbsp;= <b>?</b></div><br>Это бубыки",
+         "w": 3
+        },
+        {
+         "tab": "2 · Ответ",
+         "show": "Сколько бубык получится?<br><br>ползунок 1…10<br><button>Это ответ</button>",
+         "act": true,
+         "role": "key",
+         "w": 2
+        }
+       ]
+      }
      ],
-     "wrong": "Задание не засчитывается, пока условия не станут нужными; рядом с ползунком видно почему: «45 больше 30, условие ЦЕНА ≤ 30 ложно».",
-     "learns": "Точное условие про конкретное мороженое либо истинно (1), либо ложно (0); границы 30 и 4 подходят."
+     "task": "Поставьте ползунок на число бубык и нажмите «Это ответ».",
+     "flow": [
+      "Яблоки и апельсины сначала складываются сами, по одной строке",
+      "После ответа 5: «Вы не знаете, что такое бубыка, но сложили верно. Значит, для сложения неважно, что именно складывать»"
+     ],
+     "wrong": "Бубыки (мохнатые шарики с глазами) выходят по одной: 2, потом ещё 3, и считаются вслух; ползунок остаётся."
     },
     {
      "kind": "dnd",
-     "title": "Даём условиям короткие имена",
-     "clicks": 6,
-     "lead": "Писать ЦЕНА ≤ 30 и ВКУС ≥ 4 каждый раз долго, поэтому обозначим их буквами <b style=\"background:#ffe066\">A</b> и <b style=\"background:#bcd4ff\">B</b>. Такая буква называется логической переменной. У неё всего два значения: 1 (истина) и 0 (ложь).",
+     "title": "Абстракция",
+     "clicks": 4,
+     "learns": "Абстракция: отбросить неважное и оставить важное. Так появились числа и знак +.",
+     "lead": "Раз предметы неважны, их убрали из записи. Вместо яблок остались числа, вместо слова «сложить» остался знак +. Такой переход от конкретных вещей к общей записи называется абстракцией.",
      "rows": [
       {
        "h": 110,
        "cells": [
         {
-         "tab": "1 · Обозначения",
-         "show": "<b style=\"background:#ffe066\">A</b>: <span class=\"m\">ЦЕНА ≤ 30</span> &nbsp;&nbsp;&nbsp; <b style=\"background:#bcd4ff\">B</b>: <span class=\"m\">ВКУС ≥ 4</span>"
-        },
-        {
-         "tab": "2 · Фишки",
-         "show": "<b style=\"background:#ffe066\">A</b> &nbsp; <b style=\"background:#ffe066\">A</b> &nbsp; <b style=\"background:#bcd4ff\">B</b> &nbsp; <b style=\"background:#bcd4ff\">B</b> &nbsp; или &nbsp; и",
-         "px": 330
+         "tab": "1 · Было и стало",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\">🍎🍎 и ещё 🍎🍎🍎 &nbsp; → &nbsp; 2 яблока и ещё 3 &nbsp; → &nbsp; <span class=\"m\">2 + 3 = 5</span></div>"
         }
        ]
       },
       {
        "cells": [
         {
-         "tab": "3 · Никита",
-         "show": "<span class=\"m\">ВКУС ≥ 4 или ЦЕНА ≤ 30</span><br><br>▢ ▢ ▢",
-         "act": true,
-         "role": "key"
+         "tab": "2 · Карточки",
+         "show": "<span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">сколько предметов</span><div style=\"height:6px\"></div><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">какого они цвета</span><div style=\"height:6px\"></div><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">что с ними делаем</span><div style=\"height:6px\"></div><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">вкусные ли они</span>"
         },
         {
-         "tab": "4 · Вова",
-         "show": "<span class=\"m\">ЦЕНА ≤ 30 и ВКУС ≥ 4</span><br><br>▢ ▢ ▢",
+         "tab": "3 · Осталось в записи",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span><br><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span></div>",
          "act": true,
-         "role": "key"
+         "role": "good"
+        },
+        {
+         "tab": "4 · Отбросили",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span><br><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span></div>",
+         "act": true,
+         "role": "bad"
         }
        ]
       }
      ],
-     "task": "Соберите из фишек короткую запись для Никиты и для Вовы.",
-     "flow": [
-      "Порядок букв любой: A или B и B или A означают одно и то же, принимаются обе записи",
-      "Готовая запись подписана: «Это логическая формула»"
-     ],
-     "wrong": "Фишка возвращается. Если перепутаны «или» и «и»: «Вове нужны оба условия сразу, поэтому между ними стоит \"и\"».",
-     "learns": "Условие можно заменить буквой; такая буква - логическая переменная, у неё только два значения: 1 и 0."
+     "task": "Что осталось в записи 2 + 3 = 5, а что отбросили? Разложите карточки.",
+     "wrong": "Карточка возвращается, запись 2 + 3 = 5 подсвечивается: «Посмотрите на 2 + 3 = 5. Видно ли здесь цвет? Нет, значит, его отбросили»."
     },
     {
      "kind": "watch",
-     "title": "Какие бывают случаи",
-     "lead": "У A два значения и у B два значения. Сколько разных случаев получится, если взять их вместе?",
+     "title": "Теперь то же самое с логикой",
+     "learns": "Зачем дальше истории про мороженое: это наши «яблоки», от них мы придём к общей записи.",
+     "lead": "С математической логикой поступим точно так же. Начнём с простой истории из жизни, а потом шаг за шагом уберём из неё всё неважное. Мороженое для нас как яблоки в первом классе.",
      "rows": [
+      {
+       "h": 170,
+       "cells": [
+        {
+         "tab": "1 · Обычная математика",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\">🍎🍎 + 🍎🍎🍎 &nbsp; → &nbsp; числа и знаки &nbsp; → &nbsp; <span class=\"m\">2 + 3 = 5</span><br><small>складываем что угодно</small></div>"
+        }
+       ]
+      },
       {
        "cells": [
         {
-         "tab": "1 · Собираем случаи",
-         "show": "<b style=\"background:#ffe066\">A</b> = 0 → <b style=\"background:#bcd4ff\">B</b> = 0, <b style=\"background:#bcd4ff\">B</b> = 1<br><b style=\"background:#ffe066\">A</b> = 1 → <b style=\"background:#bcd4ff\">B</b> = 0, <b style=\"background:#bcd4ff\">B</b> = 1"
-        },
-        {
-         "tab": "2 · Все случаи",
-         "show": "<table class=\"m\" style=\"border-collapse:collapse;font-size:17px;line-height:1.4\"><tr><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">B</th></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td></tr></table><br>2 · 2 = 4 случая"
+         "tab": "2 · Математическая логика",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\">🍦 «куплю или не куплю?» &nbsp; → &nbsp; буквы и знаки &nbsp; → &nbsp; <span class=\"m\">F = (x ∨ ¬y) ∧ z</span><br><small>рассуждаем о чём угодно</small></div>",
+         "role": "key"
         }
        ]
       }
      ],
      "flow": [
-      "A = 0: подсвечивается, к нему по очереди подходят B = 0 и B = 1, строки встают в таблицу",
-      "A = 1: то же самое, ещё две строки",
-      "Под таблицей появляется 2 · 2 = 4 случая",
-      "Рядом с каждой строкой картинка мороженого: 1 0 - дешёвое, но невкусное"
-     ],
-     "learns": "У двух переменных всего 2 · 2 = 4 случая."
+      "Верхняя дорога проходит целиком",
+      "Нижняя загорается по частям: мороженое подсвечено («мы здесь»), дальше пунктир",
+      "Конец дороги - запись из условия ЕГЭ, она подсвечена жёлтым"
+     ]
     },
     {
-     "kind": "toggle",
-     "title": "Считаем формулы во всех случаях",
+     "kind": "dnd",
+     "title": "Кто купит мороженое",
      "clicks": 4,
-     "lead": "Формула тоже равна 1 или 0: 1 значит «купит», 0 значит «не купит». «A или B» равно 1, когда верно хотя бы одно условие. «A и B» равно 1, только когда верны оба.",
+     "learns": "Чтобы принять решение, хватило ответов «да» или «нет» на два вопроса. Остальное неважно.",
+     "lead": "Никита и Вова пришли за мороженым. Никита непривередлив, Вова очень привередлив. Кому какое мороженое подойдёт?",
      "rows": [
+      {
+       "h": 150,
+       "cells": [
+        {
+         "tab": "1 · Никита",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M18 130 Q20 98 60 98 Q100 98 102 130Z\" fill=\"#ff8a3d\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"60\" cy=\"60\" r=\"40\" fill=\"#ffd9b0\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M22 50 L14 26 L34 34 L38 10 L54 26 L68 6 L76 26 L98 14 L92 36 L106 40 L97 52 Q60 24 22 50Z\" fill=\"#e2572b\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"45\" cy=\"58\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"58\" r=\"11\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"48\" cy=\"60\" r=\"4\" fill=\"#141a2a\"/><circle cx=\"74\" cy=\"61\" r=\"4\" fill=\"#141a2a\"/><path d=\"M38 76 Q60 80 84 74 Q80 96 60 96 Q42 95 38 76Z\" fill=\"#8c1d2f\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M54 88 Q70 80 72 92 Q76 108 64 108 Q54 106 54 88Z\" fill=\"#ff6f91\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Никита</b><br>«Вкусное <b>или</b> хотя бы дешёвое? Беру!»</div></div>"
+        },
+        {
+         "tab": "2 · Вова",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M22 130 Q24 100 60 100 Q96 100 98 130Z\" fill=\"#33415e\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60 106 L40 98 L40 118Z M60 106 L80 98 L80 118Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"26\" y=\"18\" width=\"68\" height=\"84\" rx=\"30\" fill=\"#ffe2c4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M26 44 Q24 12 60 12 Q98 12 94 44 Q84 26 56 28 Q36 30 26 44Z\" fill=\"#3b2a20\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"78\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M57 58 L65 58\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><circle cx=\"80\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><path d=\"M32 42 L56 46 M66 38 L92 32\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M48 88 Q60 80 74 88\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Вова</b><br>«Только вкусное <b>и</b> дешёвое. Остальное унесите»</div></div>"
+        }
+       ]
+      },
       {
        "cells": [
         {
-         "tab": "1 · Случаи",
-         "show": "<table class=\"m\" style=\"border-collapse:collapse;font-size:17px;line-height:1.4\"><tr><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">B</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A или B</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A и B</th></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr></table>",
-         "act": true,
-         "role": "key",
-         "w": 3
+         "tab": "3 · Мороженое",
+         "show": "<div style=\"display:flex;gap:0px;align-items:center;justify-content:center;flex-wrap:wrap\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M41 4 q-8 -6 -10 2 q1 6 10 10 q9 -4 10 -10 q-2 -8 -10 -2Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#ff9ec4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><circle cx=\"50\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><path d=\"M32 42 Q41 52 50 42\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">20 ₽</text></svg><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M41 4 q-8 -6 -10 2 q1 6 10 10 q9 -4 10 -10 q-2 -8 -10 -2Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#ff9ec4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><circle cx=\"50\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><path d=\"M32 42 Q41 52 50 42\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">90 ₽</text></svg><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M52 12 Q66 -2 78 8 L88 2 L86 18 Q70 24 52 12Z\" fill=\"#8fb5cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"10\" r=\"2.5\" fill=\"#141a2a\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#a8c66c\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M28 31 L36 36 M36 31 L28 36 M46 31 L54 36 M54 31 L46 36\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M30 48 Q36 42 41 48 Q46 54 52 48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">20 ₽</text></svg><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M52 12 Q66 -2 78 8 L88 2 L86 18 Q70 24 52 12Z\" fill=\"#8fb5cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"10\" r=\"2.5\" fill=\"#141a2a\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#a8c66c\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M28 31 L36 36 M36 31 L28 36 M46 31 L54 36 M54 31 L46 36\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M30 48 Q36 42 41 48 Q46 54 52 48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#ffc2cc\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">90 ₽</text></svg></div><div style=\"text-align:center;font-size:17px\">зелёное - с селёдкой, невкусное</div>",
+         "w": 1
         },
         {
-         "tab": "2 · Задание",
-         "show": "Нажмите на клетки, где формула равна 1.<br><button>Проверить</button>",
-         "role": "warn",
-         "w": 2
+         "tab": "4 · Корзины",
+         "show": "<div style=\"display:flex;gap:8px;margin-top:6px\"><div style=\"flex:1;border:2px solid #141a2a;border-radius:14px;background:#e3f7ea;padding:6px 8px;text-align:center;font-size:17px;font-weight:700\">Купят оба<br><span style=\"display:inline-block;min-width:44px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span></div><div style=\"flex:1;border:2px solid #141a2a;border-radius:14px;background:#e4ebfd;padding:6px 8px;text-align:center;font-size:17px;font-weight:700\">Только Никита<br><span style=\"display:inline-block;min-width:44px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span> <span style=\"display:inline-block;min-width:44px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span></div><div style=\"flex:1;border:2px solid #141a2a;border-radius:14px;background:#ffe6eb;padding:6px 8px;text-align:center;font-size:17px;font-weight:700\">Никто<br><span style=\"display:inline-block;min-width:44px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span></div></div>",
+         "act": true,
+         "role": "key",
+         "w": 1
         }
        ]
       }
      ],
-     "task": "Сейчас во всех клетках стоит 0. Нажмите на те, где формула равна 1, и проверьте.",
-     "wrong": "Неверная клетка краснеет, строка подсвечивается: «A = 0, B = 1: одно условие верно. Для \"или\" этого достаточно, поэтому A или B = 1».",
-     "learns": "Формула тоже равна 1 или 0: «A или B» равно 0 в одном случае, «A и B» равно 1 в одном случае."
+     "task": "Перетащите каждое мороженое в нужную корзину.",
+     "flow": [
+      "На каждое мороженое герои реагируют: Никита облизывается, Вова поправляет очки или морщится",
+      "В конце: «Вам понадобились ответы только на два вопроса: вкусное ли и дешёвое ли. Форма, цвет и название не пригодились»"
+     ],
+     "wrong": "Мороженое возвращается, над ним два значка: «вкусное ✓, дешёвое ✗». Вова: «Мне нужны оба!»"
     },
     {
      "kind": "slider",
-     "title": "Условие наоборот: не A",
+     "title": "Утверждение: верно или нет",
      "clicks": 4,
-     "lead": "Катя любит дорогое вкусное мороженое. «Дорогое» значит «не дешёвое», то есть условие A должно быть ложным. Это записывают так: не A. Если A = 1, то не A = 0. Если A = 0, то не A = 1.",
+     "learns": "Точное утверждение всегда либо истинно (1), либо ложно (0), третьего нет.",
+     "lead": "«Вкусное» и «дешёвое» каждый понимает по-своему. Чтобы вычислять, нужны точные утверждения: оценка вкуса не меньше 4 из 5, цена не больше 30 рублей.",
      "rows": [
       {
        "cells": [
         {
          "tab": "1 · Мороженое",
-         "show": "<span class=\"m\">ЦЕНА</span>: ползунок 10…60<br><span class=\"m\">ВКУС</span>: ползунок 1…5",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap\"><svg width=\"96\" height=\"100\" viewBox=\"0 -2 120 110\" style=\"flex:none;display:block\"><path d=\"M41 4 q-8 -6 -10 2 q1 6 10 10 q9 -4 10 -10 q-2 -8 -10 -2Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 52 L41 104 L64 52Z\" fill=\"#e0a458\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M27 60 L52 76 M55 60 L32 76\" stroke=\"#a86f2b\" stroke-width=\"2\"/><circle cx=\"41\" cy=\"36\" r=\"25\" fill=\"#ff9ec4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><circle cx=\"50\" cy=\"34\" r=\"3\" fill=\"#141a2a\"/><path d=\"M32 42 Q41 52 50 42\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><rect x=\"58\" y=\"62\" width=\"58\" height=\"26\" rx=\"8\" fill=\"#8ce3ad\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"87\" y=\"81\" text-anchor=\"middle\" font-family=\"JetBrains Mono,monospace\" font-weight=\"700\" font-size=\"17\" fill=\"#141a2a\">20 ₽</text></svg></div><br><span class=\"m\">ЦЕНА</span>: ползунок 10…60<br><span class=\"m\">ВКУС</span>: ползунок 1…5",
          "act": true,
-         "role": "key",
-         "w": 3
+         "role": "key"
         },
         {
-         "tab": "2 · Катя",
-         "show": "<b style=\"background:#ffe066\">A</b>: <span class=\"m\">ЦЕНА ≤ 30</span> → 1<br>не <b style=\"background:#ffe066\">A</b> → 0<br><b style=\"background:#bcd4ff\">B</b>: <span class=\"m\">ВКУС ≥ 4</span> → 1<br><br>не <b style=\"background:#ffe066\">A</b> и <b style=\"background:#bcd4ff\">B</b> → <b>0</b>",
-         "w": 3
+         "tab": "2 · Утверждения",
+         "show": "<span class=\"m\">ЦЕНА ≤ 30</span> &nbsp; <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#8ce3ad;font-weight:700\">истина, 1</span><br><br><span class=\"m\">ВКУС ≥ 4</span> &nbsp; <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#ffc2cc;font-weight:700\">ложь, 0</span>"
+        },
+        {
+         "tab": "3 · Договорились",
+         "show": "Истину пишут как <b>1</b>,<br>ложь пишут как <b>0</b>.<br>Третьего значения нет.",
+         "role": "good",
+         "px": 250
         }
        ]
       }
      ],
-     "task": "Подберите мороженое, которое купит Катя: формула «не A и B» должна стать равна 1.",
+     "task": "Сделайте ЦЕНА ≤ 30 истинным, а ВКУС ≥ 4 ложным. Потом наоборот.",
      "flow": [
-      "Когда A меняется, его значение на глазах переворачивается в «не A»",
-      "После ответа: «Сначала посчитали не A, потом и»"
+      "Пока ползунок едет, мороженое меняется: ценник, цвет и выражение лица",
+      "Граничные значения 30 и 4 подсвечены: они подходят, ведь в утверждениях стоят ≤ и ≥"
      ],
-     "wrong": "Подсвечивается часть, которая равна 0: «A = 1, значит не A = 0. Мороженое слишком дешёвое для Кати».",
-     "learns": "«не» переворачивает значение: 1 становится 0, а 0 становится 1."
+     "wrong": "Пока утверждения не те, рядом с ползунком видно почему: «45 больше 30, утверждение ЦЕНА ≤ 30 ложно»."
+    },
+    {
+     "kind": "dnd",
+     "title": "Логическая переменная",
+     "clicks": 4,
+     "learns": "Логическая переменная - буква вместо утверждения. Значений два: 1 и 0. У обычной переменной - сколько угодно.",
+     "lead": "Делаем шаг абстракции: вместо утверждения пишем букву. Теперь неважно, о чём оно. Такая буква называется логической переменной, у неё два значения: 1 и 0.",
+     "rows": [
+      {
+       "h": 110,
+       "cells": [
+        {
+         "tab": "1 · Обозначили",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><b style=\"background:#ffe066;padding:0 4px\">A</b> вместо «<span class=\"m\">ЦЕНА ≤ 30</span>» &nbsp;&nbsp;&nbsp; <b style=\"background:#bcd4ff;padding:0 4px\">B</b> вместо «<span class=\"m\">ВКУС ≥ 4</span>»</div>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "2 · Карточки",
+         "show": "<span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">рост Вовы</span><div style=\"height:6px\"></div><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">Вова выше Никиты</span><div style=\"height:6px\"></div><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">сколько времени</span><div style=\"height:6px\"></div><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">уже полдень</span>"
+        },
+        {
+         "tab": "3 · Логическая",
+         "show": "<b>Значения: 0 и 1</b><br><br><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span><br><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span>",
+         "act": true,
+         "role": "good"
+        },
+        {
+         "tab": "4 · Обычная",
+         "show": "<b>Значения: любые числа</b><br><br><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span><br><span style=\"display:inline-block;min-width:180px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span>",
+         "act": true,
+         "role": "key"
+        }
+       ]
+      }
+     ],
+     "task": "Что из этого можно обозначить логической переменной, а что только обычной? Разложите карточки.",
+     "wrong": "Карточка возвращается: «Рост Вовы может быть 170, 171, 171,5… Это не \"да\" или \"нет\", значит, переменная обычная»."
+    },
+    {
+     "kind": "toggle",
+     "title": "Все состояния можно выписать",
+     "clicks": 6,
+     "learns": "Значений у логической переменной только два, поэтому все сочетания помещаются в таблицу. С обычными числами так нельзя.",
+     "lead": "Обычная переменная бывает какой угодно: 0, 1, 0,5, 0,51… Все пары x и y не выписать никогда. У логической всего два значения, поэтому сочетаний мало. Выпишем все для A и B.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Обычные x и y",
+         "show": "<span class=\"m\">0 и 0<br>0 и 0,1<br>0 и 0,01<br>0 и 0,001<br>…</span><br><b>конца нет</b>",
+         "role": "bad",
+         "px": 220
+        },
+        {
+         "tab": "2 · Переключатели",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><b style=\"background:#ffe066;padding:0 4px\">A</b> = <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#ffe066;font-weight:700\">0</span> &nbsp; <b style=\"background:#bcd4ff;padding:0 4px\">B</b> = <span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#bcd4ff;font-weight:700\">1</span></div><br><button>Записать состояние</button>",
+         "act": true,
+         "role": "key"
+        },
+        {
+         "tab": "3 · Логические A и B",
+         "show": "<table class=\"m\" style=\"border-collapse:collapse;font-size:18px;line-height:1.4\"><tr><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A</th><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">B</th></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">?</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">?</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">?</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">?</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">?</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">?</td></tr></table>",
+         "role": "good",
+         "px": 250
+        }
+       ]
+      }
+     ],
+     "task": "Нажимайте на A и B, чтобы менять значения, и записывайте состояния, пока не найдёте все.",
+     "flow": [
+      "Каждое новое состояние встаёт в таблицу на своё место",
+      "Когда нашлись все четыре: «Больше ничего не бывает. Сочетание значений всех переменных назовём состоянием, или набором»"
+     ],
+     "wrong": "Повтор: строка с таким состоянием подпрыгивает - «это уже записано»."
+    },
+    {
+     "kind": "slider",
+     "title": "Сколько всего состояний",
+     "clicks": 3,
+     "learns": "Каждая новая переменная удваивает число состояний: у n переменных их 2ⁿ.",
+     "lead": "Добавим третью переменную C. Каждое из четырёх состояний раздвоится: с C = 0 и с C = 1. Так происходит с каждой новой переменной. Сколько состояний у четырёх переменных?",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Дерево",
+         "show": "<div style=\"text-align:center;font-size:20px;line-height:1.7\"><b style=\"background:#ffe066;padding:0 4px\">A</b>: 0, 1 &nbsp; <b>2</b><br><b style=\"background:#bcd4ff;padding:0 4px\">B</b>: 00, 01, 10, 11 &nbsp; <b>2 · 2 = 4</b><br>C: 000, 001, 010, … 111 &nbsp; <b>2 · 2 · 2 = 8</b><br>D: &nbsp; <b>?</b></div>",
+         "w": 3
+        },
+        {
+         "tab": "2 · Ответ",
+         "show": "Состояний у четырёх переменных:<br><br>ползунок 1…40<br><button>Это ответ</button>",
+         "act": true,
+         "role": "key",
+         "w": 2
+        }
+       ]
+      }
+     ],
+     "task": "Поставьте ползунок на число состояний для четырёх переменных и нажмите «Это ответ». Потом ответьте для пяти.",
+     "flow": [
+      "Дерево растёт по одному ряду: каждая ветка раздваивается",
+      "После 16 и 32 появляется правило: n переменных, 2 · 2 · … · 2 (n раз) = 2ⁿ состояний"
+     ],
+     "wrong": "Ответ 8 для четырёх: «Было 8 состояний, и каждое раздвоилось», восемь веток раздваиваются на глазах."
     },
     {
      "kind": "review",
      "title": "Итоги",
      "questions": [
       {
-       "tile": "Условие",
-       "q": "ВКУС = 4. Чему равно условие ВКУС ≥ 4?",
+       "tile": "Математическая логика",
+       "q": "Чем занимается математическая логика?",
        "opts": [
-        "0",
-        "1",
-        "4"
+        "Вычисляет, сколько получится предметов",
+        "По правилам вычисляет, что истинно, а что ложно",
+        "Помогает запоминать факты"
        ],
        "ok": 1,
-       "why": "4 не меньше 4, условие истинно, а истина - это 1"
+       "why": "логика отделяет истину от лжи, математика вычисляет; вместе - вычисляют истину и ложь"
       },
       {
-       "tile": "Переменная",
-       "q": "Сколько разных случаев бывает у двух переменных A и B?",
+       "tile": "Абстракция",
+       "q": "Вместо «цена не больше 30» мы пишем A. Зачем?",
        "opts": [
-        "2",
-        "3",
-        "4"
+        "Чтобы A стало любым числом",
+        "Чтобы запись подходила для любых утверждений",
+        "Чтобы скрыть цену"
+       ],
+       "ok": 1,
+       "why": "неважное отброшено, осталось только: истинно утверждение или ложно"
+      },
+      {
+       "tile": "Логическая переменная",
+       "q": "Что можно обозначить логической переменной?",
+       "opts": [
+        "Температура на улице",
+        "На улице выше 20 градусов",
+        "Сколько градусов было вчера"
+       ],
+       "ok": 1,
+       "why": "это утверждение: оно либо истинно, либо ложно"
+      },
+      {
+       "tile": "Число состояний",
+       "q": "Сколько состояний у 6 логических переменных?",
+       "opts": [
+        "12",
+        "36",
+        "64"
        ],
        "ok": 2,
-       "why": "два значения A, к каждому два значения B: 2 · 2 = 4"
-      },
-      {
-       "tile": "Или, и, не",
-       "q": "A = 0, B = 1. Чему равны «A или B», «A и B», «не A»?",
-       "opts": [
-        "1, 0, 1",
-        "1, 1, 0",
-        "0, 0, 1"
-       ],
-       "ok": 0,
-       "why": "верно одно условие: для «или» хватает, для «и» нет; A = 0, значит, не A = 1"
+       "why": "2 · 2 · 2 · 2 · 2 · 2 = 64: каждая переменная удваивает"
       }
      ]
     }
    ]
   },
   {
-   "key": "2a1-signs",
+   "key": "2a1-oper",
    "level": 1,
-   "before": "2.а.1.5 (id 246)",
-   "title": "Что значат знаки ∧, ∨ и ¬ и в каком порядке их считать?",
-   "idea": "Три знака вместо слов «и», «или», «не». Порядок: скобки, ¬, ∧, ∨.",
+   "before": "2.а.1.1 (id 241), сразу за уроком 1",
+   "title": "Что такое логический оператор?",
+   "idea": "Оператор - знак действия, как +. Логических операторов пока три: ИЛИ, И, НЕ; каждый полностью описан маленькой таблицей.",
    "tags": [
-    "Формулы со знаками"
+    "Условия и переменные"
    ],
-   "example": "F = (x ∨ ¬y) ∧ z -> F = 1 в трёх строках: 001, 101, 111",
-   "new": [
+   "example": "Никита: A ∨ B, Вова: A ∧ B, Катя: ¬A",
+   "conclusions": [
     {
-     "name": "∨ ∧ ¬",
-     "says": "или, и, не"
+     "name": "Оператор",
+     "says": "Знак действия над логическими значениями. Берёт два значения (или одно) и даёт одно: 0 или 1."
     },
     {
-     "name": "набор",
-     "says": "значения всех переменных вместе, одна строка таблицы"
+     "name": "ИЛИ, знак ∨",
+     "says": "Даёт 1, когда хотя бы одно из двух значений равно 1."
     },
     {
-     "name": "таблица истинности",
-     "says": "все наборы и значение F для каждого"
+     "name": "И, знак ∧",
+     "says": "Даёт 1, только когда оба значения равны 1."
+    },
+    {
+     "name": "НЕ, знак ¬",
+     "says": "Берёт одно значение и переворачивает его."
     }
    ],
    "slides": [
     {
      "kind": "overview",
-     "title": "Что значат знаки ∧, ∨ и ¬ и в каком порядке их считать?",
-     "exam": "Миша заполнял таблицу истинности логической функции F = <mark>(x ∨ ¬y) ∧ z</mark>, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из переменных x, y, z.",
+     "title": "Что такое логический оператор?",
+     "exam": "Миша заполнял таблицу истинности логической функции F = (x <mark>∨</mark> <mark>¬</mark>y) <mark>∧</mark> z, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из переменных x, y, z.",
      "rows": [
       {
-       "h": 170,
+       "h": 150,
        "cells": [
         {
          "tab": "Условие ЕГЭ",
-         "show": "Миша заполнял таблицу истинности логической функции F = <mark>(x ∨ ¬y) ∧ z</mark>, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из переменных x, y, z."
+         "show": "Миша заполнял таблицу истинности логической функции F = (x <mark>∨</mark> <mark>¬</mark>y) <mark>∧</mark> z, но успел заполнить лишь фрагмент из трёх различных её строк, даже не указав, какому столбцу таблицы соответствует каждая из переменных x, y, z."
         }
        ]
       },
       {
        "cells": [
         {
-         "tab": "1 · Знаки",
-         "show": "∨ &nbsp; ∧ &nbsp; ¬"
+         "tab": "1",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>Оператор</b><br><span style=\"font-size:30px\">x ▢ y</span></div>"
         },
         {
-         "tab": "2 · Порядок",
-         "show": "( ) → ¬ → ∧ → ∨"
+         "tab": "2",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>ИЛИ</b><br><span style=\"font-size:30px\">∨</span></div>"
         },
         {
-         "tab": "3 · Таблица",
-         "show": "x y z F"
+         "tab": "3",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>И</b><br><span style=\"font-size:30px\">∧</span></div>"
+        },
+        {
+         "tab": "4",
+         "show": "<div style=\"text-align:center;font-size:18px;line-height:1.5\"><b>НЕ</b><br><span style=\"font-size:30px\">¬</span></div>"
         }
        ]
       }
      ]
     },
     {
-     "kind": "dnd",
-     "title": "Три знака вместо слов",
+     "kind": "click",
+     "title": "Операторы вы уже знаете",
      "clicks": 3,
-     "lead": "На экзамене вместо слов «или», «и», «не» стоят знаки. Переменные теперь называются x, y, z, но значения у них те же: 1 и 0. Запишем знаками формулу, которая дана словами.",
+     "learns": "Оператор - это знак действия, а не число и не вся запись целиком.",
+     "lead": "Числа сами по себе ничего не вычисляют. Чтобы из них получилось новое число, нужно действие. Знак действия называется оператором.",
      "rows": [
       {
-       "h": 110,
+       "h": 190,
        "cells": [
         {
-         "tab": "1 · Знаки",
-         "show": "<b>∨</b> или &nbsp;&nbsp;&nbsp; <b>∧</b> и &nbsp;&nbsp;&nbsp; <b>¬</b> не"
-        },
-        {
-         "tab": "2 · Фишки",
-         "show": "∨ &nbsp; ∧ &nbsp; ¬",
-         "px": 260
+         "tab": "1 · Запись",
+         "show": "<div style=\"text-align:center;font-size:40px;line-height:1.5\"><span class=\"m\">2 + 3 · 4 − x</span></div>",
+         "act": true,
+         "role": "key"
         }
        ]
       },
       {
        "cells": [
         {
-         "tab": "3 · Формула",
-         "show": "<span class=\"m\" style=\"white-space:pre;display:block;font-size:22px;line-height:1.6\">F = (x или не y) и z\nF = (x  ▢   ▢ y) ▢ z</span>",
-         "act": true,
-         "role": "key"
+         "tab": "2 · Как работает оператор +",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap\"><div style=\"display:grid;gap:8px\"><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">2</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">3</span></div><span style=\"font-size:28px\">→</span><div style=\"border:3px solid #141a2a;border-radius:18px;background:#fff3c9;padding:14px 24px;font:700 34px/1 JetBrains Mono,monospace;box-shadow:4px 4px 0 #141a2a\">+</div><span style=\"font-size:28px\">→</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#e3f7ea;font-weight:700\">5</span></div>"
+        },
+        {
+         "tab": "3 · Что есть что",
+         "show": "числа: 2, 3, 4<br>переменная: x<br><b>операторы</b>: + · −",
+         "role": "good",
+         "px": 300
         }
        ]
       }
      ],
-     "task": "Перетащите знаки в формулу на место слов.",
-     "wrong": "Знак возвращается, нужная пара в рамке 1 подсвечивается: «Здесь стоит слово \"или\", его знак ∨: он раскрыт вверх».",
-     "learns": "∨ - это «или», ∧ - это «и», ¬ - это «не»."
+     "task": "Нажмите на все операторы в записи.",
+     "flow": [
+      "Найденный оператор попадает в машинку рамки 2, она показывает: два числа вошли, одно вышло",
+      "Строки в рамке 3 появляются после третьего оператора"
+     ],
+     "wrong": "Нажал на 3 или x: «Это число (переменная). Оператор - знак между ними, он говорит, что с ними сделать»."
     },
     {
      "kind": "watch",
-     "title": "Считаем F для одного набора",
-     "lead": "Чему равна F = (x ∨ ¬y) ∧ z, если x = 1, y = 0, z = 1? Три значения вместе называют набором. Подставим их и посчитаем по одному действию.",
+     "title": "Логический оператор",
+     "learns": "Логический оператор устроен так же, только на входе и на выходе 0 или 1.",
+     "lead": "У логических значений тоже есть действия. Логический оператор берёт значения 0 и 1, и получается снова 0 или 1. Раз значений мало, всё, что он умеет, помещается в маленькую таблицу.",
      "rows": [
       {
-       "h": 100,
        "cells": [
         {
-         "tab": "1 · Набор",
-         "show": "x = 1 &nbsp;&nbsp; y = 0 &nbsp;&nbsp; z = 1"
-        }
-       ]
-      },
-      {
-       "cells": [
-        {
-         "tab": "2 · Считаем",
-         "show": "<span class=\"m\" style=\"white-space:pre;display:block;font-size:22px;line-height:1.6\">F = (x ∨ ¬y) ∧ z\n    (1 ∨ ¬0) ∧ 1\n    (1 ∨  1) ∧ 1\n     1       ∧ 1\n         1</span>"
+         "tab": "1 · Обычный оператор",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap\"><div style=\"display:grid;gap:8px\"><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">2</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">3</span></div><span style=\"font-size:28px\">→</span><div style=\"border:3px solid #141a2a;border-radius:18px;background:#fff3c9;padding:14px 24px;font:700 34px/1 JetBrains Mono,monospace;box-shadow:4px 4px 0 #141a2a\">+</div><span style=\"font-size:28px\">→</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#e3f7ea;font-weight:700\">5</span></div><br><small>Чисел бесконечно много: всю таблицу сложения не выписать</small>"
         },
         {
-         "tab": "3 · Что делаем",
-         "show": "¬0: не 0, это 1<br>1 ∨ 1: хотя бы одна единица, это 1<br>1 ∧ 1: обе единицы, это 1",
-         "role": "good",
-         "px": 370
+         "tab": "2 · Логический оператор",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap\"><div style=\"display:grid;gap:8px\"><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">A = 1</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">B = 0</span></div><span style=\"font-size:28px\">→</span><div style=\"border:3px solid #141a2a;border-radius:18px;background:#e4ebfd;padding:14px 24px;font:700 34px/1 JetBrains Mono,monospace;box-shadow:4px 4px 0 #141a2a\">?</div><span style=\"font-size:28px\">→</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#e3f7ea;font-weight:700\">0 или 1</span></div><br><small>Состояний A и B всего 4: таблица из 4 строк, и оператор описан полностью</small>",
+         "role": "key"
         }
        ]
       }
      ],
      "flow": [
-      "Кнопка «Подставить»: значения из рамки 1 встают под свои буквы",
-      "Кнопки «¬0», «Скобка», «Последнее действие»: каждая строка вырастает из предыдущей, пояснения справа добавляются",
-      "Итог: F = 1"
-     ],
-     "learns": "Чтобы найти F, подставляем набор и считаем по одному действию.",
-     "clicks": 4
+      "В первую машинку влетают разные числа, таблица рядом растёт и уходит за край",
+      "Во вторую влетают 00, 01, 10, 11, таблица закончилась: «Всё!»"
+     ]
     },
     {
-     "kind": "click",
-     "title": "Какое действие следующее",
+     "kind": "toggle",
+     "title": "Оператор ИЛИ",
      "clicks": 3,
-     "lead": "Действия выполняют по порядку: сначала всё в скобках, потом снаружи. И там, и там сначала ¬, потом ∧, потом ∨. Посчитаем ту же формулу для x = 0, y = 1, z = 1.",
+     "learns": "ИЛИ даёт 1, когда хотя бы одно из двух значений равно 1.",
+     "lead": "Никите хватит одного: вкусное или дешёвое. Пусть <b style=\"background:#ffe066;padding:0 4px\">A</b> значит «дешёвое», <b style=\"background:#bcd4ff;padding:0 4px\">B</b> значит «вкусное». Действие между ними выполняет оператор ИЛИ. Результат 1 значит «купит», а 0 значит «не купит».",
      "rows": [
       {
-       "h": 100,
        "cells": [
         {
-         "tab": "1 · Порядок",
-         "show": "скобки → ¬ → ∧ → ∨"
-        }
-       ]
-      },
-      {
-       "cells": [
+         "tab": "1 · Никита",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M18 130 Q20 98 60 98 Q100 98 102 130Z\" fill=\"#ff8a3d\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"60\" cy=\"60\" r=\"40\" fill=\"#ffd9b0\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M22 50 L14 26 L34 34 L38 10 L54 26 L68 6 L76 26 L98 14 L92 36 L106 40 L97 52 Q60 24 22 50Z\" fill=\"#e2572b\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"45\" cy=\"58\" r=\"9\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"77\" cy=\"58\" r=\"11\" fill=\"#fff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"48\" cy=\"60\" r=\"4\" fill=\"#141a2a\"/><circle cx=\"74\" cy=\"61\" r=\"4\" fill=\"#141a2a\"/><path d=\"M38 76 Q60 80 84 74 Q80 96 60 96 Q42 95 38 76Z\" fill=\"#8c1d2f\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M54 88 Q70 80 72 92 Q76 108 64 108 Q54 106 54 88Z\" fill=\"#ff6f91\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Никита</b><br>«Вкусное <b>или</b> дешёвое? Беру!»</div></div><br><div style=\"display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap\"><div style=\"display:grid;gap:8px\"><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">A</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">B</span></div><span style=\"font-size:28px\">→</span><div style=\"border:3px solid #141a2a;border-radius:18px;background:#fff3c9;padding:14px 24px;font:700 34px/1 JetBrains Mono,monospace;box-shadow:4px 4px 0 #141a2a\">ИЛИ</div><span style=\"font-size:28px\">→</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#e3f7ea;font-weight:700\">?</span></div>"
+        },
         {
-         "tab": "2 · Формула",
-         "show": "<span class=\"m\" style=\"white-space:pre;display:block;font-size:22px;line-height:1.6\">F = (x ∨ ¬y) ∧ z\n    (0 ∨ ¬1) ∧ 1</span>",
+         "tab": "2 · Что даёт ИЛИ",
+         "show": "<table class=\"m\" style=\"border-collapse:collapse;font-size:18px;line-height:1.4\"><tr><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A</th><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">B</th><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A или B</th></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr></table><br><button>Проверить</button>",
          "act": true,
          "role": "key",
-         "w": 3
-        },
-        {
-         "tab": "3 · Считаем",
-         "show": "<span class=\"m\" style=\"white-space:pre;display:block;font-size:22px;line-height:1.6\">…</span>",
-         "w": 2
+         "px": 340
         }
        ]
       }
      ],
-     "task": "Нажимайте на знаки ¬, ∨, ∧ в том порядке, в котором их нужно считать.",
+     "task": "В последнем столбце пока везде 0. Нажмите на клетки, где ИЛИ даёт 1, и проверьте.",
      "flow": [
-      "¬1 = 0 → (0 ∨ 0) ∧ 1",
-      "0 ∨ 0 = 0 → 0 ∧ 1",
-      "0 ∧ 1 = 0 → F = 0"
+      "При наведении на строку в машинку входят её значения, рядом рисуется это мороженое"
      ],
-     "wrong": "Знак краснеет и остаётся: «∨ ещё рано: справа от него стоит ¬1, его значение пока не посчитано».",
-     "learns": "Сначала считают в скобках, потом снаружи; ¬ раньше остальных знаков."
+     "wrong": "Строка краснеет, мороженое показывают Никите: «A = 0, B = 1: дорогое, зато вкусное. Беру!» Значит, здесь 1."
     },
     {
-     "kind": "click",
-     "title": "А если скобки убрать",
-     "clicks": 3,
-     "lead": "Скобки меняют ответ. Без них x ∨ ¬y ∧ z считают так: ¬, потом ∧, потом ∨. Это как умножение раньше сложения: ∧ раньше ∨. Сравним при x = 1, y = 0, z = 0.",
+     "kind": "toggle",
+     "title": "Оператор И",
+     "clicks": 1,
+     "learns": "И даёт 1, только когда оба значения равны 1.",
+     "lead": "Вове нужны оба условия сразу: и <b style=\"background:#ffe066;padding:0 4px\">A</b> (дешёвое), и <b style=\"background:#bcd4ff;padding:0 4px\">B</b> (вкусное). Состояния те же четыре, а действие другое, его выполняет оператор И.",
      "rows": [
       {
        "cells": [
         {
-         "tab": "1 · Со скобками",
-         "show": "<span class=\"m\" style=\"white-space:pre;display:block;font-size:22px;line-height:1.6\">(x ∨ ¬y) ∧ z\n(1 ∨ ¬0) ∧ 0\n(1 ∨  1) ∧ 0\n 1       ∧ 0\n     0</span>"
+         "tab": "1 · Вова",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M22 130 Q24 100 60 100 Q96 100 98 130Z\" fill=\"#33415e\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M60 106 L40 98 L40 118Z M60 106 L80 98 L80 118Z\" fill=\"#e11d48\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"26\" y=\"18\" width=\"68\" height=\"84\" rx=\"30\" fill=\"#ffe2c4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M26 44 Q24 12 60 12 Q98 12 94 44 Q84 26 56 28 Q36 30 26 44Z\" fill=\"#3b2a20\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"78\" cy=\"58\" r=\"13\" fill=\"#dff1ff\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M57 58 L65 58\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"46\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><circle cx=\"80\" cy=\"61\" r=\"3.5\" fill=\"#141a2a\"/><path d=\"M32 42 L56 46 M66 38 L92 32\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M48 88 Q60 80 74 88\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Вова</b><br>«Только вкусное <b>и</b> дешёвое»</div></div><br><div style=\"display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap\"><div style=\"display:grid;gap:8px\"><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">A</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">B</span></div><span style=\"font-size:28px\">→</span><div style=\"border:3px solid #141a2a;border-radius:18px;background:#ffe6eb;padding:14px 24px;font:700 34px/1 JetBrains Mono,monospace;box-shadow:4px 4px 0 #141a2a\">И</div><span style=\"font-size:28px\">→</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#e3f7ea;font-weight:700\">?</span></div>"
         },
         {
-         "tab": "2 · Без скобок",
-         "show": "<span class=\"m\" style=\"white-space:pre;display:block;font-size:22px;line-height:1.6\">x ∨ ¬y ∧ z\n1 ∨ ¬0 ∧ 0</span>",
+         "tab": "2 · Что даёт И",
+         "show": "<table class=\"m\" style=\"border-collapse:collapse;font-size:18px;line-height:1.4\"><tr><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A</th><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">B</th><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A и B</th></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr></table><br><button>Проверить</button>",
+         "act": true,
+         "role": "key",
+         "px": 340
+        }
+       ]
+      }
+     ],
+     "task": "Нажмите на клетки, где И даёт 1, и проверьте.",
+     "flow": [
+      "После проверки рядом появляется столбец «A или B»: три единицы и одна, разница видна сразу"
+     ],
+     "wrong": "Строка краснеет, Вова морщится: «A = 1, B = 0: дешёвое, но невкусное. Унесите». Значит, здесь 0."
+    },
+    {
+     "kind": "toggle",
+     "title": "Оператор НЕ",
+     "clicks": 1,
+     "learns": "НЕ берёт одно значение и переворачивает его: 1 в 0, 0 в 1.",
+     "lead": "Кате дешёвое не по статусу. Она купит, только если <b style=\"background:#ffe066;padding:0 4px\">A</b> (дешёвое) ложно. Оператор НЕ стоит перед одной переменной и переворачивает её значение.",
+     "rows": [
+      {
+       "cells": [
+        {
+         "tab": "1 · Катя",
+         "show": "<div style=\"display:flex;gap:14px;align-items:center\"><svg width=\"104\" height=\"112\" viewBox=\"0 0 120 130\" style=\"flex:none;display:block\"><path d=\"M18 130 Q20 98 60 98 Q100 98 102 130Z\" fill=\"#b07bea\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M18 62 Q16 24 60 24 Q104 24 102 62 L106 104 Q86 110 88 80 L32 80 Q34 110 14 104Z\" fill=\"#f2c230\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><circle cx=\"60\" cy=\"64\" r=\"34\" fill=\"#ffe2c4\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M36 30 L34 4 L48 18 L60 0 L72 18 L86 4 L84 30Z\" fill=\"#ffd43b\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M30 54 H90 L86 70 Q74 78 64 66 H56 Q46 78 34 70Z\" fill=\"#141a2a\"/><path d=\"M40 58 L48 58\" stroke=\"#fff\" stroke-width=\"3\"/><path d=\"M48 84 Q62 92 74 80\" stroke=\"#141a2a\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\" fill=\"none\"/></svg><div style=\"position:relative;border:2px solid #141a2a;border-radius:14px;padding:8px 14px;font-size:19px;line-height:1.3;background:#fff\"><b>Катя</b><br>«Дешёвое? Фи. Только <b>не</b> дешёвое!»</div></div><br><div style=\"display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap\"><div style=\"display:grid;gap:8px\"><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#fff;font-weight:700\">A</span></div><span style=\"font-size:28px\">→</span><div style=\"border:3px solid #141a2a;border-radius:18px;background:#efe3ff;padding:14px 24px;font:700 34px/1 JetBrains Mono,monospace;box-shadow:4px 4px 0 #141a2a\">НЕ</div><span style=\"font-size:28px\">→</span><span style=\"display:inline-block;border:2px solid #141a2a;border-radius:10px;padding:4px 12px;background:#e3f7ea;font-weight:700\">?</span></div>"
+        },
+        {
+         "tab": "2 · Что даёт НЕ",
+         "show": "<table class=\"m\" style=\"border-collapse:collapse;font-size:18px;line-height:1.4\"><tr><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">A</th><th style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">не A</th></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:2px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr></table><br><button>Проверить</button>",
+         "act": true,
+         "role": "key",
+         "px": 340
+        }
+       ]
+      }
+     ],
+     "task": "Нажмите на клетки, где НЕ даёт 1, и проверьте.",
+     "flow": [
+      "Машинка с одним входом: вошёл 0, перевернулся, вышла 1",
+      "Подпись: «У НЕ один вход, у И и ИЛИ по два»"
+     ],
+     "wrong": "«A = 1, мороженое дешёвое. Катя отворачивается, результат 0»."
+    },
+    {
+     "kind": "dnd",
+     "title": "Абстракция: знаки вместо слов",
+     "clicks": 3,
+     "learns": "∨, ∧, ¬ - те же ИЛИ, И, НЕ. Одни и те же знаки подходят к любой истории.",
+     "lead": "Убираем мороженое. Операторы работают в любой истории, поэтому у них есть свои знаки, как у сложения есть знак +. Одни и те же три знака подойдут к трём совсем разным историям.",
+     "rows": [
+      {
+       "h": 100,
+       "cells": [
+        {
+         "tab": "1 · Знаки",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\"><b>∨</b> или &nbsp;&nbsp;&nbsp; <b>∧</b> и &nbsp;&nbsp;&nbsp; <b>¬</b> не</div>"
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "tab": "2 · Кино",
+         "show": "Пустят, если есть билет (A) или пропуск (B)<br><br><div style=\"text-align:center;font-size:22px;line-height:1.5\">A <span style=\"display:inline-block;min-width:44px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span> B</div>",
+         "act": true,
+         "role": "key"
+        },
+        {
+         "tab": "3 · Экзамен",
+         "show": "Сдал, если решил первую часть (A) и вторую (B)<br><br><div style=\"text-align:center;font-size:22px;line-height:1.5\">A <span style=\"display:inline-block;min-width:44px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span> B</div>",
+         "act": true,
+         "role": "key"
+        },
+        {
+         "tab": "4 · Лампа",
+         "show": "Темно, если лампа не горит (A: лампа горит)<br><br><div style=\"text-align:center;font-size:22px;line-height:1.5\"><span style=\"display:inline-block;min-width:44px;height:38px;border:2px dashed #2f5bd3;border-radius:10px;vertical-align:middle\"></span> A</div>",
          "act": true,
          "role": "key"
         }
        ]
       }
      ],
-     "task": "Посчитайте формулу без скобок: нажимайте на знаки в нужном порядке.",
-     "flow": [
-      "¬0 = 1 → 1 ∨ 1 ∧ 0",
-      "1 ∧ 0 = 0 → 1 ∨ 0",
-      "1 ∨ 0 = 1",
-      "Под рамками появляется: «Набор один и тот же, а ответы 0 и 1. Скобки терять нельзя»"
-     ],
-     "wrong": "Нажал ∨ раньше ∧: «Скобок нет, поэтому сначала 1 ∧ 0, как умножение в примере 1 + 1 · 0».",
-     "learns": "Без скобок ∧ считают раньше ∨, поэтому ответ может стать другим."
+     "task": "Поставьте знак оператора в каждую историю.",
+     "wrong": "Знак возвращается: «Для экзамена нужны обе части сразу, это оператор И, его знак ∧»."
     },
     {
-     "kind": "toggle",
-     "title": "Таблица истинности",
-     "clicks": 2,
-     "lead": "Посчитаем F = (x ∨ ¬y) ∧ z для всех наборов. У трёх переменных их 2 · 2 · 2 = 8. Такая таблица называется таблицей истинности.",
+     "kind": "click",
+     "title": "Найдите операторы",
+     "clicks": 3,
+     "learns": "В записи из ЕГЭ отличает операторы от переменных и видит, к чему относится каждый.",
+     "lead": "Запись из условия больше не загадочна: в ней буквы (логические переменные), скобки и операторы. Вся запись целиком называется иначе, о ней следующий урок.",
      "rows": [
+      {
+       "h": 200,
+       "cells": [
+        {
+         "tab": "1 · Запись из условия",
+         "show": "<div style=\"text-align:center;font-size:44px;line-height:1.5\"><span class=\"m\">(x ∨ ¬y) ∧ z</span></div>",
+         "act": true,
+         "role": "key"
+        }
+       ]
+      },
       {
        "cells": [
         {
-         "tab": "1 · Все наборы",
-         "show": "<table class=\"m\" style=\"border-collapse:collapse;font-size:17px;line-height:1.4\"><tr><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">x</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">y</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">z</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">F</th></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#ffe066\">0</td></tr></table>",
-         "act": true,
-         "role": "key",
-         "w": 2
+         "tab": "2 · Операторы с двумя значениями",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\">берут то, что слева и справа</div>"
         },
         {
-         "tab": "2 · Считаем строку",
-         "show": "<span class=\"m\" style=\"white-space:pre;display:block;font-size:22px;line-height:1.6\">x = 0, y = 0, z = 1\n\n(x ∨ ¬y) ∧ z\n(0 ∨ ¬0) ∧ 1\n?</span>",
-         "w": 2
-        },
-        {
-         "tab": "3 · Задание",
-         "show": "Остались три жёлтые строки.<br><button>Проверить</button>",
-         "role": "warn",
-         "px": 230
+         "tab": "3 · Оператор с одним значением",
+         "show": "<div style=\"text-align:center;font-size:22px;line-height:1.5\">берёт то, что справа от него</div>"
         }
        ]
       }
      ],
-     "task": "В жёлтых строках пока стоит 0. Нажмите на F там, где должна быть 1, и проверьте.",
+     "task": "Нажмите на все операторы в записи.",
      "flow": [
-      "Пять строк заполняются анимацией: строка подсвечена, подстановка видна в рамке 2",
-      "При наведении на жёлтую строку в рамке 2 её подстановка",
-      "После проверки строки с F = 1 зеленеют: 001, 101, 111"
+      "Нажатый знак улетает в свою рамку: ∨ и ∧ во вторую, ¬ в третью",
+      "Значения, которые он берёт, подсвечиваются в записи: у ¬ это y, у ∨ это x и ¬y, у ∧ это вся скобка и z"
      ],
-     "wrong": "Строка краснеет, в рамке 2 её вычисление проигрывается по действиям.",
-     "learns": "Таблица истинности - это все наборы и значение F для каждого; у трёх переменных 8 строк."
-    },
-    {
-     "kind": "slider",
-     "title": "Сколько наборов",
-     "clicks": 2,
-     "lead": "В задачах спрашивают, сколько существует наборов, при которых F = 0. Набор - это одна строка таблицы истинности, значит, нужно посчитать строки.",
-     "rows": [
-      {
-       "cells": [
-        {
-         "tab": "1 · F = (x ∨ ¬y) ∧ z",
-         "show": "<table class=\"m\" style=\"border-collapse:collapse;font-size:17px;line-height:1.4\"><tr><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">x</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">y</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">z</th><th style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center;background:#141a2a;color:#fff\">F</th></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">0</td></tr><tr><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td><td style=\"padding:1px 16px;border:1px solid #141a2a;text-align:center\">1</td></tr></table>",
-         "w": 2
-        },
-        {
-         "tab": "2 · Ответ",
-         "show": "Сколько наборов, при которых F = 0?<br>ползунок 0…8<br><button>Это ответ</button>",
-         "act": true,
-         "role": "key",
-         "w": 2
-        }
-       ]
-      }
-     ],
-     "task": "Поставьте ползунок на число наборов, при которых F = 0, и нажмите «Это ответ».",
-     "flow": [
-      "Верный ответ 5: строки с F = 0 нумеруются от 1 до 5"
-     ],
-     "wrong": "Выделяются и нумеруются столько строк, сколько выбрано, лишние или пропущенные строки краснеют.",
-     "learns": "«Сколько наборов, при которых F = 0» - это сколько строк таблицы с F = 0."
+     "wrong": "Нажал на x: «Это переменная, она хранит значение 0 или 1. Оператор - знак, который с ней что-то делает»."
     },
     {
      "kind": "review",
      "title": "Итоги",
      "questions": [
       {
-       "tile": "Знаки",
-       "q": "Как записать «x и не y»?",
+       "tile": "Оператор",
+       "q": "Что из этого оператор?",
        "opts": [
-        "x ∨ ¬y",
-        "x ∧ ¬y",
-        "¬x ∧ y"
+        "A",
+        "∧",
+        "A ∧ B"
        ],
        "ok": 1,
-       "why": "∧ - это «и», ¬ стоит перед y"
+       "why": "A - переменная, A ∧ B - целая запись, а оператор - только знак действия"
       },
       {
-       "tile": "Порядок",
-       "q": "Какое действие первое в x ∨ y ∧ z?",
+       "tile": "ИЛИ, знак ∨",
+       "q": "Когда оператор ∨ даёт 0?",
        "opts": [
-        "x ∨ y",
-        "y ∧ z"
+        "Когда оба значения 0",
+        "Когда хотя бы одно 0",
+        "Никогда"
        ],
-       "ok": 1,
-       "why": "скобок нет, ∧ считают раньше ∨"
+       "ok": 0,
+       "why": "хватает одной единицы, чтобы получилась 1"
       },
       {
-       "tile": "Таблица",
-       "q": "Сколько строк в таблице истинности для x, y, z и w?",
+       "tile": "И, знак ∧",
+       "q": "Чему равно 1 ∧ 0?",
        "opts": [
-        "4",
-        "8",
-        "16"
+        "0",
+        "1"
        ],
-       "ok": 2,
-       "why": "2 · 2 · 2 · 2 = 16"
+       "ok": 0,
+       "why": "нужны обе единицы"
+      },
+      {
+       "tile": "НЕ, знак ¬",
+       "q": "Чем ¬ отличается от ∧ и ∨?",
+       "opts": [
+        "Берёт одно значение",
+        "Даёт не 0 и не 1",
+        "Ничем"
+       ],
+       "ok": 0,
+       "why": "он стоит перед одним значением и переворачивает его"
       }
      ]
+    }
+   ]
+  },
+  {
+   "key": "2a1-func",
+   "level": 1,
+   "before": "2.а.1.5 (id 246)",
+   "title": "Что такое логическая функция и чем она отличается от формулы?",
+   "idea": "Формула - запись, функция - правило, которое каждому набору ставит 0 или 1. Считаем вручную по действиям и выписываем всю таблицу истинности.",
+   "tags": [
+    "Формулы со знаками"
+   ],
+   "example": "F = (x ∨ ¬y) ∧ z -> F = 1 в трёх строках: 001, 101, 111",
+   "conclusions": [
+    {
+     "name": "Формула",
+     "says": "Запись из переменных, операторов и скобок: по ней считают."
+    },
+    {
+     "name": "Порядок действий",
+     "says": "Скобки, потом ¬, потом ∧, потом ∨."
+    },
+    {
+     "name": "Логическая функция",
+     "says": "Правило: каждому набору переменных соответствует 0 или 1. Разные формулы могут задавать одну функцию: ¬(x ∨ y) и ¬x ∧ ¬y."
+    },
+    {
+     "name": "Таблица истинности",
+     "says": "Все наборы и значение функции для каждого: она описывает функцию полностью."
+    }
+   ]
+  },
+  {
+   "key": "2a1-columns",
+   "level": 1,
+   "before": "2.а.1.7 (id 248)",
+   "title": "Как понять, в каком столбце таблицы какая переменная?",
+   "idea": "Вручную: строки фрагмента есть в нашей таблице, только в другом порядке. От порядка строк число единиц в столбце не меняется.",
+   "tags": [
+    "Разное число единиц в столбцах"
+   ],
+   "example": "F = (x ∨ ¬y) ∧ z, F = 1 -> zyx",
+   "conclusions": [
+    {
+     "name": "Нужные строки",
+     "says": "Из таблицы берём только строки с тем F, что во фрагменте."
+    },
+    {
+     "name": "Число единиц",
+     "says": "Столбец узнаём по числу единиц: от перестановки строк оно не меняется."
+    },
+    {
+     "name": "Пустые клетки",
+     "says": "В пустой клетке может стоять и 0, и 1: считаем, сколько единиц точно есть и сколько может быть."
     }
    ]
   },
   {
    "key": "2a1-loop",
    "level": 1,
-   "before": "2.а.1.5 (id 246), сразу за уроком 2",
-   "title": "Как перебрать все наборы переменных программой?",
-   "idea": "На каждую переменную свой цикл for из двух значений; строки считает счётчик. Новое: range(2), вложенные циклы, not / and / or, if F == 1, count += 1.",
+   "before": "2.а.1.7 (id 248), сразу за уроком 4",
+   "title": "Как поручить таблицу истинности программе?",
+   "idea": "Вручную 16 строк уже долго. На каждую переменную свой цикл for из двух значений, внутри F и печать нужных строк. Новое: range(2), вложенные циклы, not / and / or, if F == 1.",
    "tags": [
-    "Формулы со знаками"
+    "Разное число единиц в столбцах"
    ],
    "example": "F = (x ∨ ¬y) ∧ z -> печатаются 001, 101, 111",
+   "conclusions": [
+    {
+     "name": "Вложенные циклы",
+     "says": "По циклу на каждую переменную - и программа пройдёт все 2ⁿ наборов."
+    },
+    {
+     "name": "Операторы в Python",
+     "says": "∨ - or, ∧ - and, ¬ - not."
+    },
+    {
+     "name": "Печать нужных строк",
+     "says": "if F == 1 оставляет только строки, которые есть во фрагменте."
+    }
+   ],
    "code": [
     "for x in range(2):",
     "    for y in range(2):",
@@ -721,26 +1039,25 @@
    ]
   },
   {
-   "key": "2a1-columns",
-   "level": 1,
-   "before": "2.а.1.7 (id 248)",
-   "title": "Как понять, в каком столбце таблицы какая переменная?",
-   "idea": "Программа печатает те же строки, что во фрагменте, только в другом порядке. Порядок строк не важен: число единиц в столбце не меняется.",
-   "tags": [
-    "Разное число единиц в столбцах"
-   ],
-   "example": "F = (x ∨ ¬y) ∧ z, F = 1 -> zyx"
-  },
-  {
    "key": "2a2-impl",
    "level": 2,
    "before": "2.а.2.1 (id 242)",
    "title": "Что такое импликация → и почему в Python она пишется <=?",
-   "idea": "A → B - обещание «если A, то B». Ложно, только когда A выполнено, а B нет: 1 → 0. Ровно там, где 1 &lt;= 0 даёт False.",
+   "idea": "Начинается с разбора задачи уровня 2. Оператор → - обещание «если A, то B»: даёт 0, только когда A выполнено, а B нет. Ровно там, где 1 &lt;= 0 даёт False.",
    "tags": [
     "Импликация"
    ],
    "example": "F = (x ∨ y) → z, F = 0 -> 010, 100, 110",
+   "conclusions": [
+    {
+     "name": "Импликация",
+     "says": "Оператор «если A, то B»: даёт 0 только для 1 → 0."
+    },
+    {
+     "name": "Запись в Python",
+     "says": "a &lt;= b даёт тот же столбец, части берём в скобки: (…) &lt;= (…)."
+    }
+   ],
    "code": [
     "F = (x or y) <= z"
    ]
@@ -750,12 +1067,22 @@
    "level": 2,
    "before": "2.а.2.2 (id 252)",
    "title": "Как записать в Python эквиваленцию ≡ и её отрицание?",
-   "idea": "A ≡ B значит «значения одинаковые», в Python ==. Отрицание ¬(A ≡ B) значит «разные», в Python !=.",
+   "idea": "Оператор ≡ даёт 1, когда значения одинаковые, в Python ==. Отрицание даёт 1, когда они разные, в Python !=.",
    "tags": [
     "Эквиваленция",
     "Неравенство"
    ],
    "example": "F = (x ∨ y) ≡ z, F = 1 -> 000, 011, 101, 111",
+   "conclusions": [
+    {
+     "name": "Эквиваленция",
+     "says": "Оператор ≡ даёт 1, когда значения одинаковые; в Python ==."
+    },
+    {
+     "name": "Неравенство",
+     "says": "¬(A ≡ B) даёт 1, когда значения разные; в Python !=."
+    }
+   ],
    "code": [
     "F = (x or y) == z",
     "F = (x or y) != z"
@@ -771,6 +1098,16 @@
     "Скобки для not"
    ],
    "example": "F = (x ∨ y) → ¬z, F = 0 -> 011, 101, 111",
+   "conclusions": [
+    {
+     "name": "Порядок в Python",
+     "says": "Сравнения выполняются раньше not, в логике наоборот."
+    },
+    {
+     "name": "Скобки для not",
+     "says": "not рядом с &lt;=, == или != всегда в скобках."
+    }
+   ],
    "code": [
     "F = (x or y) <= (not z)"
    ]
@@ -784,18 +1121,38 @@
    "tags": [
     "Одинаковое число единиц в столбцах"
    ],
-   "example": "F = ¬(x ≡ y) ∧ ¬(x ∧ z), F = 1 -> yzx"
+   "example": "F = ¬(x ≡ y) ∧ ¬(x ∧ z), F = 1 -> yzx",
+   "conclusions": [
+    {
+     "name": "Единицы в строках",
+     "says": "Строка узнаётся по числу единиц так же, как столбец."
+    },
+    {
+     "name": "Строка различает столбцы",
+     "says": "Одинаковые столбцы различаются значениями в узнанной строке."
+    }
+   ]
   },
   {
    "key": "2a3-brackets",
    "level": 3,
    "before": "2.а.3.1 (id 243)",
    "title": "Когда в скобки нужно брать не только not, но и and, or?",
-   "idea": "В логике ∧ и ∨ выполняются раньше → и ≡, а в Python позже &lt;= и ==. Часть формулы рядом со знаком берём в скобки целиком.",
+   "idea": "Начинается с разбора задачи уровня 3. В логике ∧ и ∨ выполняются раньше → и ≡, а в Python позже &lt;= и ==. Часть рядом со знаком берём в скобки целиком.",
    "tags": [
     "Скобки не для not"
    ],
    "example": "F = x ∨ y → z, F = 0 -> 010, 100, 110 (без скобок печатается одна строка)",
+   "conclusions": [
+    {
+     "name": "Два порядка действий",
+     "says": "В логике ∧ и ∨ раньше → и ≡, в Python наоборот."
+    },
+    {
+     "name": "Целая часть в скобки",
+     "says": "Всё, что стоит слева и справа от → или ≡, берём в скобки."
+    }
+   ],
    "code": [
     "F = (x or y) <= z"
    ]
@@ -809,7 +1166,17 @@
    "tags": [
     "Разбор случаев"
    ],
-   "example": "F = w ∧ (x ∨ y) ∧ ¬(y ≡ z), F = 1 -> zwxy"
+   "example": "F = w ∧ (x ∨ y) ∧ ¬(y ≡ z), F = 1 -> zwxy",
+   "conclusions": [
+    {
+     "name": "Предположение",
+     "says": "Когда осталось два варианта, проверяем один из них до конца."
+    },
+    {
+     "name": "Противоречие",
+     "says": "Строка, которой нет в выводе, отбрасывает вариант."
+    }
+   ]
   },
   {
    "key": "2a3-extra1",
@@ -820,7 +1187,17 @@
    "tags": [
     "Одна лишняя строка"
    ],
-   "example": "F = (x → y) ≡ z, F = 1 -> yxz"
+   "example": "F = (x → y) ≡ z, F = 1 -> yxz",
+   "conclusions": [
+    {
+     "name": "Лишняя строка",
+     "says": "Программа печатает больше строк, чем во фрагменте, считать единицы сразу нельзя."
+    },
+    {
+     "name": "Проверка вычёркиванием",
+     "says": "Лишняя та строка, без которой единицы в столбцах сходятся."
+    }
+   ]
   },
   {
    "key": "2a3-extra",
@@ -831,7 +1208,17 @@
    "tags": [
     "Несколько лишних строк"
    ],
-   "example": "F = x → (y ∧ ¬z), F = 1 -> zyx"
+   "example": "F = x → (y ∧ ¬z), F = 1 -> zyx",
+   "conclusions": [
+    {
+     "name": "Опора",
+     "says": "Начинаем со столбца или строки, которые узнаются однозначно."
+    },
+    {
+     "name": "Цепочка",
+     "says": "Каждый узнанный столбец помогает узнать следующую строку."
+    }
+   ]
   }
  ]
 }
