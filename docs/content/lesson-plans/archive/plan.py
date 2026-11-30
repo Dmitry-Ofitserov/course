@@ -8,7 +8,7 @@ KINDS = {  # значок, подпись, нужен ли отклик на о�
     'overview': ('◎', 'обзор', False), 'watch': ('▷', 'смотрит анимацию', False), 'dnd': ('✥', 'перетаскивает', True),
     'fixCode': ('⌨', 'правит код и запускает', True), 'slider': ('⇔', 'ответ ползунком', True), 'boundPick': ('⇥', 'выбирает границу', True),
     'toggle': ('⇄', 'переключает значения', True), 'click': ('☝', 'нажимает на клетки', True), 'quiz': ('?', 'квиз: выбор ответа', True),
-    'review': ('★', 'итоги', False)}
+    'steps': ('▶', 'нажимает кнопку по частям', False), 'review': ('★', 'итоги', False)}
 TYPES = {'code': ('hsl(223 100% 80%)', 'hsl(223 100% 88%)', 'hsl(223 100% 95%)'),
          'spreadsheet': ('hsl(154 40% 65%)', 'hsl(154 40% 75%)', 'hsl(154 40% 85%)'),
          'analytical': ('#DDCDAE', '#F2EAD9', '#FCF9F2')}
@@ -55,7 +55,7 @@ def lint_slide(s):
         out.append('в обзоре не отмечена часть условия (<mark>)')
     if k not in ('review', 'overview') and not s.get('rows'):
         out.append('нет эскиза рамок (rows)')
-    if sum(len(r.get('cells', [])) for r in s.get('rows', [])) > (5 if k == 'overview' else 4):
+    if sum(len(r.get('cells', [])) for r in s.get('rows', [])) > (6 if k == 'overview' else 4):
         out.append('больше 4 рамок')
     if k not in ('overview', 'review') and not s.get('learns'):
         out.append('не сказано, что ученик узнаёт (learns)')
