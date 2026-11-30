@@ -23,7 +23,7 @@ Old flow (structure → lessons → outline → problems → slides): files in `
 ## Talking to the tutor
 
 - **Talk little.** Short messages, no essays. Don't ask what to do; decide like a trusted adult and ask only direct, simple questions about facts or taste - one or two at a time.
-- Talk in the language they write in; everything that lands on the site is Russian.
+- **Never write to the tutor in Russian** - chat replies are always in English. Russian appears only in content meant for the site (draft pages, lesson texts, tooltips) and in quotes from the tutor.
 - If their message is cut off, wait for the rest before acting.
 
 ## 0. Catch up (every session)
