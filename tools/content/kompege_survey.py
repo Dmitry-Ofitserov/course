@@ -20,8 +20,8 @@ BANK_URL = "https://kompege.ru/api/v1/task/number/{n}"
 USER_AGENT = "Mozilla/5.0 (compatible; course-platform)"
 
 SOURCE_CLASSES = [
-    ("exam", r"основн|досрочн|резерв|пересдач"),
-    ("official", r"демо|апробац|фипи|openfipi"),
+    ("exam", r"основн|досрочн|резерв|пересдач|егкр"),
+    ("official", r"демо|апробац|фипи|openfipi|открытый вариант"),
 ]
 CLASS_TITLES = {
     "exam": "ЕГЭ (основная, досрочная, резерв, пересдача)",
