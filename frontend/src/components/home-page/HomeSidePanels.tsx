@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Maximize2, Pencil, Check, Square, Plus, X, Trash2, Play, Pause, Info, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -1028,6 +1028,7 @@ let draggedGroup: DraggedGroup | null = null;
 
 const ITEM_GAP = 6;
 const DEFAULT_ITEM_HEIGHT = 36;
+const NO_LESSONS: JournalLesson[] = [];
 
 function fillColumns<T>(items: T[], capacity: number, heightOf: (item: T) => number): T[][] {
     const columns: T[][] = [[]];
@@ -1053,7 +1054,7 @@ function groupItem(group: BoxGroup): ActivityItem {
     };
 }
 
-function ActivityColumn({ title, editable, lessonId, column, dragging, boxes, extra, custom, interactive = [], orderByTime, showCount, isLast, onDragging, onRemoveGroup, onDropGroup, onCustomChanged }: {
+function ActivityColumn({ title, editable, lessonId, column, dragging, boxes, extra, custom, interactive = NO_LESSONS, orderByTime, showCount, isLast, onDragging, onRemoveGroup, onDropGroup, onCustomChanged }: {
     title: string;
     editable: boolean;
     lessonId: number;
@@ -1111,7 +1112,11 @@ function ActivityColumn({ title, editable, lessonId, column, dragging, boxes, ex
             node.querySelectorAll<HTMLElement>('[data-item]').forEach((item) => {
                 next[item.dataset.item as string] = item.offsetHeight;
             });
-            setHeights(next);
+            setHeights((prev) => {
+                const keys = Object.keys(next);
+                if (keys.length === Object.keys(prev).length && keys.every((k) => prev[k] === next[k])) return prev;
+                return next;
+            });
             setRoom(Math.max(DEFAULT_ITEM_HEIGHT, limit() - (header.current?.offsetHeight ?? 0) - ITEM_GAP));
         };
         measure();
@@ -1356,6 +1361,8 @@ export function LessonColumn({ lesson, number, isTeacher, isLast, dragging, full
     onReload: () => void;
 }) {
     const running = !!lesson.started_at && !lesson.ended_at;
+    const customHomework = useMemo(() => customIn(lesson, 'homework'), [lesson]);
+    const customLesson = useMemo(() => customIn(lesson, 'lesson'), [lesson]);
 
     const patch = async (body: Parameters<typeof updateLesson>[1]) => {
         await updateLesson(lesson.id, body);
@@ -1440,8 +1447,8 @@ export function LessonColumn({ lesson, number, isTeacher, isLast, dragging, full
                     column="homework"
                     boxes={lesson.homework}
                     extra={lesson.homeworkExtra}
-                    custom={customIn(lesson, 'homework')}
-                    interactive={lesson.interactive ?? []}
+                    custom={customHomework}
+                    interactive={lesson.interactive ?? NO_LESSONS}
                     showCount
                     isLast={isLast}
                     dragging={dragging}
@@ -1457,7 +1464,7 @@ export function LessonColumn({ lesson, number, isTeacher, isLast, dragging, full
                     lessonId={lesson.id}
                     column="lesson"
                     boxes={lesson.lesson}
-                    custom={customIn(lesson, 'lesson')}
+                    custom={customLesson}
                     orderByTime
                     dragging={dragging}
                     onDragging={onDragging}

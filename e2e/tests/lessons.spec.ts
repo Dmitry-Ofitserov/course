@@ -24,7 +24,7 @@ test('the tutor gives a lesson as homework, hides it and moves it along the stri
         await box.locator('[data-e2e="lesson-homework"]').click();
         await expect(box.getByTitle('Убрать из домашнего задания')).toBeVisible();
         await page.getByTitle('Домашнее задание: открыть список задач').click();
-        await expect(page.locator('[data-e2e="homework-lesson"]')).toContainText('Логические неравенства');
+        await expect(page.locator('[data-e2e="homework-lesson"]')).toHaveAttribute('title', /Логические неравенства/);
         await page.keyboard.press('Escape');
 
         await box.getByRole('link').click();

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, LayoutGrid, Square } from 'lucide-react';
+import { Check, LayoutGrid, Play, Square } from 'lucide-react';
 import { useProgressStore } from '@/lib/stores/useProgressStore';
 import { useAuthStore } from '@/lib/stores/useAuthStore';
 import { useBoardSpawn } from '@/lib/stores/useBoardSpawn';
@@ -67,20 +67,25 @@ export default function HomeworkPopover({ tasks, lessons = [], children }: { tas
     const lessonSection = (title: string, items: HomeworkLesson[]) => items.length > 0 && (
         <div className="flex flex-col gap-1">
             <span className="text-[11px] text-gray-500">{title}</span>
-            {items.map((item) => (
-                <button
-                    key={`lesson-${item.id}`}
-                    data-e2e="homework-lesson"
-                    onClick={() => openLesson(item)}
-                    title={item.solved ? 'Урок пройден' : item.carried ? 'Не пройден, перенесён с прошлого урока' : 'Не пройден'}
-                    className={`min-h-7 px-2 py-1 flex items-center justify-between gap-2 rounded-md border text-xs text-left hover:bg-gray-100 ${
-                        item.solved ? 'border-green-300 text-green-800' : item.carried ? 'border-red-400 text-gray-800' : 'border-gray-300 text-gray-800'
-                    }`}
-                >
-                    <span className="min-w-0"><span className="text-gray-500">Урок {label({ ...item, problem: 0 }).replace(/\.0$/, '')} · </span>{item.title}</span>
-                    {item.solved ? <Check size={13} className="shrink-0 text-green-600" /> : <Square size={12} className="shrink-0 text-gray-400" />}
-                </button>
-            ))}
+            <div className="grid grid-cols-3 gap-1">
+                {items.map((item) => (
+                    <button
+                        key={`lesson-${item.id}`}
+                        data-e2e="homework-lesson"
+                        onClick={() => openLesson(item)}
+                        title={`Урок «${item.title}» — ${item.solved ? 'пройден' : item.carried ? 'не пройден, перенесён с прошлого урока' : 'не пройден'}`}
+                        className={`h-7 px-1.5 flex items-center justify-between gap-1 rounded-md border text-xs tabular-nums hover:bg-gray-100 ${
+                            item.solved ? 'border-green-300 text-green-800'
+                                : item.carried ? 'border-red-400 text-gray-800' : 'border-gray-300 text-gray-800'
+                        }`}
+                    >
+                        <span className="whitespace-nowrap">{label({ ...item, problem: 0 }).replace(/\.0$/, '')}</span>
+                        {item.solved
+                            ? <Play size={12} className="shrink-0 text-green-600 fill-current" />
+                            : <Play size={12} className="shrink-0 text-gray-400" />}
+                    </button>
+                ))}
+            </div>
         </div>
     );
 
