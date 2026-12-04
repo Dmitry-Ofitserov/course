@@ -24,7 +24,7 @@ def board_css():
 def page(slides, title, lessons, lead="По слайду на урок, у урока «all() и генераторы» два."):
     cards = "".join(
         f'<section class="sl"><header><span class="n">{i + 1}</span><b>{html.escape(s["title"])}</b>'
-        f'<span class="grp">{GROUPS.get(s["group"], s["group"])}</span><span class="les">{html.escape(lessons.get(s.get("lesson"), ""))}</span></header>'
+        f'<span class="grp">{html.escape(s.get("group_label") or GROUPS.get(s["group"], s["group"]))}</span><span class="les">{html.escape(lessons.get(s.get("lesson"), ""))}</span></header>'
         f'<div class="fr"><div class="kege-content sc">{s["text"]}</div></div></section>'
         for i, s in enumerate(slides))
     return f"""<title>{html.escape(title)}</title>
