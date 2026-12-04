@@ -4,7 +4,7 @@ Lessons stand **mixed in with the problems** (no separator), right before the fi
 
 ## Workflow
 
-Lessons are stages 3-6 of the fill-task procedure (see SKILL.md and the `stage-*.md` files): the skeleton is planned on the task draft, text plans go level by level into `docs/content/lesson-plans/`, building is level by level with the checker. This file holds only the craft: checklists of wording and interaction, building notes, look, engine notes, эталоны.
+Lessons are stages 6-8 of the fill-task procedure (see SKILL.md and the `stage-*.md` files): the skeleton is planned on the task draft, text plans go level by level into `docs/content/lesson-plans/`, building is level by level with the checker. This file holds only the craft: checklists of wording and interaction, building notes, look, engine notes, эталоны.
 
 ## Keeping it cheap
 
@@ -31,6 +31,7 @@ Interaction
 9. The student acts wherever possible: drag (`dnd`), fix and run code (`fixCode`), answer by slider (`sliderQuiz`), pick from a track (`boundPick`), toggle a few values. A multiple-choice quiz only when nothing else fits.
 10. Never tedious: a handful of big targets, never dozens of small cells.
 11. Any step needing the student's action is a quiz step (`done` reads the state at call time).
+11a. A slide with a play button for its animation always puts the button in the top-right corner, in the title row - same place on every slide. (02.12.2026)
 12. A wrong answer is explained and shown on the picture.
 13. An error is shown where it happens (animate the calculation up to the failing part).
 
@@ -44,7 +45,7 @@ Picture and text
 20. Code is built block by block and runs; a new Python tool gets its moving picture of what it does inside, then a strict definition before the review.
 21. Brackets around each part of an implication `(…) <= (…)`, always, with the reason (comparison chain).
 22. Tile pictures in the overview and review are big, centred and readable.
-22a. Fixed slides: overview = exam condition + one tile per conclusion, each with an infographic and one line, tab «Узнаете · N», `lead` saying this is what the lesson teaches; slide 2 of the first lesson of a level = the whole condition in a panel «Типичное условие задачи», the steps and which lesson covers which.
+22a. Fixed intro slides are gone: the lesson opens with ONE intro slide - top-left «Типичное условие» (the typical exam condition embedded, parts explained in this lesson highlighted), top-right «О чём урок» (text + how it connects to the condition), bottom conclusion panels (same as the plan, but phrased as questions - the concluding slide answers them). (01.12.2026, replaces the two-slide intro)
 23. The last slide is the review: one question per conclusion (about the idea, not a number from a slide), each right answer fills a tile; then the rating.
 
 Before showing

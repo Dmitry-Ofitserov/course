@@ -41,7 +41,7 @@ docker compose -f docker-compose.test.yml run --rm tests python -m pytest tests/
 - **Content the tutor asks for** goes through the site's own routes so it lands as **drafts**. Content is **draft-resolved**: new nodes/attempts are `is_hidden` rows with a `create` revision, and titles, markers, positions and `content` may live only in `content_revisions.payload` (`state IN ('draft','scheduled')`) — join it in. Tasks are `task_tree` roots by `position`; variation letters count only non-hidden variations.
 - **Before any write**: `docker compose exec -T db pg_dump -U postgres -d course --data-only -t task_tree -t problem_variations -t content_revisions -t content_changesets -t topics -t tags -t topics_has_task_tree -t tags_has_task_tree > pre-deploy/before-<what>-<stamp>.sql`, then `scp` it to `/home/dima/server-backups/`.
 - **Write as the tutor**: pipe [content_ops.py](tools/content/content_ops.py) plus a step script into `docker compose exec -T backend python -`; it mints a teacher token and calls `http://127.0.0.1:8000` (no `/backend` prefix, **no** `Origin` header) and wraps every content route.
-- **Filling a task** (variations, topics, tags, problems, slides, tooltips) follows the tutor's four-stage workflow in the `fill-task` skill ([SKILL.md](.claude/skills/fill-task/SKILL.md)); each task's decisions and state live in `docs/content/task-NN.md`. Read both before any content work.
+- **Filling a task** (variations, topics, tags, problems, slides, tooltips) follows the tutor's workflow in the `fill-task` skill ([SKILL.md](.claude/skills/fill-task/SKILL.md)); each task's decisions and state live in `docs/content/task-NN.md`. Read both before any content work.
 
 ### Schema changes
 

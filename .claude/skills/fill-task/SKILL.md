@@ -1,24 +1,24 @@
 ---
 name: fill-task
-description: Fill one ЕГЭ task end to end through 8 stages — kompege analysis, task plan, lesson skeleton, lesson plan, lesson text plans, lessons and slides, problems, tooltips. Use when the tutor asks to work on a task's content, e.g. "/fill-task 2 - 1" or "let's continue task 7".
+description: Fill one ЕГЭ task end to end through 8 stages - kompege analysis, task plan, problems, theory slides, tooltips + publish, lesson skeleton, lesson text plans, lesson build. Use when the tutor asks to work on a task's content, e.g. "/fill-task 2 - 1" or "let's continue task 7".
 ---
 
 # Filling a task with content
 
-**Eight stages. The tutor plans and judges; Claude analyses, builds and assembles.** The prompt `/fill-task NN - S` names the task and the stage (variation in brackets if needed: `/fill-task 2 - 5 (вариация а)`). Nothing is deployed to the server until every stage is done - then one push, and everything publishes.
+**Eight stages. The tutor plans and judges; Claude analyses, builds and assembles.** The prompt `/fill-task NN - S` names the task and the stage (variation in brackets if needed: `/fill-task 2 - 5 (вариация а)`). Content first, lessons last: stages 2-4 write drafts to the site; stage 5 ends with the **first publish** - everything except lessons goes live; stage 8 ends with the **second** - lessons. The tutor can hold a publish by saying so.
 
 | # | Stage | Claude does | Ends with | Stage file |
 |---|---|---|---|---|
 | 1 | Анализ Kompege | scan all tasks, cluster condition modifications by origin, think how each solves and what differs in the code | draft task page (mimics the real one) + basic solution pattern per variation, each condition's tooltip marks what changes in the code | `stage-1-analysis.md` |
-| 2 | План задачи | tutor's feedback round on the draft page | final draft: variations, topics, conditions, order | `stage-2-task-plan.md` |
-| 3 | Каркас уроков | boxes on the draft page: condition ↔ lesson; list per variation: name, skill, conclusions + infographics, rough panel count | first draft of the lessons plan | `stage-3-lessons-skeleton.md` |
-| 4 | Правки каркаса | tutor's feedback round | approved lessons plan | (same file) |
-| 5 | Текст-планы | one md per variation in `docs/content/lesson-plans/`, filled level by level: slide tables (№⚡, слайд, учит, панели, ученик, при ошибке) | finished md for the whole task | `stage-5-text-plans.md` |
-| 6 | Сборка уроков и слайдов | code the lessons from the text plans + theory slides, level by level, checker between batches | lessons and slides ready (local, not deployed) | `stage-6-build.md` |
-| 7 | Задачи | generate all problems at once from the solution patterns, validators + brute force, эталонный код runs | problems as drafts on the site | `stage-7-problems.md` |
-| 8 | Подсказки | student tooltips for conditions/topics/variations/task, instructions not explanations; shown as in the app | tooltips drafts; then the one push | `stage-8-tooltips.md` |
+| 2 | План задачи | tutor's feedback round on the draft page | final draft: variations, topics, conditions, order; recorded as drafts on the site | `stage-2-task-plan.md` |
+| 3 | Задачи | generate problems on top of what exists - old ones that fit are kept and adapted so student progress survives; from the stage 1 patterns, validators + brute force, эталонный код runs | problems as drafts on the site | `stage-3-problems.md` |
+| 4 | Теория-слайды | theory slides from the structure and solution patterns - slides explain, independent of lessons | slides as drafts on the site | `stage-4-slides.md` |
+| 5 | Подсказки и публикация | student tooltips for conditions/topics/variations/task, instructions not explanations; shown as in the app | tooltips drafted, then the publish - everything except lessons is live | `stage-5-tooltips.md` |
+| 6 | Каркас уроков | lessons planned around what stages 3-5 already teach, filling the gaps; boxes on the draft page: condition ↔ lesson | skeleton approved | `stage-6-lessons-skeleton.md` |
+| 7 | Текст-планы | one md per variation in `docs/content/lesson-plans/`, filled level by level: slide tables (№⚡, слайд, учит, панели, ученик, при ошибке) | finished md for the whole task | `stage-7-text-plans.md` |
+| 8 | Сборка уроков | code the lessons from the text plans, level by level, checker between batches | lessons ready, then the second publish puts them live | `stage-8-build.md` |
 
-Old flow (structure → lessons → outline → problems → slides): files in `old/`, kept for reference. A half-done task resumes at its stage; existing content is a reference, adjusted as needed.
+Old flow (structure → lessons → outline → problems → slides): files in `old/`, kept for reference. A half-done task resumes at its stage; existing content is a reference, adjusted as needed. 04.12.2026 - stages renumbered (задачи 7→3, теория-слайды new as 4, подсказки 8→5, каркас 3→6, текст-планы 5→7, сборка 6→8): «этап N» in logs written before this date means the old number.
 
 ## Talking to the tutor
 
@@ -42,7 +42,7 @@ Old flow (structure → lessons → outline → problems → slides): files in `
 ## Where things live
 
 - `docs/content/task-NN.md` - decisions, ids, status of this task.
-- `docs/content/lesson-plans/<NN><буква>.md` - the lessons plan (stages 3-5), see its README.
+- `docs/content/lesson-plans/<NN><буква>.md` - the lessons plan (stages 6-7), see its README.
 - `docs/content/tutor-rules.md` - inbox of remarks that apply to every task.
 - Intermediate work stays in the repo and local git; lessons are previewed by standalone files (`tools/content/lessons/preview.sh`), never deployed mid-procedure.
 

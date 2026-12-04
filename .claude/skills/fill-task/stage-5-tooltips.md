@@ -1,6 +1,6 @@
-# Stage 8 - подсказки
+# Stage 5 - подсказки и публикация
 
-Student tooltips for four subjects: conditions, topics, variations, task. Similar structure across all tasks so the student always finds the same thing.
+Student tooltips for four subjects: conditions, topics, variations, task. Similar structure across all tasks so the student always finds the same thing. **This stage ends with the publish**: everything except lessons goes live.
 
 ## Checklist
 
@@ -9,7 +9,7 @@ Student tooltips for four subjects: conditions, topics, variations, task. Simila
 - Written fresh for students; the stage 1 tooltips stay as the tutor's analysis layer. Keep the two drafts apart.
 - Show as in the app: real tooltip rendering on the draft page.
 - Locked blocks, hidden rows, unused uploads cleanup: see CLAUDE.md «Info tooltips».
-- After approval: the one push, everything publishes (deploy at the very end only).
+- After the tutor approves: push and deploy - structure, problems, theory slides and tooltips go live at once, without waiting for lessons (default; the tutor says otherwise to hold). Lessons publish separately after stage 8.
 
 ## Ошибки
 

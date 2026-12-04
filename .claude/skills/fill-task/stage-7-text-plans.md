@@ -1,6 +1,6 @@
-# Stage 5 - текст-планы уроков
+# Stage 7 - текст-планы уроков
 
-Text plans before any code: one md per variation (`docs/content/lesson-plans/2.md`), filled **one level at a time**; skeleton of all lessons is written at stage 3, stage 5 adds slide tables. Format: `docs/content/lesson-plans/TEMPLATE.md`.
+Text plans before any code: one md per variation (`docs/content/lesson-plans/2.md`), filled **one level at a time**; skeleton of all lessons is written at stage 6, stage 7 adds slide tables. Format: `docs/content/lesson-plans/TEMPLATE.md`.
 
 ## Checklist
 
